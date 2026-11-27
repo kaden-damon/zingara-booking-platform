@@ -449,7 +449,7 @@ Release/unchanged cloud budget/live evidence pending below. Frontend2 untouched.
 
 ## 27 November: Consolidated Operational Remediation
 
-Status: TARGETED CORRECTIONS VERIFIED; APPLICATION RELEASE PENDING.
+Status: RELEASED / READY; TARGETED CORRECTIONS VERIFIED; MATRIX LIMITATIONS RETAINED.
 
 Existing control/API/SQL gap:FinancialReconciliationModal ->reconciliation API ->
 protected component function still inherited COMP/positive-total restrictions;
@@ -550,3 +550,41 @@ JSON for selective function rollback;do not erase historical bookings to roll ba
 Final TypeScript,scoped lint and diff checks pass. Seven protected real bookings
 were snapshotted read-only before applying;post-install comparison and deployment
 evidence follow. App commit/cloud build/unchanged budget/live alias pending.
+
+### Production Release Evidence, 27 November
+
+- Application9dd974259e094b1ea5796a908e7b8d1caf5e1fa6 pushed Main with the pending
+  1be3160 evidence-only close-out. No unrelated source,private fixture payload or
+  Frontend2 changes included. Only function migration20261127100000 installed.
+- Verceldpl_6viyiD8CWAyCjYQq2vu9x43djo3r READY. Exact-SHA Production listing,
+  deployment metadata and independent book.zingara.co.za alias inspection match.
+  URL:zingara-booking-platform-mcoz1prnk-kaden-damons-projects.vercel.app.
+- Standard clean cloud build passes unchanged budgets:raw1308883/1320000,gzip
+  318761/320000,largest gzip168979/170000 bytes. No dependency,budget increase,
+  compiler/parser bypass or ordinary-list loading query added. The metadata save
+  uses one indexed on-demand financial-basis RPC only when addon charges change;
+  legacy deletion resolves venue only when that destructive endpoint is requested.
+- Live /book and /admin200;unauthenticated mark-paid POST401;legacy booking DELETE
+  now401 before mutation. No authenticated customer payment,delete,booking save,
+  ticket issue,refund,link initiation or email was performed in Production QA.
+- Final read-only function/permission/binding verification:atomic-addon edit,
+  protected zero-ticket agreement and Buyout component recovery installed;anon
+  and authenticated direct protected-function EXECUTE false. All8 verified active
+  bound profiles retain all-venue authority. No staff role,identity,email or account
+  association changed;Nomza/Tao remain pending verified provisioning/binding.
+- All7 protected real bookings plus related payments,tickets and show-table rows
+  exactly match before-migration snapshots,including YEUE6V,GSBYVL,VPU56U,YHKCS7,
+  6F3BT2,XSUC8A and86Q76S. No invented payments or historical financial corrections.
+- Evidence:operational-remediation-production-release.json,production-build.log,
+  production-readback.json,protected-before.json and original-function snapshots
+  under private local-evidence/. Authenticated operational evidence remains the18
+  isolated cases and prior unchanged evidence above,not invented live staff saves.
+- Coverage limitation remains explicit:untouched full creation,show transfer and
+  full cancellation have no fresh complete authenticated fixture run in this task;
+  changed-state exports have stored-value/prior report evidence,not a new export
+  download for every case. Do not describe this as exhaustive operational sign-off.
+  No known newly confirmed blocker was knowingly left hidden as a passing check.
+- No current reference-linked new issue ID was supplied for this consolidated
+  task;no retrospective bug completion or historical reporter email was fabricated.
+  Final evidence-only close-out is committed locally for the next authorised release
+  per README,without a redundant documentation-only Production deployment.

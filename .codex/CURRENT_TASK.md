@@ -1,6 +1,6 @@
 # Consolidated Box Office Operational Remediation
 
-STATUS: VERIFIED TARGETED CORRECTIONS / APPLICATION RELEASE PENDING
+STATUS: RELEASED / READY; TARGETED VERIFICATION COMPLETE; COVERAGE GAPS RECORDED
 
 DATE: 27 NOVEMBER 2026
 
@@ -23,8 +23,22 @@ DATE: 27 NOVEMBER 2026
 - Legacy deletion lacked active-staff authorization;existing SuperAdmin/venue
   guards added without any actual deletion or new staff privilege. Paid data,
   public capacity,refund/accounting authority and Frontend2 unchanged.
-- Final TypeScript,scoped lint and diff checks pass. Production application build,
-  unchanged performance-budget gate,READY/live-alias verification pending.
+- Released9dd974259e094b1ea5796a908e7b8d1caf5e1fa6 to Main,including pending1be3160
+  documentation. Verceldpl_6viyiD8CWAyCjYQq2vu9x43djo3r READY;actual live alias
+  book.zingara.co.za resolves same deployment and requested commit.
+- Standard cloud build and UNCHANGED budgets pass:raw1308883/1320000,gzip318761/
+  320000,largest168979/170000. Live /book,/admin200;unauthenticated mark-paid and
+  legacy DELETE401. No consequential Production action was used as QA.
+- Read-only final evidence:all8 verified active profiles have all-location authority;
+  installed atomic-addon/contract/zero-agreement changes verified;direct anon/staff
+  function execution denied. Seven protected real bookings,receipts,tickets and
+  seating match before-migration snapshots. No customer communications or Frontend2
+  changes. Nomza/Tao binding/provisioning remains separate.
+- Actual targeted fixture evidence is complete;fresh full creation/show-transfer/
+  full-cancellation and all changed-state report downloads are NOT newly verified.
+  Preserve those matrix gaps rather than claim an exhaustive operational sign-off.
+- Final evidence-only Markdown retained as local commit for next authorised release
+  under README,to avoid another documentation-only Production deployment.
 
 # ZNG-YEUE6V Payment Recording Separation
 
