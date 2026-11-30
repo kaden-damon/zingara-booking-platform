@@ -11,6 +11,7 @@ type ZingaraDatePickerProps = {
   onChange: (date: string) => void;
   placeholder: string;
   showToday?: boolean;
+  selectionMode?: "day" | "month";
   value: string;
 };
 
@@ -58,6 +59,7 @@ export default function ZingaraDatePicker({
   onChange,
   placeholder,
   showToday = false,
+  selectionMode = "day",
   value,
 }: ZingaraDatePickerProps) {
   const popupId = useId();
@@ -105,7 +107,7 @@ export default function ZingaraDatePicker({
         onClick={toggleCalendar}
         className={buttonClassName ?? "h-11 w-full rounded-full border border-white/15 bg-black/35 px-4 py-2 text-left text-sm font-semibold text-zinc-300 outline-none transition hover:border-[#D8C36A]/50 focus:border-[#D8C36A]/70"}
       >
-        {value ? formatDate(value) : placeholder}
+        {value ? selectionMode === "month" ? `${months[Number(value.slice(5,7))-1]} ${value.slice(0,4)}` : formatDate(value) : placeholder}
       </button>
 
       {isOpen && (
@@ -116,23 +118,25 @@ export default function ZingaraDatePicker({
           <div className="mb-3 flex items-center justify-between gap-2">
             <button
               type="button"
-              aria-label={`Previous ${label.toLowerCase()} month`}
-              onClick={() => changeMonth(-1)}
+              aria-label={`Previous ${label.toLowerCase()} ${selectionMode === "month" ? "year" : "month"}`}
+              onClick={() => changeMonth(selectionMode === "month" ? -12 : -1)}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 text-xl text-zinc-300 transition hover:border-[#D8C36A] hover:text-[#F2D66C] focus:border-[#D8C36A] focus:outline-none"
             >
               ‹
             </button>
-            <p className="text-sm font-semibold text-white">{calendar.label}</p>
+            <p className="text-sm font-semibold text-white">{selectionMode === "month" ? calendar.year : calendar.label}</p>
             <button
               type="button"
-              aria-label={`Next ${label.toLowerCase()} month`}
-              onClick={() => changeMonth(1)}
+              aria-label={`Next ${label.toLowerCase()} ${selectionMode === "month" ? "year" : "month"}`}
+              onClick={() => changeMonth(selectionMode === "month" ? 12 : 1)}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 text-xl text-zinc-300 transition hover:border-[#D8C36A] hover:text-[#F2D66C] focus:border-[#D8C36A] focus:outline-none"
             >
               ›
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+          {selectionMode === "month" ? <div className="grid grid-cols-3 gap-2">
+            {months.map((name,index)=>{const date=`${calendar.year}-${String(index+1).padStart(2,"0")}-01`;return <button key={name} type="button" aria-pressed={value.slice(0,7)===date.slice(0,7)} onClick={()=>choose(date)} className={`min-h-11 rounded-full border px-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#D8C36A] ${value.slice(0,7)===date.slice(0,7)?"border-[#D8C36A] bg-[#D8C36A] text-black":"border-white/15 text-zinc-300 hover:border-[#D8C36A]"}`}>{name.slice(0,3)}</button>})}
+          </div> : <><div className="grid grid-cols-7 gap-1 text-center text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-zinc-500">
             {weekdays.map((weekday, index) => <span key={`${popupId}-${weekday}-${index}`}>{weekday}</span>)}
           </div>
           <div className="mt-2 grid grid-cols-7 gap-1">
@@ -155,6 +159,7 @@ export default function ZingaraDatePicker({
               );
             })}
           </div>
+          </>}
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
             <button type="button" onClick={() => choose("")} className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white hover:text-black">{clearLabel}</button>
             {showToday && <button type="button" onClick={() => choose(getSastToday())} className="rounded-full border border-[#D8C36A]/35 px-3 py-1.5 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black">Today</button>}

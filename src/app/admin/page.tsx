@@ -158,6 +158,7 @@ const DailyBookingReviewWorkflowCard = dynamic(() =>
   ),
 );
 const ManagementAnalytics = dynamic(() => import("./ManagementAnalytics"));
+const MonthlyGuestReviewReport = dynamic(() => import("./MonthlyGuestReviewReport"));
 const XeroWorkspace = dynamic(() => import("./XeroWorkspace"));
 const BookingDocumentsSection = dynamic(
   () => import("./BookingDocumentsSection"),
@@ -1113,7 +1114,7 @@ type AnalyticsSectionId =
   | "booking-source-mix"
   | "waitlist-conversion"
   | "customer-value";
-type AnalyticsWorkspace = "accounting" | "reports" | "revenue" | "sales";
+type AnalyticsWorkspace = "accounting" | "reports" | "revenue" | "sales" | "reviews";
 type CommunicationsTab =
   | "overview"
   | "guest-emails"
@@ -6682,7 +6683,7 @@ export default function AdminDashboardPage({
     if (
       storedWorkspace === "sales" ||
       storedWorkspace === "revenue" ||
-      storedWorkspace === "reports"
+      storedWorkspace === "reports" || storedWorkspace === "reviews"
     ) {
       setAnalyticsWorkspace(storedWorkspace);
     }
@@ -34233,13 +34234,14 @@ export default function AdminDashboardPage({
           <section className="mb-10 rounded-2xl border border-[#D8C36A]/35 bg-[radial-gradient(circle_at_top,#251909_0%,#101010_48%,#050505_100%)] p-6 shadow-2xl shadow-[#8D7A2F]/10">
             <nav
               aria-label="Analytics workspaces"
-              className="mb-8 grid w-full grid-cols-2 gap-2 rounded-[1.25rem] border border-white/10 bg-black/35 p-2 lg:grid-cols-4"
+              className="mb-8 grid w-full grid-cols-2 gap-2 rounded-[1.25rem] border border-white/10 bg-black/35 p-2 lg:grid-cols-5"
             >
               {(
                 [
                   ["sales", "Sales & Performance"],
                   ["revenue", "Revenue"],
                   ["reports", "Operations Reports"],
+                  ["reviews", "Guest Reviews"],
                   ["accounting", "Accounting"],
                 ] as Array<[AnalyticsWorkspace, string]>
               ).map(([workspace, label]) => (
@@ -34272,6 +34274,8 @@ export default function AdminDashboardPage({
             )}
 
             {analyticsWorkspace === "accounting" && <XeroWorkspace mode="reports" />}
+
+            {analyticsWorkspace === "reviews" && <MonthlyGuestReviewReport permittedLocations={permittedManifestLocations} />}
 
             {analyticsWorkspace === "revenue" && (
               <>

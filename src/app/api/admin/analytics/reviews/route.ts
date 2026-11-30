@@ -1,6 +1,7 @@
 import type { AnalyticsVenue } from "@/lib/managementAnalytics";
 import type { ReviewAnalyticsFilters } from "@/lib/reviews/reviewAnalytics";
-import { loadReviewAnalyticsReport } from "@/lib/supabase/reviewAnalyticsServer";
+import { loadMonthlyGuestReviewReport, loadReviewAnalyticsReport } from "@/lib/supabase/reviewAnalyticsServer";
+import { createMonthlyGuestReviewPdf, reviewReportMonth, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
 import { getRolePermissions, requireActiveStaff } from "@/lib/supabase/serverAdmin";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +82,24 @@ export async function GET(request: Request) {
     return Response.json({ error: "Analytics access is required." }, { status: 403 });
   }
 
-  const parsed = parseFilters(new URL(request.url));
+  const url = new URL(request.url);
+  if (url.searchParams.has("month")) {
+    const month = url.searchParams.get("month") ?? "";
+    const venue = url.searchParams.get("venue") ?? "all";
+    const format = url.searchParams.get("format") ?? "json";
+    if ([...url.searchParams.keys()].some((key) => !["month","venue","format"].includes(key)) || !["all","cape-town","johannesburg"].includes(venue) || !["json","pdf"].includes(format)) return Response.json({error:"Invalid report filters."},{status:400});
+    try { reviewReportMonth(month); } catch { return Response.json({error:"Choose a valid month."},{status:400}); }
+    try {
+      const report = await loadMonthlyGuestReviewReport(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue);
+      if (format === "pdf") return new Response(new Uint8Array(createMonthlyGuestReviewPdf(report)),{headers:{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="Zingara_Guest_Reviews_${month}_${venue}.pdf"`,"Cache-Control":"private, no-store"}});
+      return Response.json({report},{headers:{"Cache-Control":"private, no-store"}});
+    } catch(error) {
+      if (error instanceof Error && error.message === "REVIEW_REPORT_VENUE_FORBIDDEN") return Response.json({error:"This location is outside your access."},{status:403});
+      console.error("[Zingara Reviews] Monthly report failed",error);
+      return Response.json({error:"The report couldn't be loaded. Try again."},{status:500});
+    }
+  }
+  const parsed = parseFilters(url);
   if ("error" in parsed) {
     return Response.json({ error: parsed.error }, { status: 400 });
   }

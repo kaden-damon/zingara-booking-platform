@@ -12,6 +12,7 @@ import { getReviewEligibilityReason } from "@/lib/reviews/reviews";
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import { loadWorkflowConfigurations } from "@/lib/workflows/automatedWorkflows";
 import { normalizeShowLocation } from "@/lib/zingaraDemo";
+import { buildMonthlyGuestReviewReport, reviewReportMonth, type MonthlyReviewRow, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
 
 const pageSize = 1000;
 const filterBatchSize = 100;
@@ -42,6 +43,17 @@ async function loadAllRows<Row>(
     if (page.length < pageSize) break;
   }
   return rows;
+}
+
+export async function loadMonthlyGuestReviewReport(serviceClient: SupabaseClient, venueScope: string[], month: string, venue: ReviewReportVenue, now = new Date()) {
+  const range = reviewReportMonth(month);
+  const venues = [...permittedVenues(venueScope)].filter((v) => venue === "all" || v === venue);
+  if (!venues.length) throw new Error("REVIEW_REPORT_VENUE_FORBIDDEN");
+  type Row = { id:string; invitation_id:string;booking_id:string;show_id:string;venue:MonthlyReviewRow["venue"];rating:number;ambience_rating:number|null;food_rating:number|null;service_rating:number|null;value_rating:number|null;review_text:string;submitted_at:string;moderation_status:MonthlyReviewRow["moderationStatus"];booking:{booking_reference:string}|{booking_reference:string}[]|null };
+  const rows = await loadAllRows<Row>((from,to) => serviceClient.from("guest_reviews")
+    .select("id,invitation_id,booking_id,show_id,venue,rating,ambience_rating,food_rating,service_rating,value_rating,review_text,submitted_at,moderation_status,booking:bookings(booking_reference)")
+    .in("venue",venues).gte("submitted_at",range.from).lt("submitted_at",range.to).lte("submitted_at",now.toISOString()).order("submitted_at").order("id").range(from,to));
+  return buildMonthlyGuestReviewReport({month,venue,asOf:now.toISOString(),rows:rows.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:(Array.isArray(r.booking)?r.booking[0]:r.booking)?.booking_reference??null}))});
 }
 
 async function loadRowsForIds<Row>(

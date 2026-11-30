@@ -1,3 +1,27 @@
+# Monthly Guest Reviews Report
+
+STATUS: IMPLEMENTED / TARGETED CHECKS PASS / RELEASE PENDING
+
+DATE: 30 NOVEMBER 2026
+
+- Reuse Reports,Review Analytics server/calculations,existing PDF generator and
+  branded calendar(optional month mode). Added lazy Guest Reviews report,submission
+  month and permitted venue filters,all publication states,categories/distribution,
+  conservative repeated comment themes and authenticated Download PDF.
+- Charlie already has active all-venue analytics access;no permissions changed.
+  Existing server guards and venue boundaries retained. No financial authority
+  expansion,new dependency,migration,moderation or customer communications.
+- November12:09 SAST snapshot540 reviews,average4.709259;CPT310/JHB230.
+  Independent SQL matches counts,ratings/categories/distribution and unique IDs.
+  PDF generated and visually checked;current-month figures explicitly as of cutoff.
+-5 focused tests,authenticated actual API/loader/permission checks and375/1440px
+  actual component/browser fixtures pass. TypeScript/targeted lint pass. Local
+  Turbopack build encounters known worker-port restriction;unchanged Vercel budget
+  and exact live release verification pending. No physical Safari/live staff login
+  claimed. Detailed contract,evidence and boundaries in existing archive structure:
+  archive/MONTHLY_GUEST_REVIEW_REPORT_2026-11-30.md.
+- All prior unrelated uncommitted records/private evidence and Frontend2 preserved.
+
 # Consolidated Box Office Operational Remediation
 
 STATUS: RELEASED / READY; TARGETED VERIFICATION COMPLETE; COVERAGE GAPS RECORDED
