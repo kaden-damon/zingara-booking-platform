@@ -1,6 +1,6 @@
 # Guest Reviews UX And Performance
 
-STATUS: CONSOLIDATED / TARGETED VERIFICATION PASSED / RELEASE PENDING
+STATUS: PRODUCTION READY / AUTHENTICATED LIVE WORKFLOW VERIFIED
 
 DATE: 30 NOVEMBER 2026
 
@@ -28,8 +28,15 @@ DATE: 30 NOVEMBER 2026
   with existing Kaden session and separate equivalent-permission fixture.
 -16 focused tests and actual authenticated API/loader+375/1440px component checks
   pass,including lazy groups,pagination/cache,filters/PDF,scope403/401 and source
-  correction. TypeScript/targeted lint pass. Cloud unchanged budget/live check
-  pending;known local worker-port restriction not needlessly retried.
+  correction. TypeScript/targeted lint pass. Cloud unchanged budget passes:
+  1309221raw/318790gzip/168985largest against1320000/320000/170000.
+- Released c87ae59b082bea72017a9006006f20f5318a241d;Vercel
+  dpl_7eBN7QSKzLcRw2hG3PX2YJjB3yGY READY,live book.zingara.co.za verified.
+  Existing Kaden session confirms BOTH entry points,October/November switch,
+  all/CPT310/JHB233,543/4.71 combined,collapsed details and on-demand29.1%.
+  Live PDF download completed30Nov15:40;one page extracted and matches543/4.71.
+  Charlie configuration/equivalent-permission fixture verified,not her login.
+  Mobile375px/desktop1440px isolated component checks;no physical Safari claim.
 - Existing monthly-report archive records detailed continuity. Prior uncommitted
   AVA/BUG41/PayFast/calendar notes and Frontend2 untouched.
 

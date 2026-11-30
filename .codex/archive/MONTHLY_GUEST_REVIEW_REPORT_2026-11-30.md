@@ -189,3 +189,37 @@ Cloud release and actual authenticated live report check pending below.
 Private evidence:review-ux-{production-evidence,snapshot,independent-check,
 workflow-results}.json,UI screenshots,PDF preview and updated report under
 local-evidence/. Prior supplied540-review PDF/source retained,not overwritten.
+
+### Production Release And Actual Staff Verification
+
+Application c87ae59b082bea72017a9006006f20f5318a241d pushed to Main,including
+previous scoped documentation8245d64. Vercel dpl_7eBN7QSKzLcRw2hG3PX2YJjB3yGY
+READY;exact githubCommitSha and live book.zingara.co.za alias independently match.
+Clean cloud build passes unchanged Admin1320000raw/320000gzip/170000largest
+budgets:1309221/318790/168985. Relative416e064:+59raw,-31gzip,-31largest bytes.
+Public/admin shell200;unauthenticated monthly JSON/PDF401. No migration or data,
+credentials,permissions,customer communications or Frontend2 change.
+
+30Nov15:39-15:41 SAST,actual existing Kaden authenticated Chrome session:
+Reports -> Guest Reviews loads543/4.71;Cape Town310/4.62;Johannesburg233/4.82.
+Branded month selector switchesOctober(JHB264/4.80) and backNovember correctly.
+All locations restored543;four secondary groups initially collapsed;opening
+invitation statistics returns543automated,manual0,unrecorded0,521/1789=29.1%,
+1790created,378published. Recorded checked-in attendance0,not invented attendance.
+Download PDF shows Preparing PDF,then re-enables and Chrome reports3.7KB Done.
+Live file:/Users/kadendamon/Downloads/Zingara_Guest_Reviews_2026-11_all.pdf.
+Reports -> Sales & Performance -> Guest Reviews & Experience also now visibly
+containsNovember selector,all venue pills,gold PDF,543/4.71,fourcategory cards,
+distribution and short summaries;actual desktop screenshot visually inspected.
+No extensive historical review table mounts upfront. Other management sections
+retain their pre-existing loader;no claim of eliminating unrelated loader time.
+
+Charlie role/scope unchanged and independently verified;Charlie-equivalent signed
+fixture proves API,month/venue/PDF permissions. User explicitly requested existing
+Kaden session instead of Charlie login;no impersonation or credential changes.
+Mobile375/desktop1440 component layout/interaction verified using isolated browser,
+not physical iPhone Safari. No end-to-end pre-release latency measurement exists;
+request reduction and unchanged bundle budget are the performance evidence.
+Scoped evidence-only closeout committed locally for next authorised release to
+avoid an unnecessary Markdown-only Production deployment. Unrelated dirty records
+and private local-evidence preserved.
