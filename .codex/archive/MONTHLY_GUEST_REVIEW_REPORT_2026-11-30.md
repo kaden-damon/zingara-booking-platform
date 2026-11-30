@@ -260,3 +260,17 @@ Chromium launch restriction resolved using approved unsandboxed isolated fixture
 no Production credentials or writes. November Food1+2=24,average1.7083333333,
 17CPT/7JHB;PDF matches and rendered visually clean. Existing evidence preserved
 under local-evidence/review-filter-*. Production release/live verification pending.
+
+### Rating Filter Release Evidence
+
+Released d9401819aa5c62516463b7b5ed85599b2e711795 to Main,including previous
+scoped documentation closeoutdf19938. Vercel dpl_C2iqjyQc6pRSYCJ2cqn91bXwr6yC
+READY;exact commit and book.zingara.co.za live alias match. Cloud build passes
+unchanged1320000raw/320000gzip/170000largest Admin budget at1309221/318790/168985,
+identical to preceding release. Primary request count unchanged,secondary lazy.
+Public/admin200;unauthenticated report/PDF401. No Production data/config/permission
+or Frontend2 change. Private review-filter-production-release.json/build.log.
+Isolated Charlie-equivalent workflow passed;live authenticated click-through
+temporarily pending because user is actively switching Chrome tabs. Stopped
+conflicting browser actions and requested a brief stable Zingara tab,not new
+credentials or permissions. Do not infer live filter interaction from READY alone.

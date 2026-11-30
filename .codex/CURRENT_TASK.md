@@ -1,6 +1,6 @@
 # Guest Review Rating Filters
 
-STATUS: TARGETED CHECKS PASSED / RELEASE PENDING
+STATUS: PRODUCTION READY / FILTER FIXTURES PASS / LIVE CLICK-THROUGH PENDING
 
 DATE: 30 NOVEMBER 2026
 
@@ -22,7 +22,13 @@ DATE: 30 NOVEMBER 2026
   TypeScript/lint pass;PDF extracted/rendered/visually checked.
 - Reuse same-day independently verified Production source/Charlie config.
   November Food1+2:24reviews/1.708333average,CPT17/JHB7;PDF matches.
-  Existing performance budget,cloud release and authenticated live check pending.
+  Released d9401819aa5c62516463b7b5ed85599b2e711795;Vercel
+  dpl_C2iqjyQc6pRSYCJ2cqn91bXwr6yC READY,exact live alias/commit verified.
+  Unchanged Admin budget passes1309221raw/318790gzip/168985largest;
+  public/admin200,unauthreport/PDF401. Charlie permission/workflow fixture pass.
+  Live authenticated filter click-through pending:Chrome actively used for other
+  work;stopped rather than interfering and requested stable Zingara tab briefly.
+  Do not claim live filter/PDF interaction verified from build/READY alone.
 
 # Guest Reviews UX And Performance
 
