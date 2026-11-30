@@ -197,6 +197,14 @@ test("attendance helper accepts the workflow and database ticket shapes", () => 
   assert.equal(hasPersistedReviewAttendance("booking-one", [{ booking_id: "booking-one", ticket_status: "active" }]), false);
 });
 
+test("recorded invitation source, not legacy verification flag, determines responses",()=>{
+  const r=calculate([review({verifiedGuest:false})]);
+  assert.equal(r.kpis.automatedReviews,1);assert.equal(r.kpis.manualReviews,0);
+  assert.equal(r.kpis.responseRate,0.5);
+  const unknown=calculate([review({invitationType:"unknown",verifiedGuest:true})]);
+  assert.equal(unknown.kpis.automatedReviews,0);assert.equal(unknown.kpis.manualReviews,0);assert.equal(unknown.kpis.unknownReviews,1);
+});
+
 test("protected analytics stays lazy, scoped and free of token or payment fields", async () => {
   const root = process.cwd();
   const route = await readFile(`${root}/src/app/api/admin/analytics/reviews/route.ts`, "utf8");
@@ -209,7 +217,9 @@ test("protected analytics stays lazy, scoped and free of token or payment fields
   assert.match(server, /normalizeStaffVenueScope/);
   assert.match(server, /Promise\.all/);
   assert.doesNotMatch(server, /token_hash|token_encrypted|customer_email|mobile|amount_paid|total_amount|balance_outstanding/);
-  assert.match(panel, /does not claim email opens, clicks or inbox delivery/i);
+  assert.match(panel, /MonthlyGuestReviewReport/);
+  const details = await readFile(`${root}/src/app/admin/MonthlyReviewDetails.tsx`, "utf8");
+  assert.match(details, /does not prove inbox delivery/i);
   assert.match(management, /AnalyticsSection[\s\S]*guest-reviews/);
-  assert.doesNotMatch(management, /openSections[^;]*guest-reviews/);
+  assert.match(management, /useState<AnalyticsSectionId\[\]>\(\[\]\)/);
 });

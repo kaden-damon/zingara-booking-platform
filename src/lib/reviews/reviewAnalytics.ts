@@ -16,7 +16,7 @@ export type ReviewAnalyticsReview = {
   featured: boolean;
   foodRating: number | null;
   id: string;
-  invitationType: "automated_verified" | "manual_email" | "manual_link";
+  invitationType: "automated_verified" | "manual_email" | "manual_link" | "unknown";
   moderationStatus: ReviewAnalyticsStatus;
   publicationConsent: boolean;
   rating: number;
@@ -93,12 +93,14 @@ export type ReviewAnalyticsReport = {
     publicationRate: number | null;
     publishedReviews: number;
     responseRate: number | null;
+    matchedAutomatedResponses: number;
     reviewsReceived: number;
     unpublished: number;
     automatedReviews: number;
     manualEmailReviews: number;
     manualLinkReviews: number;
     manualReviews: number;
+    unknownReviews: number;
   };
   lowRatings: ReviewAnalyticsFeedbackRow[];
   moderation: {
@@ -263,7 +265,7 @@ export function calculateReviewAnalytics(input: {
     sent: input.evidence.sent.filter((item) => filteredShowIds.has(item.showId)),
   };
   const reviewBookingIds = new Set(
-    reviews.filter((review) => review.verifiedGuest).map((review) => review.bookingId),
+    reviews.filter((review) => review.invitationType === "automated_verified").map((review) => review.bookingId),
   );
   const sentBookingIds = new Set(evidence.sent.map((item) => item.bookingId));
   const submittedFromSentInvitations = [...reviewBookingIds].filter((bookingId) =>
@@ -299,7 +301,7 @@ export function calculateReviewAnalytics(input: {
       const venueSentSet = new Set(venueSent.map((item) => item.bookingId));
       const venueResponses = new Set(
         venueReviews
-          .filter((review) => review.verifiedGuest && venueSentSet.has(review.bookingId))
+          .filter((review) => review.invitationType === "automated_verified" && venueSentSet.has(review.bookingId))
           .map((review) => review.bookingId),
       ).size;
       return {
@@ -324,7 +326,7 @@ export function calculateReviewAnalytics(input: {
       );
       const responses = new Set(
         showReviews
-          .filter((review) => review.verifiedGuest && showSentSet.has(review.bookingId))
+          .filter((review) => review.invitationType === "automated_verified" && showSentSet.has(review.bookingId))
           .map((review) => review.bookingId),
       ).size;
       return {
@@ -376,12 +378,14 @@ export function calculateReviewAnalytics(input: {
       publicationRate: rate(published, reviews.length),
       publishedReviews: published,
       responseRate: rate(submittedFromSentInvitations, sentBookingIds.size),
+      matchedAutomatedResponses: submittedFromSentInvitations,
       reviewsReceived: reviews.length,
       unpublished: moderation.unpublished,
-      automatedReviews: reviews.filter((review) => review.verifiedGuest).length,
+      automatedReviews: reviews.filter((review) => review.invitationType === "automated_verified").length,
       manualEmailReviews: reviews.filter((review) => review.invitationType === "manual_email").length,
       manualLinkReviews: reviews.filter((review) => review.invitationType === "manual_link").length,
-      manualReviews: reviews.filter((review) => !review.verifiedGuest).length,
+      manualReviews: reviews.filter((review) => review.invitationType === "manual_email" || review.invitationType === "manual_link").length,
+      unknownReviews: reviews.filter((review) => review.invitationType === "unknown").length,
     },
     lowRatings: sortedReviews
       .filter((review) => review.rating <= 2)

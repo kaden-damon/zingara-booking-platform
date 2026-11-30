@@ -1,3 +1,38 @@
+# Guest Reviews UX And Performance
+
+STATUS: CONSOLIDATED / TARGETED VERIFICATION PASSED / RELEASE PENDING
+
+DATE: 30 NOVEMBER 2026
+
+- Root cause:416e064 added a separate monthly tab but left existing Guest Reviews
+  & Experience panel unchanged. Both entry points now use ONE monthly component.
+  Existing section gains current-month calendar,venue controls,PDF,four compact
+  categories,distribution and actual repeated-comment summaries.
+- Four existing-detail groups collapsed by default,code/data loaded only on open:
+  paginated performances(10/page),venue/public metrics,invitation statistics,and
+  recent/low feedback with preserved review links/moderation. Month/scope/as-of
+  reset caches;PDF uses same receipt cutoff as displayed figures. No new module.
+- Old report loads all305 shows,9701 bookings,and at least98 batches of per-booking
+  ticket evidence plus invitations/communications,even for basic ratings. Unified
+  primary needs ONE scoped review select,no history/ticket/invitation fetches.
+  Exact fixture request trace verifies no secondary requests before expansion.
+- Confirmed pre-existing calculation defect:all1030 persisted reviews have
+  verified_guest=false although their invitation type is automated_verified.
+  Counts/rates now use actual invitation type,never infer manual source from
+  verification flag. Missing source explicitly unknown;zero denominator unavailable.
+  No historical record updated. November543 automated;521 matched/1789 accepted
+  this month=29.1224%;manual email/link0 is correct,22 responses are earlier cohorts.
+- Independent read-only SQL matches primary/PDF count/rating/category/distribution
+  and response cohort at30Nov15:30 SAST. Charlie remains active Super Admin/all,
+  analytics:read;no permissions/credentials changed. User authorises live check
+  with existing Kaden session and separate equivalent-permission fixture.
+-16 focused tests and actual authenticated API/loader+375/1440px component checks
+  pass,including lazy groups,pagination/cache,filters/PDF,scope403/401 and source
+  correction. TypeScript/targeted lint pass. Cloud unchanged budget/live check
+  pending;known local worker-port restriction not needlessly retried.
+- Existing monthly-report archive records detailed continuity. Prior uncommitted
+  AVA/BUG41/PayFast/calendar notes and Frontend2 untouched.
+
 # Monthly Guest Reviews Report
 
 STATUS: PRODUCTION READY / DATA AND FIXTURE CHECKS PASS / LIVE CLICK-THROUGH UNVERIFIED

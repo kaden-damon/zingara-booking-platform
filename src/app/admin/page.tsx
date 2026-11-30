@@ -8806,6 +8806,11 @@ export default function AdminDashboardPage({
     (item) => item.id === activeAdminTab,
   );
 
+  function openAnalyticsReview(reviewId: string, status: string) {
+    sessionStorage.setItem("zingara-admin-review-analytics-target", JSON.stringify({ reviewId, status }));
+    setActiveAdminTab("reviews");
+  }
+
   function selectAdminSection(tabId: AdminTab) {
     setActiveAdminTab(tabId);
     if (adminMoreMenuRef.current) {
@@ -34263,19 +34268,14 @@ export default function AdminDashboardPage({
 
             {analyticsWorkspace === "sales" && (
               <ManagementAnalytics
-                onOpenReview={canManageCommunications ? (reviewId, status) => {
-                  sessionStorage.setItem(
-                    "zingara-admin-review-analytics-target",
-                    JSON.stringify({ reviewId, status }),
-                  );
-                  setActiveAdminTab("reviews");
-                } : undefined}
+                permittedLocations={permittedManifestLocations}
+                onOpenReview={canManageCommunications ? openAnalyticsReview : undefined}
               />
             )}
 
             {analyticsWorkspace === "accounting" && <XeroWorkspace mode="reports" />}
 
-            {analyticsWorkspace === "reviews" && <MonthlyGuestReviewReport permittedLocations={permittedManifestLocations} />}
+            {analyticsWorkspace === "reviews" && <MonthlyGuestReviewReport permittedLocations={permittedManifestLocations} onOpenReview={canManageCommunications ? openAnalyticsReview : undefined} />}
 
             {analyticsWorkspace === "revenue" && (
               <>

@@ -362,8 +362,10 @@ function AnalyticsSection({
 
 export default function ManagementAnalytics({
   onOpenReview,
+  permittedLocations,
 }: {
   onOpenReview?: (reviewId: string, status: string) => void;
+  permittedLocations: ("cape-town" | "johannesburg")[];
 }) {
   const [analytics, setAnalytics] = useState<ManagementAnalyticsSummary | null>(null);
   const [analyticsAsOf, setAnalyticsAsOf] = useState("");
@@ -625,9 +627,9 @@ export default function ManagementAnalytics({
         <AnalyticsSection
           {...sectionProps("guest-reviews")}
           title="Guest Reviews & Experience"
-          description="Attendance, review invitations, verified guest feedback and public review outcomes."
+          description="Monthly guest ratings and feedback."
         >
-          <ReviewAnalyticsPanel filters={filters} onOpenReview={onOpenReview} />
+          <ReviewAnalyticsPanel permittedLocations={permittedLocations} onOpenReview={onOpenReview} />
         </AnalyticsSection>
         <AnalyticsSection {...sectionProps("booking-activity")} title="Booking Activity" description="Genuine acquisition, booking value, guests and customer activity.">
           <div className="grid grid-cols-2 gap-y-3 md:grid-cols-3 xl:grid-cols-6"><Metric label="Bookings" value={integer.format(core.bookings)} emphasis /><Metric label="Guests" value={integer.format(core.guests)} emphasis /><Metric label="Booking Value" value={money.format(core.bookingValue)} emphasis /><Metric label="Amount Paid" value={money.format(core.amountPaid)} /><Metric label="Outstanding" value={money.format(core.outstanding)} /><Metric label="Average Booking" value={money.format(core.averageBookingValue)} /><Metric label="Average Party" value={core.averagePartySize.toFixed(2)} /><Metric label="Confirmed" value={integer.format(core.confirmed)} /><Metric label="Pending Payment" value={integer.format(core.pendingPayment)} /><Metric label="Cancelled" value={integer.format(core.cancelled)} /><Metric label="Deposits" value={integer.format(analytics.payments.deposits)} /><Metric label="Full Payments" value={integer.format(analytics.payments.fullPayments)} /><Metric label="Complimentary" value={integer.format(core.complimentaryBookings)} /><Metric label="Corporate" value={integer.format(core.corporateBookings)} /><Metric label="New Customers" value={integer.format(core.newCustomers)} /><Metric label="Returning" value={integer.format(core.returningCustomers)} /></div>

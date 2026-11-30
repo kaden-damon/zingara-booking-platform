@@ -12,7 +12,7 @@ import { getReviewEligibilityReason } from "@/lib/reviews/reviews";
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import { loadWorkflowConfigurations } from "@/lib/workflows/automatedWorkflows";
 import { normalizeShowLocation } from "@/lib/zingaraDemo";
-import { buildMonthlyGuestReviewReport, reviewReportMonth, type MonthlyReviewRow, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
+import { buildMonthlyGuestReviewReport, selectMonthlyReviewRows, reviewReportMonth, type MonthlyReviewRow, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
 
 const pageSize = 1000;
 const filterBatchSize = 100;
@@ -55,6 +55,55 @@ export async function loadMonthlyGuestReviewReport(serviceClient: SupabaseClient
     .in("venue",venues).gte("submitted_at",range.from).lt("submitted_at",range.to).lte("submitted_at",now.toISOString()).order("submitted_at").order("id").range(from,to));
   return buildMonthlyGuestReviewReport({month,venue,asOf:now.toISOString(),rows:rows.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:(Array.isArray(r.booking)?r.booking[0]:r.booking)?.booking_reference??null}))});
 }
+
+export type ReviewDetailSection = "performances" | "venues" | "invitations" | "feedback";
+
+export async function loadMonthlyReviewDetail(client: SupabaseClient, scope: string[], month: string, venue: ReviewReportVenue, section: ReviewDetailSection, page = 1, now = new Date()) {
+  const range = reviewReportMonth(month);
+  const venues = [...permittedVenues(scope)].filter((v) => venue === "all" || v === venue);
+  if (!venues.length) throw new Error("REVIEW_REPORT_VENUE_FORBIDDEN");
+  type DetailRow = ReviewRow & {review_text:string;booking:{booking_reference:string}|null;invitation:{invitation_type:ReviewAnalyticsReview["invitationType"]}|null};
+  const raw = await loadAllRows<DetailRow>((from,to)=>client.from("guest_reviews")
+    .select("id,invitation_id,booking_id,show_id,venue,public_display_name,rating,ambience_rating,food_rating,service_rating,value_rating,contact_requested,publication_consent,moderation_status,submitted_at,unpublished_at,featured,verified_guest,review_text,booking:bookings(booking_reference),invitation:review_invitations(invitation_type)")
+    .in("venue",venues).gte("submitted_at",range.from).lt("submitted_at",range.to).lte("submitted_at",now.toISOString()).order("submitted_at").order("id").range(from,to));
+  const mapped = raw.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:r.booking?.booking_reference??null}));
+  const allowed = new Set(selectMonthlyReviewRows({rows:mapped,month,venue,asOf:now.toISOString()}).rows.map((r)=>r.id));
+  const reviews:ReviewAnalyticsReview[] = raw.filter(r=>allowed.has(r.id)).map((r)=>({id:r.id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,displayName:r.public_display_name,contactRequested:r.contact_requested,featured:r.featured,publicationConsent:r.publication_consent,unpublishedAt:r.unpublished_at,verifiedGuest:r.verified_guest,invitationType:r.invitation?.invitation_type??"unknown"}));
+  const showIds=[...new Set(reviews.map(r=>r.showId))];
+  const shows=await loadRowsForIds<ReviewAnalyticsShow>(showIds,(ids,from,to)=>client.from("shows").select("id,date,time,name,venue").in("id",ids).order("id").range(from,to));
+  let sent:Array<{bookingId:string;showId:string}>=[],invitations:typeof sent=[],attended:typeof sent=[];
+  let workflow:ReviewAnalyticsReport["workflow"]={activatedAt:null,enabled:false,timingOffsetDays:1};
+  if(section==="invitations"||section==="performances"||section==="venues"){
+    const communications=await loadAllRows<{booking_id:string;show_id:string}>((from,to)=>client.from("communications").select("booking_id,show_id,show:shows!inner(venue)")
+      .eq("type","post_show_review").eq("status","sent").in("show.venue",venues).gte("sent_at",range.from).lt("sent_at",range.to).lte("sent_at",now.toISOString()).order("id").range(from,to));
+    sent=communications.filter(r=>r.booking_id&&r.show_id).map(r=>({bookingId:r.booking_id,showId:r.show_id}));
+    // Sent invitations without a response still belong in the denominator.
+    const extraIds=[...new Set(sent.map(r=>r.showId))].filter(id=>!showIds.includes(id));
+    shows.push(...await loadRowsForIds<ReviewAnalyticsShow>(extraIds,(ids,from,to)=>client.from("shows").select("id,date,time,name,venue").in("id",ids).order("id").range(from,to)));
+  }
+  if(section==="invitations"){
+    const [created,configs,tickets]=await Promise.all([
+      loadAllRows<{booking_id:string;show_id:string}>((from,to)=>client.from("review_invitations").select("booking_id,show_id,show:shows!inner(venue)").eq("invitation_type","automated_verified").in("show.venue",venues).gte("created_at",range.from).lt("created_at",range.to).lte("created_at",now.toISOString()).order("id").range(from,to)),
+      loadWorkflowConfigurations(client),
+      loadAllRows<{booking_id:string;booking:{id:string;show_id:string;booking_reference:string;archived_at:string|null;booking_status:string;payment_status:string;show:{date:string;time:string}}}>((from,to)=>client.from("tickets")
+        .select("booking_id,booking:bookings!inner(id,show_id,booking_reference,archived_at,booking_status,payment_status,show:shows!inner(date,time,venue))").eq("ticket_status","checked_in").in("booking.show.venue",venues).gte("booking.show.date",month+"-01").lt("booking.show.date",range.to.slice(0,10)).order("id").range(from,to)),
+    ]);
+    invitations=created.map(r=>({bookingId:r.booking_id,showId:r.show_id}));
+    const extraIds=[...new Set([...invitations.map(r=>r.showId),...tickets.map(r=>r.booking.show_id)])].filter(id=>!shows.some(s=>s.id===id));
+    shows.push(...await loadRowsForIds<ReviewAnalyticsShow>(extraIds,(ids,from,to)=>client.from("shows").select("id,date,time,name,venue").in("id",ids).order("id").range(from,to)));
+    attended=tickets.flatMap(({booking:b})=>getReviewEligibilityReason({archivedAt:b.archived_at,bookingReference:b.booking_reference,bookingStatus:b.booking_status,paymentStatus:b.payment_status,showDate:b.show.date,showTime:b.show.time},now)?[]:[{bookingId:b.id,showId:b.show_id}]);
+    const config=configs.find(c=>c.workflowKey==="post_show_review");workflow={activatedAt:config?.activatedAt??null,enabled:config?.enabled??false,timingOffsetDays:config?.timingOffsetDays??1};
+  }
+  const report=calculateReviewAnalytics({asOf:now.toISOString(),filters:{venue,performanceId:"",performanceFrom:"",performanceTo:"",submittedFrom:month+"-01",submittedTo:""},reviews,shows,evidence:{attended,invitations,sent},workflow});
+  if(section==="performances"){
+    const pages=Math.max(1,Math.ceil(report.performance.length/10)),current=Math.min(page,pages);
+    return{section,rows:report.performance.slice((current-1)*10,current*10),page:current,pages,total:report.performance.length,trend:report.trend,trendGrain:report.trendGrain};
+  }
+  if(section==="venues")return{section,rows:report.venueComparison,publicDistribution:report.publicDistribution};
+  if(section==="feedback")return{section,recent:report.recentFeedback,low:report.lowRatings,moderation:report.moderation};
+  return{section,kpis:report.kpis,funnel:report.funnel,workflow:report.workflow};
+}
+export type MonthlyReviewDetail = Awaited<ReturnType<typeof loadMonthlyReviewDetail>>;
 
 async function loadRowsForIds<Row>(
   ids: string[],
@@ -295,7 +344,7 @@ export async function loadReviewAnalyticsReport(
     featured: review.featured,
     foodRating: review.food_rating,
     id: review.id,
-    invitationType: invitationTypes.get(review.invitation_id) ?? (review.verified_guest ? "automated_verified" : "manual_link"),
+    invitationType: invitationTypes.get(review.invitation_id) ?? "unknown",
     moderationStatus: review.moderation_status,
     publicationConsent: review.publication_consent,
     rating: review.rating,

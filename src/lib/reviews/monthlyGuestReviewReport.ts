@@ -29,8 +29,8 @@ const themes = [
   { label: "Value-for-money concerns", kind: "complaint", pattern: /not.{0,25}(?:value for money|worth)|(?:expensive|overpriced)|(?:value for money).{0,30}(?:poor|bad)/i },
 ] as const;
 
-export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string }) {
-  const month = reviewReportMonth(input.month);
+export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string }) {
+  reviewReportMonth(input.month);
   const ids = new Set<string>(), invitations = new Set<string>(), replays = new Set<string>();
   let excludedTests = 0, excludedDuplicates = 0;
   const rows = [...input.rows].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id)).filter((row) => {
@@ -41,6 +41,12 @@ export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[];
     ids.add(row.id); if (row.invitationId) invitations.add(row.invitationId); replays.add(replay);
     return true;
   });
+  return { rows, excludedTests, excludedDuplicates };
+}
+
+export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string }) {
+  const month = reviewReportMonth(input.month);
+  const { rows, excludedTests, excludedDuplicates } = selectMonthlyReviewRows(input);
   const categoryKeys = ["ambienceRating", "foodRating", "serviceRating", "valueRating"] as const;
   const reviews: ReviewAnalyticsReview[] = rows.map((r) => ({ ...r,
     ...Object.fromEntries(categoryKeys.map((key) => [key, typeof r[key] === "number" && Number.isFinite(r[key]) && r[key]! >= 1 && r[key]! <= 5 ? r[key] : null])),

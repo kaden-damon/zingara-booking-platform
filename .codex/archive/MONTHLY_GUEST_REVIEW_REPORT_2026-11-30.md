@@ -125,3 +125,67 @@ locally without rebuilding/redeploying or changing application code.
 
 Final evidence-only Markdown close-out is committed locally for the next authorised
 application release per README;do not push a redundant documentation-only deployment.
+
+## 30 November Follow-Up: Consolidation And Performance
+
+User reports missing monthly controls in Guest Reviews & Experience,long content
+and slow loading. Confirmed navigation mismatch:416e064 introduced a new Guest
+Reviews tab but did not replace ReviewAnalyticsPanel within ManagementAnalytics.
+The unchanged older panel still loaded broad historical analytics and rendered
+all performance rows/trends/feedback. Its secondary-source KPI bug predates416e064.
+Replace old panel with thin adapter to the SAME MonthlyGuestReviewReport;retain
+both existing entry points without simultaneous instances or duplicate calculations.
+Monthly filters remain independent of management's finance/performance filters.
+
+Primary remains one bounded paginated monthly review query after existing auth,
+no show,booking,ticket,workflow,invitation or communications-history requests.
+Four secondary groups use existing AdminCollapsibleSection,closed by default;
+component and scoped data only load on expansion. Performances10/page server
+response,all results reachable;venue/public distribution,trend,workflow,funnel,
+moderation,source counts,recent/low feedback and authorised Open Review preserved.
+Secondary uses actual reviewed show IDs and accepted-mail cohorts,not full history.
+Attendance only requests checked-in evidence for selected-month performances.
+Caches scoped to month/venue/exact as-of;PDF sends displayed as-of so new reviews
+cannot silently mismatch its totals. Ordinary other Reports queries unchanged.
+
+Performance baseline:read-only Production counts305 shows,9701 bookings,3591
+invitations,1030 reviews. Old loader batches tickets for every booking ID in100s:
+at least98 ticket requests plus show/review/invitation/communication/booking reads.
+Primary new request trace proves one review select,zero secondary reads. Existing
+416e064 Admin budgets1309162raw/318821gzip/169016largest,compared to pre-release
+9dd9742 1308883/318761/168979:279/60/37-byte differences,not evidence of a wide
+platform slowdown. No end-to-end historical Production latency benchmark claimed.
+Final release budget still must pass unchanged1320000/320000/170000 limits.
+
+### Confirmed Response/Source Correction
+
+Production evidence:all1030 reviews have verified_guest=false yet each links to
+automated_verified invitation. That verification flag is not response-source
+attribution;old counters/numerator incorrectly required it. Reuse actual recorded
+invitation type for automated/manual counts and matching unique booking responses;
+unknown stays unknown,not guessed manual_link. Do not change verification flags,
+invitations,moderation or communication evidence. Zero accepted denominator stays
+unavailable,not0%;manual source0 remains genuine when no manual submissions exist.
+
+New frozen snapshot30Nov15:30:49 SAST:543 November submissions,CPT310/JHB233,
+overall4.7053406998.543 automated,521 unique responses matching1789 accepted
+automated invitations during November=29.1224147568%.22 submissions link to
+earlier invitation cohorts and are not fabricated into this month's denominator.
+Independent SQL confirms each venue average,distribution/category scores and
+521/1789. Display exact matching count beside response rate. No delivery/open/click
+claim;SMTP acceptance is not inbox delivery. Month to date,not closed-month totals.
+
+Charlie active Super Admin/all venues/analytics:read independently read again;
+no credentials/permissions changed. User explicitly approves existing Kaden Admin
+session for live verification and separately Charlie-equivalent signed fixtures.
+16 focused tests pass;actual API/loader fixture covers all4 secondary branches,
+all/CPT/JHB totals,source fix,forbidden/unauthenticated access and filters/PDF.
+Actual375/1440px component tests prove initial secondary requests0,all groups
+collapsed,performance pagination and reopen cache,filters/PDF,zero overflow/errors.
+TypeScript/targeted lint pass. Updated PDF rendered and visually checked;no new
+dependency,migration,review/customer/financial write or Frontend2 changes.
+Cloud release and actual authenticated live report check pending below.
+
+Private evidence:review-ux-{production-evidence,snapshot,independent-check,
+workflow-results}.json,UI screenshots,PDF preview and updated report under
+local-evidence/. Prior supplied540-review PDF/source retained,not overwritten.

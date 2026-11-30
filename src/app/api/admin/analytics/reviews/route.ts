@@ -1,6 +1,6 @@
 import type { AnalyticsVenue } from "@/lib/managementAnalytics";
 import type { ReviewAnalyticsFilters } from "@/lib/reviews/reviewAnalytics";
-import { loadMonthlyGuestReviewReport, loadReviewAnalyticsReport } from "@/lib/supabase/reviewAnalyticsServer";
+import { loadMonthlyGuestReviewReport, loadMonthlyReviewDetail, loadReviewAnalyticsReport, type ReviewDetailSection } from "@/lib/supabase/reviewAnalyticsServer";
 import { createMonthlyGuestReviewPdf, reviewReportMonth, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
 import { getRolePermissions, requireActiveStaff } from "@/lib/supabase/serverAdmin";
 
@@ -87,10 +87,15 @@ export async function GET(request: Request) {
     const month = url.searchParams.get("month") ?? "";
     const venue = url.searchParams.get("venue") ?? "all";
     const format = url.searchParams.get("format") ?? "json";
-    if ([...url.searchParams.keys()].some((key) => !["month","venue","format"].includes(key)) || !["all","cape-town","johannesburg"].includes(venue) || !["json","pdf"].includes(format)) return Response.json({error:"Invalid report filters."},{status:400});
+    const section = url.searchParams.get("section");
+    const page = url.searchParams.get("page") ?? "1";
+    const asOf = url.searchParams.get("asOf");
+    const now = asOf ? new Date(asOf) : new Date();
+    if ([...url.searchParams.keys()].some((key) => !["month","venue","format","section","page","asOf"].includes(key)) || !["all","cape-town","johannesburg"].includes(venue) || !["json","pdf"].includes(format) || section && (!["performances","venues","invitations","feedback"].includes(section) || format!=="json") || !/^[1-9]\d{0,5}$/.test(page) || !Number.isFinite(now.getTime()) || now.getTime()>Date.now()) return Response.json({error:"Invalid report filters."},{status:400});
     try { reviewReportMonth(month); } catch { return Response.json({error:"Choose a valid month."},{status:400}); }
     try {
-      const report = await loadMonthlyGuestReviewReport(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue);
+      if(section){const detail=await loadMonthlyReviewDetail(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue,section as ReviewDetailSection,Number(page),now);return Response.json({detail},{headers:{"Cache-Control":"private, no-store"}});}
+      const report = await loadMonthlyGuestReviewReport(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue,now);
       if (format === "pdf") return new Response(new Uint8Array(createMonthlyGuestReviewPdf(report)),{headers:{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="Zingara_Guest_Reviews_${month}_${venue}.pdf"`,"Cache-Control":"private, no-store"}});
       return Response.json({report},{headers:{"Cache-Control":"private, no-store"}});
     } catch(error) {
