@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJohannesburgDateKey, type AnalyticsVenue } from "@/lib/managementAnalytics";
 import {
   calculateReviewAnalytics,
+  feedbackRow,
   hasPersistedReviewAttendance,
   type ReviewAnalyticsFilters,
   type ReviewAnalyticsReport,
@@ -13,6 +14,7 @@ import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import { loadWorkflowConfigurations } from "@/lib/workflows/automatedWorkflows";
 import { normalizeShowLocation } from "@/lib/zingaraDemo";
 import { buildMonthlyGuestReviewReport, selectMonthlyReviewRows, reviewReportMonth, type MonthlyReviewRow, type ReviewReportVenue } from "@/lib/reviews/monthlyGuestReviewReport";
+import { selectedReviewScore, type ReviewRatingFilters } from "@/lib/reviews/reviewRatingFilters";
 
 const pageSize = 1000;
 const filterBatchSize = 100;
@@ -45,7 +47,7 @@ async function loadAllRows<Row>(
   return rows;
 }
 
-export async function loadMonthlyGuestReviewReport(serviceClient: SupabaseClient, venueScope: string[], month: string, venue: ReviewReportVenue, now = new Date()) {
+export async function loadMonthlyGuestReviewReport(serviceClient: SupabaseClient, venueScope: string[], month: string, venue: ReviewReportVenue, now = new Date(), filters: ReviewRatingFilters = {}) {
   const range = reviewReportMonth(month);
   const venues = [...permittedVenues(venueScope)].filter((v) => venue === "all" || v === venue);
   if (!venues.length) throw new Error("REVIEW_REPORT_VENUE_FORBIDDEN");
@@ -53,12 +55,12 @@ export async function loadMonthlyGuestReviewReport(serviceClient: SupabaseClient
   const rows = await loadAllRows<Row>((from,to) => serviceClient.from("guest_reviews")
     .select("id,invitation_id,booking_id,show_id,venue,rating,ambience_rating,food_rating,service_rating,value_rating,review_text,submitted_at,moderation_status,booking:bookings(booking_reference)")
     .in("venue",venues).gte("submitted_at",range.from).lt("submitted_at",range.to).lte("submitted_at",now.toISOString()).order("submitted_at").order("id").range(from,to));
-  return buildMonthlyGuestReviewReport({month,venue,asOf:now.toISOString(),rows:rows.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:(Array.isArray(r.booking)?r.booking[0]:r.booking)?.booking_reference??null}))});
+  return buildMonthlyGuestReviewReport({...filters,month,venue,asOf:now.toISOString(),rows:rows.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:(Array.isArray(r.booking)?r.booking[0]:r.booking)?.booking_reference??null}))});
 }
 
 export type ReviewDetailSection = "performances" | "venues" | "invitations" | "feedback";
 
-export async function loadMonthlyReviewDetail(client: SupabaseClient, scope: string[], month: string, venue: ReviewReportVenue, section: ReviewDetailSection, page = 1, now = new Date()) {
+export async function loadMonthlyReviewDetail(client: SupabaseClient, scope: string[], month: string, venue: ReviewReportVenue, section: ReviewDetailSection, page = 1, now = new Date(), filters: ReviewRatingFilters = {}) {
   const range = reviewReportMonth(month);
   const venues = [...permittedVenues(scope)].filter((v) => venue === "all" || v === venue);
   if (!venues.length) throw new Error("REVIEW_REPORT_VENUE_FORBIDDEN");
@@ -67,8 +69,10 @@ export async function loadMonthlyReviewDetail(client: SupabaseClient, scope: str
     .select("id,invitation_id,booking_id,show_id,venue,public_display_name,rating,ambience_rating,food_rating,service_rating,value_rating,contact_requested,publication_consent,moderation_status,submitted_at,unpublished_at,featured,verified_guest,review_text,booking:bookings(booking_reference),invitation:review_invitations(invitation_type)")
     .in("venue",venues).gte("submitted_at",range.from).lt("submitted_at",range.to).lte("submitted_at",now.toISOString()).order("submitted_at").order("id").range(from,to));
   const mapped = raw.map((r)=>({id:r.id,invitationId:r.invitation_id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,bookingReference:r.booking?.booking_reference??null}));
-  const allowed = new Set(selectMonthlyReviewRows({rows:mapped,month,venue,asOf:now.toISOString()}).rows.map((r)=>r.id));
+  const selected = selectMonthlyReviewRows({...filters,rows:mapped,month,venue,asOf:now.toISOString()}).rows;
+  const allowed = new Map(selected.map((r)=>[r.id,selectedReviewScore(r,filters.category)!]));
   const reviews:ReviewAnalyticsReview[] = raw.filter(r=>allowed.has(r.id)).map((r)=>({id:r.id,bookingId:r.booking_id,showId:r.show_id,venue:r.venue,rating:r.rating,ambienceRating:r.ambience_rating,foodRating:r.food_rating,serviceRating:r.service_rating,valueRating:r.value_rating,reviewText:r.review_text,submittedAt:r.submitted_at,moderationStatus:r.moderation_status,displayName:r.public_display_name,contactRequested:r.contact_requested,featured:r.featured,publicationConsent:r.publication_consent,unpublishedAt:r.unpublished_at,verifiedGuest:r.verified_guest,invitationType:r.invitation?.invitation_type??"unknown"}));
+  for (const review of reviews) review.rating = allowed.get(review.id)!;
   const showIds=[...new Set(reviews.map(r=>r.showId))];
   const shows=await loadRowsForIds<ReviewAnalyticsShow>(showIds,(ids,from,to)=>client.from("shows").select("id,date,time,name,venue").in("id",ids).order("id").range(from,to));
   let sent:Array<{bookingId:string;showId:string}>=[],invitations:typeof sent=[],attended:typeof sent=[];
@@ -100,7 +104,11 @@ export async function loadMonthlyReviewDetail(client: SupabaseClient, scope: str
     return{section,rows:report.performance.slice((current-1)*10,current*10),page:current,pages,total:report.performance.length,trend:report.trend,trendGrain:report.trendGrain};
   }
   if(section==="venues")return{section,rows:report.venueComparison,publicDistribution:report.publicDistribution};
-  if(section==="feedback")return{section,recent:report.recentFeedback,low:report.lowRatings,moderation:report.moderation};
+  if(section==="feedback"){
+    const ordered=[...reviews].sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt)||a.id.localeCompare(b.id));
+    const pages=Math.max(1,Math.ceil(ordered.length/10)),current=Math.min(page,pages),showMap=new Map(shows.map(s=>[s.id,s]));
+    return{section,recent:ordered.slice((current-1)*10,current*10).map(r=>feedbackRow(r,showMap,true)),low:report.lowRatings,moderation:report.moderation,page:current,pages,total:ordered.length,category:filters.category??"overall"};
+  }
   return{section,kpis:report.kpis,funnel:report.funnel,workflow:report.workflow};
 }
 export type MonthlyReviewDetail = Awaited<ReturnType<typeof loadMonthlyReviewDetail>>;

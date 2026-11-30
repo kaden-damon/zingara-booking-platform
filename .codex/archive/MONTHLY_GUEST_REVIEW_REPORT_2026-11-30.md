@@ -223,3 +223,40 @@ request reduction and unchanged bundle budget are the performance evidence.
 Scoped evidence-only closeout committed locally for next authorised release to
 avoid an unnecessary Markdown-only Production deployment. Unrelated dirty records
 and private local-evidence preserved.
+
+## 30 November Follow-Up: Rating Filters
+
+Change contract:reuse MonthlyGuestReviewReport,selectMonthlyReviewRows,existing
+monthly analytics route/PDF and lazy MonthlyReviewDetails. Approved gap:category
+and multi-star selection across both report entry points and matching individual
+reviews for Charlie. Extend existing components,not a duplicate report or API.
+Gold pill controls defaultOverall/All,categoryOverall/Ambiance/Food/Service/Value,
+multi-star1-5. Empty star selection meansAll;API rejects malformed/unknown filters.
+One shared selection follows test/duplicate exclusion,submissionmonth,SAST,venue,
+as-of and actual selected-category score. Missing category score excluded,not0.
+Average/distribution/venue/performance and selected feedback stars use selected
+category;four category cards use actual scores from the same matched cohort.
+Themes only count actual matching comments. PDF includes selected filters and same
+as-of. Invitation/attendance denominators retain actual recorded evidence;rating
+filters scope submitted responses,not invitations that have no submitted rating.
+
+Feedback now provides every matching individual review10/page,full recorded text,
+retained low-rating subset/moderation/Open Review. Existing analytics feedbackRow
+reused with opt-in fulltext;other analytics previews unchanged. Page clamps and
+cache resets on combined filter changes. No added normal-load query,secondary
+still on-demand. Tiny shared pure rating-filter module avoids importing server
+PDF/calculation code into the client. No permission,record,financial,communication,
+migration,dependency or Frontend2 changes. Rollback is scoped code commit only.
+
+Verification:18 focused tests pass,all5categories and missing/empty/multistar/venue/
+SAST/dedup/theme/PDF coverage;TypeScript/targeted lint pass. Actual authenticated
+route+loader fixture uses independently verified same-day Production snapshot and
+Charlie existing role/scope;45 category/venue/star combinations compared with
+independent raw row filters. Matching IDs,selected scores,full comments,allcount,
+page2 and invalidfilter400 checked.401/noauth,403/unrelatedrole,CPT-onlyJHB403
+retained. Actual375/1440px component multiselect,filters,PDF,default one-review
+select/zero secondary requests,cache,pagination,nooverflow/errors pass. Sandbox
+Chromium launch restriction resolved using approved unsandboxed isolated fixture;
+no Production credentials or writes. November Food1+2=24,average1.7083333333,
+17CPT/7JHB;PDF matches and rendered visually clean. Existing evidence preserved
+under local-evidence/review-filter-*. Production release/live verification pending.

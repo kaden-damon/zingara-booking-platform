@@ -1,6 +1,7 @@
 import { calculateReviewAnalytics, type ReviewAnalyticsReview } from "@/lib/reviews/reviewAnalytics";
 import { getJohannesburgDateKey, type AnalyticsVenue } from "@/lib/managementAnalytics";
 import { createZingaraTextPdf } from "@/lib/exports/zingaraTextPdf";
+import { reviewCategories, selectedReviewScore, type ReviewRatingFilters } from "./reviewRatingFilters";
 
 export type MonthlyReviewRow = Pick<ReviewAnalyticsReview, "id" | "bookingId" | "showId" | "venue" | "rating" | "ambienceRating" | "foodRating" | "serviceRating" | "valueRating" | "reviewText" | "submittedAt" | "moderationStatus"> & {
   invitationId: string;
@@ -29,7 +30,7 @@ const themes = [
   { label: "Value-for-money concerns", kind: "complaint", pattern: /not.{0,25}(?:value for money|worth)|(?:expensive|overpriced)|(?:value for money).{0,30}(?:poor|bad)/i },
 ] as const;
 
-export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string }) {
+export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string } & ReviewRatingFilters) {
   reviewReportMonth(input.month);
   const ids = new Set<string>(), invitations = new Set<string>(), replays = new Set<string>();
   let excludedTests = 0, excludedDuplicates = 0;
@@ -41,21 +42,24 @@ export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month
     ids.add(row.id); if (row.invitationId) invitations.add(row.invitationId); replays.add(replay);
     return true;
   });
-  return { rows, excludedTests, excludedDuplicates };
+  return { rows: rows.filter(row=>{
+    const score = selectedReviewScore(row,input.category);
+    return score !== null && (!input.stars?.length || input.stars.includes(score));
+  }), excludedTests, excludedDuplicates };
 }
 
-export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string }) {
+export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string } & ReviewRatingFilters) {
   const month = reviewReportMonth(input.month);
   const { rows, excludedTests, excludedDuplicates } = selectMonthlyReviewRows(input);
   const categoryKeys = ["ambienceRating", "foodRating", "serviceRating", "valueRating"] as const;
-  const reviews: ReviewAnalyticsReview[] = rows.map((r) => ({ ...r,
+  const reviews: ReviewAnalyticsReview[] = rows.map((r) => ({ ...r, rating: selectedReviewScore(r,input.category)!,
     ...Object.fromEntries(categoryKeys.map((key) => [key, typeof r[key] === "number" && Number.isFinite(r[key]) && r[key]! >= 1 && r[key]! <= 5 ? r[key] : null])),
     contactRequested: false, displayName: "Guest", featured: false, invitationType: "automated_verified", publicationConsent: false, unpublishedAt: null, verifiedGuest: false }));
   const analytics = calculateReviewAnalytics({ asOf: input.asOf, filters: { performanceFrom: "", performanceTo: "", performanceId: "", submittedFrom: "", submittedTo: "", venue: input.venue }, reviews,
     shows: [...new Map(rows.map((r) => [r.showId, { id: r.showId, date: "", time: "", name: "", venue: r.venue }])).values()],
     evidence: { attended: [], invitations: [], sent: [] }, workflow: { activatedAt: null, enabled: false, timingOffsetDays: 1 } });
   const summaries = themes.map((theme) => ({ label: theme.label, kind: theme.kind, count: rows.filter((r) => r.reviewText.split(/[.!?;\n]+/).some((clause) => theme.pattern.test(clause) && (theme.kind !== "positive" || !/\b(?:not|never|no|wasn't|weren't|isn't|didn't|terrible|poor|disappointing)\b/i.test(clause)))).length })).filter((t) => t.count >= 2).sort((a,b) => b.count-a.count);
-  return { month: input.month, monthLabel: month.label, venue: input.venue, asOf: input.asOf,
+  return { month: input.month, monthLabel: month.label, venue: input.venue, asOf: input.asOf, category: input.category ?? "overall", stars: input.stars ?? [],
     total: analytics.kpis.reviewsReceived, average: analytics.kpis.guestRating, distribution: analytics.ratingDistribution,
     categories: categoryKeys.map((key) => ({ label: ({ambienceRating:"Ambiance",foodRating:"Food",serviceRating:"Service",valueRating:"Value"})[key], average: analytics.kpis.categoryRatings[({ambienceRating:"ambience",foodRating:"food",serviceRating:"service",valueRating:"value"} as const)[key]], count: reviews.filter((r) => r[key] !== null).length })),
     byVenue: analytics.venueComparison.map((v) => ({ venue: v.venue, total: v.reviewsReceived, average: v.guestRating })),
@@ -71,7 +75,7 @@ export function createMonthlyGuestReviewPdf(report: MonthlyGuestReviewReport) {
   return createZingaraTextPdf({ title: "Guest Reviews Report", subtitle: `${report.monthLabel} | ${reviewVenueLabel(report.venue)} | As of ${asOf} SAST`,
     footer: "Zingara | Internal guest feedback report | All publication states included",
     sections: [
-      { title:"Overview",rows:[{label:"Reviews received",value:String(report.total)},{label:"Overall average",value:reviewScoreLabel(report.average)}] },
+      { title:"Overview",rows:[{label:"Rating filters",value:`${reviewCategories[report.category]} | ${report.stars.length ? report.stars.join(", ")+" stars" : "All ratings"}`},{label:"Reviews received",value:String(report.total)},{label:`${reviewCategories[report.category]} average`,value:reviewScoreLabel(report.average)}] },
       { title:"Star ratings",rows:report.distribution.map((r)=>({label:`${r.rating} stars`,value:`${r.count} reviews (${(r.percentage*100).toFixed(1)}%)`})) },
       { title:"Category ratings",rows:report.categories.map((r)=>({label:r.label,value:`${reviewScoreLabel(r.average)} (${r.count} submitted scores)`})) },
       ...(report.venue === "all" ? [{title:"Locations",rows:report.byVenue.map((v)=>({label:reviewVenueLabel(v.venue),value:`${v.total} reviews | ${reviewScoreLabel(v.average)}`}))}] : []),

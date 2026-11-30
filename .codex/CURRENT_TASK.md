@@ -1,3 +1,29 @@
+# Guest Review Rating Filters
+
+STATUS: TARGETED CHECKS PASSED / RELEASE PENDING
+
+DATE: 30 NOVEMBER 2026
+
+- Extend existing shared MonthlyGuestReviewReport and monthly API/selection;
+  both report locations unchanged. Compact category and multi-star gold pills,
+  default Overall/All. Same month,venue,category,stars,as-of across primary,
+  secondary and PDF. No permission expansion,DB write,dependency or Frontend2.
+- Selected category determines average/distribution/individual star labels;
+  category cards and comment themes describe the same matched review cohort.
+  Missing selected-category scores excluded,never zero or assumed overall.
+- Existing lazy feedback section now paginates all matches10/page,full recorded
+  comments and existing Open Review links;no new review module/query on mount.
+  Month/location/rating changes reset cache/page;all-publication inclusion remains.
+-18 tests pass;45 actual authenticated API/loader combinations against independent
+  snapshot-row filtering pass(all5categories,all/CPT/JHB,All/1+2/4+5),feedback
+  totals/IDs/fulltext/page2 and invalidfilter400. Charlie-equivalent existing
+  permissions,unauth401,unrelatedrole403/venue403 retained.375/1440px actual
+  component multiselect,PDF,default lazy reads/no overflow/errors pass.
+  TypeScript/lint pass;PDF extracted/rendered/visually checked.
+- Reuse same-day independently verified Production source/Charlie config.
+  November Food1+2:24reviews/1.708333average,CPT17/JHB7;PDF matches.
+  Existing performance budget,cloud release and authenticated live check pending.
+
 # Guest Reviews UX And Performance
 
 STATUS: PRODUCTION READY / AUTHENTICATED LIVE WORKFLOW VERIFIED

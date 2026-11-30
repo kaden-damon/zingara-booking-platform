@@ -213,16 +213,17 @@ function preview(text: string) {
   return compact.length > 180 ? `${compact.slice(0, 177)}...` : compact;
 }
 
-function feedbackRow(
+export function feedbackRow(
   review: ReviewAnalyticsReview,
   shows: Map<string, ReviewAnalyticsShow>,
+  fullText = false,
 ): ReviewAnalyticsFeedbackRow {
   return {
     contactRequested: review.contactRequested,
     displayName: review.displayName,
     id: review.id,
     performanceDate: shows.get(review.showId)?.date ?? "",
-    preview: preview(review.reviewText),
+    preview: fullText ? review.reviewText : preview(review.reviewText),
     rating: review.rating,
     status: review.moderationStatus,
     submittedAt: review.submittedAt,
