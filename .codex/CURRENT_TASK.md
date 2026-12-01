@@ -1,6 +1,6 @@
 # Preserved Payments On Agreed Price Amendments
 
-STATUS: VERIFIED CORRECTION / PRODUCTION RELEASE IN PROGRESS
+STATUS: PRODUCTION READY / ISOLATED AUTHENTICATED SAVE AND REOPEN VERIFIED
 
 DATE: 1 DECEMBER 2026
 
@@ -26,7 +26,19 @@ DATE: 1 DECEMBER 2026
   and runningport3000 server not touched or restarted.
 - Function-only migration20261201140000 applied with original-definition hash
   guards and read back. Actual booking/payment rows exactly unchanged; direct
-  anon/authenticated SQL access remains denied. Application release pending.
+  anon/authenticated SQL access remains denied. Application release below.
+- Released0a2ea4e855f144e3f8d2408910722b9ed32989dd;Vercel
+  dpl_2kD5KoVmPesGhtSUrnoCF4ESxvTd READY,exact commit/live alias
+  book.zingara.co.za verified. Fixed budgets pass1309221/1320000raw,
+  318789/320000gzip,168985/170000largest. Public/Admin200;unauthenticated
+  reconciliation401. Existing pending90cd67d documentation included.
+- Lisa may refresh/reopen the existing agreed-price editor and save57460.
+  Expected after her amendment:paid99450,due0,unallocated41990. Actual booking
+  is still99450/paid99450;no live customer amendment performed. Operational
+  proof is five authenticated isolated saves/reopens plus live function readback,
+  not a real Production financial save. No email,ticket,booking or payment writes.
+  Release closeout committed locally for next authorised release;no redundant
+  documentation-only Production deployment. Unrelated dirty records preserved.
 
 # Guest Review Filter Bar Cleanup
 

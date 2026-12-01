@@ -634,3 +634,18 @@ Migration20261201140000 applied with exact original-definition hash guards and
 one scoped ledger entry. Independent readback confirms actual booking/payment
 rows exactly unchanged; anonymous/authenticated direct SQL execute still denied.
 No other migration, booking, payment, ticket or communication changes performed.
+
+Release0a2ea4e855f144e3f8d2408910722b9ed32989dd includes the scoped correction,
+function migration,AGENTS and task records,plus previously pending90cd67d docs.
+Vercel dpl_2kD5KoVmPesGhtSUrnoCF4ESxvTd READY;exact commit and
+book.zingara.co.za alias match. Clean cloud build passes existing fixed budgets:
+1309221/1320000raw,318789/320000gzip,168985/170000largest. /book and /admin200;
+unauthenticated reconciliation401. No budget increase or new dependency.
+Live function readback and immutable original booking/payment comparison pass.
+Authenticated operational evidence remains five isolated component/API/SQL
+saves/reopens,not a real financial amendment. Lisa can refresh/reopen the existing
+agreed-price editor;57460 keeps paid99450,due0 and41990unallocated. Actualbooking
+unchanged,so Lisa still needs to make her authorised amendment. No automatic
+refund,bar credit,forfeiture,receipt or communication. Frontend2/server untouched.
+Post-release evidence-only records committed locally under README's next-release
+exception;do not trigger a second application deploy for Markdown housekeeping.
