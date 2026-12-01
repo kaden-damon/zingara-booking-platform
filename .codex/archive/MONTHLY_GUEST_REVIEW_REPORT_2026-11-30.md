@@ -303,3 +303,10 @@ desktop/full/mobile and isolated filter screenshots. Seven focused report tests
 pass(including1star/2stars labels),TypeScript/lint/diff-check pass. Authenticated
 fixture preserves filters,matching feedback,PDF,scope restrictions and no default
 secondary requests;previous45combinations also still pass. No new query or API.
+
+First scoped release257120d READY dpl_GVzRm1pcbyLNd9jE3ZiTZqiHgw55;live
+existing Kaden session shows compact aligned bar,currentDec6reviews/4.67 and1star.
+Live/global-CSS comparison identifies inherited global16px select text versus
+14px month/pills. Apply local text-sm priority only to the report controls,not
+global stylesheet;no behaviour or unrelated styling change. Final fixture uses
+actual globals.css and asserts all44px/14px controls plus desktop alignment.

@@ -14,7 +14,7 @@ const score = (value:number|null) => value === null ? "Not rated" : `${value.toF
 const label = (v:string) => v === "cape-town" ? "Cape Town" : v === "johannesburg" ? "Johannesburg" : "All locations";
 function currentMonth() { return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).slice(0,7); }
 const button = "min-h-11 rounded-full border border-[#D8C36A]/45 px-4 py-2 text-sm font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#D8C36A] disabled:cursor-not-allowed disabled:opacity-40";
-const filterControl = "h-11 w-full rounded-full border border-white/15 bg-black/35 px-3 text-left text-sm font-semibold text-zinc-300 outline-none transition hover:border-[#D8C36A]/50 focus-visible:border-[#D8C36A]/70 focus-visible:outline-2 focus-visible:outline-[#D8C36A] disabled:opacity-40";
+const filterControl = "h-11 w-full rounded-full border border-white/15 bg-black/35 px-3 text-left text-sm! font-semibold text-zinc-300 outline-none transition hover:border-[#D8C36A]/50 focus-visible:border-[#D8C36A]/70 focus-visible:outline-2 focus-visible:outline-[#D8C36A] disabled:opacity-40";
 const ReviewDetails = dynamic(()=>import("./MonthlyReviewDetails"));
 
 function SecondaryInformation({query,onOpenReview}:{query:string;onOpenReview?:(id:string,status:string)=>void}){
