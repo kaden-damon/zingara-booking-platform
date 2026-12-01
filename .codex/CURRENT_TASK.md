@@ -1,6 +1,6 @@
 # Guest Review Filter Bar Cleanup
 
-STATUS: TARGETED UI VERIFICATION PASSED / RELEASE PENDING
+STATUS: PRODUCTION READY / BOTH LIVE REPORT LOCATIONS VERIFIED
 
 DATE: 1 DECEMBER 2026
 
@@ -15,7 +15,15 @@ DATE: 1 DECEMBER 2026
   fixtures exercise selects,month,multistars,lazy details,PDF and44px alignment.
   All44px heights/one-line1440bar asserted;320/375/430naturalwrap,nooverflow.
   Seven focused report tests,TypeScript/lint pass;existing authenticated component
-  and PDF fixture passes. Release/performance/live verification pending.
+  and PDF fixture passes. Actual globals.css check asserts all44px/14px controls.
+- Final release e93f9600285a58bbb208752a782c5564be63dd8b(includes257120d);
+  Vercel dpl_GG8eJcfoEmcDU7UNzmN3xKpKfdH7 READY,live alias/commit match.
+  Existing budget passes1309221raw/318789gzip/168985largest.
+- Existing Kaden session verifies both report entry points after final refresh,
+  defaultDecember6/4.67 and compact matching typography. Live month/category/
+  multistar/location/PDF check:November569overall,Food1+2=24/1.71;CPT17/1.65.
+  Downloaded PDF matches17/1.65 and1star wording. Mobile fixtures,not physical
+  iPhone Safari. No permission,API,DB,financial/review record or Frontend2 changes.
 
 # Guest Review Rating Filters
 

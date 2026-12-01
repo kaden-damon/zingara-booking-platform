@@ -310,3 +310,31 @@ Live/global-CSS comparison identifies inherited global16px select text versus
 14px month/pills. Apply local text-sm priority only to the report controls,not
 global stylesheet;no behaviour or unrelated styling change. Final fixture uses
 actual globals.css and asserts all44px/14px controls plus desktop alignment.
+
+### Final Filter Bar Release And Live Verification
+
+Final application e93f9600285a58bbb208752a782c5564be63dd8b includes257120d;
+Vercel dpl_GG8eJcfoEmcDU7UNzmN3xKpKfdH7 READY,exact githubCommitSha and
+book.zingara.co.za alias independently match. Unchanged1320000/320000/170000
+Admin budgets pass1309221raw/318789gzip/168985largest. Admin/public200;
+unauthenticated monthlyJSON/PDF401. No backend/API/permission/data/migration.
+
+1Dec08:08-08:10 SAST actual existing Kaden Chrome session:month dropdown changes
+Dec6reviews/4.67 toNov569/4.71;categoryFood loads569/4.48,1star and2stars remain
+independently selected and produce24/1.71;location dropdownCPT produces17/1.65.
+Download PDF showsPreparing thenDone3.2KB,controls re-enable. Actual file
+/Users/kadendamon/Downloads/Zingara_Guest_Reviews_2026-11_cape-town.pdf extracts
+17reviews,Food1.65 andcorrect1star distribution. Combined2,1stars wording is
+plural intentionally;a broad substring assertion was corrected to match the
+standalone1star row,not falsely fail the legitimate combined label.
+
+After final typography release,refresh confirms both Reports->Guest Reviews and
+Reports->Sales&Performance->Guest Reviews&Experience displaythe same compact
+month/location/category/starpills bar,gold PDF aligned toheading,currentDec6/4.67,
+correct1star text. Final live desktop screenshot visually confirms consistent
+textsize/heights without overlap. No actualCharlie login/account changes;existing
+Charlie-equivalent fixture/scopechecks reused. Mobile320/375/430 anddesktop1440
+actualcomponent/globalCSS fixtures pass44px/14px,wrapping,nooverflow,filters/PDF,
+lazy/cache/scope checks. No physicaliPhoneSafari claim. No remaining task blocker.
+Unrelated dirtyrecords andFrontend2/checkpoints preserved. Evidence-only closeout
+commit retainedlocally fornextauthorisedrelease,avoids unnecessary docs deployment.
