@@ -125,3 +125,9 @@ known components recalculate, genuinely unavailable components preserve money.
 Record genuine receipts through the existing evidence-backed payment workflow,
 independently of historical pricing reconciliation. A pricing-component mismatch
 must not block receipt recording or prompt fabricated components or payments.
+
+Authorised agreed-price reductions may leave genuine payments above the revised
+price. Preserve receipts and recorded paid amounts,show zero due and clearly
+identify the excess as unallocated. Never automatically refund,forfeit or move it
+to the bar. Use the existing component editor,server-side identity/revision checks
+and Timeline;no mandatory reason,acknowledgement or extra commercial approval.

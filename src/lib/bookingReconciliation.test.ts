@@ -33,6 +33,13 @@ test("financial reconciliation rejects invalid money and requires a reason", () 
   );
 });
 
+test("authorised price reductions preserve excess receipts without inventing allocations",()=>{
+ assert.equal(validateFinancialReconciliation({amountPaid:99450,totalAmount:57460,reason:"Authorised Box Office booking adjustment.",allowPreservedOverpayment:true}),null);
+ assert.equal(getReconciledPaymentStatus(57460,99450),"fully_paid");
+ assert.match(validateFinancialReconciliation({amountPaid:99450,totalAmount:57460,reason:"Correction"})??"",/cannot exceed/);
+ assert.match(validateFinancialReconciliation({amountPaid:-1,totalAmount:57460,reason:"Correction",allowPreservedOverpayment:true})??"",/negative/);
+});
+
 test("guest-count reconciliation requires positive whole pax and reason", () => {
   assert.match(
     validateGuestCountReconciliation({ guestCount: 2.5, reason: "Correction" }) ?? "",

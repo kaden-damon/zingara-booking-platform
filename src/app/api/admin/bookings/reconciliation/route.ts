@@ -496,6 +496,7 @@ export async function POST(request: Request) {
     if (body.action === "financial") {
       const validationError = validateFinancialReconciliation({
         allowComplimentary: operationalAuthority && Boolean(body.financialComponents),
+        allowPreservedOverpayment: operationalAuthority && Boolean(body.financialComponents) && Number(body.amountPaid) === Number(bookingContext?.amount_paid),
         amountPaid: Number(body.amountPaid),
         reason,
         totalAmount: Number(body.totalAmount),

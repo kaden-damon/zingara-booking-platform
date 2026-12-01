@@ -1,5 +1,6 @@
 export type FinancialReconciliationInput = {
   allowComplimentary?: boolean;
+  allowPreservedOverpayment?: boolean;
   amountPaid: number;
   reason: string;
   totalAmount: number;
@@ -29,7 +30,7 @@ export function validateFinancialReconciliation(
     return "Amount paid cannot be negative.";
   }
 
-  if (toMoney(input.amountPaid) > toMoney(input.totalAmount)) {
+  if (!input.allowPreservedOverpayment && toMoney(input.amountPaid) > toMoney(input.totalAmount)) {
     return "Amount paid cannot exceed the booking obligation.";
   }
 

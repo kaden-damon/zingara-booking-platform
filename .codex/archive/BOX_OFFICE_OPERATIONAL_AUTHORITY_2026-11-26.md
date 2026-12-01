@@ -588,3 +588,49 @@ evidence follow. App commit/cloud build/unchanged budget/live alias pending.
   task;no retrospective bug completion or historical reporter email was fabricated.
   Final evidence-only close-out is committed locally for the next authorised release
   per README,without a redundant documentation-only Production deployment.
+
+## 1 December: Agreed Price Below Recorded Payments
+
+Approved task ZNG-AHWAZ6:Lisa cannot save99450->57460 while paid99450.
+Read-only evidence confirmsCorporate/corporate-direct,38guests,one99450payment,
+fullypaid,due0. No booking amendment authorised here;leave actualbooking unchanged.
+Rootcause shared bookingReconciliation.validateFinancialReconciliation plus
+reconcile_booking_financials_atomic both reject paid>newtotal despite existing
+operational component editor and immutable-paid checks. All equivalent named
+staff component price edits share this restriction;not a venue-specific defect.
+
+Reuse existing FinancialReconciliationModal,monthly-independent reconciliation
+API,component-validated protected function,metadata and Timeline. Permit retained
+overpayment only when authority is established server-side,paid exactly matches
+saved amount,and protected operational component context is present. Preserve
+actual payments,paid totals and existing financial components;due clamps0,paid
+statusfullypaid. Difference is unallocated payment,not automatically refunded,
+forfeited,reserved for refund or transferred tobar. Priceeditor displays excess
+on preview/reopen;metadata and audit retain amount without new schema columns.
+Component paid values capped by actual obligations rather than inflated by excess.
+Payment links invalidated through existing path;no additional charge created.
+No newworkflow,reason,warningacknowledgement or commercialapproval. Financial
+component validation,receipt floors,refund/accounting limits,locks,revision,
+security-definer grants and publicbooking restrictions unchanged.
+
+Migration20261201140000 changes only2 existing protected function definitions.
+Capture originals privately;apply only after rollback-temp-table full workflow
+verification,using established exact-function hash guards and one ledger entry;
+do not run unrelated pending migrations. No historicalrows/data adjustments.
+Production inspection confirms8 active approved identities and existing booking
+constraints/triggers.13 targetedtests,TypeScript/lint pass;actual signedLisa
+browser/API/tempSQL saves/reopens pass for five original-state cases: native
+Corporate at both venues, imported, partially paid and unpaid. Preserved receipts,
+QRs, table assignments and guests; exact component totals and unallocated excess;
+stale payment links revoked, automatic Timeline audit, no extra reason/control.
+Five SQL guards pass (bare-function context, changed paid, unrelated staff, stale
+revision, late-failure rollback). Authenticated API guards pass for missing auth,
+unrelated staff, changed paid, invalid component sum and stale revision.
+These are isolated Lisa-equivalent authenticated workflows, not a consequential
+Production save or eight separate staff logins. Actual ZNG-AHWAZ6 stays unchanged.
+Frontend2 and runninglocalport3000 untouched. Release evidence pending below.
+
+Migration20261201140000 applied with exact original-definition hash guards and
+one scoped ledger entry. Independent readback confirms actual booking/payment
+rows exactly unchanged; anonymous/authenticated direct SQL execute still denied.
+No other migration, booking, payment, ticket or communication changes performed.

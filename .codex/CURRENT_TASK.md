@@ -1,3 +1,33 @@
+# Preserved Payments On Agreed Price Amendments
+
+STATUS: VERIFIED CORRECTION / PRODUCTION RELEASE IN PROGRESS
+
+DATE: 1 DECEMBER 2026
+
+- Read-only ZNG-AHWAZ6:Corporate/corporate-direct,38guests,total99450,paid99450,
+  outstanding0,one recordedpayment. Actual booking and all financial/history
+  records must remain unchanged for Lisa. Proposed57460 leaves41990unallocated.
+- Root cause:shared validateFinancialReconciliation and protected atomic SQL
+  reject paid>newtotal even through named operational component workflow.
+  Existing editor components/recordedpaid immutable checks already suffice.
+- Small extension permits only named-authority component edits retaining exact
+  recordedpaid;zero due,fullypaid and explicit unallocated excess,not refund,
+  forfeiture or bar credit. Metadata andaudit record actual remainder. Existing
+  exact components,locks,revision,receipt floors and accounting guards retained.
+  Function-only migration scoped to existing financial functions;no columns,
+  newworkflow,financialrows or historicalcorrections. AGENTS records permanentrule.
+-13 focusedtests,TypeScript/lint pass. Five actual Lisa-equivalent component/API/
+  temporarySQL saves/reopens pass: both venues, imported, partially paid, unpaid.
+  Receipts, tickets/QRs, tables and guests unchanged; exact components, zero due
+  and unallocated excess persist. Five SQL guards/atomic rollback checks and
+  unauthorised/invalid-component/changed-paid/stale-revision API checks pass.
+  Eightactive operational identities verified inProduction;permissionsunchanged.
+  Function migration and Production release verification recorded below. Frontend2 worktree
+  and runningport3000 server not touched or restarted.
+- Function-only migration20261201140000 applied with original-definition hash
+  guards and read back. Actual booking/payment rows exactly unchanged; direct
+  anon/authenticated SQL access remains denied. Application release pending.
+
 # Guest Review Filter Bar Cleanup
 
 STATUS: PRODUCTION READY / BOTH LIVE REPORT LOCATIONS VERIFIED

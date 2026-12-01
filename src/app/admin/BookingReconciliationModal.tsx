@@ -375,7 +375,7 @@ export function FinancialReconciliationModal(
   const operational = props.details.operationalAuthority && !requiresImportedEvidence && financialComponents;
   const componentsValid = !operational || validateOperationalFinancialComponents(financialComponents, draft.totalAmount);
   const outstanding = Math.max(toMoney(draft.totalAmount - draft.amountPaid), 0);
-  const validation = validateFinancialReconciliation({ ...draft, allowComplimentary: Boolean(operational) });
+  const validation = validateFinancialReconciliation({ ...draft, allowComplimentary: Boolean(operational), allowPreservedOverpayment: Boolean(operational) && draft.amountPaid === booking.amountPaid });
   const corporatePrice = props.details.corporateFixedTotal;
 
   return (
@@ -396,6 +396,7 @@ export function FinancialReconciliationModal(
           <p className="mt-2 text-sm text-white">Total Booking Amount {formatMoney(draft.totalAmount)}</p>
           <p className="text-sm text-white">Total Amount Paid {formatMoney(draft.amountPaid)}</p>
           <p className="text-sm text-white">Outstanding Balance {formatMoney(outstanding)}</p>
+          {draft.amountPaid > draft.totalAmount && <p className="mt-2 text-sm text-[#F2D66C]">Unallocated payment {formatMoney(toMoney(draft.amountPaid - draft.totalAmount))}. No refund or bar transfer has been made.</p>}
           <p className="mt-2 text-xs text-zinc-400">Payment Status {props.details.operationalAuthority && draft.totalAmount === 0 && draft.amountPaid === 0 ? "complimentary" : getReconciledPaymentStatus(draft.totalAmount, draft.amountPaid).replaceAll("_", " ")}</p>
         </div>
       </div>
