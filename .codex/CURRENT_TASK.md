@@ -1,6 +1,6 @@
 # Manual Payment Entry Correction
 
-STATUS: VERIFIED / PRODUCTION RELEASE AND AUTHORISED AMENDMENT IN PROGRESS
+STATUS: PRODUCTION READY / AUTHORISED AMENDMENT AWAITING LISA'S EDIT LOCK RELEASE
 
 DATE: 1 DECEMBER 2026
 
@@ -25,6 +25,19 @@ DATE: 1 DECEMBER 2026
   TypeScript and targeted lint pass. Existing prior price-only evidence reused.
   One function-only migration;release and actual authorised correction pending.
   Frontend2 worktree and running server untouched.
+- Function-only20261201220000 installed/read back;no direct anon/authenticated
+  SQL execution granted. Released4ad66db2756d076e94cb455cd51e4cf8bfc738aa,
+  Vercel dpl_DpzTNNmQGm9gosxTUoPV5fHKU18N READY,exact live alias/commit
+  verified. Fixed budgets pass1309221/1320000raw,318789/320000gzip,
+  168985/170000largest. Public/Admin200;unauthenticated financial route401.
+- Real-booking rollback preflight safely rejected BOOKING_REVISION_CHANGED:
+  existing Lisa lock still active,not a changed revision. Independent read confirms
+  actual total/paid99450,due0 and original revision unchanged. Requested Lisa
+  close Booking Details;do not override/release someone else's lock. Actual
+  amendment and independent reopen still pending;do not claim data corrected.
+  Reuse prior one-off maintenance delegation if needed:session-local component
+  wrapper restricted to exact booking/amounts/components and verified authorising
+  Kaden identity,automatic maintenance attribution;no permanent permission changes.
 
 # Preserved Payments On Agreed Price Amendments
 

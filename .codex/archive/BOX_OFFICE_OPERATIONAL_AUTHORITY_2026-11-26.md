@@ -680,3 +680,19 @@ pass:increased-paid,unrelatedstaff,stale,provider,legacy,receipt sum,refund,othe
 late failure. API access/validation guards pass.22 focused tests,TypeScript/lint
 pass;reuse earlier unaffected price-only evidence. No physicaliPhone claim.
 Function-only20261201220000 migration and release/actual amendment recorded below.
+
+Function-only20261201220000 installed with original-definition hash guard and
+readback;booking/payment rows unchanged at installation. Direct anonymous and
+authenticated SQL access remains denied. Released4ad66db2756d076e94cb455cd51e4cf8bfc738aa;
+Vercel dpl_DpzTNNmQGm9gosxTUoPV5fHKU18N READY,exact live alias/commit
+match. Existing budgets pass1309221/1320000raw,318789/320000gzip,
+168985/170000largest. /book and /admin200;unauthenticated financial route401.
+
+Authorised real-booking rollback preflight rejected while Lisa's edit lock remains
+active. Read-only check confirms unchanged revision/total99450/paid99450/due0;
+this is lock protection,not a failed correction or data mutation. Requested Lisa
+close Booking Details;no lock forcibly released or overwritten. Actual amendment
+and independent reopen pending. Reuse the prior AVA one-off session-local copy
+of the protected component function with exact booking,amounts,components and
+verified Kaden identity,marked automated maintenance. No permanent permission
+grant or false attribution to Lisa. Do not claim the real booking corrected yet.
