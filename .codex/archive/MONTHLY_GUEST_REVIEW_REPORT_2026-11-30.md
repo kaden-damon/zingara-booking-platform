@@ -274,3 +274,32 @@ Isolated Charlie-equivalent workflow passed;live authenticated click-through
 temporarily pending because user is actively switching Chrome tabs. Stopped
 conflicting browser actions and requested a brief stable Zingara tab,not new
 credentials or permissions. Do not infer live filter interaction from READY alone.
+
+## 1 December: Compact Filter Bar
+
+UI-only contract:MonthlyGuestReviewReport already shared by both existing entry
+points. Reuse ZingaraDatePicker month mode/buttonClassName and rounded select
+styling from Customers/Reports plus existing global select chevron;no new picker
+or component. One flex-wrap bar:month/location/category/multi-star pills,44px
+heights,compact8px control/4px star gaps. Heading/PDF alignment retained;mobile
+wraps naturally. Category/location now select controls instead of long pill rows.
+Existing change handlers/query/abort/loading/cache/PDF/auth/lazy detail paths
+unchanged. Shared reviewStarLabel corrects singular wording in accessible pills,
+distribution,feedback and PDF including single-star filter description. Only
+presentation strings,not a change to calculation or eligibility.
+
+Reuse30Nov calculation/permission/source evidence,not a new Production data audit.
+Isolated signed Charlie-equivalent fixture tests actual API/component and combined
+filter/PDF functionality;320/375/430/1440 layouts,nooverflow/errors and initial
+one review select/zero secondary requests. Snapshot fixture frozenNov deliberately;
+Production default remains actual currentDec. TypeScript/targeted lint pass.
+Final44px alignment and cloud/live release checks pending below. No application
+API/backend,DB,permissions,dependency,customer/financial/review record or Frontend2
+change. Unrelated Markdown/private evidence/checkpoints preserved.
+
+Final pre-release checks pass:all actual filter controls44px,all same y at1440px;
+320/375/430natural wrapping,one row of star pills at375px;visually inspected
+desktop/full/mobile and isolated filter screenshots. Seven focused report tests
+pass(including1star/2stars labels),TypeScript/lint/diff-check pass. Authenticated
+fixture preserves filters,matching feedback,PDF,scope restrictions and no default
+secondary requests;previous45combinations also still pass. No new query or API.

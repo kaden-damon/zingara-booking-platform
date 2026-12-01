@@ -1,3 +1,22 @@
+# Guest Review Filter Bar Cleanup
+
+STATUS: TARGETED UI VERIFICATION PASSED / RELEASE PENDING
+
+DATE: 1 DECEMBER 2026
+
+- Existing shared MonthlyGuestReviewReport used by BOTH report entry points.
+  Replace separate location/category pill rows with one wrapping aligned bar:
+  existing branded month dropdown,existing rounded select styling for location
+  and category,and retained multi-select star pills.44px controls,compact gaps;
+  PDF remains next to heading. No filter/state/query/calculation changes.
+- Shared singular star label corrects1star in accessible pills,distribution,
+  feedback and PDF text only. No API/permission/DB/data/Frontend2 changes.
+- Reuse previous calculation/permission evidence;actual component desktop/mobile
+  fixtures exercise selects,month,multistars,lazy details,PDF and44px alignment.
+  All44px heights/one-line1440bar asserted;320/375/430naturalwrap,nooverflow.
+  Seven focused report tests,TypeScript/lint pass;existing authenticated component
+  and PDF fixture passes. Release/performance/live verification pending.
+
 # Guest Review Rating Filters
 
 STATUS: PRODUCTION READY / FILTER FIXTURES PASS / LIVE CLICK-THROUGH PENDING

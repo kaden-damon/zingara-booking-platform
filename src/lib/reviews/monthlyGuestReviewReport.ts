@@ -1,7 +1,7 @@
 import { calculateReviewAnalytics, type ReviewAnalyticsReview } from "@/lib/reviews/reviewAnalytics";
 import { getJohannesburgDateKey, type AnalyticsVenue } from "@/lib/managementAnalytics";
 import { createZingaraTextPdf } from "@/lib/exports/zingaraTextPdf";
-import { reviewCategories, selectedReviewScore, type ReviewRatingFilters } from "./reviewRatingFilters";
+import { reviewCategories, reviewStarLabel, selectedReviewScore, type ReviewRatingFilters } from "./reviewRatingFilters";
 
 export type MonthlyReviewRow = Pick<ReviewAnalyticsReview, "id" | "bookingId" | "showId" | "venue" | "rating" | "ambienceRating" | "foodRating" | "serviceRating" | "valueRating" | "reviewText" | "submittedAt" | "moderationStatus"> & {
   invitationId: string;
@@ -75,8 +75,8 @@ export function createMonthlyGuestReviewPdf(report: MonthlyGuestReviewReport) {
   return createZingaraTextPdf({ title: "Guest Reviews Report", subtitle: `${report.monthLabel} | ${reviewVenueLabel(report.venue)} | As of ${asOf} SAST`,
     footer: "Zingara | Internal guest feedback report | All publication states included",
     sections: [
-      { title:"Overview",rows:[{label:"Rating filters",value:`${reviewCategories[report.category]} | ${report.stars.length ? report.stars.join(", ")+" stars" : "All ratings"}`},{label:"Reviews received",value:String(report.total)},{label:`${reviewCategories[report.category]} average`,value:reviewScoreLabel(report.average)}] },
-      { title:"Star ratings",rows:report.distribution.map((r)=>({label:`${r.rating} stars`,value:`${r.count} reviews (${(r.percentage*100).toFixed(1)}%)`})) },
+      { title:"Overview",rows:[{label:"Rating filters",value:`${reviewCategories[report.category]} | ${report.stars.length === 1 ? reviewStarLabel(report.stars[0]) : report.stars.length ? report.stars.join(", ")+" stars" : "All ratings"}`},{label:"Reviews received",value:String(report.total)},{label:`${reviewCategories[report.category]} average`,value:reviewScoreLabel(report.average)}] },
+      { title:"Star ratings",rows:report.distribution.map((r)=>({label:reviewStarLabel(r.rating),value:`${r.count} reviews (${(r.percentage*100).toFixed(1)}%)`})) },
       { title:"Category ratings",rows:report.categories.map((r)=>({label:r.label,value:`${reviewScoreLabel(r.average)} (${r.count} submitted scores)`})) },
       ...(report.venue === "all" ? [{title:"Locations",rows:report.byVenue.map((v)=>({label:reviewVenueLabel(v.venue),value:`${v.total} reviews | ${reviewScoreLabel(v.average)}`}))}] : []),
       {title:"Recurring positives",rows:report.positives.length ? report.positives.map((t)=>({value:`${t.label}: ${t.count} reviews`})) : [{value:"No positive theme repeated in at least two reviews."}]},

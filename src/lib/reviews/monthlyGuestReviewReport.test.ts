@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMonthlyGuestReviewReport, createMonthlyGuestReviewPdf, reviewReportMonth, type MonthlyReviewRow } from "./monthlyGuestReviewReport";
-import { parseReviewRatingFilters, type ReviewRatingCategory } from "./reviewRatingFilters";
+import { parseReviewRatingFilters, reviewStarLabel, type ReviewRatingCategory } from "./reviewRatingFilters";
 
 const row = (id:string, patch:Partial<MonthlyReviewRow>={}):MonthlyReviewRow => ({id,invitationId:id,bookingId:id,bookingReference:`ZNG-${id}`,showId:"show",venue:"cape-town",rating:5,ambienceRating:null,foodRating:4,serviceRating:5,valueRating:null,reviewText:"An amazing show and delicious food.",submittedAt:"2026-11-15T12:00:00Z",moderationStatus:"needs_review",...patch});
 const report=(rows:MonthlyReviewRow[],venue:"all"|"cape-town"|"johannesburg"="all")=>buildMonthlyGuestReviewReport({rows,month:"2026-11",venue,asOf:"2026-11-30T12:00:00Z"});
@@ -36,6 +36,7 @@ test("category and multiple stars select actual submitted scores, not overall sc
  assert.equal(buildMonthlyGuestReviewReport({rows,month:"2026-11",venue:"all",asOf:"2026-11-30T12:00:00Z",category:"food"}).total,4);
 });
 test("all five rating categories, empty results and filter validation",()=>{
+ assert.equal(reviewStarLabel(1),"1 star");assert.equal(reviewStarLabel(2),"2 stars");
  const values={overall:5,ambiance:4,food:3,service:2,value:1};
  const rows=[row("a",{rating:5,ambienceRating:4,foodRating:3,serviceRating:2,valueRating:1})];
  for(const [category,value] of Object.entries(values)){

@@ -3,6 +3,7 @@ import type { MonthlyReviewRow } from "./monthlyGuestReviewReport";
 export const reviewCategories = { overall: "Overall", ambiance: "Ambiance", food: "Food", service: "Service", value: "Value" } as const;
 export type ReviewRatingCategory = keyof typeof reviewCategories;
 export type ReviewRatingFilters = { category?: ReviewRatingCategory; stars?: number[] };
+export const reviewStarLabel = (rating: number) => `${rating} ${rating === 1 ? "star" : "stars"}`;
 
 export function parseReviewRatingFilters(category = "overall", stars = ""): ReviewRatingFilters {
   if (!Object.hasOwn(reviewCategories, category) || (stars && !/^[1-5](,[1-5]){0,4}$/.test(stars))) throw new Error("Invalid rating filters.");
