@@ -696,3 +696,27 @@ and independent reopen pending. Reuse the prior AVA one-off session-local copy
 of the protected component function with exact booking,amounts,components and
 verified Kaden identity,marked automated maintenance. No permanent permission
 grant or false attribution to Lisa. Do not claim the real booking corrected yet.
+
+Completed after user confirmed Lisa closed Booking Details. Rollback preflight
+passed,then the exact authorised atomic correction committed. Independent read-only
+reopen matches saved booking/receipt/evidence/ticket/table/refund snapshot:57460total,
+57460paid,0due,fully_paid,32guests,one receipt with its original ID. Old99450manual
+entry remains in immutable evidence and original receipt audit snapshot;active
+receipt now57460,so payment readers and booking aggregate agree. No new payment,
+refund,forfeiture or bar credit. Existing15701.06bar,9305.26show gratuity and10other
+retained;32443.68ticket component uses the established editor's agreed-total
+difference method,not invented tax/gratuity. Existing tickets/QRs,table assignments,
+guest count and refund rows exactly unchanged. No communications sent.
+
+Real write uses prior session-local maintenance delegation bounded to exact
+reference,expected revision,57460total/paid,components and verified Kaden identity.
+Audit explicitly identifies authorised automated execution. Installed public
+function definition checked unchanged;no persistent permission changes. This is
+not a claim of an actual Lisa browser login;actual authenticated UI/API saves and
+reopens were isolated fixtures,while real data was saved through the existing
+protected financial workflow and independently read back. Private evidence:
+manual-correction-applied.json,manual-correction-reopened.json and associated
+workflow/guard/release files. A private preflight assertion needed JSON operator
+parentheses corrected;its failed transaction rolled back completely before the
+successful preflight/write. No application change or data bypass was needed.
+Frontend2 worktree,checkpoints and running local server remain untouched.

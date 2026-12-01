@@ -1,6 +1,6 @@
 # Manual Payment Entry Correction
 
-STATUS: PRODUCTION READY / AUTHORISED AMENDMENT AWAITING LISA'S EDIT LOCK RELEASE
+STATUS: PRODUCTION READY / AUTHORISED CORRECTION SAVED AND INDEPENDENTLY REOPENED
 
 DATE: 1 DECEMBER 2026
 
@@ -38,6 +38,20 @@ DATE: 1 DECEMBER 2026
   Reuse prior one-off maintenance delegation if needed:session-local component
   wrapper restricted to exact booking/amounts/components and verified authorising
   Kaden identity,automatic maintenance attribution;no permanent permission changes.
+- User confirmed Lisa closed Booking Details. Successful rollback-only preflight,
+  then authorised atomic correction committed;independent read-only reopen matches
+  complete saved snapshot:total57460,paid57460,due0,fully_paid,32guests,one receipt.
+  Same receipt ID;amount corrected,original manual evidence and complete before
+  snapshot retained. No refund,forfeiture or new credit/transaction. Existing bar
+  15701.06,show gratuity9305.26,other10 retained;agreed tickets32443.68 using
+  existing editor's difference calculation. Tickets/QRs,tables and refund rows
+  exactly unchanged. Actual maintenance uses prior bounded session-local delegation
+  with Kaden's verified identity,not a fabricated Lisa login or permanent grant.
+  Audit records automated execution under explicit authorisation. Public protected
+  function definition unchanged by maintenance. No customer communications.
+  Evidence in private manual-correction-{applied,reopened,workflow-results,
+  guard-results,production-release}.json;never commit customer evidence.
+  Closeout records retained in local docs commit for next authorised release.
 
 # Preserved Payments On Agreed Price Amendments
 
