@@ -11,6 +11,19 @@ async function source(path: string) {
 const migrationPath =
   "supabase/migrations/20261006120000_go_daddy_false_eft_reversal_and_manual_eft_controls.sql";
 
+test("manual entry corrections reuse the authorised editor without refunds or evidence deletion", async () => {
+  const sql = await source("supabase/migrations/20261201220000_manual_payment_entry_corrections.sql");
+  assert.match(sql, /receipt_count<>1/);
+  assert.match(sql, /provider_transaction_id is null and provider_gross_amount is null/);
+  assert.match(sql, /manual_payment_reversals/);
+  assert.match(sql, /payment_reallocations/);
+  assert.match(sql, /booking\.manual-payment-corrected/);
+  assert.match(sql, /'refund_amount',0,'bar_credit_amount',0/);
+  assert.match(sql, /'payment',to_jsonb\(receipt\)/);
+  assert.doesNotMatch(sql, /(?:update|delete from) public\.(?:manual_eft_payment_evidence|legacy_booking_payment_evidence)/i);
+  assert.doesNotMatch(sql, /(?:insert into|update|delete from) public\.payment_refunds/i);
+});
+
 test("manual EFT evidence and reversals are immutable and service-role only", async () => {
   const sql = await source(migrationPath);
   assert.match(sql, /create table if not exists public\.manual_eft_payment_evidence/);

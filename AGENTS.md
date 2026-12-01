@@ -131,3 +131,9 @@ price. Preserve receipts and recorded paid amounts,show zero due and clearly
 identify the excess as unallocated. Never automatically refund,forfeit or move it
 to the bar. Use the existing component editor,server-side identity/revision checks
 and Timeline;no mandatory reason,acknowledgement or extra commercial approval.
+
+Correcting an erroneous manual payment entry is not a refund. Named Box Office
+staff may use the existing financial editor to correct it directly, with an atomic
+receipt/booking update and original evidence plus before/after audit retained.
+Provider and imported payment evidence, actual refund permissions and accounting
+approvals remain protected. Never invent a payment, refund, credit or forfeiture.

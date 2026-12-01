@@ -649,3 +649,34 @@ unchanged,so Lisa still needs to make her authorised amendment. No automatic
 refund,bar credit,forfeiture,receipt or communication. Frontend2/server untouched.
 Post-release evidence-only records committed locally under README's next-release
 exception;do not trigger a second application deploy for Markdown housekeeping.
+
+## 1 December: Correcting An Erroneous Manual Receipt
+
+Kaden's latest authority supersedes the earlier assumption for ZNG-AHWAZ6:
+Lisa confirms actual total and payment57460,not99450. Correct both inProduction,
+zero due,no refund/newcredit. Current authoritative entry is one manual_eft99450,
+bankrefLRCPT101,with immutable manual evidence and no provider ID/gross/refunds.
+No independent bank statement was provided;do not claim provider/bank verification.
+Lisa also reduced38to32and allocated15701.06to bar after the previous snapshot;
+preserve those later changes and existing gratuity/components except the agreed
+ticket-price adjustment,using the established editor's total-difference method.
+
+Root cause:existing editor disables paid for all named staff;component API and
+protected wrapper enforce unchanged paid. Manual entry correction is not a refund.
+Reuse the same financial editor/API/atomic function. Named identities can reduce
+the erroneous manual receipt;never add a receipt through this path. Match exactly
+one successful non-provider manual receipt and reconcile all successful receipts
+to saved aggregate. Keep original immutable evidence and full original receipt
+snapshot in the existing audit,update active receipt/booking atomically and retain
+receipt ID. No refund,bar credit,forfeiture or duplicate payment. Guard reserved
+allocations against corrected paid. Provider/legacy floors,refunds,reallocations,
+locks,revisions,components and named identity checks preserved;no permission grant.
+The existing Timeline labels the correction plainly. No reasons/confirmations added.
+
+Three authenticated Lisa-equivalent actual component/API/tempSQL saves/reopens
+pass at both venues and imported. Same32guests,QRs,tables,original manual evidence
+and bar allocation;57460total/paid,zero due/excess. Nine SQL guard/rollback checks
+pass:increased-paid,unrelatedstaff,stale,provider,legacy,receipt sum,refund,otherlock,
+late failure. API access/validation guards pass.22 focused tests,TypeScript/lint
+pass;reuse earlier unaffected price-only evidence. No physicaliPhone claim.
+Function-only20261201220000 migration and release/actual amendment recorded below.

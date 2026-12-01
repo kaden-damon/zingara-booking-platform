@@ -1,3 +1,31 @@
+# Manual Payment Entry Correction
+
+STATUS: VERIFIED / PRODUCTION RELEASE AND AUTHORISED AMENDMENT IN PROGRESS
+
+DATE: 1 DECEMBER 2026
+
+- Supersedes the earlier assumption that99450was a genuine receipt. Kaden now
+  explicitly authorises total57460/paid57460/due0;Lisa confirms actual funds.
+  Read-only evidence:one manual_eft99450with original immutable manual entry,
+  no provider transaction or refund/reversal. No independent bank statement
+  supplied;correction authority is Lisa's confirmation relayed by Kaden.
+- Lisa subsequently reduced38to32and allocated15701.06to bar. Preserve those
+  existing authorised changes, tickets and seating;do not create a new credit.
+- Existing financial editor locked paid and component API/SQL required unchanged
+  paid. Extend the existing named-authority path to correct a single erroneous
+  manual receipt atomically with booking total/paid and original before/after audit.
+  Original structured evidence remains immutable. Provider/imported floors,
+  refund/accounting permissions,locks,revision and exact components retained.
+  Ambiguous receipt totals/multiple manual receipts,refunds or reallocations reject.
+- Three authenticated actual component/API/tempSQL save/reopen scenarios pass:
+  both venues and imported. Receipt identity retained,correct amount57460,
+  due0,no unallocated excess,no new refund/bar credit;original evidence/QRs/tables
+  unchanged. Nine SQL guards/rollback checks pass;API auth/permission/invalid
+  component/increased-paid/stale/provider checks pass.22 focused tests pass;
+  TypeScript and targeted lint pass. Existing prior price-only evidence reused.
+  One function-only migration;release and actual authorised correction pending.
+  Frontend2 worktree and running server untouched.
+
 # Preserved Payments On Agreed Price Amendments
 
 STATUS: PRODUCTION READY / ISOLATED AUTHENTICATED SAVE AND REOPEN VERIFIED

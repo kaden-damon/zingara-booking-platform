@@ -328,8 +328,8 @@ export async function POST(request: Request) {
       return Response.json({ error: "Use one financial breakdown for this change." }, { status: 400 });
     }
     if (body.financialComponents && (!validateOperationalFinancialComponents(body.financialComponents, Number(body.totalAmount)) ||
-      Number(body.amountPaid) !== Number(bookingContext?.amount_paid))) {
-      return Response.json({ error: "The financial breakdown must match the total. Existing payments cannot be changed here." }, { status: 400 });
+      Number(body.amountPaid) > Number(bookingContext?.amount_paid))) {
+      return Response.json({ error: "The breakdown must match the total. Use Record payment for additional money received." }, { status: 400 });
     }
     if (existingAllocation?.policyApplied && body.action === "financial" && !body.financialComponents) {
       return Response.json({ code: "GUEST_REDUCTION_MANUAL_REVIEW", error: "This retained cancellation allocation requires component-level Accounts resolution; a total-only edit would lose its forfeiture and refund evidence." }, { status: 409 });
