@@ -832,3 +832,44 @@ Both-venue protected SQL fixture save/reopen passes;no payment/ticket/table chan
 Dry-run91superset passes including protected Buyout and Blair hashes;88final scope
 after excluding3pricing-review cases. No invented money,automatic refunds,bar
 credits,fees or new communications. Final release/write/readback/review evidence below.
+
+Final catch-up inspected two public creations during scanning:9850audited,
+JHB5592/CPT4258,all dates/origins.695unique confirmed projection/display cases,
+not695incorrect prices:574fixed-deposit displays overlap124stored repairs.
+23native unpaid balances and65audit-traced summaries committed and independently
+read back. Additional successful-receipt matching (only paid/balance keys stale,
+price unchanged,no price-review history/refund) supports36more summaries;these
+also committed/read back. Total124repairs=23balances+101summaries,zero skipped.
+Tonight's GQB4JF,SCRLDC,F3RRHL,WLU9TU are in the latter36. All receipt/import
+evidence,tickets/QRs,table assignments,Buyout records and Blair hashes unchanged.
+No total/paid/VAT/gratuity/financial-component changes. Raw outstanding correction
+172733 (94920future) aligns stored balances with already-confirmed obligations;
+not a newly imposed price,new cash,automatic customer demand or proven loss.
+
+Remaining117unique records need source or commercial review;18future. Overlapping
+reasons include62historical deposit-rate amendment bookings,unsupported summary
+contradictions,25historical source-paid discrepancies (including COMP cases where
+source classification must be confirmed),Corporate contractual balances and4
+unknown origins. Do not infer missing cash from a numeric import value or call
+them all erroneous. No unsupported historical repricing. Blair stays unchanged
+pending Sharon;no presumed agreed full total or gratuity reversal. Per-book lists
+and before/after snapshots remain private in platform-financial-final-findings.json,
+platform-financial-reconciled{,-receipts}.json and corresponding reopened files.
+The original all-booking scan and historical audit evidence are retained separately.
+
+Application8ab3cef229fdb9206edd94b6e6aab5d17024a285 READY at
+dpl_Fxd4U8Hw9QadKdD9p5WjKooZWjxg,exact live alias/commit. Budgets
+1309744/1320000raw,318943/320000gzip,169058/170000largest;no increase.
+Public/Admin200;unauthenticated financial401. Balance-only function installed,
+readback confirms unchanged direct-client execute denial. Preserve review/evidence
+distinction:source-function/SQL fixtures and independent real data readback,not
+a claim of full authenticated live export/browser/physicaliPhone QA.
+
+Recurrence inspection found current manual EFT receipt and false-entry reversal
+writers update authoritative amounts but not embedded financial summaries. Extend
+those two existing procedures atomically with amountPaid,balanceDue,totalPrice,
+paymentStatus only;no receipt,refund,pricing,permission,idempotency or ticketing
+logic changes. Function-only20261202140000,exact original-definition guards and
+no business-row updates on install. Both-venue temporary SQL record/reverse tests
+pass with correct summary and preserved receipt values;one focused regression
+added,93unique tests in task plus reused unaffected evidence. Final release below.

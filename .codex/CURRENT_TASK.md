@@ -1,6 +1,6 @@
 # Platform-Wide Financial Audit And Projection Repair
 
-STATUS: AUDIT COMPLETE / VERIFIED REPAIRS AND RELEASE IN PROGRESS / BLAIR ON HOLD
+STATUS: SUPPORTED REPAIRS VERIFIED / RECURRENCE WRITER FIX RELEASING / BLAIR ON HOLD
 
 DATE: 2 DECEMBER 2026
 
@@ -36,6 +36,33 @@ DATE: 2 DECEMBER 2026
   superset passed;final scope88after3price-review exclusions. Protected payment,
   ticket,table,source-evidence,Buyout and Blair hashes unchanged. Release/data
   write/readback and final review counts below. Frontend2/server untouched.
+- Final audit catch-up includes two new public records created during the scan:
+  9850total,JHB5592/CPT4258;all origins included.769raw indicators are not all
+  financial errors.695unique bookings have confirmed projection/display defects;
+  scopes overlap:574fixed-deposit displays and124saved-record repairs.
+- Original88repairs committed/read back:23raw balances+65summaries. Actual receipt
+  cross-check supports36more paid/balance-only summaries (matching successful
+  receipts,unchanged pricing,no pricing-review history). Those also committed/read
+  back;total124records=23balances+101summaries. Tonight's GQB4JF,SCRLDC,F3RRHL,
+  WLU9TU included. No prices,paid amounts,payments,tickets,seating,Buyouts,source
+  evidence or Blair changes;protected hashes verified. Raw due+172733,94920future;
+  no new charges,cash,refunds or proven-loss claim. Preserved original snapshots.
+-117cases need source/commercial review,18future:includes62historical deposit-rate
+  amendment bookings,unproven cached/source-payment discrepancies,Corporate
+  contractual balances and4unknown origins. Do not call these117confirmed losses.
+  Blair remains explicitly on hold for Sharon's full-price/gratuity confirmation.
+  Private platform-financial-final-findings.json holds corrected/review lists.
+- Application8ab3cef229fdb9206edd94b6e6aab5d17024a285 deployed READY
+  dpl_Fxd4U8Hw9QadKdD9p5WjKooZWjxg,exact live alias verified. Budgets pass
+  1309744/1320000raw,318943/320000gzip,169058/170000largest. Public/Admin200,
+  unauth financial401. Function migration installed;direct anon/auth execute denied.
+- Current writer inspection found both record_manual_eft_payment_atomic and
+  reverse_false_manual_payment_atomic omit embedded paid/balance refresh. Narrow
+  atomic notes patch preserves exact payment/security/refund logic and original
+  evidence. Both-venue temporary SQL record/reverse workflow passes;no real receipt
+  or reversal created. One added regression passes (93total unique focused tests,
+  reusing unaffected evidence);function-only20261202140000 guarded/readback and
+  final release below. No new UI,approval,reason,query or service integration.
 
 # Imported Payment Total Correction
 

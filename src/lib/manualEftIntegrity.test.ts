@@ -11,6 +11,15 @@ async function source(path: string) {
 const migrationPath =
   "supabase/migrations/20261006120000_go_daddy_false_eft_reversal_and_manual_eft_controls.sql";
 
+test("manual receipt and false-entry writers keep their saved summary atomic", async () => {
+  const sql = await source("supabase/migrations/20261202140000_manual_receipt_summary_consistency.sql");
+  assert.match(sql, /record_manual_eft_payment_atomic/);
+  assert.match(sql, /reverse_false_manual_payment_atomic/);
+  assert.match(sql, /'amountPaid',v_new_amount_paid,'balanceDue',v_new_balance/);
+  assert.match(sql, /MANUAL_SUMMARY_FUNCTION_DRIFT/);
+  assert.doesNotMatch(sql, /(?:insert into|delete from|update) public\.(?:payments|payment_refunds|manual_eft_payment_evidence)/i);
+});
+
 test("manual entry corrections reuse the authorised editor without refunds or evidence deletion", async () => {
   const sql = await source("supabase/migrations/20261201220000_manual_payment_entry_corrections.sql");
   assert.match(sql, /receipt_count<>1/);
