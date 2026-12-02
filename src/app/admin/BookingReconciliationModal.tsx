@@ -167,7 +167,7 @@ export function ManualEftPaymentModal(props: {
                     {markPaidBooking?.status === "cancelled" &&
                     markPaidBooking.corporatePaymentExpiredAt
                       ? "Record Late Corporate EFT"
-                      : "Record Manual EFT"}
+                      : "Record Additional Payment"}
                   </p>
                   <h2 className="mt-3 text-2xl font-bold">
                     {markPaidBooking?.customer.name ?? "Mark Booking Paid"}
@@ -209,7 +209,7 @@ export function ManualEftPaymentModal(props: {
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     <label className="block">
                       <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
-                        Amount received
+                        Additional amount received
                       </span>
                       <input
                         type="number"
@@ -324,7 +324,7 @@ export function ManualEftPaymentModal(props: {
                     >
                       {isMarkPaidProcessing
                         ? "Recording payment..."
-                        : props.operationalAuthority ? "Save payment"
+                        : props.operationalAuthority ? "Record additional payment"
                         : markPaidBooking?.status === "cancelled" &&
                             markPaidBooking.corporatePaymentExpiredAt
                           ? "Confirm Late EFT"
@@ -373,14 +373,15 @@ export function FinancialReconciliationModal(
     !props.details.retainedValueBasis;
   const [financialComponents, setFinancialComponents] = useState(props.details.financialComponents);
   const operational = props.details.operationalAuthority && !requiresImportedEvidence && financialComponents;
+  const importedPaymentCorrection = props.details.operationalAuthority && booking.bookingOrigin === "data_import";
   const componentsValid = !operational || validateOperationalFinancialComponents(financialComponents, draft.totalAmount);
-  const paymentIncrease = Boolean(operational) && draft.amountPaid > booking.amountPaid;
+  const paymentIncrease = Boolean(operational) && booking.bookingOrigin !== "data_import" && draft.amountPaid > booking.amountPaid;
   const outstanding = Math.max(toMoney(draft.totalAmount - draft.amountPaid), 0);
   const validation = validateFinancialReconciliation({ ...draft, allowComplimentary: Boolean(operational), allowPreservedOverpayment: Boolean(operational) && draft.amountPaid === booking.amountPaid });
   const corporatePrice = props.details.corporateFixedTotal;
 
   return (
-    <ModalFrame onClose={props.onClose} title={corporatePrice ? "Edit Agreed Price" : "Edit Payment Details"}>
+    <ModalFrame onClose={props.onClose} title={corporatePrice ? "Edit Agreed Price" : "Correct Payment Details"}>
       <p className="mt-3 text-sm text-zinc-400">{booking.bookingReference}</p>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-white/10 bg-black/35 p-4">
@@ -402,13 +403,13 @@ export function FinancialReconciliationModal(
         </div>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <MoneyInput label={corporatePrice ? "Agreed Corporate Total" : "Total Booking Amount"} value={draft.totalAmount} onChange={(totalAmount) => {
+        <MoneyInput disabled={Boolean(importedPaymentCorrection && !operational)} label={corporatePrice ? "Agreed Corporate Total" : "Total Booking Amount"} value={draft.totalAmount} onChange={(totalAmount) => {
           setDraft((current) => ({ ...current, totalAmount }));
           if (operational) setFinancialComponents((current) => current ? { ...current, ticketAmount: toMoney(current.ticketAmount + totalAmount - draft.totalAmount) } : current);
         }} />
         <div>
-          <MoneyInput disabled={Boolean(props.details.operationalAuthority) && !operational} label="Total Amount Paid" value={draft.amountPaid} onChange={(amountPaid) => setDraft((current) => ({ ...current, amountPaid }))} />
-          {props.onRecordPayment && booking.balanceOutstanding > 0 && <button type="button" onClick={props.onRecordPayment} disabled={props.isSaving} className="mt-2 rounded-full border border-[#D8C36A]/40 px-3 py-1.5 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black disabled:opacity-40">Record payment</button>}
+          <MoneyInput disabled={Boolean(props.details.operationalAuthority) && !operational && !importedPaymentCorrection} label="Total Amount Paid" value={draft.amountPaid} onChange={(amountPaid) => setDraft((current) => ({ ...current, amountPaid }))} />
+          {props.onRecordPayment && booking.balanceOutstanding > 0 && <button type="button" onClick={props.onRecordPayment} disabled={props.isSaving} className="mt-2 rounded-full border border-[#D8C36A]/40 px-3 py-1.5 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black disabled:opacity-40">Record additional payment</button>}
         </div>
       </div>
       <p className="mt-2 text-xs text-zinc-500">Total Booking Amount is the total value of this booking.</p>

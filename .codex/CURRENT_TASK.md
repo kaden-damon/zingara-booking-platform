@@ -1,3 +1,35 @@
+# Imported Payment Total Correction
+
+STATUS: AUTHENTICATED FIXTURES VERIFIED / RELEASE AND AUTHORISED DATA CORRECTION PENDING
+
+DATE: 2 DECEMBER 2026
+
+- Colleen Naidoo:DP-JHB-6655097FEF2C,JHB5December17:00,6guests,total11520.
+  Original imported card prepayment2200;Michael recorded3300as additional EFT
+  (bank reference dineplan),producing5500paid/6020due. Audit confirms addition,
+  not another independent provider payment. User authorises3300paid/8220due.
+  No bank statement supplied;use approved correction without claiming bank proof.
+- Yesterday's fix was manual decrease-only and required successful receipts to
+  equal the whole saved paid total. It missed imported aggregate replacements,
+  upward correction2200->3300,and absent historic price itemisation. Exact-state
+  fixture exposed disabled paid input;payment-only path now preserves all prices.
+- Reuse existing financial editor/API/atomic function. Imported corrections replace
+  authoritative paid (no receipt/import mutation or fictitious cash). Preserve
+  actual receipt and legacy floors,provider evidence,refund/reallocation guards,
+  locks/revision and automatic Timeline. Branded existing controls distinguish
+  Correct Payment Details from Record Additional Payment. No extra reasons.
+- Three authenticated actual UI/API/tempSQL saves/reopens pass:both venues
+  removing5500double count,and direct2200->3300without adding a receipt.
+  Actual original metadata retained,not financially normalised. Receipts,source
+  evidence,tickets,guests and tables unchanged.23 focused tests,TypeScript/lint
+  pass;guard/migration/release and real amendment evidence recorded below.
+  Frontend2 and its running server untouched;unrelated dirty records preserved.
+- Nine SQL guard/rollback checks pass:receipt/legacy/provider floors,missing import
+  evidence,refunds,other staff lock,stale revision,unauthorised identity and late
+  failure rollback. Existing add-receipt code/calculation unchanged;new labels only.
+  Function-only20261202090000 uses original-function hash guard,one ledger entry;
+  no unrelated migrations. Release/real amendment evidence follows.
+
 # Manual Payment Entry Correction
 
 STATUS: PRODUCTION READY / AUTHORISED CORRECTION SAVED AND INDEPENDENTLY REOPENED

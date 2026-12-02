@@ -720,3 +720,41 @@ workflow/guard/release files. A private preflight assertion needed JSON operator
 parentheses corrected;its failed transaction rolled back completely before the
 successful preflight/write. No application change or data bypass was needed.
 Frontend2 worktree,checkpoints and running local server remain untouched.
+
+## 2 December: Imported Deposit Correction Versus Additional Receipt
+
+Approved Colleen Naidoo correction:DP-JHB-6655097FEF2C,JHB5Dec2026at17:00,
+6guests,total11520,paid3300,due8220. Read-only records:original Dineplan import
+prepaid card2200;Michael's07:09:34UTC manual EFT3300adds to2200,giving5500.
+His preceding financial edit preserved paid2200;subsequent guest increase4->6
+retained5500. This is confirmed add-versus-replace UI/workflow use,not a duplicate
+provider callback. Original source/evidence immutable;no bank statement supplied.
+
+Yesterday's manual correction had three gaps:decreases only,receipt-sum equals
+saved paid (excluding imported money),and editor requires historic price components.
+Current exact-state authenticated fixture exposed the disabled paid input. Extend
+the same editor/API/protected component wrapper with a payment-only imported path:
+unchanged total and no reconstruction of unavailable original prices. Replace
+recorded aggregate;retain original import and all existing receipts. Do not add
+corrected total to old import or invent a payment delta. Source/provider/receipt
+floors and refunds/reallocations remain protected;no permission changes. Financial
+links revoke via existing wrapper. Audit retains original import/receipts and
+before/after paid;Timeline labels imported correction plainly. Existing controls
+now distinguish Correct Payment Details from Record Additional Payment,including
+additional amount received field. No new workflow,acknowledgement or mandatory reason.
+
+Three actual authenticated UI/API/tempSQL saves/reopens pass for JHB/CPT5500->3300
+and original import2200->3300without new receipt. Existing price,source evidence,
+receipts,guests,tickets/QRs and tables preserved. Equivalent named-authority
+Rasmus fixture,not a fabricated Michael login. Shared identity rules cover named
+active staff;reuse yesterday's identity/permission evidence.23 focused tests and
+TypeScript/lint pass. SQL guards/function migration/release/actual correction below.
+
+Nine targeted SQL guard/rollback checks pass:receipt floor,provider,legacy floor,
+missing source,refund,other staff lock,stale revision,unrelated identity,and late
+failure atomic rollback. Existing additional-receipt code remains additive and
+unchanged,including evidence and idempotency. Only its labels clarify additional
+money;no new payment mode or duplicate component. Imported correction with no
+financial components explicitly routes to the existing protected overload with
+NULL components;the payment-only branch requires unchanged total and no retained
+allocation requiring funding review. Never guess old price components.

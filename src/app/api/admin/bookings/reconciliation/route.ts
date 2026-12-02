@@ -321,6 +321,8 @@ export async function POST(request: Request) {
     }
     const existingAllocation = parseBookingMetadata(bookingContext?.notes ?? null)?.valueAllocation as { policyApplied?: boolean } | undefined;
     const operationalAuthority = hasBookingOperationalAuthority(auth.staffProfile);
+    const importedPaymentCorrection = operationalAuthority && body.action === "financial" &&
+      bookingContext?.booking_origin === "data_import";
     if (body.financialComponents && (!operationalAuthority || body.action !== "financial")) {
       return Response.json({ error: "You cannot apply a commercial exception." }, { status: 403 });
     }
@@ -328,7 +330,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Use one financial breakdown for this change." }, { status: 400 });
     }
     if (body.financialComponents && (!validateOperationalFinancialComponents(body.financialComponents, Number(body.totalAmount)) ||
-      Number(body.amountPaid) > Number(bookingContext?.amount_paid))) {
+      (bookingContext?.booking_origin !== "data_import" && Number(body.amountPaid) > Number(bookingContext?.amount_paid)))) {
       return Response.json({ error: "The breakdown must match the total. Use Record payment for additional money received." }, { status: 400 });
     }
     if (existingAllocation?.policyApplied && body.action === "financial" && !body.financialComponents) {
@@ -626,7 +628,7 @@ export async function POST(request: Request) {
             p_amount_paid: toMoney(Number(body.amountPaid)),
             p_total_amount: toMoney(Number(body.totalAmount)),
             ...(body.buyoutComponents ? { p_components: body.buyoutComponents } : {}),
-            ...(body.financialComponents ? { p_operational_components: body.financialComponents } : {}),
+            ...(body.financialComponents || importedPaymentCorrection ? { p_operational_components: body.financialComponents ?? null } : {}),
           }
         : preserveFinancials
           ? { ...requestMetadata, p_guest_count: Number(body.guestCount), p_preserve_unitemised_financials: true }

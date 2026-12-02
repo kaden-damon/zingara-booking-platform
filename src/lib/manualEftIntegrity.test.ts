@@ -24,6 +24,19 @@ test("manual entry corrections reuse the authorised editor without refunds or ev
   assert.doesNotMatch(sql, /(?:insert into|update|delete from) public\.payment_refunds/i);
 });
 
+test("imported total corrections preserve source receipts and replace rather than add", async () => {
+  const sql = await source("supabase/migrations/20261202090000_imported_payment_total_corrections.sql");
+  assert.match(sql, /b\.booking_origin='data_import'/);
+  assert.match(sql, /p_amount_paid<receipt_sum/);
+  assert.match(sql, /provider_transaction_id is not null/);
+  assert.match(sql, /booking\.imported-payment-corrected/);
+  assert.match(sql, /'replacesImportedTotal',true/);
+  assert.doesNotMatch(sql, /(?:insert into|update|delete from) public\.(?:payments|legacy_booking_payment_evidence|manual_eft_payment_evidence|payment_refunds)/i);
+  const modal = await source("src/app/admin/BookingReconciliationModal.tsx");
+  assert.match(modal, /Record Additional Payment/);
+  assert.match(modal, /Correct Payment Details/);
+});
+
 test("manual EFT evidence and reversals are immutable and service-role only", async () => {
   const sql = await source(migrationPath);
   assert.match(sql, /create table if not exists public\.manual_eft_payment_evidence/);

@@ -76,6 +76,7 @@ export const bookingActivityLabels: Record<string, string> = {
   "booking.payment-edit": "Payment details updated",
   "booking.manual-payment-reversed": "Manually recorded payment reversed",
   "booking.manual-payment-corrected": "Manual payment entry corrected",
+  "booking.imported-payment-corrected": "Imported payment total corrected",
   "booking.refund": "Refund recorded",
   "booking.payment-reallocation-in": "Payment moved into this booking",
   "booking.payment-reallocation-out": "Payment moved to another booking",

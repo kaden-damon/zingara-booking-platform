@@ -137,3 +137,8 @@ staff may use the existing financial editor to correct it directly, with an atom
 receipt/booking update and original evidence plus before/after audit retained.
 Provider and imported payment evidence, actual refund permissions and accounting
 approvals remain protected. Never invent a payment, refund, credit or forfeiture.
+
+Keep recording additional receipts distinct from correcting a recorded paid total.
+Imported corrections replace the authoritative aggregate; never add the corrected
+total to the old import. Retain original source evidence and receipts with an audit
+of the replacement, and preserve provider/legacy payment floors and refund controls.

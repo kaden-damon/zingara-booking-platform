@@ -40549,7 +40549,7 @@ export default function AdminDashboardPage({
                                   >
                                     {booking.source === "corporate-direct"
                                       ? "Edit Agreed Price"
-                                      : "Edit Payment Details"}
+                                      : "Correct Payment Details"}
                                   </button>
                                   <button
                                     type="button"
