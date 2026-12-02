@@ -873,3 +873,31 @@ logic changes. Function-only20261202140000,exact original-definition guards and
 no business-row updates on install. Both-venue temporary SQL record/reverse tests
 pass with correct summary and preserved receipt values;one focused regression
 added,93unique tests in task plus reused unaffected evidence. Final release below.
+
+Final release b319b3b110c083c6c7c35090e8a1dbb5b2d642d1 includes first application
+8ab3cef and writer recurrence fix. Vercel dpl_GyFHSCNUo569AGUEijvTvUUhjJTW
+READY;exact Production alias book.zingara.co.za and commit match. Budget passes
+1309744/1320000raw,318943/320000gzip,169058/170000largest without changes.
+Public/Admin200;unauthenticated reconciliation401. Both manual writer functions
+read back with paid/balance summary sync;anon/authenticated direct execute remains
+denied. Install writes no business rows. Tests use isolated receipts/reversals only.
+
+Management closeout:9850financial records screened,695unique confirmed projection/
+display cases,124stored repairs independently reopened (23balances/101summaries),
+574fixed-deposit display corrections. Categories overlap;do not add them together.
+Raw outstanding+172733,including94920future,with zero price/paid/receipt changes.
+This is stored projection alignment,not newly collected cash or proven loss.
+117unique cases require source/commercial verification;18future. Their roster is
+private platform-financial-final-findings.json (corrected and pending arrays).
+Remaining price/source differences have no verified monetary adjustment authority
+until facts are established;do not force current rates onto historical agreements.
+Blair unchanged throughout,confirmed by protected before/after hashes. Await Sharon.
+
+No changes to actual pricing,VAT,gratuity,payments,seating,ticket identities,Buyouts,
+source evidence or permissions;no customer communications. All old snapshots and
+rollback evidence preserved. Full live browser/export file testing was not repeated;
+actual source financial functions/report regressions,protected SQL workflow fixtures,
+Production function readback and real saved-record readback are the evidence.
+Existing unrelated dirty records and isolated Frontend2 worktree/server untouched.
+Evidence-only closeout records committed locally for next authorised release per
+README;no redundant Markdown-only Production deployment.
