@@ -1,6 +1,6 @@
 # Imported Payment Total Correction
 
-STATUS: AUTHENTICATED FIXTURES VERIFIED / RELEASE AND AUTHORISED DATA CORRECTION PENDING
+STATUS: PRODUCTION READY / AUTHORISED CORRECTION SAVED AND INDEPENDENTLY REOPENED
 
 DATE: 2 DECEMBER 2026
 
@@ -29,6 +29,23 @@ DATE: 2 DECEMBER 2026
   failure rollback. Existing add-receipt code/calculation unchanged;new labels only.
   Function-only20261202090000 uses original-function hash guard,one ledger entry;
   no unrelated migrations. Release/real amendment evidence follows.
+- Released97dc388a4165cc0b1e22ab1dec9c8a27f7fdd166;Vercel
+  dpl_Bg4pkKBEF4vYbw1kQsrKP6VYRQxN READY,exact live alias/commit verified.
+  Budgets pass1309224/1320000raw,318790/320000gzip,168986/170000largest.
+  Public/Admin200;unauthenticated reconciliation401. Function installed/readback;
+  direct anon/authenticated SQL execution denied;no permissions altered.
+- Successful real rollback preflight,authorised correction committed and independent
+  read-only reopen:DP-JHB-6655097FEF2C,total11520,paid3300,due8220,6guests.
+  Same single3300receipt and original2200import;both evidence sources exactly
+  preserved. No price/gratuity/guest/ticket/QR/table/refund changes or new payment,
+  credit or communication. Existing links invalidate through the normal workflow.
+  Existing bounded one-off maintenance delegation uses verified Kaden identity,
+  exact booking/revision/values and NULL components;no persistent permission
+  changes or fabricated Michael login. Real financial data written through the
+  protected existing workflow;authenticated UI save/reopen proof uses isolated
+  Rasmus-equivalent fixtures. Original financial itemisation not invented.
+- Final records committed locally for next authorised release,not pushed solely
+  to trigger a redundant deployment. Unrelated work/Frontend2 preserved.
 
 # Manual Payment Entry Correction
 

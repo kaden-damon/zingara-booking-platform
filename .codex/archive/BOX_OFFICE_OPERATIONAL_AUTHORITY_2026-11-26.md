@@ -758,3 +758,29 @@ money;no new payment mode or duplicate component. Imported correction with no
 financial components explicitly routes to the existing protected overload with
 NULL components;the payment-only branch requires unchanged total and no retained
 allocation requiring funding review. Never guess old price components.
+
+Released97dc388a4165cc0b1e22ab1dec9c8a27f7fdd166;Vercel
+dpl_Bg4pkKBEF4vYbw1kQsrKP6VYRQxN READY,exact book.zingara.co.za alias and
+commit verified. Existing fixed budgets pass1309224/1320000raw,318790/320000gzip,
+168986/170000largest. /book and /admin200;unauthenticated reconciliation401.
+Function-only20261202090000 installed with exact original-definition hash guard
+and readback;direct anon/authenticated SQL execute remains denied. No other
+migration or permission change. Previous pending documentation commits included.
+
+Actual Colleen correction:successful rollback preflight,then atomic save and
+independent read-only reopen. DP-JHB-6655097FEF2C,total11520,paid3300,due8220,
+6guests,deposit_paid. Original2200Dineplan source and3300manual receipt/evidence
+unchanged;no fictitious1100receipt,no refund/bar credit/forfeiture. Entire active
+receipt,legacy evidence,tickets/QRs,tables and refund snapshot unchanged. Financial
+total/subtotal/gratuity unchanged;only paid/balance/status metadata and audit
+updated. Additional payment links are not created or sent;old active links revoke.
+Existing session-local maintenance delegation restricted to exact reference,
+revision,11520/3300,NULL components and verified Kaden identity;automatic audit
+describes authorised automated execution. Public function definition checked
+unchanged by maintenance;no attribution to Michael as the executing operator.
+This is real protected-function save/readback plus isolated authenticated UI/API
+save/reopen,not a claim of a live Michael browser login. No customer communications.
+Evidence private imported-correction-{before,installed,workflow-results,
+guard-results,applied,reopened,production-release}.json;do not commit customer data.
+Final evidence-only docs retained locally for next authorised release;Frontend2
+and its server/checkpoints,all unrelated uncommitted work preserved.
