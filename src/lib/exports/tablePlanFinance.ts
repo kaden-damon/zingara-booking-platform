@@ -1,5 +1,5 @@
 import { getComplimentaryInternalValue } from "../internalComplimentaryBooking.ts";
-import { resolveBookingOutstandingBalance } from "../paymentControls.ts";
+import { calculateSavedBookingDeposit, resolveBookingOutstandingBalance } from "../paymentControls.ts";
 
 export type TablePlanFinancialPayment = {
   amount: number;
@@ -128,6 +128,8 @@ export function resolveTablePlanPaymentSummary(input: {
   amountPaid: number;
   balanceOutstanding: number;
   depositPercentage?: number | null;
+  depositPerPerson?: number | null;
+  guestCount?: number;
   totalAmount: number;
 }): TablePlanPaymentSummary {
   const percentage = Number(input.depositPercentage);
@@ -138,9 +140,9 @@ export function resolveTablePlanPaymentSummary(input: {
 
   return {
     amountPaid: toMoney(input.amountPaid),
-    depositRequirement: toMoney(
-      Math.ceil(toMoney(input.totalAmount) * (depositPercentage / 100)),
-    ),
+    depositRequirement: input.guestCount != null && input.depositPerPerson != null && Number.isFinite(input.depositPerPerson) && input.depositPerPerson >= 0
+      ? calculateSavedBookingDeposit({totalAmount:input.totalAmount,guestCount:input.guestCount,depositPerPerson:input.depositPerPerson})
+      : toMoney(Math.ceil(toMoney(input.totalAmount) * (depositPercentage / 100))),
     outstanding: toMoney(resolveBookingOutstandingBalance({ ...input,
       confirmedPaidAmount: input.amountPaid, recordedOutstanding: input.balanceOutstanding })),
   };

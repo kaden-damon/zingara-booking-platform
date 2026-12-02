@@ -1,3 +1,42 @@
+# Platform-Wide Financial Audit And Projection Repair
+
+STATUS: AUDIT COMPLETE / VERIFIED REPAIRS AND RELEASE IN PROGRESS / BLAIR ON HOLD
+
+DATE: 2 DECEMBER 2026
+
+- User's follow-up explicitly requires leaving ZNG-44CTHV unchanged pending
+  Sharon's confirmation. PayFast332930775supports5500booking allocation plus10fee.
+  Original10guests17325;7Oct2guests added at550deposit instead of full saved1540
+  fare;then Sharon set total6600(reason customer needed deposit). Current12guests,
+  4675subtotal/1925gratuity/6600total/5500paid/1100due;old notes18425/12925due.
+  No guessed full-price restoration or current-policy gratuity rewrite authorised.
+- All9848 bookings screened in indexed1500-row read-only batches,all history,
+  JHB5590/CPT4258;native6407public+1214staff,1775imported,448Corporate(including
+  converted paths),4legacy_unknown. Sanitised financial evidence stored privately.
+  Raw indicators769,not769proven financial errors.23native active unpaid balances
+  match BUG40's already-established creation defect:deposit demand subtracted as
+  if received,zero successful/legacy receipts. Correctable raw due delta172733;
+  total/paid unchanged.65stale stored summaries supported by existing financial
+  audit trace;refresh financial cache keys only.3further summary candidates held
+  after historical amendment review. No unsupported repricing or financial write.
+-89deposit-basis guest-increase events checked;73events/62native bookings used
+  less than saved full ticket rate;14future. Original defect already fixed19Nov.
+  These historical arrangements need commercial/payment review before repricing;
+  nine currently have deposit-sized totals,including Blair. Preserve all62 for now.
+- Permanent display correction reuses saved per-guest deposit calculation from
+  existing payment links,not stale percentage. Admin/Table Plan align;percentage
+  agreements/defaults retained.574native fixed-deposit displays affected,not cash.
+  Existing financial RPC now permits balance-only repair while retaining identity,
+  revision,evidence and no-op safeguards. Function-only20261202130000 hash-guarded.
+-38focused pricing/payment tests and54TablePlan/FunctionBrief/report tests pass;
+  TypeScript/lint pass. Actual Admin financial function/TablePlan/link selector
+  agree for Blair:6600deposit requested,5500paid,1100due/link;stored record untouched.
+  Actual protected SQL fixture save/reopen at both venues repairs21600/0/13350
+  to21600/0/21600without payment,ticket or seating changes. Dry run91-record
+  superset passed;final scope88after3price-review exclusions. Protected payment,
+  ticket,table,source-evidence,Buyout and Blair hashes unchanged. Release/data
+  write/readback and final review counts below. Frontend2/server untouched.
+
 # Imported Payment Total Correction
 
 STATUS: PRODUCTION READY / AUTHORISED CORRECTION SAVED AND INDEPENDENTLY REOPENED

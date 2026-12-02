@@ -54,6 +54,8 @@ test("preserves Ash's operational payment column order", () => {
 });
 
 test("formats deposit separately from paid and outstanding", () => {
+  assert.equal(resolveTablePlanPaymentSummary({amountPaid:5500,balanceOutstanding:1100,
+    totalAmount:6600,guestCount:12,depositPerPerson:550,depositPercentage:31.746031746031743}).depositRequirement,6600);
   const depositSummary = resolveTablePlanPaymentSummary({
     amountPaid: 0,
     balanceOutstanding: 6_160,

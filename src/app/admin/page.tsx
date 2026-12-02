@@ -411,6 +411,7 @@ import {
 import {
   calculateOutstandingAmount,
   resolveBookingOutstandingBalance,
+  calculateSavedBookingDeposit,
   isPaymentLinkEligible,
 } from "../../lib/paymentControls";
 import {
@@ -4809,9 +4810,10 @@ function getBookingFinancials(booking: DemoBooking) {
   const bookingFeeAmount = booking.pricingProvenance?.bookingFeeAmount ??
     ticketBreakdown.bookingFee;
   const depositPercentage = booking.depositPercentage ?? 100;
-  const depositAmount = Math.ceil(
-    totalPrice * (depositPercentage / 100),
-  );
+  const savedDeposit = booking.paymentOption === "deposit" ? booking.pricingProvenance?.depositPerPerson : undefined;
+  const depositAmount = savedDeposit != null && Number.isFinite(savedDeposit) && savedDeposit >= 0
+    ? calculateSavedBookingDeposit({totalAmount:totalPrice,guestCount:booking.partySize,depositPerPerson:savedDeposit})
+    : Math.ceil(totalPrice * (depositPercentage / 100));
   const paymentStatus = getBookingPaymentStatus(booking);
   const amountPaid =
     booking.amountPaid ??

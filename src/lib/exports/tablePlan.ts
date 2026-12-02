@@ -921,6 +921,7 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
   complimentaryCategory: "standard" | "media" | "tradex" | null;
   guestAllocations: BookingGuestAllocation[];
   depositPercentage: number | null;
+  depositPerPerson?: number;
   gratuityPolicy: DemoBooking["gratuityPolicy"] | null;
   paymentOption: string | null;
   valueAllocation: TablePlanValueAllocation | null;
@@ -934,6 +935,7 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
       booking.notes.slice(bookingMetadataPrefix.length),
     ) as {
       depositPercentage?: number;
+      pricingProvenance?: { depositPerPerson?: number };
       complimentaryCategory?: string;
       addons?: DemoBooking["addons"];
       paymentOption?: string;
@@ -970,6 +972,8 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
       depositPercentage: Number.isFinite(Number(metadata.depositPercentage))
         ? Number(metadata.depositPercentage)
         : null,
+      depositPerPerson: metadata.paymentOption === "deposit" && metadata.pricingProvenance?.depositPerPerson != null && Number.isFinite(Number(metadata.pricingProvenance.depositPerPerson))
+        ? Number(metadata.pricingProvenance.depositPerPerson) : undefined,
       dietaryQuantities: (() => {
         const ordered = getRestrictedDietaryQuantities(metadata.addons);
         const agreement = readCorporateBuyoutAgreement(booking.notes, Number(booking.total_amount));
@@ -1308,6 +1312,8 @@ function populateBookingDataRow(
     amountPaid: booking.amount_paid,
     balanceOutstanding: booking.balance_outstanding,
     depositPercentage: paymentMetadata.depositPercentage,
+    depositPerPerson: paymentMetadata.depositPerPerson,
+    guestCount: booking.guest_count,
     totalAmount: booking.total_amount,
   });
   const financials = calculateTablePlanFinancialBreakdown(

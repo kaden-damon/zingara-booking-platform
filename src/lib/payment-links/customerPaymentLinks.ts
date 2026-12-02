@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DemoBooking } from "@/lib/zingaraDemo";
 import {
   calculateOutstandingAmount,
+  calculateSavedBookingDeposit,
   isPaymentLinkEligible,
 } from "@/lib/paymentControls";
 import { isPaymentLinkBalanceSnapshotCurrent } from "./paymentLinkBalance";
@@ -129,33 +130,11 @@ export function getSelectedBookingPaymentAmount(row: PaymentLinkBookingRow) {
     return outstandingAmount;
   }
 
-  const depositPerPerson = Number(
-    booking.pricingProvenance?.depositPerPerson,
-  );
-
-  if (Number.isFinite(depositPerPerson) && depositPerPerson >= 0) {
-    return Math.min(
-      outstandingAmount,
-      Math.round(depositPerPerson * row.guest_count * 100) / 100,
-    );
-  }
-
-  const depositPercentage = Number(booking.depositPercentage);
-
-  if (!Number.isFinite(depositPercentage) || depositPercentage <= 0) {
-    return outstandingAmount;
-  }
-
-  return Math.min(
-    outstandingAmount,
-    Math.max(
-      Math.round(
-        Math.max(Number(row.total_amount) || 0, 0) *
-          (depositPercentage / 100) * 100,
-      ) / 100,
-      0,
-    ),
-  );
+  return Math.min(outstandingAmount, calculateSavedBookingDeposit({
+    totalAmount: Number(row.total_amount), guestCount: row.guest_count,
+    depositPerPerson: booking.pricingProvenance?.depositPerPerson == null ? undefined : Number(booking.pricingProvenance.depositPerPerson),
+    depositPercentage: Number(booking.depositPercentage),
+  }));
 }
 
 export function getPaymentLinkCheckoutAmount(

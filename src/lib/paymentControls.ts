@@ -29,6 +29,22 @@ export function calculateOutstandingAmount(
   );
 }
 
+export function calculateSavedBookingDeposit(input: {
+  totalAmount: number;
+  guestCount: number;
+  depositPerPerson?: number | null;
+  depositPercentage?: number | null;
+}) {
+  const total = toMoneyCents(input.totalAmount) / 100;
+  if (input.depositPerPerson != null && Number.isFinite(input.depositPerPerson) && input.depositPerPerson >= 0) {
+    return Math.min(total, toMoneyCents(input.depositPerPerson * input.guestCount) / 100);
+  }
+  const percentage = input.depositPercentage;
+  return percentage != null && Number.isFinite(percentage) && percentage > 0
+    ? Math.min(total, toMoneyCents(total * percentage / 100) / 100)
+    : total;
+}
+
 // A requested deposit is not a receipt. Keep contractual/imported balances intact.
 export function resolveBookingOutstandingBalance(input: {
   bookingOrigin?: string | null;

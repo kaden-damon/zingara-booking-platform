@@ -784,3 +784,51 @@ Evidence private imported-correction-{before,installed,workflow-results,
 guard-results,applied,reopened,production-release}.json;do not commit customer data.
 Final evidence-only docs retained locally for next authorised release;Frontend2
 and its server/checkpoints,all unrelated uncommitted work preserved.
+
+## 2 December: Platform-Wide Financial Projection Audit
+
+Authority:user requests all-booking financial audit and supported corrections;
+later expressly holds Blair ZNG-44CTHV pending Sharon. No change to that booking.
+PayFast332930775confirms5500allocated+10fee. Original10guests17325including
+historical1925gratuity.7Oct two guests added at550deposit rather than saved1540
+ticket rate (already-fixed BUG36 path),then Sharon changed total18425->6600for
+deposit payment. Notes still18425/due12925;columns6600/due1100. Do not reinterpret
+historical upfront gratuity using post5Nov venue-paid policy,or guess agreed price.
+
+Read-only indexed keyset batches1500,20s statement bound,all dates,both venues:
+9848bookings,JHB5590/CPT4258;origins6407public/1214staff/1775imported/448Corporate/
+4unknown.769raw flags:574stale fixed-deposit percentages,134cached summaries,
+44raw balances,25source-paid mismatches,9deposit-sized totals,2component sums.
+These overlap and are indicators,not proven loss or authority to rewrite finances.
+One component difference exactly equals9600add-ons (supported existing Corporate
+representation);cancelled balance semantics must not become collectible debts.
+
+Existing BUG40 evidence confirms23active native unpaid raw-balance candidates,
+zero receipts/legacy/refunds,unchanged price. Raw due correction172733,not new
+sales,cash or newly imposed prices.65cached-summary candidates match recorded
+financial amendment values;refresh six existing cache fields only,no money change.
+Three additional cache candidates (ZNG-PBEY3Q,ZNG-LEKZW5,ZNG-6RY46K) excluded
+when full historical amendment review found earlier deposit-rate additions.
+89deposit-basis addition events checked,73events/62native bookings below saved
+ticket rate;14future. Later discounts,retained values,venue settlements and agreed
+arrangements need validation before any retrospective price change. Hold all62.
+Nine deposit-sized totals are especially clear operational-review candidates:
+ZNG-LNLM2Q,ZNG-S8YENU,ZNG-VEGS6A,ZNG-5ZYAFY,ZNG-F6D26H,ZNG-U3MERZ,
+ZNG-YQTFTH,ZNG-WES8UA,ZNG-44CTHV. Future urgent:Blair tonight;VEGS6A29Jan2027.
+
+Reuse existing paymentControls,Admin financial function,payment-link selector,
+TablePlan payment metadata/summary,financial RPC and audit. Shared saved-deposit
+calculation fixes fixed-per-guest display;existing percentage terms retained.
+No current settings lookup or guessed550default. Payment links already use saved
+per-guest amount,so align displays without adding queries. Function-only balance
+repair permits same total/paid only when balance/status actually differs;all
+existing actor,revision,financial evidence and no-op protections retained.
+
+38pricing/payment tests+54TablePlan/FunctionBrief/financial report tests pass;
+TypeScript/lint pass. Actual extracted Admin financial function,TablePlan summary
+and payment-link selector reconcile Blair's unmodified6600/5500/1100 columns;
+deposit display6600not2096. Native unpaid projection cases agree across23records.
+Both-venue protected SQL fixture save/reopen passes;no payment/ticket/table change.
+Dry-run91superset passes including protected Buyout and Blair hashes;88final scope
+after excluding3pricing-review cases. No invented money,automatic refunds,bar
+credits,fees or new communications. Final release/write/readback/review evidence below.
