@@ -17,6 +17,10 @@ type Resolution = {
 type Action = { label: string; url: string } | null;
 const origin = "https://book.zingara.co.za";
 const templateName = "Staff Issue Resolution";
+export const staffIssueResolutionOwner = {
+  email: "kaden@kaden.co.za",
+  staffProfileId: "e8598359-54a0-4e1f-a635-1ec8ae02cb78",
+} as const;
 export const staffIssueResolutionTemplate = {
   subject: "{{bug_reference}} resolved",
   body: "Hello {{reporter_name}},\n\n{{resolution_notes}}",
@@ -138,13 +142,14 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
       const branded = await createBrandedCustomerEmail({ ...content, heading: "Issue resolved",
         includeAgePolicy: false, includeSecurityNotice: false, includePrimaryCta: Boolean(action),
         ctaLabel: action?.label, ctaUrl: action?.url });
-      deliveryId = await claimStaffEmailDelivery(client, { ccStaffProfileIds: [], eventKey: issue.id,
+      const ccOwner = profile?.email?.trim().toLowerCase() !== staffIssueResolutionOwner.email;
+      deliveryId = await claimStaffEmailDelivery(client, { ccStaffProfileIds: ccOwner ? [staffIssueResolutionOwner.staffProfileId] : [], eventKey: issue.id,
         notificationKey: "staff-issue-resolution", toStaffProfileIds: profile ? [profile.id] : [] });
       if (!deliveryId) continue;
       const suppressed = !enabled || template?.active === false;
       const communication = await insertCommunicationPayload(client, {
         booking_id: null, channel: "email", customer_id: null, show_id: null,
-        message: `To: ${profile?.email ?? "No active reporter email"}\n${content.message}`,
+        message: `To: ${profile?.email ?? "No active reporter email"}\n${ccOwner ? `Cc: ${staffIssueResolutionOwner.email}\n` : ""}${content.message}`,
         subject: content.subject, type: "custom_message", sent_at: null,
         status: suppressed ? "suppressed" : "sending",
       });
@@ -157,7 +162,8 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
       }
       smtpStarted = true;
       const sent = await sendZingaraEmail({ ...content, html: branded.html, message: branded.message,
-        attachments: branded.attachments, to: profile.email });
+        attachments: branded.attachments, to: profile.email,
+        cc: ccOwner ? [staffIssueResolutionOwner.email] : undefined });
       const status = sent.ok ? "sent" : "failed";
       const { error: logError } = await client.from("communications").update({ status,
         sent_at: sent.ok ? new Date().toISOString() : null }).eq("id", communicationId);

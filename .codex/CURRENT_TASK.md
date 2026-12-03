@@ -1,3 +1,33 @@
+# Bug Resolution Permanent CC And Authorised Owner Copies
+
+STATUS: TARGETED VERIFICATION PASSED / RELEASE AND THREE COPIES PENDING
+
+DATE: 3 DECEMBER 2026
+
+- Existing path:staffIssueResolutionNotification -> existing branded renderer,
+  SMTP,Communications and claim_staff_email_notification_delivery. Add permanent
+  CC kaden@kaden.co.za (verified active ownerprofile e8598359-54a0-4e1f-a635-1ec8ae02cb78),
+  except when already the To recipient. No new preferences,API,queue or module.
+- Existing claim discarded CC arrays;function-only20261203130000 records supplied
+  resolution CC. Explicit owner-copy key uses same log/claim with ONCONFLICT
+  DONOTHING even after failure;never reset original reporter delivery or timestamps.
+- Actual sent inventory since activation:one labelled test excluded;three genuine
+  emails BUG42,43,44. Match each original delivery to one sent Communication and
+  immutable verifiedResolution snapshot. Preflight reproduces subject/message/
+  elapsed time/CTA exactly with the existing content builder and branded wrapper.
+- User explicitly authorises these three individual owner-only copies,not reporter
+  resends or issue reopening. Reuse helpers privately,keep recipient only Kaden,
+  log source Communication ID and separate owner-copy delivery per issue.
+- 16 focused workflow tests,TypeScript,targeted lint pass. Temporary SQL rollback
+  verifies CC persistence,reporter claim dedupe and no uncertain-copy reclaim.
+  No live test email or historical reporter email will be sent.
+- PayFast credentials/configuration and Frontend2/server untouched. No customer,
+  financial,booking or issue-history changes. Internal details and release evidence:
+  archive/STAFF_ISSUE_RESOLUTION_NOTIFICATIONS_2026-11-26.md,3December follow-up.
+
+
+---
+
 # Box Office Permission Consistency - BUG-000044
 
 STATUS: RELEASED / READY / ALL TEN BOUND / BUG44 COMPLETED / EMAIL VERIFIED

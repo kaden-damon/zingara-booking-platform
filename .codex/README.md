@@ -29,6 +29,10 @@ Verify Communications plus `staff_email_notification_deliveries` for the issue
 ID (`staff-issue-resolution`), including preference suppression or delivery errors.
 SMTP acceptance is not inbox confirmation. Do not blindly resend failed/uncertain
 deliveries or retrospectively notify historical reporters. Notes edits do not resend.
+Resolution emails permanently CC kaden@kaden.co.za unless already the To recipient;
+retain CC evidence in both logs. Explicitly authorised owner-only historical copies
+use separate duplicate-protected delivery keys and original sent content/times,
+never reset reporter deliveries or reopen historical issues.
 
 ## Mandatory Reuse-First Doctrine
 

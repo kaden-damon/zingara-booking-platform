@@ -126,3 +126,49 @@ Date: 26 November 2026. Status: released / READY; authenticated completion and i
   claimed. Existing unrelated lint/wording-test failures remain as described above.
 - Staff notification preference remains authoritative; suppressed mail is not
   falsely reported delivered. Future Codex tasks must verify real reporter outcome.
+
+## 3 December 2026 - Permanent Owner CC And Authorised Historical Copies
+
+STATUS: TARGETED VERIFICATION PASSED / RELEASE AND OWNER COPIES PENDING
+
+Explicit authority:permanently CC kaden@kaden.co.za on every resolution email;
+send individual copies of genuine already-sent resolutions to Kaden only. This
+supersedes the no-backfill boundary only for these owner copies,not reporter
+notifications. Do not reopen issues or alter original completion/elapsed times.
+
+Read-only inventory of actual staff-issue-resolution sent deliveries since feature
+activation26November:BUG-EMAIL-CHECK-20261126(test,excluded),BUG-000042,
+BUG-000043,BUG-000044. Each matches exactly one sent Communications record and
+immutable verifiedResolution snapshot. No suppressed,failed,unsent or historical
+pre-feature issue is represented as an email actually sent. Owner identity verified
+active,emailkaden@kaden.co.za,profilee8598359-54a0-4e1f-a635-1ec8ae02cb78.
+
+Minimal existing workflow extension:staffIssueResolutionNotification.ts supplies
+CC through existing sendZingaraEmail and records it in Communications and delivery
+claim. If original recipient already Kaden,omit duplicate CC. Personal reporter
+preferences/template activation,brandedHTML,notes,elapsed time and contextual CTA
+remain unchanged. No new UI,API,notification registry entry,dependency or scheduler.
+
+Existing claim function previously forced CC to empty for resolution events.
+Function-only20261203130000 records supplied CC arrays while retaining pending-only
+reporter claims. Explicit staff-issue-resolution-owner-copy uses same existing
+unique key+event identity log with ONCONFLICT DONOTHING,including failed or
+uncertain handoffs. No blind retry or collision with original reporter events.
+Existing service-only SQL execution and all other notification branches retained.
+
+Private one-off runner reuses existing content builder,branded renderer,SMTP,
+claim/complete and Communication insertion helpers. It strips original routing
+headers,uses exact archived subject/body/CTA with immutable elapsed time,asserts
+reconstructed content exactly equals original before any send. Recipient fixed
+Kaden only,CC absent;source Communication ID is retained in the new log,not used
+to mutate the old email. Current templates or edited notes cannot rewrite history.
+If original content cannot be reproduced or delivery is uncertain,stop/review.
+
+16 focused full workflow tests pass,including CC payload/logging,self-recipient
+deduplication,preferences,permissions,notes/elapsed/CTA,concurrent claims,retries and
+uncertain SMTP. TypeScript and targeted lint pass. Actual Postgres temporary-table
+rollback verifies CC stored,original processing reporter cannot be reclaimed,and
+failed owner copy cannot be reclaimed. Three original-message/branding preflight
+checks pass;one labelled test excluded. No live test email is necessary or sent.
+Private evidence:resolution-cc-{before,sql-tests}.json,owner-copy preflight and
+delivery results;never stage operational snapshots or email credentials.

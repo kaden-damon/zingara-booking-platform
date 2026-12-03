@@ -115,7 +115,11 @@ function fixture() {
     from: (table: string) => new Query(table),
     rpc: async (_name: string, params: Record<string, unknown>) => {
       const delivery = tables.staff_email_notification_deliveries.find((row) => row.event_key === params.p_event_key && row.status === "pending");
-      if (delivery) delivery.status = "processing";
+      if (delivery) {
+        delivery.status = "processing";
+        delivery.to_staff_profile_ids = params.p_to_staff_profile_ids;
+        delivery.cc_staff_profile_ids = params.p_cc_staff_profile_ids;
+      }
       return { data: delivery?.id ?? null, error: null };
     },
   };
@@ -145,6 +149,10 @@ test("reporter notes allow two simple sentences, not technical findings", () => 
 test("complete authenticated management save, branded send, log and reopen", async () => {
   reset(); await complete();
   assert.equal(sent.length, 1); assert.equal(sent[0].to, reporter.email);
+  assert.deepEqual(sent[0].cc, ["kaden@kaden.co.za"]);
+  assert.deepEqual(database.tables.staff_email_notification_deliveries[0].cc_staff_profile_ids,
+    ["e8598359-54a0-4e1f-a635-1ec8ae02cb78"]);
+  assert.match(String(database.tables.communications[0].message), /Cc: kaden@kaden.co.za\n/);
   assert.equal(sent[0].subject, "BUG-FIXTURE resolved");
   assert.match(String(sent[0].html), /data-zingara-customer-email="true"/);
   assert.match(String(sent[0].html), /Resolved in 1 hour 24 minutes/);
@@ -161,6 +169,13 @@ test("note edits and worker retries never email twice", async () => {
   reset(); await complete(); await save({ resolutionNotes: "Fixed. Please try again." });
   await runStaffIssueResolutionNotifications(database as never);
   assert.equal(sent.length, 1);
+});
+test("Kaden as original recipient is not duplicated in CC", async () => {
+  reset(); database.tables.staff_profiles[0] = { ...reporter, email: "kaden@kaden.co.za" };
+  await complete();
+  assert.equal(sent.length, 1); assert.equal(sent[0].to, "kaden@kaden.co.za");
+  assert.equal(sent[0].cc, undefined);
+  assert.deepEqual(database.tables.staff_email_notification_deliveries[0].cc_staff_profile_ids, []);
 });
 test("unverified completion and excessive reporter notes are rejected before saving", async () => {
   reset(); assert.equal((await save({ status: "completed" })).status, 400);

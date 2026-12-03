@@ -73,8 +73,12 @@ superseding baseline). Read `.codex/README.md` and `.codex/CURRENT_TASK.md` firs
     workflow as Admin (verified resolution and genuine timestamps), including for
     Codex-driven resolutions. Verify the reporter's notification delivery or
     recorded preference suppression in Communications and the existing staff email
-    delivery log. Never claim inbox receipt from SMTP acceptance alone. No historical
-    notification backfill or blind retry after uncertain email delivery.
+    delivery log. Permanently CC kaden@kaden.co.za on resolution emails unless he
+    is already the To recipient; record the CC in both delivery and Communications
+    logs. Never claim inbox receipt from SMTP acceptance alone. No historical
+    reporter-notification backfill or blind retry after uncertain email delivery.
+    Explicitly authorised owner-only historical copies use separate duplicate-
+    protected delivery records and never change original resolution timestamps.
 
 Frontend 2.0 / Phase 50.9 remains strictly isolated: do not modify, merge, deploy
 or connect it to live services without explicit approval. Staff two-factor
