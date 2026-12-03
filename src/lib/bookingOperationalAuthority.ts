@@ -8,6 +8,7 @@ export const bookingOperationalStaffIds = [
   "92edf75d-06bf-4d40-a142-52b2862a3795", // Rasmus Bjerregaard
   "e2314f89-672a-47c9-bd84-ec8f21eb40f5", // Hannah
   "dfa04423-eaa2-4ff0-8e57-5d8631e276ae", // Nosi Vani
+  "f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60", // Nomveliso Ndandani (Nomza), identity confirmed 3 December
 ] as const;
 
 export function hasBookingOperationalAuthority(staff: { id?: string | null; active?: boolean } | null | undefined) {

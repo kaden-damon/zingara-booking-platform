@@ -87,8 +87,9 @@ authorised for full booking operations and commercial adjustments at all venues.
 Resolve existing active identities, not names alone; never create duplicate
 accounts or extend this authority to unrelated staff. Verified identity bindings
 and coverage are recorded in the current operational-authority task archive.
-Nomza/Tao currently have no identified active accounts; provision separately and
-verify identity before adding their bindings. Existing account roles are retained.
+On 3 December Kaden confirmed Nomza is Nomveliso Ndandani: bind her existing
+active profile `f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60`, not a name match. Tao still
+has no verified binding; verify identity before adding one. Existing roles remain.
 
 Latest approval supersedes warn/allow/reason requirements: named authorised staff
 make the change and save directly. No commercial warning acknowledgement, extra

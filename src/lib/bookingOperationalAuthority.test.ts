@@ -5,8 +5,9 @@ import { previewGuestReduction, type GuestReductionBasis } from "./guestReductio
 import { calculateAddedGuestFinancials, resolveAddedGuestPricingBasis } from "./addedGuestFinancials.ts";
 import { getOperationalAddonAgreement } from "./bookingAddons.ts";
 
-test("only the eight verified active profiles receive commercial authority", () => {
-  assert.equal(new Set(bookingOperationalStaffIds).size, 8);
+test("only the nine verified active profiles receive commercial authority", () => {
+  assert.equal(new Set(bookingOperationalStaffIds).size, 9);
+  assert.ok(bookingOperationalStaffIds.includes("f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60"));
   for (const id of bookingOperationalStaffIds) {
     assert.equal(hasBookingOperationalAuthority({ id, active: true }), true);
     assert.equal(hasBookingOperationalAuthority({ id, active: false }), false);

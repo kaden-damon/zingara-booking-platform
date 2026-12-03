@@ -901,3 +901,51 @@ Production function readback and real saved-record readback are the evidence.
 Existing unrelated dirty records and isolated Frontend2 worktree/server untouched.
 Evidence-only closeout records committed locally for next authorised release per
 README;no redundant Markdown-only Production deployment.
+
+## 3 December 2026 - BUG-000043: Verified Nomza Identity Binding
+
+STATUS: TARGETED VERIFICATION PASSED / RELEASE IN PROGRESS
+
+Kaden explicitly confirmed Nomveliso Ndandani is the approved staff member Nomza.
+Existing active profile f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60, auth identity
+d189da04-076c-4491-8e29-78b136ef6b2e, already has Super Admin, all-venue scope,
+bookings:manage and bookings:reconcile. Earlier "Nomza unprovisioned" statements
+are superseded for this verified identity only. Tao remains unverified; no account
+was created or role/credential/profile permission changed.
+
+BUG-000043 (58d89508-f5ae-4004-a9e8-8735412681b5) captured
+CONTRACTUAL_CANCELLATION_REVIEW_REQUIRED, HTTP409, version b319b3b, at
+3 December10:54:02 SAST. Request cpt1::iad1::lfzqg-1796287979477-f5bbe580f2c5.
+Although quick reporting labels booking errors "save booking changes", the only
+Admin origin of this exact error is cancellation-preview/cancellation in the
+existing bookings/manage route. openCancellationModal requests this preview
+before cancellation can be saved. No cancellation saved; the last successful
+change was removal of one Strictly Halaal add-on at10:52:46 SAST. The error report
+does not capture her intended cancellation reason; do not invent one.
+
+ZNG-E9CRQU: Johannesburg18December17:00,10PrivateBooth guests, total14401.67,
+paid0, due14401.67, unassigned, no issued tickets. A saved12-to-10 reduction
+valueAllocation triggers the retained-agreement guard even on Standard bookings.
+The shared application and SQL allowlists omitted Nomza's actual profile, despite
+the26November authority. Do not remove the contractual/refund guard globally.
+Extend src/lib/bookingOperationalAuthority.ts and the same existing database
+authority function via20261203100000_nomza_operational_identity.sql. Existing
+active/auth/permission checks, all other staff bindings, refund/accounting and
+permanent capacity controls remain unchanged; no new controls/workflows.
+
+Verification/release evidence will be appended below. Private original-state
+snapshots and fixture results: local-evidence/bug43-{before,context,workflow-results}.json.
+Production booking/payment/ticket/table and staff-profile readbacks must remain
+unchanged. No PayFast credential/configuration or Frontend2 work authorised.
+
+31 focused tests pass (authority, cancellation policy, issue notification), plus
+TypeScript and targeted lint. Four original-state signed authenticated API plus
+actual atomic SQL temporary-table cases pass: Johannesburg/CapeTown, unpaid and
+part-paid. Existing contractual guard reproduced before identity correction;
+preview then direct save then reopen shows cancelled only in isolated fixtures.
+Payment rows and retained allocations unchanged, no automatic refund; stale409,
+unauthenticated401, unrelated403, wrong-auth SQL false and idempotent replay.
+Cancellation Timeline records Nomveliso's real identity automatically. Fixtures
+roll back; no live booking cancellation or payment communication. Full GUI save
+on the real booking is deliberately not performed. Existing broader unchanged
+operational-path evidence reused, not a new claim to retest every staff workflow.

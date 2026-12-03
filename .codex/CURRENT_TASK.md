@@ -1,3 +1,34 @@
+# BUG-000043 - Nomza Operational Identity
+
+STATUS: AUTHENTICATED FIXTURE VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+
+DATE: 3 DECEMBER 2026
+
+- Existing path: Admin cancellation modal -> bookings/manage -> shared
+  bookingOperationalAuthority -> existing atomic cancellation. The issue's
+  generic "save booking changes" label obscures cancellation-preview failure.
+- Confirmed gap: retained valueAllocation on ZNG-E9CRQU triggers the contractual
+  guard; Nomveliso's active all-venue Super Admin profile is missing from both
+  operational allowlists. Kaden explicitly confirmed Nomveliso is approved Nomza.
+- Small correction: bind existing profile f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60 in
+  shared application helper and existing SQL authority function; no role/auth,
+  financial/cancellation rules or booking changes. Tao remains unverified.
+- Verify signed authenticated preview/save/reopen with original-state temporary
+  SQL fixtures at both venues; preserve payments, allocations and refund guards.
+  Live ZNG-E9CRQU must remain unchanged. No PayFast/Frontend2 changes.
+- Internal evidence and release/notification closeout:
+  archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md (BUG-000043 section).
+- Verification:31 focused tests,TypeScript and targeted lint pass. Four signed
+  authenticated original-state cancellation preview/save/reopen fixtures pass
+  (both venues, unpaid/part-paid). Actual atomic SQL rolls back temporary data;
+  original guard reproduced; immutable payment/allocation amounts preserved;
+  stale/unauthenticated/unrelated/wrong-auth actions rejected; replay idempotent.
+- Rollback: revert only this identity binding in helper and SQL function, not
+  unrelated work or business data. Deployment and issue completion pending.
+
+
+---
+
 # Platform-Wide Financial Audit And Projection Repair
 
 STATUS: AUDIT AND SUPPORTED REPAIRS VERIFIED IN PRODUCTION / BLAIR AND AMBIGUOUS PRICES ON HOLD
