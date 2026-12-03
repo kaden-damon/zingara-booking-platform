@@ -904,7 +904,7 @@ README;no redundant Markdown-only Production deployment.
 
 ## 3 December 2026 - BUG-000043: Verified Nomza Identity Binding
 
-STATUS: TARGETED VERIFICATION PASSED / RELEASE IN PROGRESS
+STATUS: RELEASED / READY / BUG-000043 COMPLETED / NOTIFICATION VERIFIED
 
 Kaden explicitly confirmed Nomveliso Ndandani is the approved staff member Nomza.
 Existing active profile f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60, auth identity
@@ -949,3 +949,47 @@ Cancellation Timeline records Nomveliso's real identity automatically. Fixtures
 roll back; no live booking cancellation or payment communication. Full GUI save
 on the real booking is deliberately not performed. Existing broader unchanged
 operational-path evidence reused, not a new claim to retest every staff workflow.
+
+### Release And Completion Evidence
+
+Commit12fc76e26691aae27701aafcbd9418d88e3871d6 pushed to Main, including previously
+local evidence-only9b2c63f under the README's next-authorised-release workflow.
+Vercel dpl_4n3AizwpbnGKJJs7w6giYbtJFVTb READY;livebook.zingara.co.za resolves to
+that deployment;buildlog identifies12fc76e. Existing immutable budget passes
+unchanged:raw1309744/1320000,gzip318943/320000,largest169058/170000. Public/book
+and/admin200;anonymous POST bookings/manage401. No additional runtime queries,
+dependencies,UIcontrols or financial algorithm changes.
+
+Function-only20261203100000 applied transactionally with exact prior-definition
+MD5 and verified active staff/auth guards. Readback differs only by Nomza UUID;
+wrong-auth false,anon/authenticated execute denied,service_role execute retained.
+Original booking,payment,ticket,seating and staff-profile snapshots unchanged.
+Credentials,roles,existing grants,refund/accounting permissions and history intact.
+Rollback source is captured privately;reverse only the binding and migration
+ledger for this change if necessary,never business records or unrelated work.
+
+Existing authenticated Kaden Admin session completed BUG-000043 using the actual
+System -> Issues controls:verified completion checked,save successful,reopened
+record shows Completed/Fixed and Resolved in28minutes. A separate in-app browser
+session reused the existing authentication without extracting tokens or changing
+credentials;native Chrome was actively used elsewhere and was left alone.
+No impersonation of Nomza's Production session or live cancellation QA occurred.
+The original-state signed Nomza fixtures establish her authenticated save/reopen.
+
+Report created3December10:54:02.746877 SAST;genuine completion11:22:03.689374 SAST,
+elapsed1680.942497seconds. Recorded notes: "This issue has been fixed. Please
+refresh Admin, reopen the booking and try your change again." One delivery for
+this issue and one matching Communications record both status sent,11:22:11.581
+SAST;message displays Resolved in28minutes and correct reporter/notes. This is
+SMTP acceptance,not inbox confirmation;no mailbox checks,resends or backfill.
+Evidence:private bug43-{installed,production-readback,release,notification}.json
+and bug43-build.log. Final evidence-only Markdown commit remains local for next
+authorised release to avoid an unnecessary second Production deployment.
+
+Operational outcome:Nomza's previously approved all-location authority now uses
+her verified identity through the same shared application and SQL workflows as
+the other bound staff. Existing contractual handling for non-authorised users
+and genuine refund/security guards remain. Tao's binding is not silently added
+from a display-name assumption;verification remains a separate pending action.
+ZNG-E9CRQU is left for staff to amend. PayFast preparation,unrelated dirty audit
+records,and isolated Frontend2/server remain untouched by this release.

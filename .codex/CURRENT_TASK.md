@@ -1,6 +1,6 @@
 # BUG-000043 - Nomza Operational Identity
 
-STATUS: AUTHENTICATED FIXTURE VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+STATUS: RELEASED / READY / BUG COMPLETED / REPORTER NOTIFICATION VERIFIED
 
 DATE: 3 DECEMBER 2026
 
@@ -23,9 +23,23 @@ DATE: 3 DECEMBER 2026
   (both venues, unpaid/part-paid). Actual atomic SQL rolls back temporary data;
   original guard reproduced; immutable payment/allocation amounts preserved;
   stale/unauthenticated/unrelated/wrong-auth actions rejected; replay idempotent.
+- Release:12fc76e26691aae27701aafcbd9418d88e3871d6 pushed to Main;
+  dpl_4n3AizwpbnGKJJs7w6giYbtJFVTb READY,book.zingara.co.za verified. Function-only
+  migration20261203100000 installed;active/auth/permission checks and service-only
+  execution retained. Protected live booking/payments/tickets/seating/profile
+  readback unchanged. Build budgets unchanged:1309744/1320000raw,
+  318943/320000gzip,169058/170000largest. Public200,protected anonymous401.
+- Existing authenticated Kaden Admin issue-completion workflow used after
+  verification;BUG-000043 completed3December11:22:03 SAST,28minutes from report.
+  One reporter delivery and matching Communications record sent11:22:11 SAST;
+  SMTP acceptance verified,not inbox receipt. Notes: "This issue has been fixed.
+  Please refresh Admin, reopen the booking and try your change again."
+- No live booking cancellation/save,refund or payment mutation. Nomza's actual
+  Production login was not impersonated;equivalent signed fixture save/reopen
+  and installed identity function establish her path. No remaining BUG43 blocker.
 - Rollback: revert only this identity binding in helper and SQL function, not
-  unrelated work or business data. Deployment and issue completion pending.
-
+  unrelated work or business data. Final evidence-only docs retained locally for
+  next authorised release under README;no duplicate documentation deployment.
 
 ---
 
