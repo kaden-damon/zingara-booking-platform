@@ -88,8 +88,12 @@ Resolve existing active identities, not names alone; never create duplicate
 accounts or extend this authority to unrelated staff. Verified identity bindings
 and coverage are recorded in the current operational-authority task archive.
 On 3 December Kaden confirmed Nomza is Nomveliso Ndandani: bind her existing
-active profile `f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60`, not a name match. Tao still
-has no verified binding; verify identity before adding one. Existing roles remain.
+active profile `f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60`, not a name match. Tao Marshall's
+existing account `2e182e3f-0e4d-4843-89ff-fe2539d05c96` was also verified and approved
+on 3 December. All ten bindings are recorded; Nosi's existing binding is retained.
+Existing roles remain. Approved booking operations must honour these bindings
+alongside booking-management access in both API and atomic SQL, without granting
+role-wide accounting, refund or permanent-capacity permissions.
 
 Latest approval supersedes warn/allow/reason requirements: named authorised staff
 make the change and save directly. No commercial warning acknowledgement, extra

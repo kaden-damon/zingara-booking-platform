@@ -7583,7 +7583,7 @@ export default function AdminDashboardPage({
   const canReconcileBookings = hasPermission(
     currentStaff,
     "bookings:reconcile",
-  );
+  ) || (canManageBookings && Boolean(currentStaff?.operationalAuthority));
   const canManageShows = hasPermission(
     currentStaff,
     "settings:manage",

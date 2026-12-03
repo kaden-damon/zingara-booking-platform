@@ -74,6 +74,34 @@ test("server route enforces reconciliation permission and active staff auth", as
   assert.match(route, /status: 403/);
 });
 
+test("approved active Box Office identities can amend without a role-wide accounting grant", async () => {
+  const { default: ts } = await import("typescript");
+  const { runInNewContext } = await import("node:vm");
+  const { bookingOperationalStaffIds, hasBookingOperationalAuthority } = await import("./bookingOperationalAuthority.ts");
+  const route = await source("../app/api/admin/bookings/reconciliation/route.ts");
+  const ast = ts.createSourceFile("route.ts", route, ts.ScriptTarget.Latest, true);
+  const declaration = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "canReconcile");
+  assert.ok(declaration);
+  const context = {
+    exports: {} as { allowed: (profile: unknown) => boolean },
+    hasBookingOperationalAuthority,
+    getRolePermissions: (role: { permissions: string[] }) => role.permissions,
+  };
+  runInNewContext(ts.transpileModule(`${declaration.getText(ast)}\nexports.allowed=canReconcile;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText, context);
+  const profile = { active: true, roles: { permissions: ["bookings:manage"] } };
+  for (const id of bookingOperationalStaffIds) {
+    assert.equal(context.exports.allowed({ ...profile, id }), true);
+    assert.equal(context.exports.allowed({ ...profile, id, active: false }), false);
+    assert.equal(context.exports.allowed({ ...profile, id, roles: { permissions: [] } }), false);
+  }
+  assert.equal(context.exports.allowed({ ...profile, id: "unrelated" }), false);
+  assert.equal(context.exports.allowed({ ...profile, id: "existing-manager", roles: { permissions: ["bookings:reconcile"] } }), true);
+  const admin = await source("../app/admin/page.tsx");
+  assert.match(admin, /const canReconcileBookings = hasPermission\([\s\S]*?\) \|\| \(canManageBookings && Boolean\(currentStaff\?\.operationalAuthority\)\)/);
+});
+
 test("financial mutation is atomic, stale-safe, and audited", async () => {
   const migration = await source("../../supabase/migrations/20260902130000_phase_39_46_booking_reconciliation.sql");
 

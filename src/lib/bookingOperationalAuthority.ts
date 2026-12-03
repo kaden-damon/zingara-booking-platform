@@ -9,6 +9,7 @@ export const bookingOperationalStaffIds = [
   "e2314f89-672a-47c9-bd84-ec8f21eb40f5", // Hannah
   "dfa04423-eaa2-4ff0-8e57-5d8631e276ae", // Nosi Vani
   "f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60", // Nomveliso Ndandani (Nomza), identity confirmed 3 December
+  "2e182e3f-0e4d-4843-89ff-fe2539d05c96", // Tao Marshall, existing account verified 3 December
 ] as const;
 
 export function hasBookingOperationalAuthority(staff: { id?: string | null; active?: boolean } | null | undefined) {

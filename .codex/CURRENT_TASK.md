@@ -1,3 +1,40 @@
+# Box Office Permission Consistency - BUG-000044
+
+STATUS: AUTHENTICATED VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+
+DATE: 3 DECEMBER 2026
+
+- Reuse BUG43 identity/notification/release evidence. Existing Nomza/Nosi bindings
+  retained;Tao Marshall tao@zingara.co.za verified active,all-venue,staff profile
+  2e182e3f-0e4d-4843-89ff-fe2539d05c96,auth51524ab7-0f26-4828-a276-56667f144fa1.
+  All ten approved accounts active with all-location booking-management access.
+- Root:Lisa's current role is Box Office Staff,without role bookings:reconcile;
+  Admin variable,GET/POST reconciliation and atomic SQL require that role grant
+  despite her approved operational identity. BUG44 is her matching report.
+- Existing path:GuestCountReconciliationModal -> bookings/reconciliation ->
+  existing atomic booking functions. Honour identity authority plus manage access
+  in this booking path;retain ordinary role reconciliation access. Add Tao to
+  application/SQL bindings. Do not grant role-wide accounting/refund permissions.
+- Function-only migration20261203120000 changes helper plus nine existing
+  amendment permission predicates only;no business calculations or data edits.
+  Preserve genuine receipts,refund/capacity restrictions,locks and stale guards.
+- Verify original converted ZNG-CWDU6H with signed Lisa BoxOfficeStaff fixtures
+  through actual component/save/reopen at both venues;known native reduction,
+  all ten bindings,unauthorised access and retained refund/capacity safeguards.
+- Live customer booking unchanged. Do not resend completed BUG43 notification.
+  PayFast and Frontend2/server untouched. Release/BUG44 completion pending.
+- Verification:33 targeted tests,TypeScript and targeted lint pass. All ten exact
+  identity/auth bindings pass with current roles;inactive/wrong-auth/unrelated
+  denied. Actual Lisa BoxOfficeStaff modal -> signed API -> temporary atomic SQL
+  save/reopen passes at both venues (original converted40->39 fixture,64800paid
+  unchanged;native deposit12->9,6600paid,6362.50due). No financial normalisation.
+  Stale409,unauthenticated401,unrelated403 and automatic Timeline verified.
+- Detailed evidence:archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,
+  3December BUG44 follow-up;rollback only new permission predicates and Tao binding.
+
+
+---
+
 # BUG-000043 - Nomza Operational Identity
 
 STATUS: RELEASED / READY / BUG COMPLETED / REPORTER NOTIFICATION VERIFIED

@@ -37,7 +37,9 @@ function canReconcile(
   profile: NonNullable<Awaited<ReturnType<typeof requireActiveStaff>>["staffProfile"]>,
 ) {
   const role = Array.isArray(profile.roles) ? profile.roles[0] : profile.roles;
-  return getRolePermissions(role).includes("bookings:reconcile");
+  const permissions = getRolePermissions(role);
+  return permissions.includes("bookings:reconcile") ||
+    (permissions.includes("bookings:manage") && hasBookingOperationalAuthority(profile));
 }
 
 async function checkBookingLock(

@@ -993,3 +993,59 @@ and genuine refund/security guards remain. Tao's binding is not silently added
 from a display-name assumption;verification remains a separate pending action.
 ZNG-E9CRQU is left for staff to amend. PayFast preparation,unrelated dirty audit
 records,and isolated Frontend2/server remain untouched by this release.
+
+## 3 December 2026 - Complete Ten Bindings And BUG-000044 Role Consistency
+
+STATUS: AUTHENTICATED VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+
+Explicit follow-up confirms existing Nomveliso(noms),Nosi(nosi),Tao(tao) accounts.
+Read-only Production verifies all ten approved named profiles active,all-venue,
+bookings:manage. Nomza/Nosi already bound;Tao Marshall's exact supplied email
+identifies profile2e182e3f-0e4d-4843-89ff-fe2539d05c96,
+auth51524ab7-0f26-4828-a276-56667f144fa1. Supersedes Tao-binding-pending notes above.
+No account creation,role,credential or profile changes required.
+
+Lisa remains profilefe8dff17-a040-4296-afa1-49c058d070f4 with current Box Office Staff
+role and bookings:manage,but no role-level bookings:reconcile. Existing identity
+helper recognises Lisa but the reconciliation GET/POST and Admin variable still
+check only role reconciliation. Existing SQL helper also requires that role grant,
+and underlying amendment primitives repeat it. This is a shared permission-path
+mismatch,not a booking financial defect. BUG44(9219e1bd-91ad-47b9-b16a-146bef795010)
+is Lisa's matching in-progress permission report. BUG43 remains completed;no resend.
+
+Reuse existing GuestCountReconciliationModal,bookings/reconciliation,shared binding
+and nine underlying Standard/Corporate/native/imported amendment predicates.
+Honour active verified identity plus bookings:manage alongside ordinary existing
+reconciliation permission. Do not add bookings:reconcile to roles or the general
+session permission list:that could broaden restricted accounting/Xero access.
+Function-only20261203120000 retains calculations,identity/auth,scope,financial
+evidence,revision/edit-lock checks and existing ACLs. Tao added to same shared
+allowlist;all other nine bindings retained. No new controls or approval steps.
+
+ZNG-CWDU6H current original state:40PrivateBooth guests,CapeTown4December2026,
+total64800,paid64800,due0,converted Corporate with no structured financial
+reconciliation or legacy component rows. Tests use this saved state without
+normalising pricing;do not invent a gratuity split. Actual live booking untouched.
+Private evidence:box-permissions-{before,context}.json. Targeted signed original
+Lisa-role component/API/atomic SQL fixtures,ten-binding checks and prior unaffected
+evidence are the verification plan;report remaining limitations explicitly.
+
+33 focused tests pass:ten-binding authority,actual API permission predicate for
+all ten manage-only fixtures,retained role reconciliation access,reconciliation
+regressions,refund authority and permanent/temporary Floor safeguards. TypeScript
+and targeted lint pass. General role/session permissions are not expanded.
+Existing BUG43 cancellation and notification evidence reused,not repeated.
+
+Signed Lisa BoxOfficeStaff session -> actual GuestCountReconciliationModal ->
+existing API -> actual captured current atomic SQL -> reopen passes at both venues.
+Original converted booking is copied without financial normalisation;representative
+40->39 guest change saves64800total/64800paid/0due using the existing unitemised
+attendance-only path. This is not a claim that39 was Lisa's unrecorded target.
+Known native deposit12->9 also saves/reopens at both venues:6600paid unchanged,
+6362.50due including existing10fee,matching the preview. Actual financial and
+receipt evidence preserved;automatic actor/before/after Timeline,stale409,
+unauthenticated401,unrelated403 tested. Temporary-table SQL is rolled back;
+no real customer writes,emails or Wallet updates from fixtures. Wallet notification
+fixture intentionally has no provider configuration;unchanged delivery is not
+claimed newly verified. Screenshots:private box-permissions-*-reopened.png;
+results:box-permissions-{bindings-results,workflow-results}.json.
