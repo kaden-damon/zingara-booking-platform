@@ -1,6 +1,6 @@
 # Bug Resolution Permanent CC And Authorised Owner Copies
 
-STATUS: TARGETED VERIFICATION PASSED / RELEASE AND THREE COPIES PENDING
+STATUS: RELEASED / READY / THREE OWNER COPIES SENT AND VERIFIED
 
 DATE: 3 DECEMBER 2026
 
@@ -24,7 +24,21 @@ DATE: 3 DECEMBER 2026
 - PayFast credentials/configuration and Frontend2/server untouched. No customer,
   financial,booking or issue-history changes. Internal details and release evidence:
   archive/STAFF_ISSUE_RESOLUTION_NOTIFICATIONS_2026-11-26.md,3December follow-up.
-
+- Releaseda8c81871482732f4599e6716dbf175b9613017a4;pushedMain,including pending
+  fe10faa evidence. Verceldpl_94tS6udKsVfiEUosQUt7zGvJjQP8 READY;exactbuildcommit
+  andbook.zingara.co.za aliasverified. Budgetsunchanged1309776/1320000raw,
+  318952/320000gzip,169067/170000largest. Function-onlymigrationinstalled,
+  service-onlyACLretained;CClogging/no-reclaimowner-copyguardreadbackverified.
+- Three authorised real emails sent only to kaden@kaden.co.za:BUG42,BUG43,BUG44.
+  Each separate delivery/Communications record status sent,attempt1,noCC or other
+  recipient. One activation test excluded;zero genuine missing owner copies.
+  All original issues,Communications and reporter-delivery rows unchanged in
+  protected final readback. Subject/body/elapsed/CTA preflight matches originals.
+- Delivery evidence is SMTP acceptance,not inbox receipt. Permanent CC verified
+  through the full isolated completion/send/log workflow plus installed SQL;no
+  fabricated Production issue or real reporter test email was created.
+- Final evidence-only documentation commit kept locally for next authorised
+  release under README,no redundant deployment. No outstanding delivery failures.
 
 ---
 

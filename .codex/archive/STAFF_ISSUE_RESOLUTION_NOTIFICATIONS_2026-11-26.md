@@ -129,7 +129,7 @@ Date: 26 November 2026. Status: released / READY; authenticated completion and i
 
 ## 3 December 2026 - Permanent Owner CC And Authorised Historical Copies
 
-STATUS: TARGETED VERIFICATION PASSED / RELEASE AND OWNER COPIES PENDING
+STATUS: RELEASED / READY / THREE AUTHORISED OWNER COPIES SENT AND VERIFIED
 
 Explicit authority:permanently CC kaden@kaden.co.za on every resolution email;
 send individual copies of genuine already-sent resolutions to Kaden only. This
@@ -172,3 +172,48 @@ failed owner copy cannot be reclaimed. Three original-message/branding preflight
 checks pass;one labelled test excluded. No live test email is necessary or sent.
 Private evidence:resolution-cc-{before,sql-tests}.json,owner-copy preflight and
 delivery results;never stage operational snapshots or email credentials.
+
+### Release And Actual Delivery Evidence
+
+Applicationa8c81871482732f4599e6716dbf175b9613017a4 committed/pushedMain with pending
+fe10faa evidence. Verceldpl_94tS6udKsVfiEUosQUt7zGvJjQP8 READY;exact build commit
+and livebook.zingara.co.za alias verified. Budgets unchanged:raw1309776/1320000,
+gzip318952/320000,largest169067/170000. Public/admin,/book200;protected anonymous
+action401. No extra normal-usage queries,dependencies or client bundle increase.
+Migration20261203130000 applied transactionally after original-definition MD5
+guard and rollback tests. Live CC persistence and owner-copy DO NOTHING guard
+present;anon/authenticated execution denied,service-role access retained.
+
+Actual authorised Kaden-only copies sent through existing branded HTML and SMTP:
+
+| Original | Owner-copy delivery | New Communications record |
+| --- | --- | --- |
+| BUG-000042 | ad575aad-910d-4438-84d0-ca444a1512aa | e556154b-8bd0-433a-8d90-828b3916e4d1 |
+| BUG-000043 | 351bcad0-004d-42c3-8673-44517324f957 | 95eb3ffc-838f-421f-850b-885aeaecc3f9 |
+| BUG-000044 | aeda0013-f772-47fb-b135-afa53703ee87 | fedecf95-26d9-4481-a996-e9de6869ca2f |
+
+All three delivery/Communications statuses sent,attempt_count1,To owner profile
+only and CC empty. The original subject,resolution message,notes,elapsed time
+and existing contextual action URL were reproduced exactly before branding.
+Original reporter greetings retained as copies,not rewritten as new resolutions.
+No original reporter was emailed again. BUG-EMAIL-CHECK-20261126 remains excluded.
+
+Final protected readback compares all four original issue rows,all original sent
+Communications and all original reporter-delivery rows byte-equivalently to the
+initial snapshot:unchanged. Three owner-copy records only;zero genuine sent
+resolutions without owner coverage. No issue reopening,new verification timestamp,
+old delivery reset or automatic failed-copy retry. Original financial/customer/
+booking records untouched. Delivery means SMTP acceptance,not claimed inbox receipt.
+
+Future permanent CC was exercised through the complete isolated authenticated
+completion/render/send/log tests and installed SQL CC storage. No artificial
+Production issue or new reporter test email was created merely to demonstrate CC.
+The first future genuine resolution will use the deployed CC path automatically.
+Existing reporter suppression/template behaviour remains authoritative.
+
+Private evidence:resolution-cc-{before,sql-tests,release,final}.json,
+resolution-cc-build.log,resolution-owner-copy-{preflight,deliveries}.json. Only
+required database/email environment keys used privately;no credentials written
+to chat,Markdown,Git or logs. PayFast configuration/credentials not changed;
+Frontend2/server and unrelated dirty work preserved. Final evidence-only Markdown
+commit retained locally for next authorised release,no redundant deployment.
