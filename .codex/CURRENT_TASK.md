@@ -1,6 +1,6 @@
 # Box Office Permission Consistency - BUG-000044
 
-STATUS: AUTHENTICATED VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+STATUS: RELEASED / READY / ALL TEN BOUND / BUG44 COMPLETED / EMAIL VERIFIED
 
 DATE: 3 DECEMBER 2026
 
@@ -22,16 +22,32 @@ DATE: 3 DECEMBER 2026
   through actual component/save/reopen at both venues;known native reduction,
   all ten bindings,unauthorised access and retained refund/capacity safeguards.
 - Live customer booking unchanged. Do not resend completed BUG43 notification.
-  PayFast and Frontend2/server untouched. Release/BUG44 completion pending.
+  PayFast and Frontend2/server untouched.
 - Verification:33 targeted tests,TypeScript and targeted lint pass. All ten exact
   identity/auth bindings pass with current roles;inactive/wrong-auth/unrelated
   denied. Actual Lisa BoxOfficeStaff modal -> signed API -> temporary atomic SQL
   save/reopen passes at both venues (original converted40->39 fixture,64800paid
   unchanged;native deposit12->9,6600paid,6362.50due). No financial normalisation.
   Stale409,unauthenticated401,unrelated403 and automatic Timeline verified.
+- Commitccacff1205686ebeb6f3249b05342e24d9587ffe pushed to Main,including pending
+  BUG43 evidence-only20ec9c8. Productiondpl_BB8QJ2QUatfHXsSAJzXGTsiQuq3m READY,
+  exact build commit/livealiasbook.zingara.co.za verified. Budgetpasses:
+  1309776/1320000raw,318952/320000gzip,169067/170000largest;limitsunchanged.
+- Function-only20261203120000 installed with original-definition drift guards.
+  Live all-ten true/wrong-auth false;service-only ACLs retained;exact function
+  diff contains only Tao binding and permission predicates. Booking/payments/
+  tickets/seating unchanged. Kaden independently changed Lisa back to SuperAdmin
+  at11:30:34 SAST;preserved and verified staff.role-change audit,not done by this
+  task. Other staff profiles and all identities/contact/scope unchanged.
+- BUG44 completed through authenticated Admin at11:41:24 SAST;genuineelapsed
+  1205.088203seconds,display20minutes. One reporter delivery and Communications
+  record sent11:41:32 SAST;SMTP acceptance,not inbox receipt. BUG43 delivery count
+  remains1,no resend. Notes: "You can update guest numbers again. Please refresh
+  Admin, reopen the booking and try again."
+- Final evidence-only documentation commit retained locally for next authorised
+  release per README;no unnecessary second deployment. No remaining task blocker.
 - Detailed evidence:archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,
   3December BUG44 follow-up;rollback only new permission predicates and Tao binding.
-
 
 ---
 

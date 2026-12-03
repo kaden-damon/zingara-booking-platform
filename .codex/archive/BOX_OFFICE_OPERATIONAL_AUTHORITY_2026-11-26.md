@@ -996,7 +996,7 @@ records,and isolated Frontend2/server remain untouched by this release.
 
 ## 3 December 2026 - Complete Ten Bindings And BUG-000044 Role Consistency
 
-STATUS: AUTHENTICATED VERIFICATION PASSED / PRODUCTION RELEASE IN PROGRESS
+STATUS: RELEASED / READY / TEN BINDINGS VERIFIED / BUG44 COMPLETED / EMAIL SENT
 
 Explicit follow-up confirms existing Nomveliso(noms),Nosi(nosi),Tao(tao) accounts.
 Read-only Production verifies all ten approved named profiles active,all-venue,
@@ -1049,3 +1049,47 @@ no real customer writes,emails or Wallet updates from fixtures. Wallet notificat
 fixture intentionally has no provider configuration;unchanged delivery is not
 claimed newly verified. Screenshots:private box-permissions-*-reopened.png;
 results:box-permissions-{bindings-results,workflow-results}.json.
+
+### Production Release And Final Evidence
+
+Commitccacff1205686ebeb6f3249b05342e24d9587ffe pushed to Main,including pending
+BUG43 final evidence20ec9c8. Verceldpl_BB8QJ2QUatfHXsSAJzXGTsiQuq3m READY;
+exact build commit and book.zingara.co.za alias verified. Existing budgets pass:
+raw1309776/1320000,gzip318952/320000,largest169067/170000. Public/book,/admin200,
+protected anonymous booking action401. No budget increases,dependencies or extra
+client requests. Actual original-state signed Lisa modal/API/SQL save/reopen is
+the operational evidence;no impersonation of her live login or real booking save.
+
+Function-only20261203120000 installed transactionally with MD5 guards against
+captured definitions. Ten functions(helper+nine amendment predicates) read back
+exactly as expected;no calculation changes. All ten real active identity/auth
+bindings allowed,wrong-auth denied. Anon/authenticated SQL execution denied and
+service-role execution retained. Named staff:Fatima,Lisa,Michael,Vanessa,Sharon,
+Rasmus,Hannah,Nosi,Nomveliso(Nomza),Tao;all existing active/all-location accounts.
+Three supplied email/name pairs uniquely verified;no duplicate/new accounts.
+
+ZNG-CWDU6H booking,payment,ticket,seating rows unchanged. Staff identity,contact,
+active state and scope unchanged. Concurrent audited action staff.role-change by
+Kaden Damon at3December11:30:34.9492 SAST restored Lisa from BoxOfficeStaff to
+SuperAdmin(profileupdated11:30:33.333). This task did not change that role or
+undo it. Original-role fixture evidence is retained:the fix does not rely on
+promoting Lisa. All other captured staff profiles unchanged. Genuine refund,
+accounting and permanent-capacity controls retained;general session permission
+arrays and role grants unchanged by this release.
+
+Existing authenticated Kaden Admin System->Issues workflow completed BUG44 at
+3December11:41:24.345213 SAST after release verification,with genuine original
+report11:21:19.25701;elapsed1205.088203seconds. Admin and email display Resolved
+in20minutes. Reporter notes: "You can update guest numbers again. Please refresh
+Admin, reopen the booking and try again." One delivery to Lisa's exact staff
+profile and one Communications record both sent11:41:32.467 SAST. This verifies
+SMTP acceptance,not inbox receipt;no mailbox checks or manual resends. BUG43
+delivery count remains exactly1. Issue completion did not mutate customer data.
+
+Private evidence:box-permissions-{installed,production-readback,release,
+notification}.json and box-permissions-build.log. Scope-only rollback source is
+captured before migration;reverse permission changes/Tao binding only if needed,
+never business records or Kaden's separate role change. Final evidence-only docs
+commit stays local for next authorised release under README,no second deployment.
+Unrelated dirty audit/PayFast preparation records,credentials and Frontend2/server
+preserved. No remaining BUG44 or identity-binding blocker identified in scope.
