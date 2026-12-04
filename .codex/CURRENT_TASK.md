@@ -1,6 +1,6 @@
 # BUG-000046 - Exact ACSA Buyout Regression
 
-STATUS: REOPENED / ACTUAL SAVE REGRESSION CONFIRMED / CONTACT IDENTITY UNRESOLVED
+STATUS: SAVE CORRECTION LIVE / ACTUAL CREATION BLOCKED BY CONTACT IDENTITY / BUG OPEN
 
 DATE: 4 DECEMBER 2026
 
@@ -26,6 +26,16 @@ DATE: 4 DECEMBER 2026
  360guests,zero paid,same due,deferredtickets,blackout,idempotency andnegativeguards.
   The one stalled temporaryowner connection was stopped;reruncompleted. No real
   retry until correctedcontact is verified. Earlier authority evidence reused.
+- Save correction ce07cd5b7fabedec5cd7512fa84749b203f9866f pushed to Main;
+  Production dpl_47jhyFFf3E4i2q49GgD2HKByXFhp READY on book.zingara.co.za.
+  Function153000 installed with exact-source hash guard. Live readback confirms
+  appended pricing evidence, no audit UPDATE, zero Buyouts, target show blackout,
+  and BUG46 InProgress. No booking reference exists yet. All ten/owner bindings
+  retained; actual creation requires Debi's verified existing contact identity.
+- Budgets:1309820/1320000 raw,318959/320000 gzip,169074/170000 largest;
+  unchanged limits. Public/Admin200 and unauthenticated manage401. No final
+  resolution/email after latest reopen; earlier15:06 notification preserved.
+  Final evidence-only documentation committed locally for next authorised release.
 
 - Supersedes the previous completion claim below. User reports Lisa and Kaden
   still blocked. Exact ACSA / Debra Sheppard, Cape Town 8December18:00,

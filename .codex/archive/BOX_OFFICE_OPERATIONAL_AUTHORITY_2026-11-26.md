@@ -1362,3 +1362,15 @@ signedLisa-equivalent andowner API -> temporaryinstalledSQL with immutableaudit
 trigger -> reopen passesbothvenues. One originalcreatedaudit plusone appended
 pricingaudit,correct835890components/360guests,zeropaid/samedue,noCRMchanges,
 blackoutretained,idempotencyandnegativeguards. No actualretry/contactsubstitution.
+
+Save correction ce07cd5b7fabedec5cd7512fa84749b203f9866f pushed Main;
+dpl_47jhyFFf3E4i2q49GgD2HKByXFhp READY, live alias book.zingara.co.za.
+Function153000 installed under source-hash guard. Production readback confirms
+appended pricing evidence/no audit mutation, zero Buyouts, unchanged blackout and
+BUG46 InProgress. Actual creation has no reference and remains blocked by the
+corrected contact identity, not permissions. No final resolution/email since the
+latest reopen. Existing original and15:06 deliveries remain historical evidence.
+Budgets1309820/1320000raw,318959/320000gzip,169074/170000largest pass unchanged;
+public/Admin200,unauthenticatedmanage401. No further application change required
+for the identified audit defect. Final evidence-only records retained locally
+for the next authorised release; no redundant documentation-only deployment.
