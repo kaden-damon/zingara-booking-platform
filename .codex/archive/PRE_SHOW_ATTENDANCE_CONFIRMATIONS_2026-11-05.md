@@ -221,7 +221,7 @@ DATE: 5 NOVEMBER 2026
   remain safely; no business-data rollback is required.
 # Christmas Present Drive - 4 December 2026
 
-STATUS: IMPLEMENTED / TARGETED CHECKS PASSED / PRODUCTION RELEASE PENDING
+STATUS: RELEASED / READY / AUTHENTICATED PREVIEW AND SIX TEST EMAILS VERIFIED
 
 - Change contract: reuse `renderPreShowDetails` in
   `src/lib/workflows/automatedWorkflows.ts`, already shared by Communications
@@ -253,4 +253,43 @@ STATUS: IMPLEMENTED / TARGETED CHECKS PASSED / PRODUCTION RELEASE PENDING
 - Scope: no PayFast/Frontend 2.0 changes, customer communications, financial writes,
   migrations or live configuration edits. Preserve all unrelated dirty records.
   Rollback is a scoped reversal of this renderer/preview-date release; no data
-  rollback needed. Release and test-delivery evidence will be appended below.
+  rollback needed.
+
+## Christmas Release And Delivery Evidence
+
+- Production application commit `341838d3188de7283b6653d89a1b62aa4cc77138`,
+  deployment `dpl_HckRaMByCfpn9ydy8Mb42iZpXoNe` READY. Verified live alias
+  `book.zingara.co.za`, exact Git SHA in build output and unchanged budget limits:
+  raw1,309,820/1,320,000;gzip318,959/320,000;largest169,074/170,000.
+  Public booking/Admin return200;unauthenticated protected booking API401.
+- Actual authenticated owner workflow:Communications->Guest Emails->Pre-Show
+  Reminder->Preview Email. Verified current4December sample,unchanged saved
+  welcome and attendance/payment content,exact approved Christmas wording and
+  Red Cross hospital. Visually confirmed compact,legible gold heading/border,
+  dark background and existing typography. No save or guest-send button clicked.
+  Johannesburg and all date boundaries additionally verified through the same
+  released renderer using saved Production workflow and venue settings.
+- Six complete synthetic5December reminders sent through existing Production
+  SMTP/shared renderer with venue-prefixed TEST subjects. Exact recipients and
+  individual Communications IDs (all status=sent;matching atomic delivery claims,
+  each attempt_count=1):
+  - Cape Town/Kaden:79085acd-f060-45c7-a9fe-f5f9ad146ce0.
+  - Cape Town/Nicky-Anne:6337dab3-8102-4169-8a32-4773a963539c.
+  - Cape Town/Fatima:af4e4dcc-e1e6-4374-8bcd-11b9aa3ea3e8.
+  - Johannesburg/Kaden:069eea4a-4527-413c-afc2-4741a0a4d739.
+  - Johannesburg/Nicky-Anne:f0dcb185-005c-4865-8328-3d4228a22861.
+  - Johannesburg/Fatima:df975c59-2ba1-4b4d-8a91-413a55be55e4.
+- Existing atomic staff-email delivery mechanism reused with isolated
+  `pre-show-christmas-test` notification keys;these cannot consume actual reminder
+  claims. Communications type=custom_message and guest/show/booking IDs null.
+  No guest rows,real tickets,attendance responses or scheduled dispatches created.
+  No blind retry;all six records read back. SMTP acceptance/logged send is verified,
+  not delivery to the recipients' inboxes. No mailbox access was performed.
+- Private evidence:`local-evidence/christmas-drive-*` includes released build,
+  configuration/date/render preflight,synthetic HTML and delivery readback. One-off
+  test runner is private,not an application endpoint or committed component.
+  No new queries on normal reminder use,no Admin bundle change,no migration.
+- Existing unrelated dirty records preserved. Pending completed documentation
+  commits25447b0,4db2149,06f2285 included in the authorised application push.
+  Closeout documentation retained as a local commit for next authorised release,
+  not pushed separately because Main automatically triggers a new deployment.

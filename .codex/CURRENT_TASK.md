@@ -1,6 +1,6 @@
 # Christmas Present Drive - Pre-Show Reminders
 
-STATUS: IMPLEMENTED / VERIFIED LOCALLY / PRODUCTION RELEASE AND SIX TESTS PENDING
+STATUS: RELEASED / READY / LIVE PREVIEW AND SIX TEST DELIVERIES VERIFIED
 
 DATE: 4 DECEMBER 2026
 
@@ -11,14 +11,26 @@ DATE: 4 DECEMBER 2026
   duplicate protection unchanged. Editor preview uses current SAST sample date.
 -17 targeted reminder/attendance tests,typecheck and scoped lint pass. No new
   queries,dependencies,migrations,configuration edits or Admin UI bundle changes.
-- Pending authorised release and six individually logged synthetic test emails:
-  CapeTown and Johannesburg versions to Kaden,Nicky-Anne and Fatima only.
-  Reuse saved Production config/settings,actual renderer/SMTP and atomic delivery
-  claims. No real guest sends,booking writes,PayFast or Frontend2 changes.
+- Application commit341838d3188de7283b6653d89a1b62aa4cc77138 deployed READY as
+  dpl_HckRaMByCfpn9ydy8Mb42iZpXoNe;book.zingara.co.za resolves to that deployment.
+  Authenticated Communications->Guest Emails->Pre-Show Reminder->Preview Email
+  shows approved copy,hospital and compact gold/black section. No template save or
+  guest send action used. Existing enabled/timing/welcome settings unchanged.
+- Six individual synthetic test emails accepted by existing SMTP transport and
+  verified sent in Communications plus atomic staff delivery log:both venues to
+  kaden@kaden.co.za,nicky-annedebeer@zingara.co.za,fatima@zingara.co.za.
+  Each has one attempt,TEST venue-prefixed subject and no linked guest/show/booking.
+  Shared released renderer with saved Production settings;safe preview attendance
+  links and synthetic5December performance. Inbox receipt is not independently
+  verified. No real guest sends,booking writes,PayFast or Frontend2 changes.
+- Budgets unchanged and passing:raw1309820/1320000,gzip318959/320000,
+  largest169074/170000. Public/admin200 and protected unauthenticated API401.
 - Detail and release evidence:existing
   archive/PRE_SHOW_ATTENDANCE_CONFIRMATIONS_2026-11-05.md,Christmas section.
   Unrelated dirty records remain excluded;pending local documentation commits
   included in this authorised application release.
+- Release closeout documentation committed locally for next authorised release,
+  avoiding an unnecessary second documentation-only Production build.
 
 ---
 
