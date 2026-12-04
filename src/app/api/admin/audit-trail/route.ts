@@ -136,8 +136,18 @@ export async function GET(request: Request) {
     );
   }
 
+  const staffIds = [...new Set((data ?? []).filter((row) => row.entity_type === "staff" && row.entity_id).map((row) => row.entity_id as string))]
+    .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+  const staffResult = staffIds.length
+    ? await serviceClient.from("staff_profiles").select("id,email").in("id", staffIds)
+    : { data: [], error: null };
+  if (staffResult.error) {
+    return Response.json({ error: "Staff attribution couldn't be loaded. Try again." }, { status: 500 });
+  }
+  const emails = new Map((staffResult.data ?? []).map((row) => [row.id, row.email]));
   return Response.json({
-    events: ((data ?? []) as AuditEventRow[]).map(toAuditEvent),
+    events: ((data ?? []) as AuditEventRow[]).map((row) => toAuditEvent(row,
+      row.entity_type === "staff" && row.entity_id ? emails.get(row.entity_id) : undefined)),
     page,
     pageSize,
     total: count ?? 0,

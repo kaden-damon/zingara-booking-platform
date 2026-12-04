@@ -89,7 +89,12 @@ export type AuditTrailFilters = {
   search?: string;
 };
 
-export function toAuditEvent(row: AuditEventRow): AuditEvent {
+export function toAuditEvent(row: AuditEventRow, currentStaffEmail?: string): AuditEvent {
+  const displayValues = (values: Record<string, AuditJsonValue> | null) =>
+    Object.fromEntries(Object.entries(values ?? {}).map(([key, value]) => [key,
+      currentStaffEmail && key === "email" && typeof value === "string" && value !== currentStaffEmail
+        ? "Previous staff email retained in audit evidence" : value,
+    ]));
   return {
     action: row.action,
     actorAuthUserId: row.actor_auth_user_id,
@@ -97,13 +102,13 @@ export function toAuditEvent(row: AuditEventRow): AuditEvent {
     actorName: row.actor_name,
     actorRole: row.actor_role,
     actorStaffProfileId: row.actor_staff_profile_id,
-    afterValues: row.after_values ?? {},
-    beforeValues: row.before_values ?? {},
+    afterValues: displayValues(row.after_values),
+    beforeValues: displayValues(row.before_values),
     changedFields: row.changed_fields ?? [],
     createdAt: row.created_at,
     entityId: row.entity_id,
     entityLocation: row.entity_location,
-    entityReference: row.entity_reference,
+    entityReference: currentStaffEmail || row.entity_reference,
     entityType: row.entity_type,
     id: row.id,
     outcome: row.outcome,

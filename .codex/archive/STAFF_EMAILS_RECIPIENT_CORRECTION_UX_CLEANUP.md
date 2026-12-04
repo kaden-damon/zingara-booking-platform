@@ -77,3 +77,64 @@ and retained Fatima in TO. That no longer matched the approved routing.
 - Business-data delta: exactly three management email route rows updated. No
   subscription preferences, communication history, bookings, payments, seating
   or financial records changed.
+
+## 4 December 2026 - Charlie Existing Account Email Migration
+
+STATUS: VERIFIED LOCALLY / RELEASE AND ACCOUNT UPDATE PENDING
+
+Explicit owner authorisation migrates existing Charlie account to
+charlie@zingara.co.za. Verified one existing active staff profile
+9c73e500-4fbd-42b3-9ad7-f7e11a663dda/auth8dc7457e-8ecb-4785-b5a9-e388118f0275,
+one existing email identity681df16e-a24e-4aaa-949f-cbe38b1d0e19,SuperAdmin role
+e8598359-54a0-4e1f-a635-1ec8ae02cb78,all-venue scope,nine unchanged permissions.
+No other auth/staff account has the target address. Do not create one or change
+password,role,scope,preferences or linked historical associations.
+
+Read-only exact retired-address inventory over103 platform tables found158
+guest-review reply snapshots,46 daily-review delivery records,one append-only
+acceptance,staff profile and one push-subscription staffEmail setting. All158
+old-email replies link to Charlie's exact staff ID. Total linked replies159
+(all states);moderated reviews453. One original staff invitation audit contains
+the historical email. No source hardcode or installed public SQL function with
+the old address. Large telemetry and protected provider/financial payloads were
+not exhaustively scanned;these are immutable evidence,not active email routing.
+No matching address in platform Communications,customer profiles or company
+email/config records in the bounded inventory. No messages will be rewritten.
+
+Existing path:Supabase official auth.admin.updateUserById(email,email_confirm),
+staff_profiles email,existing pushSubscriptions array. Only existing account is
+updated. Profile/push changes use transaction,row lock,revision and duplicate
+guards,with existing audit mechanism. If profile transaction fails,restore only
+the original auth email using the same official Admin API. No direct auth SQL,
+password reads,resets,invitations or database/schema migration. Preserve all
+other push record keys and identity binding. Existing notification routes and
+subscriptions use staff IDs and resolve current profile email automatically.
+
+Small presentation correction required for historical visible email snapshots:
+extend existing replyAttribution helper and existing Reviews/Feedback staff join
+to current email. No reply body,state,author FK or original actor_email changes.
+Public review feed already excludes private staff emails. Acceptance Register
+already loads staff;resolve email only when both recorded staff/auth IDs match.
+Audit Trail adds one bounded staff-subject lookup only on current page if needed;
+display current subject email and label retired field values as retained audit
+evidence. Never pretend the new address was used for an original historical act.
+Original sent delivery logs and append-only records remain untouched,not reused
+as future routing addresses. No old address is hardcoded in application logic.
+
+Verification:26 focused attribution,acceptance-owner permissions,notification
+routing and review invariants pass;TypeScript and targeted lint pass. Isolated
+signed Charlie-equivalent actual Review API fixture verifies current reply email,
+permitted publication and reopen at both venues,with same staff/auth IDs and
+existing SuperAdmin permissions;unauthenticated401/unrelated403 remain denied.
+Original reply bodies unchanged. An initial synthetic consent fixture correctly
+rejected invalid consent409;correct approved-public fixture passes. No genuine
+review was published or sent during QA. This is not Charlie's actual login.
+
+Password never accessed or modified. Updating only email through official Admin
+API preserves existing password configuration,but a real existing-password login
+cannot be verified without Charlie entering it herself. Do not claim otherwise.
+After change verify same auth/identity IDs,confirmed new email,unique target,
+unchanged complete profile except email/time,same role permissions/subscriptions,
+reply/moderation/acceptance/delivery fingerprints,and identity-bound push update.
+Release and Production readback pending. Preserve PayFast credentials,Frontend2
+and running preview,all unrelated uncommitted records and prior checkpoints.

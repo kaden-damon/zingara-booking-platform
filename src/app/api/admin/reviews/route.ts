@@ -114,7 +114,7 @@ async function loadReviewPage(
   if (eventsResult.error) throw eventsResult.error;
 
   const detailRepliesResult = input.includeDetails && reviewIds.length
-    ? await serviceClient.from("guest_review_replies").select("id,review_id,actor_name,actor_email,message,sent_at,staff:staff_profiles(full_name)").in("review_id", reviewIds).eq("status", "sent").order("sent_at", { ascending: false })
+    ? await serviceClient.from("guest_review_replies").select("id,review_id,actor_name,actor_email,message,sent_at,staff:staff_profiles(full_name,email)").in("review_id", reviewIds).eq("status", "sent").order("sent_at", { ascending: false })
     : { data: [], error: null };
   if (detailRepliesResult.error) throw detailRepliesResult.error;
 

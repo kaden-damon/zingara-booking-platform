@@ -102,12 +102,13 @@ export async function GET(request: Request) {
     );
     const acceptedRows = acceptances.map((acceptance) => {
       const audit = auditByAcceptanceId.get(acceptance.id);
+      const staff = staffRows.find((row) => row.id === acceptance.staff_profile_id && row.user_id === acceptance.actor_auth_user_id);
 
       return {
         acceptanceId: acceptance.id,
         acceptedAt: acceptance.accepted_at,
         auditEventId: audit?.id ?? null,
-        email: acceptance.actor_email,
+        email: staff?.email || acceptance.actor_email,
         policyTitle: acceptance.policy_title,
         policyVersion: acceptance.policy_version,
         roleAtAcceptance: audit?.actor_role ?? "Not recorded",

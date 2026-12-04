@@ -97,7 +97,7 @@ export async function GET(request: Request) {
     if (feedbackId && rows.length) {
       const [eventResult, replyResult, contactResult] = await Promise.all([
         auth.serviceClient.from("platform_feedback_events").select("id,feedback_id,event_type,actor_staff_profile_id,occurred_at,note").eq("feedback_id", feedbackId).order("occurred_at", { ascending: false }),
-        auth.serviceClient.from("platform_feedback_replies").select("id,feedback_id,actor_name,actor_email,message,sent_at,staff:staff_profiles(full_name)").eq("feedback_id", feedbackId).eq("status", "sent").order("sent_at", { ascending: false }),
+        auth.serviceClient.from("platform_feedback_replies").select("id,feedback_id,actor_name,actor_email,message,sent_at,staff:staff_profiles(full_name,email)").eq("feedback_id", feedbackId).eq("status", "sent").order("sent_at", { ascending: false }),
         includeDetails
           ? auth.serviceClient.from("customers").select("email,mobile").eq("id", rows[0].customer_id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),

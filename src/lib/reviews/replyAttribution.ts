@@ -1,4 +1,4 @@
-type StaffName = { full_name: string | null };
+type StaffName = { full_name: string | null; email?: string | null };
 
 type ReplyAttribution = {
   sent_at: string | null;
@@ -25,8 +25,13 @@ export function currentLatestReplyName(
     : snapshot;
 }
 
-export function displayReply<T extends ReplyAttribution & { actor_name: string }>(
+export function displayReply<T extends ReplyAttribution & { actor_name: string; actor_email?: string }>(
   { staff, ...reply }: T,
 ) {
-  return { ...reply, actor_name: currentReplyName(reply.actor_name, { sent_at: reply.sent_at, staff }) };
+  const profile = Array.isArray(staff) ? (staff.length === 1 ? staff[0] : null) : staff;
+  return {
+    ...reply,
+    actor_name: currentReplyName(reply.actor_name, { sent_at: reply.sent_at, staff }),
+    ...("actor_email" in reply ? { actor_email: profile?.email?.trim() || reply.actor_email } : {}),
+  };
 }

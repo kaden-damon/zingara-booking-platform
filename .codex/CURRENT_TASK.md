@@ -1,3 +1,42 @@
+# Charlie - Existing Account Email Migration
+
+STATUS: VERIFIED LOCALLY / PRESENTATION RELEASE AND AUTHORISED EMAIL CHANGE PENDING
+
+DATE: 4 DECEMBER 2026
+
+- Authorised email-only migration of existing Charlie staff profile
+  9c73e500-4fbd-42b3-9ad7-f7e11a663dda/auth8dc7457e-8ecb-4785-b5a9-e388118f0275.
+  One active account,SuperAdmin/all venues,nine existing role permissions;target
+  email unused. Preserve auth/identity IDs,password,role,preferences and history.
+- Reuse official Supabase admin updateUserById with email and email_confirm only;
+  no password operation,invitation,reset or replacement account. Update existing
+  staff email and one exact identity-bound push subscription under locked/profile
+  revision guards;append existing audit. No migration or permission change.
+- Existing replyAttribution helper already resolves name through staff FK;extend
+  it to email in existing review/feedback joins.158 old-email reply snapshots
+  all bind Charlie. Preserve159 total linked replies and453 moderated reviews.
+  Acceptance Register reuses its existing staff/auth match. Audit Trail resolves
+  paged staff subjects through one bounded identity lookup;retired email values
+  are labelled retained evidence rather than falsely rewriting past events.
+-103-table read-only exact-address inventory:158reply snapshots,46 historical
+  daily delivery records,one append-only acceptance,one staff profile,one push
+  setting;one original invitation audit also references retired address. No
+  source hardcoded old-address route or stored SQL function found. Protected
+  financial/provider payloads and large telemetry not exhaustively scanned.
+-26 targeted tests,TypeScript,targeted lint pass. Signed Charlie-equivalent
+  actual Review API fixtures view current email,publish and reopen at both venues;
+  401/403 and existing publication-consent guard retained. No real review changed
+  or email sent. This is not a live Charlie password login.
+- Password is never read,entered,exported or changed. Actual existing-password
+  sign-in requires Charlie herself;account/identity/confirmed-email verification
+  cannot honestly be represented as that test. No new invitation or reset.
+- Internal evidence and release outcome:archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,
+ 4December follow-up. PayFast credentials,Frontend2/server and unrelated work
+  untouched. Pending prior05ded36 release-evidence docs included in this release.
+
+
+---
+
 # Michael - Imported Correct Payment Details
 
 STATUS: RELEASED / READY / MICHAEL-EQUIVALENT SAVE AND REOPEN VERIFIED

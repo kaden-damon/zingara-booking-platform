@@ -23,3 +23,14 @@ test("reply display changes only attribution and does not mutate historical evid
   assert.equal(original.actor_name, "Charlotte King");
   assert.equal(displayReply({ ...original, staff: null }).actor_name, "Charlotte King");
 });
+
+test("historical reply email resolves through its existing staff identity only", () => {
+  const original = { ...current, actor_name: "Recorded Staff", actor_email: "previous@example.invalid", message: "Original reply", id: "reply" };
+  const staff = { full_name: "Charlie", email: "current@example.invalid" };
+  assert.equal(displayReply({ ...original, staff }).actor_email, staff.email);
+  assert.equal(displayReply({ ...original, staff: [staff] }).actor_email, staff.email);
+  assert.equal(displayReply({ ...original, staff: [staff, staff] }).actor_email, original.actor_email);
+  assert.equal(displayReply({ ...original, staff: null }).actor_email, original.actor_email);
+  assert.equal(original.actor_email, "previous@example.invalid");
+  assert.equal(displayReply({ ...original, staff }).message, original.message);
+});
