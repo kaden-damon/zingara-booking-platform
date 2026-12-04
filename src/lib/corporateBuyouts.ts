@@ -5,6 +5,10 @@ export const corporateBuyoutActiveStates = [
   "confirmed",
 ] as const;
 
+export function isCorporateBuyoutShowEligible(status: string, operationalAuthority: boolean) {
+  return status === "active" || (status === "blackout" && operationalAuthority);
+}
+
 export type CorporateBuyoutState =
   | (typeof corporateBuyoutActiveStates)[number]
   | "cancelled"

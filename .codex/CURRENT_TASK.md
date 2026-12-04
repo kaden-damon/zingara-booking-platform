@@ -1,3 +1,49 @@
+# BUG-000046 - Buyout Creation On Blackout Performances
+
+STATUS: VERIFIED LOCALLY / FUNCTION INSTALLED / PRODUCTION RELEASE PENDING
+
+DATE: 4 DECEMBER 2026
+
+- User confirms Lisa's Buyout is CapeTown8December2026,18:00,show
+  db5fec23-2325-4b54-97f2-096b420e17fe. Keep blackout/public closure;create no
+  real booking during QA. Original show has zero active bookings/Buyouts,415 capacity.
+- Lisa active SuperAdmin/all venues/approved identity. Audits:temporarily opened
+  blackout12:43:58 SAST,GET Buyout bootstrap200 at12:44:02,BUG46 submitted
+ 12:44:48,blackout restored12:45:01. Vercel shows no POST/runtime error in bounded
+  incident window. BUG46 metadata/attachments contain no failed request/screenshot.
+  User confirmation ties report to this flow;do not invent a rejected server save.
+- Root:bootstrap available only for active shows;Creator.ready disables Review
+  Buyout on blackout even with valid fields. Core SQL also rejects blackout.
+  Additional confirmed lower-role gap:UI/API settings:manage requirement ignores
+  named authority. Old SQL contact.company_id differs from active Company picker
+  associations(62 existing mismatches);reuse active links without changing CRM.
+- Reuse creator/API/core transaction. Named booking managers can create on blackout
+  without changing show status;other protected statuses,pricing/VAT/gratuity,
+  approved capacity,idempotency,existing bookings,refund/release guards remain.
+  Function-only20261204120000 adds matching identity/role guard and active contact
+  association validation. No new control,role,reason,acknowledgement or dependency.
+-36 targeted tests,TypeScript,targeted lint pass. Actual Creator -> signed Lisa
+  BoxOfficeStaff API -> temporary atomic SQL -> persisted reopen passes both venues:
+ 400guests,684400 agreed fixture total,zero paid/same due,correct package VAT and
+  gratuity,unallocated400,deferred tickets. Blackout unchanged,no customer edits.
+  Same-key retry returns same booking;different-key duplicate409,removed contact409,
+  venue closure409,unauthenticated401/unrelated403;no partial/duplicate saves.
+- Original Lisa SuperAdmin blackout UI reproduced disabled with valid fields and
+  zero POST. No real customer/booking/payment/ticket created. All-ten predicate
+  tests include active/inactive/no-manage/unrelated identities. Prior pricing and
+  refund evidence reused;no blanket claim of new full-platform regression testing.
+- Complete BUG46 only after READY/live verification using authenticated Admin,
+  then verify one automatic Lisa notification with permanent Kaden CC in both logs.
+  Notes:You can now create the Buyout while the show stays closed to public bookings.
+  Please refresh Admin and try again.
+- Existing authenticated Kaden session restored in temporary IAB tab1;BUG46 selected
+  in System->Issues,not yet changed. No credential access. PayFast and Frontend2
+  untouched. Internal evidence/archive:BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,
+ 4December BUG46 section. Include pending5b6016c documentation in release.
+
+
+---
+
 # Charlie - Existing Account Email Migration
 
 STATUS: MIGRATED / PRODUCTION READY / CHARLIE'S OWN PASSWORD SIGN-IN UNVERIFIED

@@ -7588,6 +7588,7 @@ export default function AdminDashboardPage({
     currentStaff,
     "settings:manage",
   );
+  const canCreateBuyouts = canManageBookings && (canManageShows || Boolean(currentStaff?.operationalAuthority));
   const canManageSettings = hasPermission(
     currentStaff,
     "settings:manage",
@@ -33759,7 +33760,7 @@ export default function AdminDashboardPage({
                 {calendarBookingStatus || "Checking show availability..."}
               </p>
               {calendarBookingStatus === "SHOW READY ✓" && (
-                <div className={`mt-5 grid grid-cols-1 gap-3 ${canManageShows ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                <div className={`mt-5 grid grid-cols-1 gap-3 ${canCreateBuyouts ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                   <button
                     type="button"
                     data-training-control="training-booking-standard"
@@ -33776,7 +33777,7 @@ export default function AdminDashboardPage({
                   >
                     Corporate
                   </button>
-                  {canManageShows && (
+                  {canCreateBuyouts && (
                     <button
                       type="button"
                       data-training-control="training-booking-buyout"
@@ -38178,7 +38179,7 @@ export default function AdminDashboardPage({
                     Create Booking
                   </a>
                 )}
-                {canManageBookings && canManageShows && <CorporateBuyoutManager operationalAuthority={currentStaff?.operationalAuthority} />}
+                {canCreateBuyouts && <CorporateBuyoutManager operationalAuthority={currentStaff?.operationalAuthority} />}
               </div>
             </div>
 

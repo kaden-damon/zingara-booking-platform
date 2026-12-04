@@ -1,5 +1,6 @@
 import { getActorRoleLabel } from "@/lib/auditTrail";
 import { hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
+import { isCorporateBuyoutShowEligible } from "@/lib/corporateBuyouts";
 import {
   loadActiveCorporateBuyoutSummaries,
   loadCorporateBuyoutPackages,
@@ -44,7 +45,7 @@ function canCreate(
   const permissions = getRolePermissions(roleRow(auth));
   return (
     permissions.includes("bookings:manage") &&
-    permissions.includes("settings:manage")
+    (permissions.includes("settings:manage") || hasBookingOperationalAuthority(auth.staffProfile))
   );
 }
 
@@ -119,6 +120,9 @@ function safeError(error: unknown) {
       message: "Select a Contact linked to the chosen Company.",
       status: 409,
     };
+  }
+  if (message.includes("BUYOUT_CREATION_PERMISSION_REQUIRED")) {
+    return { message: "You don't have permission to create this Buyout.", status: 403 };
   }
   if (
     message.includes("BUYOUT_SHOW_NOT_OPEN") ||
@@ -261,7 +265,7 @@ export async function GET(request: Request) {
             0,
           ),
           available:
-            show.status === "active" &&
+            isCorporateBuyoutShowEligible(show.status, hasBookingOperationalAuthority(auth.staffProfile)) &&
             !buyoutResult.data,
           buyoutState: buyoutResult.data?.state ?? null,
           reviewBookingCount: activeBuyout?.reviewBookingCount ?? conflicts.length,

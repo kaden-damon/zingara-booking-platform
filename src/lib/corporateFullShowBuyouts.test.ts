@@ -5,11 +5,53 @@ import test from "node:test";
 import {
   calculateCorporateBuyoutCommercials,
   isActiveCorporateBuyoutState,
+  isCorporateBuyoutShowEligible,
   validateCorporateBuyoutGuestTerms,
 } from "./corporateBuyouts.ts";
 
 const source = (path: string) =>
   readFile(new URL(path, import.meta.url), "utf8");
+
+test("authorised blackout Buyouts preserve public closure and all other status restrictions", () => {
+  assert.equal(isCorporateBuyoutShowEligible("active", false), true);
+  assert.equal(isCorporateBuyoutShowEligible("blackout", true), true);
+  assert.equal(isCorporateBuyoutShowEligible("blackout", false), false);
+  for (const status of ["archived", "venue_closure", "special_event", "inactive", "sold_out"]) {
+    assert.equal(isCorporateBuyoutShowEligible(status, true), false);
+  }
+});
+
+test("all ten approved booking identities may create without system-management privileges", async () => {
+  const { default: ts } = await import("typescript");
+  const { runInNewContext } = await import("node:vm");
+  const { bookingOperationalStaffIds, hasBookingOperationalAuthority } = await import("./bookingOperationalAuthority.ts");
+  const route = await source("../app/api/admin/corporate-buyouts/route.ts");
+  const ast = ts.createSourceFile("route.ts", route, ts.ScriptTarget.Latest, true);
+  const declaration = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "canCreate");
+  assert.ok(declaration);
+  const context = { exports: {} as { allowed: (auth: unknown) => boolean }, hasBookingOperationalAuthority,
+    roleRow: (auth: { permissions: string[] }) => auth.permissions, getRolePermissions: (permissions: string[]) => permissions };
+  runInNewContext(ts.transpileModule(`${declaration.getText(ast)}\nexports.allowed=canCreate;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText, context);
+  for (const id of bookingOperationalStaffIds) {
+    assert.equal(context.exports.allowed({ staffProfile: { id, active: true }, permissions: ["bookings:manage"] }), true);
+    assert.equal(context.exports.allowed({ staffProfile: { id, active: false }, permissions: ["bookings:manage"] }), false);
+    assert.equal(context.exports.allowed({ staffProfile: { id, active: true }, permissions: [] }), false);
+  }
+  assert.equal(context.exports.allowed({ staffProfile: { id: "unrelated", active: true }, permissions: ["bookings:manage"] }), false);
+  assert.equal(context.exports.allowed({ staffProfile: { id: "existing-manager", active: true }, permissions: ["bookings:manage", "settings:manage"] }), true);
+});
+
+test("atomic creation matches active company associations and authorised blackout access", async () => {
+  const sql = await source("../../supabase/migrations/20261204120000_buyout_creation_operational_access.sql");
+  assert.match(sql, /s\.user_id=p_actor_auth_user_id and s\.active/);
+  assert.match(sql, /p\.key='bookings:manage'/);
+  assert.match(sql, /BUYOUT_CREATION_PERMISSION_REQUIRED/);
+  assert.match(sql, /customer_company_associations a[\s\S]*a\.removed_at is null/);
+  assert.match(sql, /v_show\.status::text='blackout' and public\.has_booking_operational_authority/);
+  assert.doesNotMatch(sql, /(update|insert into|delete from) public\.(shows|customers|companies|payments)/i);
+});
 
 test("Grand Society and Private Salon gratuity retain their respective original agreed bases", () => {
   const packageTerms = { includedGuestCount: 400, maximumGuestCount: null };

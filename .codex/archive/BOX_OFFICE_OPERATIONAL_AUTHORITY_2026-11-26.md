@@ -1177,3 +1177,80 @@ reproducible restriction is removed without claiming an unseen error-log capture
 Final evidence-only docs committed locally for next authorised release per README.
 Private release/build/readback:michael-payment-release.json,
 michael-payment-build.log,michael-payment-production-readback.json.
+
+## 4 December 2026 - BUG-000046 Buyout Creation And Blackout Authority
+
+STATUS: VERIFIED LOCALLY / FUNCTION INSTALLED / RELEASE PENDING
+
+Existing path:calendar Create Booking -> CorporateBuyoutCreator -> selected-show
+corporate-buyouts GET/POST -> create_corporate_buyout_priced_atomic -> original
+create_corporate_buyout_atomic. No duplicate controls,workflow,pricing engine or
+customer creation path introduced. Lisa's exact existing active identity/all-venue
+scope and SuperAdmin role are verified;role unchanged. Lower BoxOfficeStaff role
+tested deliberately so correction does not rely on existing SuperAdmin privilege.
+
+Actual incident showdb5fec23-2325-4b54-97f2-096b420e17fe:8December2026 CapeTown
+18:00,blackout,zero active bookings/Buyouts,approved capacity120/125/138/32=415. Lisa
+opened it12:43:58.229509 SAST,Buyout GET200 at12:44:02.997,submittedBUG46
+12:44:48.239157,and restoredblackout12:45:01.368473. Bounded Vercel runtime/request
+reads08:00-11:03UTC show that GET only,no save POST or runtimeerror. Staff/session
+telemetry has no corresponding events. BUG46 contains generic quick-report text,
+no action/request/error metadata or attachment. User separately confirms exact
+8December Buyout,unresponsive save and required blackout operation. Do not infer
+a rejected database transaction;the observed pre-request block is reproduced.
+
+Root:GET eligibility.available hardcoded active;Creator.ready combines it with
+Company/Contact/package/count validity. Fully populated blackout form silently
+leaves Review Buyout disabled,even for LisaSuperAdmin;no POST can be emitted.
+SQL independently restricts show to active,so client-only change would fail later.
+Two related verified gaps:calendar/manager and API canCreate require settings:manage
+instead of approved operational identity;coreSQL uses customer.company_id while
+Company picker uses active customer_company_associations.62 current associations
+differ from old primary field. Fix the shared path without rewriting CRM records.
+
+Explicit4December approval:named authorised staff may create a Buyout on blackout
+without temporarily opening public sales. Preserve blackout status in storage,
+public booking restrictions and venue_closure/archive guards. Do not generalise
+to unrelated special-status overrides or invent quote terms. Existing active-show
+managers retain access;no unrelated system/settings privilege is granted.
+
+Small correction:existing corporateBuyouts eligibility helper active OR named
+blackout;existing API and Admin entry controls honour named authority plus
+bookings:manage without settings privilege. Atomic SQL validates exact active
+staff/auth pair and manage plus existing settings OR named authority BEFORE
+idempotency lookup;only then permits authorised blackout. Contact must match the
+same active association shown in picker;removed/merged contacts still invalid.
+No show/customer/financial row backfill. Function-only20261204120000 patched with
+captured-definition drift guard;other creation wrapper and helper unchanged.
+
+Essential verification:36 tests(three new status/access/SQL regressions),TypeScript,
+targeted lint pass. Original SuperAdmin fixture:all required fields valid,blackout
+eligibilityfalse,ReviewBuyout disabled,zero POST. Actual Creator/browser390px,
+signed Lisa exact identity/BoxOfficeStaff permissions,actual API,temporary core/
+priced SQL functions and reopen GET pass CapeTown AND Johannesburg. Each creates
+one fixture booking/Buyout,400guests,custom684400total using existing package
+base/VAT/gratuity proportions,zero receipts/same outstanding,unallocated400,
+no issued tickets/no automatic seat splitting;show staysblackout. Customer/Company
+records unchanged. Cents comparisons avoid JavaScript binary-sum artefacts;
+Postgres monetary calculations unchanged. Capacity fixture uses captured approved
+415 limit;not a claim to have executed every Production insert trigger.
+
+Same-key retry returns same booking ID;different-key duplicate409;removed contact409;
+venueclosure409;unauthenticated401/unrelated403. Failed calls leave fixture state
+unchanged. Allten predicate checks include inactive,no-manage,unrelated denied.
+Use prior unaffected refund/public/pricing/operational evidence,not extensive QA.
+Never create a live booking or change customer data merely to prove save/reopen.
+
+Existing Kaden authenticated IAB session restored;System->Issues BUG46 selected,
+no update yet. Production release/READYaIias,installed-function/read-only performance
+verification and authenticated completion/one reporter email with Kaden CC pending.
+Reporter notes max2plain sentences: "You can now create the Buyout while the show
+stays closed to public bookings. Please refresh Admin and try again."
+Keep genuine elapsed resolution time,original report metadata and all previous
+notifications unchanged. No blind resend. SMTP acceptance is not inbox receipt.
+
+Private evidence:buyout-create-before.json,context.json,workflow-results.json and
+guarded install script. No real booking/customer/payment/seating/ticket writes;
+PayFast credentials/config and isolated Frontend2/server untouched. Preserve all
+unrelated dirty records and rollback checkpoints. Rollback source is captured core
+function;reverse only this narrow creation/UI change if required,never business data.
