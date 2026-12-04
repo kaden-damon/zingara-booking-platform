@@ -1,6 +1,6 @@
 # Michael - Imported Correct Payment Details
 
-STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE IN PROGRESS
+STATUS: RELEASED / READY / MICHAEL-EQUIVALENT SAVE AND REOPEN VERIFIED
 
 DATE: 4 DECEMBER 2026
 
@@ -32,7 +32,17 @@ DATE: 4 DECEMBER 2026
 - Existing all-ten binding and refund/capacity/notification evidence reused.
   PayFast credentials and Frontend2/server untouched. Details and release evidence
   in archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,4December follow-up.
-
+- Released9f03569dec763dd6ea6288e240d66a0bf077d37d,including prior4da5c71 docs.
+  Verceldpl_6ZyVgncwri5ih3rPf99m2z6DNvfU READY;exact build SHA and live alias
+  book.zingara.co.za verified. Budgetsunchanged1309776/1320000raw,
+  318952/320000gzip,169067/170000largest. Public/Admin200,protected mutation401.
+- Function-onlymigration installed with captured-definition MD5 drift guard;
+  exact intended diff/service-only ACL/allten active all-venue authority verified.
+  Wrong-auth denied. Full booking,legacy,payment,ticket,seating readback unchanged.
+  No matching bug to close or reporter email to send;no notification fabricated.
+- Michael refresh/reopen required to load restored total editor. Final evidence
+  docs retained in a local scoped commit for the next authorised release per
+  README;no redundant Markdown-only deployment. No outstanding task blocker.
 
 ---
 

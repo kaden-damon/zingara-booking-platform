@@ -1096,7 +1096,7 @@ preserved. No remaining BUG44 or identity-binding blocker identified in scope.
 
 ## 4 December 2026 - Michael Imported Payment Correction Parity
 
-STATUS: LOCAL OPERATIONAL VERIFICATION PASSED / RELEASE IN PROGRESS
+STATUS: RELEASED / READY / MICHAEL-EQUIVALENT WORKFLOW VERIFIED
 
 Reuse current ten bindings,BUG44 permission release and imported correction
 evidence. Michael Davis active profile d185b639-054d-4c4f-8f6b-3c1e6fc205af has
@@ -1151,3 +1151,29 @@ Rollback only the removed disabled prop and captured function guard;never revert
 Kaden's amendment. PayFast credentials,Frontend2/server and unrelated dirty work
 remain untouched. Private evidence:michael-payment-before.json,
 michael-payment-workflow-results.json and michael-payment-install.mjs.
+
+Release9f03569dec763dd6ea6288e240d66a0bf077d37d pushedMain,including pending
+4da5c71 prior CC evidence-only commit. Verceldpl_6ZyVgncwri5ih3rPf99m2z6DNvfU
+READY;exact GitSHA/buildcommit and livealiasbook.zingara.co.za match. Clean build
+passes existing unchanged budgets:raw1309776/1320000,gzip318952/320000,
+largest169067/170000bytes. LiveAdmin/publicbooking200;unauthenticated protected
+bookingmutation401. No budget increase or Frontend2/server interaction.
+
+Function-only20261204100000 installed transactionally with captured-definition
+MD5 drift guard and its own ledger entry only. Exact function readback equals
+the two intended replacements;service-role execution only,anon/authenticated
+denied. Allten existing active/all-location identities authorised;wrongauth denied.
+Full Cathy booking/payments/legacy/tickets/table rows match original snapshot:
+27guests,total61402.50,paid61402.50,due0. No genuine booking or payment changed.
+No matching saved bug report found;no unrelated resolution or email sent. Existing
+permanentCC workflow remains intact,not represented as a new real email test.
+
+Operational completion evidence is actual lower-role authenticated fixture saves
+and reopens,not impersonation of Michael's live session or a live customer write.
+Known-component/other booking-type safeguards use unchanged prior evidence;do not
+claim every staff member/type was freshly retested. Michael should refresh Admin
+and reopen Booking Details. Exact historical failed request is unavailable;the
+reproducible restriction is removed without claiming an unseen error-log capture.
+Final evidence-only docs committed locally for next authorised release per README.
+Private release/build/readback:michael-payment-release.json,
+michael-payment-build.log,michael-payment-production-readback.json.
