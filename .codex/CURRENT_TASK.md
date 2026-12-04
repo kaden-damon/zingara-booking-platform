@@ -1,8 +1,28 @@
 # BUG-000046 - Exact ACSA Buyout Regression
 
-STATUS: SAVE CORRECTION LIVE / ACTUAL CREATION BLOCKED BY CONTACT IDENTITY / BUG OPEN
+STATUS: ACTUAL BUYOUT CREATED AND REOPENED / BUG46 RESOLVED / EMAIL AND CC VERIFIED
 
 DATE: 4 DECEMBER 2026
+
+- Final user confirmation supersedes the Debi correction: use existing ACSA-linked
+  Debra Sheppard9da57dea-aa2a-46a6-ac5d-ebf89544d547. No rename/new CRM record.
+  Created once through corrected authenticated Production Buyout workflow:
+  ZNG-9D9B2AFD,booking b1fa0132-19c1-409e-9f01-7296dfba7260. Reopened actual
+  Corporate Booking Details;360guests,Awaiting Payment,paid0,due835890,unassigned.
+  Saved Buyout snapshot:Speakeasy,expected400/final360,base655600,gratuity81950,
+  VAT98340,total835890;existingcompany675c5a41-28fd-483f-b674-2f3547a51008.
+  CapeTown8December18:00. CalendarBUYOUT;underlyingblackout/publicclosure retained.
+- Actual save succeeded after append-only correction;no further tests or code
+  changes. Booking Details closed to release edit lock. BUG46 completed only after
+  actual save/reopen and readback,with notes:Buyout creation is fixed and ACSA
+  booking ZNG-9D9B2AFD has been saved. Please open the booking to continue.
+  Final automatic delivery/ownerCC verified. Prior snapshots/emails
+  retained. Allten plusowner correction and release evidence reused unchanged.
+- Exactly one Buyout exists. Final completion15:28:46.179430SAST;actual elapsed
+  2hours43minutes. One final reporter delivery attempt,SMTPaccepted/sent
+ 15:28:55.343SAST;LisaTo and KadenCC present in Communications anddeliverylog.
+  Not a claim of inbox receipt. No further deployment/tests;final scoped evidence
+  retained locally for next authorised release. Public bookings remain unavailable.
 
 - User extended authority to actual ACSA creation after initial fcfcbc0 live
   enabled-button verification/resolution at15:06SAST. Preserved that email/history;

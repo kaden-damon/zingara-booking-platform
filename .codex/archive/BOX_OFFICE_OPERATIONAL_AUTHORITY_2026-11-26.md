@@ -1374,3 +1374,23 @@ Budgets1309820/1320000raw,318959/320000gzip,169074/170000largest pass unchanged;
 public/Admin200,unauthenticatedmanage401. No further application change required
 for the identified audit defect. Final evidence-only records retained locally
 for the next authorised release; no redundant documentation-only deployment.
+
+### Final Authorised ACSA Creation - 4 December 2026
+
+User confirmed the original existing Debra Sheppard contact after the temporary
+Debi correction. Existing company/contact links retained;no duplicate or rename.
+Actual authenticated Creator -> Review -> Create succeeded once and actual saved
+Corporate Booking Details reopened: ZNG-9D9B2AFD,bookingID
+b1fa0132-19c1-409e-9f01-7296dfba7260,CapeTown8December18:00,Speakeasy,
+expected400/final360,base655600,gratuity81950,VAT98340,total835890,paid0,
+outstanding835890,Awaiting Payment,360unallocated. Production SQL readback
+confirms exact snapshot and existingcompany/contact IDs. Calendar showsBUYOUT;
+underlyingblackout keepspublicsalesclosed. No payment or customercommunication
+initiated manually. Details closed;lock released15:28:20.502SAST,reasonclosed.
+BUG46 completed through verified existingAdmin workflow only after actual saved
+verification;two simple sentences identify savedreference and ask Lisa to open it.
+Prior resolution/email evidence retained;final automaticemail/CC verified.
+No new tests,application changes or deployment in this final authorised action.
+ExactlyoneBuyout exists. Finalcompletion15:28:46.179430SAST,elapsed2hours43minutes;
+finalemailSMTPaccepted15:28:55.343SAST,toLisaCCKaden,oneattempt,Communications
+andstaffdeliverylogsent. No claimofinboxreceipt. Earliernoticesnotreset/resent.
