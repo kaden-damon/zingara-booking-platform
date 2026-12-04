@@ -14,6 +14,7 @@ import {
 import { recordAuditEvent } from "@/lib/supabase/serverAudit";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
 import { getAttendancePreviewLinks } from "@/lib/attendance/attendanceTokens";
+import { getSouthAfricaOperationalDate } from "@/lib/operationsData";
 import { sendZingaraEmail } from "@/lib/email/smtp";
 import {
   claimOneTimeEmailCommunication,
@@ -214,7 +215,7 @@ export async function POST(request: Request) {
       recipientName: body.action === "send-test" ? "Kaden" : "Sample Guest",
       reviewUrl,
       show: {
-        date: "2026-08-09",
+        date: getSouthAfricaOperationalDate(),
         id: "workflow-preview",
         name: "The Royal Countess",
         status: "active",

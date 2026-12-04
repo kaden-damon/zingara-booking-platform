@@ -1,3 +1,27 @@
+# Christmas Present Drive - Pre-Show Reminders
+
+STATUS: IMPLEMENTED / VERIFIED LOCALLY / PRODUCTION RELEASE AND SIX TESTS PENDING
+
+DATE: 4 DECEMBER 2026
+
+- Approved Christmas copy and venue-specific hospitals added to the existing
+  shared reminder renderer for performance dates4-23December2026 inclusive(SAST).
+  Automatic exclusion from24December;unknown venues and other years excluded.
+  Saved welcome/subject,one-day schedule,attendance links,eligibility and guest
+  duplicate protection unchanged. Editor preview uses current SAST sample date.
+-17 targeted reminder/attendance tests,typecheck and scoped lint pass. No new
+  queries,dependencies,migrations,configuration edits or Admin UI bundle changes.
+- Pending authorised release and six individually logged synthetic test emails:
+  CapeTown and Johannesburg versions to Kaden,Nicky-Anne and Fatima only.
+  Reuse saved Production config/settings,actual renderer/SMTP and atomic delivery
+  claims. No real guest sends,booking writes,PayFast or Frontend2 changes.
+- Detail and release evidence:existing
+  archive/PRE_SHOW_ATTENDANCE_CONFIRMATIONS_2026-11-05.md,Christmas section.
+  Unrelated dirty records remain excluded;pending local documentation commits
+  included in this authorised application release.
+
+---
+
 # ZNG-URCCF4 - Authorised Guest Reduction And Bar Transfer
 
 STATUS: PRODUCTION AMENDED / REOPENED / TABLE PLAN AND FUNCTION BRIEF VERIFIED

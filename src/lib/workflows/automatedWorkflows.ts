@@ -591,6 +591,18 @@ function renderPreShowDetails(input: {
   ];
   const inclusions = getPreShowVenueInclusions(input.show);
   const paymentNotices = getPreShowPaymentNotices(input.booking);
+  const location = getExperienceLocation(input.show.venue);
+  const christmasHospital = input.show.date >= "2026-12-04" && input.show.date <= "2026-12-23"
+    ? location === "cape-town"
+      ? "The Red Cross Children's Hospital"
+      : location === "johannesburg"
+        ? "The Nelson Mandela Children's Hospital"
+        : null
+    : null;
+  const christmasParagraphs = christmasHospital ? [
+    `Help us spread a little magic this festive season. We invite you to bring a Christmas gift for a child at ${christmasHospital} and place it under our Christmas tree. Please label your gift with the intended age group and whether it’s for a boy or girl.`,
+    "We'll be delivering the gifts on the 24th December. Together, let’s make Christmas a little brighter.",
+  ] : [];
   const ticketUrl = `/ticket/${encodeURIComponent(input.booking.booking_reference)}`;
   const detailRows = details
     .map(
@@ -606,7 +618,8 @@ function renderPreShowDetails(input: {
     <div style="margin-top:14px;">${createZingaraEmailCta("OPEN DIGITAL TICKET", ticketUrl)}</div>
   </div>
   ${inclusions.length ? `<div style="margin:0 0 20px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR EXPERIENCE INCLUDES</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(inclusions)}</ul></div>` : ""}
-  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">PAYMENT &amp; GRATUITY</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>`;
+  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">PAYMENT &amp; GRATUITY</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>
+  ${christmasHospital ? `<div style="margin:20px 0 0;padding:16px;border:1px solid #4f4525;border-radius:12px;background:#0e0c0a;"><h2 style="margin:0 0 10px;color:#f2d66c;font-size:18px;line-height:1.4;">A Little Christmas Magic</h2>${christmasParagraphs.map((paragraph) => `<p style="margin:0 0 10px;color:#fffaf0;font-size:14px;line-height:1.6;">${escapeWorkflowEmailHtml(paragraph)}</p>`).join("")}</div>` : ""}`;
   const message = [
     "YOUR BOOKING",
     ...details.map(([label, value]) => `${label}: ${value}`),
@@ -614,6 +627,7 @@ function renderPreShowDetails(input: {
     ...(inclusions.length ? ["YOUR EXPERIENCE INCLUDES", ...inclusions] : []),
     "PAYMENT & GRATUITY",
     ...paymentNotices,
+    ...(christmasHospital ? ["", "A Little Christmas Magic", ...christmasParagraphs] : []),
   ].join("\n");
 
   return { html, message };

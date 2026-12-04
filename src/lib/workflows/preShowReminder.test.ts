@@ -57,6 +57,48 @@ const venueSettings = normalizeVenueSettings({
   },
 });
 
+test("Christmas drive uses each venue's hospital and only 4–23 December 2026 performance dates", async () => {
+  const configuration = defaultWorkflowConfigurations.find((item) => item.workflowKey === "pre_show_reminder")!;
+  for (const [venue, hospital] of [
+    ["cape-town", "The Red Cross Children's Hospital"],
+    ["johannesburg", "The Nelson Mandela Children's Hospital"],
+  ]) {
+    for (const date of ["2026-12-03", "2026-12-04", "2026-12-23", "2026-12-24", "2027-12-04"]) {
+      const result = await renderConfiguredWorkflowEmail({
+        booking, configuration, recipientName: "Sample Guest",
+        show: { ...show, date, venue }, venueSettings,
+      });
+      const eligible = date === "2026-12-04" || date === "2026-12-23";
+      assert.equal(result.message.includes("A Little Christmas Magic"), eligible);
+      assert.equal(result.html.includes("A Little Christmas Magic"), eligible);
+      assert.equal(result.message.includes(hospital), eligible);
+      if (eligible) {
+        assert.ok(result.message.includes(`Help us spread a little magic this festive season. We invite you to bring a Christmas gift for a child at ${hospital} and place it under our Christmas tree. Please label your gift with the intended age group and whether it’s for a boy or girl.`));
+        assert.ok(result.message.includes("We'll be delivering the gifts on the 24th December. Together, let’s make Christmas a little brighter."));
+        assert.ok(result.html.includes(hospital.replaceAll("'", "&#39;")));
+      }
+      assert.ok(result.message.includes("PAYMENT & GRATUITY"));
+      assert.ok(result.message.includes(booking.booking_reference));
+    }
+  }
+});
+
+test("Christmas drive leaves custom welcome text intact and does not enter review emails or unknown venues", async () => {
+  for (const [workflowKey, venue, included] of [
+    ["pre_show_reminder", "cape-town", true],
+    ["pre_show_reminder", "unknown", false],
+    ["post_show_review", "cape-town", false],
+  ] as const) {
+    const result = await renderConfiguredWorkflowEmail({
+      booking,
+      configuration: { ...defaultWorkflowConfigurations.find((item) => item.workflowKey === workflowKey)!, body: "Our saved welcome for {{customerName}}." },
+      recipientName: "Sample Guest", show: { ...show, date: "2026-12-05", venue }, venueSettings,
+    });
+    assert.equal(result.message.includes("A Little Christmas Magic"), included);
+    assert.ok(result.message.includes("Our saved welcome for Sample Guest."));
+  }
+});
+
 test("pre-show reminder is due exactly 24 hours before authoritative Show Starts", () => {
   const dueAt = getPreShowReminderDueAt(show, venueSettings);
 
@@ -94,8 +136,8 @@ test("reminder renders every required field from authoritative venue settings", 
     venueSettings,
   });
 
-  assert.match(email.message, /Performance date: 2026\/11\/04/);
-  assert.match(email.message, /City and venue: Cape Town — The Night Court/);
+  assert.match(email.message, /Performance: 2026\/11\/04 at 19:45/);
+  assert.match(email.message, /Venue: Cape Town — The Night Court/);
   assert.match(email.message, /Guests: 4/);
   assert.match(email.message, /Seating zone: Golden Circle/);
   assert.match(email.message, /Grounds Open: 16:45/);
@@ -136,7 +178,7 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   assert.doesNotMatch(email.html, /A decadent 4 course dinner/);
   assert.match(
     email.html,
-    /Additional drinks and gratuity on drinks are payable on the night\./,
+    /Applicable gratuity and additional drinks are payable at the venue\./,
   );
   assert.doesNotMatch(email.html, /outstanding ticket balance/);
   assert.match(email.html, /width="100%" valign="top"/);

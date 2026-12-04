@@ -219,3 +219,38 @@ DATE: 5 NOVEMBER 2026
   attendance, seating, payment, ticket or financial record changed.
 - Rollback: revert `3bece54d` and redeploy. The narrow test-delivery index may
   remain safely; no business-data rollback is required.
+# Christmas Present Drive - 4 December 2026
+
+STATUS: IMPLEMENTED / TARGETED CHECKS PASSED / PRODUCTION RELEASE PENDING
+
+- Change contract: reuse `renderPreShowDetails` in
+  `src/lib/workflows/automatedWorkflows.ts`, already shared by Communications
+  template preview and scheduled reminders. Append the approved compact gold/black
+  Christmas section without modifying the saved editable welcome, subject,
+  attendance actions, booking details, inclusions or payment disclosures.
+- User-approved performance-date interval: 4 through 23 December 2026 inclusive.
+  `shows.date` is the local performance date, not UTC send time. Unknown venues
+  fail closed. Cape Town uses The Red Cross Children's Hospital; Johannesburg uses
+  The Nelson Mandela Children's Hospital. All other dates/years and post-show
+  review emails omit the section automatically. No manual removal is necessary.
+- Editor preview used a fixed August sample, which would conceal the campaign.
+  Reuse existing `getSouthAfricaOperationalDate` for its synthetic performance date.
+  No new editor, endpoint, dependency, schedule, query or database structure.
+- Verification: 17 reminder/attendance tests pass, including exact approved copy,
+  both hospitals, 3/4/23/24 December boundaries, next-year exclusion, unknown venue,
+  saved welcome preservation and existing attendance/scheduling protections.
+  Updated stale assertions for existing Performance/Venue labels and the existing
+  zero-service-fee gratuity disclosure; no disclosure behaviour changed.
+  TypeScript no-emit and scoped ESLint pass. Production saved reminder is enabled,
+  timing_offset_days=1; existing welcome/subject confirmed read-only and unchanged.
+- Authorised post-release tests only: six complete emails, both venues individually
+  to kaden@kaden.co.za, nicky-annedebeer@zingara.co.za and fatima@zingara.co.za.
+  Use saved Production configuration/settings, shared actual renderer/SMTP,
+  synthetic guest/booking and preview attendance links, eligible performance date,
+  venue-prefixed TEST subjects, existing atomic staff delivery claims and
+  Communications logging. No actual guest, ticket, booking or attendance writes.
+  Stop on uncertain delivery; no blind retry. SMTP acceptance is not inbox proof.
+- Scope: no PayFast/Frontend 2.0 changes, customer communications, financial writes,
+  migrations or live configuration edits. Preserve all unrelated dirty records.
+  Rollback is a scoped reversal of this renderer/preview-date release; no data
+  rollback needed. Release and test-delivery evidence will be appended below.
