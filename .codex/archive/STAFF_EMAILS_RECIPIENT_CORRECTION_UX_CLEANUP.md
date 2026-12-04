@@ -80,7 +80,7 @@ and retained Fatima in TO. That no longer matched the approved routing.
 
 ## 4 December 2026 - Charlie Existing Account Email Migration
 
-STATUS: VERIFIED LOCALLY / RELEASE AND ACCOUNT UPDATE PENDING
+STATUS: MIGRATED / RELEASE READY / ACTUAL PASSWORD SIGN-IN REQUIRES CHARLIE
 
 Explicit owner authorisation migrates existing Charlie account to
 charlie@zingara.co.za. Verified one existing active staff profile
@@ -138,3 +138,53 @@ unchanged complete profile except email/time,same role permissions/subscriptions
 reply/moderation/acceptance/delivery fingerprints,and identity-bound push update.
 Release and Production readback pending. Preserve PayFast credentials,Frontend2
 and running preview,all unrelated uncommitted records and prior checkpoints.
+
+Completion evidence4December2026 supersedes pending status above. App commit
+c8c9fbccef9a2f060b0be02830912400b46c989e pushedMain,including pending05ded36.
+Productiondpl_GVwG1HLGUDoA7Z3CHTLLKm8HHoz7 READY;exactbuildcommit and live
+aliasbook.zingara.co.za match. Existing budgets unchanged and passing:
+1309776/1320000raw,318952/320000gzip,169067/170000largest. LiveAdmin/public200
+and protected unauthenticated mutation401. No schema/database-function migration.
+
+After READY,official Admin email-only update confirmed same auth UUID and new
+confirmed email. Atomic profile/push update completed10:17:17.085957 SAST with
+staff.email-change audit attributed to actual authorised ownerKadenDamon;original
+and revised email/auth ID retained internally. Only one identity-bound push
+staffEmail updated;all other record keys retained. No password attribute read or
+written;no reset/invite/new account. Same original auth email identity UUID.
+
+Charlie continued normal moderation during build. Broad preflight initially
+detected new replies/moderation and halted BEFORE any auth/data mutation. Identity,
+role,profile/settings guards remained strict;fresh cutover history snapshot then
+captured160linked replies/456moderated reviews. Readback fingerprints equal
+cutover for replies,moderation,append-only acceptance,historical deliveries and
+subscription settings. Entire staff profile except email/updated_at identical;
+auth user/app metadata and exact role permissions unchanged. Preserve ongoing
+legitimate activity,not just stale initial159/453 counts. Do not roll back it.
+
+Final read-only checks:old-email auth0/staff0/push0;new-email auth1/staff1;
+current-profile effective old review email0,all160 linked replies resolve new
+email. Acceptance matching both immutable IDs resolves current email1. Existing
+new-review-alert management route now resolves new email;its prior disabled
+setting retained. All historical raw email evidence remains original,including
+sent logs/replies/acceptance/invitation audit;only operational presentation/routing
+uses current identity. No original reply body,publication state or email rewritten.
+The migration audit's old email is retained in storage but labelled retained
+evidence in staff-facing Audit Trail;canonical subject label uses current email.
+
+Verified fixture publishing is not real Production publishing. No existing
+authenticated browser tab was available in CUA inventory,so no live Admin
+click-through or Charlie password login is claimed. Charlie must herself sign in
+with charlie@zingara.co.za and her existing password. Password data was never
+accessed;do not request it in chat or reset it merely to test. Account migration
+and access configuration are complete;that personal sign-in is the sole remaining
+verification action. No transactional/customer/test email sent.
+
+Private provenance:charlie-email-before/inventory/paths.json,
+charlie-email-migration-{preflight,cutover,verified}.json,
+charlie-email-workflow-results.json,charlie-email-final.json,
+charlie-email-release.json and charlie-email-build.log. Original preflight retained,
+no payloads/keys/customer records committed. Exact source rollback can revert
+presentation only;email rollback would require a fresh authorised account change,
+not overwriting staff activity. Final evidence-only docs committed locally for
+next authorised release per README,without another Markdown-only deployment.

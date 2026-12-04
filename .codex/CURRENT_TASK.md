@@ -1,6 +1,6 @@
 # Charlie - Existing Account Email Migration
 
-STATUS: VERIFIED LOCALLY / PRESENTATION RELEASE AND AUTHORISED EMAIL CHANGE PENDING
+STATUS: MIGRATED / PRODUCTION READY / CHARLIE'S OWN PASSWORD SIGN-IN UNVERIFIED
 
 DATE: 4 DECEMBER 2026
 
@@ -33,7 +33,27 @@ DATE: 4 DECEMBER 2026
 - Internal evidence and release outcome:archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,
  4December follow-up. PayFast credentials,Frontend2/server and unrelated work
   untouched. Pending prior05ded36 release-evidence docs included in this release.
-
+- Releasedc8c9fbccef9a2f060b0be02830912400b46c989e;pushedMain. Production
+  dpl_GVwG1HLGUDoA7Z3CHTLLKm8HHoz7 READY;exactSHA/build/livealias verified.
+  Budgetsunchanged1309776/1320000raw,318952/320000gzip,169067/170000largest.
+- Email cutover completed4December10:17:17 SAST through official Admin API and
+  locked existing profile/push transaction;automatic staff.email-change audit.
+  Confirmed new email,charlie@zingara.co.za,same auth/identity/profile IDs,
+  complete profile except email/time unchanged;role/scope/settings unchanged.
+- Charlie continued ordinary moderation during the build;initial broad history
+  preflight safely halted before any mutation. Fresh cutover baseline160linked
+  replies/456moderated reviews verifies identical hashes afterward,along with
+  append-only acceptance,delivery logs and subscriptions. No historical rewrite.
+- Final Production:old auth0/old staff0/old push0;unique new auth1/staff1;
+  effective old review attribution0;160 historical replies resolve currentemail,
+  acceptance identity match1. Existing new-review-alert route resolves newemail
+  while its disabled state is preserved;no subscription/notification enabled.
+- No existing authenticated browser tab available in inventory;live credential
+  sign-in not attempted or claimed. Charlie must sign in with her new email and
+  existing password herself. No reset/invite,real review publication or email.
+- Final evidence-only documentation commit retained locally for next authorised
+  release under README;no redundant deployment. Private evidence:
+  charlie-email-{release,final,migration-cutover,migration-verified}.json.
 
 ---
 
