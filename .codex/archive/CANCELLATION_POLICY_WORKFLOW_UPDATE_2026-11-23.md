@@ -825,3 +825,40 @@ balance-allocation-server-guard-results.json, screenshots and fixture scripts.
   fee distinction remains ticketR6352.50 versus overallR6362.50 if applied.
 - Final verification records committed locally for next authorised release under
   the existing no-redundant-documentation-deployment rule. Frontend2.0 untouched.
+# 4 December 2026 - ZNG-URCCF4 Authorised Commercial Amendment
+
+User authorises Vanessa's30->23 guest amendment,all seven tickets transferred to
+bar without penalties,total55000preserved. Existing Corporate booking
+98d76863-ae6e-4afe-b075-71724aba0b8b,JHB12December17:00,PrivateBooths.
+Creation audit proves ticket43200(30x1440),gratuity5400. Vanessa14November
+financial-reconciliation audit records paid55000,ten wines5x248+5x258=2530,
+and remaining3870bar. No payment/legacy rows;do not fabricate tender evidence.
+
+Unitemised existing preview includeddrinks in ticket basis. Reused installed
+financial component editor transaction and policy reduction with exact approved
+components,temporary scopedowner wrapper/context,verifiedownerbinding/revision,
+locks,sums,receipt/QR and compatibletable guards. No persistentfunction,role,
+permission or capacity change. Allchanges one transaction;rollback verified first.
+Cancelledgratuity retained for refundreview,not refunded/forfeited/transferred.
+
+Final Production:23guests,33120tickets,4140showgratuity,13950barcredit
+(3870existing+10080seven tickets),2530preorderedwine,1260refund-reviewreserve.
+Total/paid55000,due0,no penalties. Twenty-three valid tickets;existingidentities
+retained,seven surplus voided. Tables16,21+22,23+24 unchanged;combinedcapacity30,
+minimum20. No new booking,payment,refund or customercommunication. Existing paid
+but pending_payment lifecycle retained outside requested commercial scope.
+The current reduction is before5December17:00 cutoff,so no policy bypass needed.
+Six October cancellations are Vanessa's reported history,not backdated evidence.
+
+Authenticated Booking Details reopened23/55000/55000/0;Timelineverifiedautomatic
+actor/time/reason/before-after. FunctionBrief updated through existingcontrols:
+guestcount23,currenttables/paid/due,originalwine instructions,newbar and separate
+gratuityreserve. Unconfirmed dietary/operational fields leftunknown.
+Actual TablePlan downloaded via existing Reports->OperationsReports,JHB12Dec17:00:
+rows19/24/25/26/27 total23;K/L19payment/allocation, X19gratuity4140,Y19bar13950,
+AB19basepaid36910,AC19due0;36910+4140+13950=55000. Secondarytable rows have no
+duplicatefinancialsummary. Original formulas/formatting untouched. Download:
+/Users/kadendamon/Downloads/Zingara_Table_Plan_JHB_2026-12-12.xlsx.
+Private rollback/apply evidence and originalsnapshot:local-evidence/urccf4-*.
+No application changes,deployment or Frontend2 interaction. Scoped records only;
+unrelated existing financial investigations and changes preserved.

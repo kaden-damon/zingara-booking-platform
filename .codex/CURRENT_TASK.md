@@ -1,3 +1,48 @@
+# ZNG-URCCF4 - Authorised Guest Reduction And Bar Transfer
+
+STATUS: PRODUCTION AMENDED / REOPENED / TABLE PLAN AND FUNCTION BRIEF VERIFIED
+
+DATE: 4 DECEMBER 2026
+
+- User authorises Vanessa's30->23 amendment and seven paid tickets to bar without
+  penalties,preserving55000total/payments,drinks and suitable seating. Target:
+  Kiewietskroon/Francois Stremelaar,JHB12December17:00,PrivateBooths.
+- Original creation audit establishes30x1440=43200tickets and5400gratuity.
+  Vanessa14November reconciliation explicitly records55000paid plus five wines
+  at248/five at258=2530 and remaining3870to bar. No payment rows or legacy source
+  receipts exist;preserve recorded aggregate and original audit,do not invent EFT.
+- Existing unitemised preview wrongly included drinks in ticket value. Reused
+  installed component-reconciliation and policy-reduction transactions,not a new
+  calculation or permanent permission change. Owner execution narrowly scoped to
+  exact booking,verifiedstaff/authbinding,exact components/requestIDs,revision,
+  payment and table guards;temporary session wrapper/context only. Initial and
+  final components reconciled in one atomic transaction with reduction. Rollback
+  verification passed before actual apply;all original payment rows,table claims,
+  ticket/QR identities retained;seven surplus entitlements voided,23valid.
+- Final:23guests,tickets33120,remaining showgratuity4140,bar13950(includes3870
+  existing+10080transferred),preorderedwine2530,cancelledgratuity1260in existing
+  refund-review reserve. Sum55000,paid55000,due0;no refund issued,no gratuity to
+  bar,no forfeiture. Current amendment before5December17:00 Corporate cutoff;
+  October cancellations recorded as Vanessa's report,not fabricated backdating.
+- Existing tables16,21+22,23+24 retained,combined30seats/minimum20 fits23.
+  Reopened actual authenticated Booking Details verifies23/55000/55000/0 and
+  Table assigned. Timeline shows actor,time,30->23,authority and amounts.
+  Original pending_payment booking lifecycle retained,not silently confirmed.
+- Function Brief saved through existing UI with final guest/table/payment data,
+  original wine instructions and separate gratuity reserve;unknown details remain
+  unfilled. Actual current Table Plan downloaded from Reports->Operations Reports,
+  JHB12December17:00. Table Plan rows19/24/25/26/27 total23guests;X19=4140,
+  Y19=13950,AB19=36910(includes2530wine+1260reserve),AC19=0;K/L showpaid55000
+  and policyallocation. No duplicated money on secondarytable rows. Existing
+  formulas/formatting untouched. File:Downloads/Zingara_Table_Plan_JHB_2026-12-12.xlsx.
+- No application changes,migration,permissions,globalrules,deployment,refund,
+  new payment or customercommunications. Frontend2 untouched. Private original,
+  rollback/apply and guard evidence:local-evidence/urccf4-*;not committed.
+  Preserve unrelated uncommitted records. Final lock/readback verified separately.
+
+
+---
+
 # BUG-000046 - Exact ACSA Buyout Regression
 
 STATUS: ACTUAL BUYOUT CREATED AND REOPENED / BUG46 RESOLVED / EMAIL AND CC VERIFIED
