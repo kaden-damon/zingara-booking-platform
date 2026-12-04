@@ -111,6 +111,22 @@ test("financial mutation is atomic, stale-safe, and audited", async () => {
   assert.match(migration, /before_values[\s\S]*after_values/);
 });
 
+test("approved imported corrections retain the agreed-total editor without mandatory staff reasons", async () => {
+  const modal = await source("../app/admin/BookingReconciliationModal.tsx");
+  assert.doesNotMatch(modal, /MoneyInput disabled=\{Boolean\(importedPaymentCorrection && !operational\)\}/);
+  assert.match(modal, /!props\.details\.operationalAuthority && <label[\s\S]*Reason for adjustment/);
+  assert.match(modal, /props\.details\.operationalAuthority \? "Authorised Box Office financial adjustment\."/);
+});
+
+test("unknown imported itemisation uses the existing audited correction without weakening receipt guards", async () => {
+  const migration = await source("../../supabase/migrations/20261204100000_imported_unitemised_price_corrections.sql");
+  assert.match(migration, /booking_origin is distinct from 'data_import'/);
+  assert.match(migration, /p_amount_paid is distinct from b\.amount_paid and not imported_correction/);
+  assert.match(migration, /booking_guest_reduction_basis\(b\.id,p_actor_staff_profile_id,p_actor_auth_user_id\)->>'preserveFinancials' is distinct from 'true'/);
+  assert.doesNotMatch(migration, /(update|delete from|insert into) public\.(bookings|payments|legacy_booking_payment_evidence|payment_refunds)/i);
+  assert.match(migration, /IMPORTED_PRICE_CORRECTION_FUNCTION_DRIFT/);
+});
+
 test("financial reconciliation preserves provider payments and legacy evidence", async () => {
   const migration = await source("../../supabase/migrations/20260902130000_phase_39_46_booking_reconciliation.sql");
 

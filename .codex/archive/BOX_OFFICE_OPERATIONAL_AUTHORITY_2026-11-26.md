@@ -1093,3 +1093,61 @@ never business records or Kaden's separate role change. Final evidence-only docs
 commit stays local for next authorised release under README,no second deployment.
 Unrelated dirty audit/PayFast preparation records,credentials and Frontend2/server
 preserved. No remaining BUG44 or identity-binding blocker identified in scope.
+
+## 4 December 2026 - Michael Imported Payment Correction Parity
+
+STATUS: LOCAL OPERATIONAL VERIFICATION PASSED / RELEASE IN PROGRESS
+
+Reuse current ten bindings,BUG44 permission release and imported correction
+evidence. Michael Davis active profile d185b639-054d-4c4f-8f6b-3c1e6fc205af has
+matching auth identity,all-venue access and current SuperAdmin role. No privilege
+change needed;verification deliberately uses his exact identity with the lower
+BoxOfficeStaff role and bookings:manage only,not SuperAdmin reconciliation access.
+
+Read-only Cathy snapshot DP-JHB-FD1103B3BF06:27guests,5DecemberJohannesburg17:00,
+61402.50total/paid,zero due. No payment rows;original Dineplan evidence retains
+50820FullEFT and6352.50ticketgratuity. Kaden's3December14:06:58.6686 SAST audit
+corrects total/paid50820->61402.50. Historical notes and payment evidence are not
+newly reinterpreted or changed. Michael held/released locks;one competing lock
+attempt during Kaden's edit was correctly denied. No historical failed POST
+payload is present in audited evidence;do not pretend it was captured.
+
+Confirmed reproduction:existing reduction basis reports preserveFinancials=true
+because original component evidence is unavailable. FinancialReconciliationModal
+disables the imported total field,while operational JSONB SQL permits null
+components only for a paid-only correction with unchanged total. The same
+combined50820->61402.50 total/paid request rejects MANUAL_PAYMENT_CORRECTION_NOT_ALLOWED,
+despite correct authority. Kaden's owner path uses older total-only overload and
+succeeds. This gap remains after role predicate fixes;not a missing staff binding.
+
+Smallest correction:remove that one disabled prop. Function-only migration
+20261204100000 changes the existing null-component guard to permit imported
+agreed-total corrections only when authoritative booking_guest_reduction_basis
+confirms genuinely unavailable itemisation. Changed paid aggregates still require
+the existing imported evidence checks;provider/receipt floors,refund/reallocation
+guards,retained policy allocations,locks,revisions and service-only SQL remain.
+Return imported_payment_corrected accurately for price-only changes. No new API,
+control,role,calculation,dependency or regular-page query. No invented components.
+Existing Timeline records actual actor,before/after and financial effects. Named
+staff already omit mandatory reasons in UI and receive a generated audit label,
+not a fictitious personal statement. Owner-only reason UI is not extended to them.
+
+Essential evidence:29 targeted tests,TypeScript,targeted lint pass. Signed isolated
+Michael identity -> actual component -> real API -> temporary atomic SQL -> reopen
+passes four cases:both venues,combined total/paid61402.50 zero due,and price-only
+61402.50total/50820paid/10582.50due. Unknown components remain unknown;original
+receipts/import evidence,gratuity,guest count,ticket identities and tables unchanged.
+Unauthenticated401,unrelated403,stale revision409,competing lock409 and below-legacy
+paid409 remain protected. Prior known-component native/imported/Corporate/Buyout
+regressions and all-ten authority evidence reused,not represented as fresh tests.
+Real Michael login not impersonated;authenticated lower-role fixtures establish
+operational proof without making a consequential live customer save.
+
+No matching saved report found for Michael or booking in the report-period issue
+query. No unrelated bug closure or email is appropriate. Permanent resolution CC
+remains enabled from prior verified release;no historical report notification is
+resent. Release/readback evidence pending;Cathy booking must remain unchanged.
+Rollback only the removed disabled prop and captured function guard;never revert
+Kaden's amendment. PayFast credentials,Frontend2/server and unrelated dirty work
+remain untouched. Private evidence:michael-payment-before.json,
+michael-payment-workflow-results.json and michael-payment-install.mjs.

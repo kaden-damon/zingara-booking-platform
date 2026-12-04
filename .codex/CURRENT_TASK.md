@@ -1,3 +1,41 @@
+# Michael - Imported Correct Payment Details
+
+STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE IN PROGRESS
+
+DATE: 4 DECEMBER 2026
+
+- Existing path:FinancialReconciliationModal -> reconciliation GET/POST ->
+  reconcile_booking_financials_and_links_atomic. Michael's exact active binding
+  and all-venue access already work;no role,account or permission grant required.
+- Reproduced original imported booking state:50820 total/paid,unknown invoice
+  itemisation. Named staff's editor disables total;null-component SQL permits
+  paid-only replacement but rejects simultaneous agreed-total correction409.
+  Owner's older total-only route succeeded. This is a validation/UI divergence,
+  not evidence that Michael lacks the approved operational identity.
+- Restore original total editor;function-only20261204100000 allows total edits
+  only for imported bookings whose authoritative basis confirms unknown financial
+  itemisation. Reuse existing audit,revision/lock checks and immutable paid floor.
+  Do not guess components or modify original legacy evidence. Known components,
+  refunds,provider receipts,allocation and Buyout safeguards remain unchanged.
+- Four actual component/API/temporary atomic SQL save/reopens pass with Michael's
+  exact identity under BoxOfficeStaff without bookings:reconcile:both venues,
+  combined total/paid61402.50 and price-only with10582.50 due. No reason input.
+  Unauthenticated401,unrelated403,stale409,competing lock409 and evidence floor409
+  verified.29 targeted tests,TypeScript and targeted lint pass.
+- Live Cathy booking DP-JHB-FD1103B3BF06 must remain27guests,61402.50total/paid,
+  zero due;Kaden's3December14:06:58 SAST correction is preserved. No real booking
+  save,receipt,refund,email or seating change is authorised by this verification.
+- No matching saved Michael report found in report-period issue records;do not
+  invent or close an unrelated issue or send an unsolicited resolution email.
+  Historical failed request payload not retained in audit:exact failure is
+  reproduced from original financial state,not claimed as captured request logs.
+- Existing all-ten binding and refund/capacity/notification evidence reused.
+  PayFast credentials and Frontend2/server untouched. Details and release evidence
+  in archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,4December follow-up.
+
+
+---
+
 # Bug Resolution Permanent CC And Authorised Owner Copies
 
 STATUS: RELEASED / READY / THREE OWNER COPIES SENT AND VERIFIED

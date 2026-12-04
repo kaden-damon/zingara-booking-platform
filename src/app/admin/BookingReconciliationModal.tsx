@@ -403,7 +403,7 @@ export function FinancialReconciliationModal(
         </div>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <MoneyInput disabled={Boolean(importedPaymentCorrection && !operational)} label={corporatePrice ? "Agreed Corporate Total" : "Total Booking Amount"} value={draft.totalAmount} onChange={(totalAmount) => {
+        <MoneyInput label={corporatePrice ? "Agreed Corporate Total" : "Total Booking Amount"} value={draft.totalAmount} onChange={(totalAmount) => {
           setDraft((current) => ({ ...current, totalAmount }));
           if (operational) setFinancialComponents((current) => current ? { ...current, ticketAmount: toMoney(current.ticketAmount + totalAmount - draft.totalAmount) } : current);
         }} />
