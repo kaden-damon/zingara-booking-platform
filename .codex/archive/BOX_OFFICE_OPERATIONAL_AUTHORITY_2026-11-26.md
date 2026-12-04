@@ -1306,3 +1306,32 @@ Markdown-only deployment. Unrelated working notes and checkpoints preserved;
 PayFast credentials and Frontend2/server untouched. Private evidence:
 buyout-create-{production-readback,release,notification}.json,buyout-create-build.log,
 and workflow-results.json. No remaining BUG46 blocker identified in verified scope.
+# BUG-000046 Regression Follow-Up - 4 December 2026
+
+The previous3638a1e completion is superseded by the user's confirmed continued
+block. Exact ACSA/Debra Speakeasy835890 expected400/final360 on CapeTown8Dec18:00
+reproduced disabled in live Kaden session. Showdb5fec23 remainsblackout,zeroactive
+bookings/Buyouts;older cancelled ZNG-5TNHLZ is not an active conflict. No real
+creation during QA. BUG46 reopened via authenticated existing Issues workflow.
+
+Root verified for owner: API and SQL only admitted ten named BoxOffice bindings
+on blackout,not Kaden's existing immutableowner binding. Existing owner helper
+and exactstaff/auth SQL join reused. Lisa's Production profile is authorised and
+original3638 fixture permitsher;her reported disabledsession is not independently
+reproduced. Do not misreport her authority as absent or infer stale assets as fact.
+
+Exact form->signedAPI->temporary SQL create->GETreopen passes bothvenues under
+Lisa-equivalent BoxOfficeStaff and ownerpermissions. Correct360unallocated,
+835890total/due,zero paid,655600base/81950gratuity/98340VAT. CRMunchanged,deferred
+tickets,blackoutpublicclosure,idempotency,duplicate,contact,venueclosure and401/403
+guards verified.45targetedtests,tsc,targetedlint pass;no performance limits changed.
+Existing show BUYOUT label retained. Source:corporate-buyouts/route.ts;function-only
+20261204150000_buyout_owner_and_verified_reopen.sql. Private fixture evidence in
+local-evidence/buyout-regression-{lisa,owner}-workflow.json,never commit customerdata.
+
+Existing verified-resolution workflow now handles explicit reopenedcompletion:
+fresh checkbox,realcompletiontime,oldverifiedsnapshot retained inresolutionHistory,
+distinctoutboxkey,existingSMTP/CC/preferences/dedup/logging.17notificationtests
+include updatedemail once,noteedit/retrynoresend and originaldeliveryunchanged.
+Rollback-only SQLtrigger verifies oldsnapshot/time,newtime and two distinctevents.
+No historicalemailbackfill/reset. Live verification and correctedemail pending.

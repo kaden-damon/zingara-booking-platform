@@ -1,3 +1,40 @@
+# BUG-000046 - Exact ACSA Buyout Regression
+
+STATUS: REOPENED / VERIFIED ISOLATED WORKFLOWS / RELEASE IN PROGRESS
+
+DATE: 4 DECEMBER 2026
+
+- Supersedes the previous completion claim below. User reports Lisa and Kaden
+  still blocked. Exact ACSA / Debra Sheppard, Cape Town 8December18:00,
+  Speakeasy835890,expected400/final360 reproduced disabled in authenticated Kaden
+  Production session. No actual booking created. BUG46 reopened InProgress.
+- Confirmed owner gap: blackout API and SQL used only ten named staff bindings,
+  excluding Kaden's existing immutable owner binding. Reuse platformOwnerAccess
+  and exact staff/auth SQL binding;do not grant role-wide blackout access.
+- Lisa's recorded active identity is authorised and original3638 fixture allows
+  her. Her reported disabled session is not independently reproduced;do not
+  invent a missing permission or claim a stale session as confirmed root cause.
+- Exact Creator -> signed API -> rollback-only temporary atomic SQL -> saved
+  reopen passes both venues for Lisa-equivalent BoxOfficeStaff and actual owner
+  permission keys.360unassigned,835890total/due,zero paid;655600base,81950gratuity,
+ 98340VAT. Public blackout unchanged;no CRM edits,tickets or payments;idempotency,
+  conflict,contact,venue-closure,401/403 guards retained. Allten identity evidence
+  reused. Existing BUYOUT presentation retained,not a public-opening status change.
+- Existing issue completion now requires fresh verification after reopening,
+  retains original resolution in metadata history and uses a distinct delivery
+  key for the corrected notification. Note edits/retries do not resend;original
+  delivered email unchanged. User explicitly authorises updated Lisa email/ownerCC.
+-45 targeted tests pass,TypeScript and targeted lint pass. Rollback-only trigger
+  checks verify original snapshot/time preservation,new genuine completion time,
+  and one new queue event. Function-only150000 migration uses exact-definition
+  drift guards. No actual ACSA creation or public-sales/configuration changes.
+- Release/live exact enabled form and updated notification pending. Preserve
+  unrelated records,PayFast credentials and Frontend2/server. Prior8a9cc1b final
+  release docs included in this authorised release;no new phase.
+
+
+---
+
 # BUG-000046 - Buyout Creation On Blackout Performances
 
 STATUS: RELEASED / READY / BUG46 COMPLETED / REPORTER EMAIL AND CC VERIFIED

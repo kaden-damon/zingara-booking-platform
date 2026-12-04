@@ -576,7 +576,7 @@ export async function PATCH(request: Request) {
         updates.started_at = new Date().toISOString();
       }
 
-      if (body.status === "completed" && !beforeIssue.completed_at) {
+      if (body.status === "completed" && beforeIssue.status !== "completed") {
         updates.completed_at = new Date().toISOString();
       }
     }
@@ -600,7 +600,7 @@ export async function PATCH(request: Request) {
       }
     }
 
-    if (body.status === "completed" && beforeIssue.status !== "completed" && !beforeIssue.completed_at) {
+    if (body.status === "completed" && beforeIssue.status !== "completed") {
       if (body.resolutionVerified !== true) {
         return Response.json({ error: "Verify the fix before completing this issue." }, { status: 400 });
       }

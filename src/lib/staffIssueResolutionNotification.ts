@@ -12,6 +12,7 @@ import type { Permission } from "@/lib/zingaraAccess";
 type Resolution = {
   createdAt: string; completedAt: string; title: string; notes: string;
   reporterStaffId: string | null;
+  notificationEventKey?: string;
   technicalContext?: { bookingReference?: string; showId?: string; adminPath?: string };
 };
 type Action = { label: string; url: string } | null;
@@ -113,7 +114,7 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
   let pending = client.from("staff_email_notification_deliveries").select("event_key")
     .eq("notification_key", "staff-issue-resolution").eq("status", "pending")
     .order("created_at", { ascending: true }).limit(20);
-  if (issueId) pending = pending.eq("event_key", issueId);
+  if (issueId) pending = pending.or(`event_key.eq.${issueId},event_key.like.${issueId}:%`);
   const { data: events, error } = await pending;
   if (error) throw error;
   const results: Array<{ issueId: string; status: string }> = [];
@@ -123,9 +124,11 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
     let smtpStarted = false;
     try {
       const { data: issue, error: issueError } = await client.from("staff_issue_reports")
-        .select("id,ticket_reference,status,metadata").eq("id", event.event_key).maybeSingle();
+        .select("id,ticket_reference,status,metadata").eq("id", event.event_key.split(":")[0]).maybeSingle();
       if (issueError) throw issueError;
-      const resolution = issue?.metadata?.verifiedResolution as Resolution | undefined;
+      const history = Array.isArray(issue?.metadata?.resolutionHistory) ? issue.metadata.resolutionHistory : [];
+      const resolution = ([issue?.metadata?.verifiedResolution, ...history] as Array<Resolution | undefined>)
+        .find((item) => item && (item.notificationEventKey ?? issue?.id) === event.event_key);
       if (!issue || !resolution) throw new Error("Resolution evidence is missing.");
       const { data: profile, error: profileError } = await client.from("staff_profiles")
         .select("id,user_id,full_name,email,active,venue_scope,roles(name,role_permissions(permissions(key)))")
@@ -143,7 +146,7 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
         includeAgePolicy: false, includeSecurityNotice: false, includePrimaryCta: Boolean(action),
         ctaLabel: action?.label, ctaUrl: action?.url });
       const ccOwner = profile?.email?.trim().toLowerCase() !== staffIssueResolutionOwner.email;
-      deliveryId = await claimStaffEmailDelivery(client, { ccStaffProfileIds: ccOwner ? [staffIssueResolutionOwner.staffProfileId] : [], eventKey: issue.id,
+      deliveryId = await claimStaffEmailDelivery(client, { ccStaffProfileIds: ccOwner ? [staffIssueResolutionOwner.staffProfileId] : [], eventKey: event.event_key,
         notificationKey: "staff-issue-resolution", toStaffProfileIds: profile ? [profile.id] : [] });
       if (!deliveryId) continue;
       const suppressed = !enabled || template?.active === false;

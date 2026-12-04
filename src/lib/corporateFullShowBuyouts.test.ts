@@ -53,6 +53,14 @@ test("atomic creation matches active company associations and authorised blackou
   assert.doesNotMatch(sql, /(update|insert into|delete from) public\.(shows|customers|companies|payments)/i);
 });
 
+test("blackout creation includes only recorded owner authority alongside approved Box Office identities", async () => {
+  const route = await source("../app/api/admin/corporate-buyouts/route.ts");
+  assert.match(route, /hasBookingOperationalAuthority\(auth.staffProfile\) \|\| hasPlatformOwnerBinding\(auth.staffProfile, auth.user\)/);
+  const sql = await source("../../supabase/migrations/20261204150000_buyout_owner_and_verified_reopen.sql");
+  assert.match(sql, /o.staff_profile_id=p_actor_staff_profile_id/);
+  assert.match(sql, /o.auth_user_id=p_actor_auth_user_id and o.authority='platform-owner'/);
+});
+
 test("Grand Society and Private Salon gratuity retain their respective original agreed bases", () => {
   const packageTerms = { includedGuestCount: 400, maximumGuestCount: null };
   const grand = calculateCorporateBuyoutCommercials({ guestCount: 400, package: {

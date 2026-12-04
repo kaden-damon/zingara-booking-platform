@@ -82,6 +82,7 @@ function fixture() {
     constructor(table: string) { this.table = table; }
     select() { return this; }
     eq(key: string, value: unknown) { this.filters.push((row) => row[key] === value); return this; }
+    or(value: string) { const issueId = value.split(",")[0].slice("event_key.eq.".length); this.filters.push((row) => row.event_key === issueId || String(row.event_key).startsWith(`${issueId}:`)); return this; }
     order() { return this; }
     limit() { return this; }
     update(values: Record<string, unknown>) { this.values = values; return this; }
@@ -98,11 +99,14 @@ function fixture() {
         const before = structuredClone(row); Object.assign(row, this.values);
         if (this.table === "staff_issue_reports") {
           const metadata = row.metadata as Record<string, unknown>;
-          if (row.status === "completed" && before.status !== "completed" && !before.completed_at) {
+          if (row.status === "completed" && before.status !== "completed") {
+            const previous = (before.metadata as Record<string, unknown>).verifiedResolution;
+            const eventKey = previous ? `${row.id}:reverified` : row.id;
+            if (previous) metadata.resolutionHistory = [...((metadata.resolutionHistory as unknown[]) ?? []), previous];
             row.completed_at = now;
             metadata.verifiedResolution = { createdAt: row.created_at, completedAt: now, title: row.title,
-              notes: row.resolution_notes, reporterStaffId: row.reporter_staff_id, technicalContext: metadata.technicalContext };
-            tables.staff_email_notification_deliveries.push({ id: "delivery", event_key: row.id, status: "pending", notification_key: "staff-issue-resolution" });
+              notes: row.resolution_notes, reporterStaffId: row.reporter_staff_id, technicalContext: metadata.technicalContext, notificationEventKey: eventKey };
+            tables.staff_email_notification_deliveries.push({ id: `delivery-${tables.staff_email_notification_deliveries.length}`, event_key: eventKey, status: "pending", notification_key: "staff-issue-resolution" });
           }
           row.updated_at = now;
         }
@@ -169,6 +173,24 @@ test("note edits and worker retries never email twice", async () => {
   reset(); await complete(); await save({ resolutionNotes: "Fixed. Please try again." });
   await runStaffIssueResolutionNotifications(database as never);
   assert.equal(sent.length, 1);
+});
+test("reopened issues require verification and send one updated resolution without rewriting the first", async () => {
+  reset(); await complete();
+  const original = structuredClone(database.tables.staff_email_notification_deliveries[0]);
+  const snapshot = structuredClone((database.issue.metadata as Record<string, unknown>).verifiedResolution);
+  await save({ status: "in_progress" });
+  assert.equal((await save({ status: "completed" })).status, 400);
+  const response = await save({ status: "completed", resolutionVerified: true,
+    resolutionNotes: "Buyout creation is now available. Please refresh Admin and try again." });
+  assert.equal(response.status, 200);
+  for (const job of afterJobs.splice(0)) await job();
+  await runStaffIssueResolutionNotifications(database as never, "issue");
+  assert.equal(sent.length, 2);
+  assert.match(String(sent[1].html), /Buyout creation is now available/);
+  assert.deepEqual(sent[1].cc, ["kaden@kaden.co.za"]);
+  assert.deepEqual(database.tables.staff_email_notification_deliveries[0], original);
+  assert.deepEqual((database.issue.metadata as Record<string, unknown>).resolutionHistory, [snapshot]);
+  assert.equal(database.tables.communications.length, 2);
 });
 test("Kaden as original recipient is not duplicated in CC", async () => {
   reset(); database.tables.staff_profiles[0] = { ...reporter, email: "kaden@kaden.co.za" };

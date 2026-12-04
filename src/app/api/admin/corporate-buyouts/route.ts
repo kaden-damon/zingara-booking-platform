@@ -1,5 +1,6 @@
 import { getActorRoleLabel } from "@/lib/auditTrail";
 import { hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
+import { hasPlatformOwnerBinding } from "@/lib/platformOwnerAccess";
 import { isCorporateBuyoutShowEligible } from "@/lib/corporateBuyouts";
 import {
   loadActiveCorporateBuyoutSummaries,
@@ -265,7 +266,7 @@ export async function GET(request: Request) {
             0,
           ),
           available:
-            isCorporateBuyoutShowEligible(show.status, hasBookingOperationalAuthority(auth.staffProfile)) &&
+            isCorporateBuyoutShowEligible(show.status, hasBookingOperationalAuthority(auth.staffProfile) || hasPlatformOwnerBinding(auth.staffProfile, auth.user)) &&
             !buyoutResult.data,
           buyoutState: buyoutResult.data?.state ?? null,
           reviewBookingCount: activeBuyout?.reviewBookingCount ?? conflicts.length,

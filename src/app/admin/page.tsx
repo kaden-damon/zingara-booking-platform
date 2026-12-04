@@ -23838,7 +23838,7 @@ export default function AdminDashboardPage({
                         className="rounded-xl border border-white/10 bg-black px-4 py-3 text-sm normal-case leading-6 tracking-normal text-white"
                       />
                     </label>
-                    {staffIssueManagementForm.status === "completed" && !selectedStaffIssue.completedAt && (
+                    {staffIssueManagementForm.status === "completed" && selectedStaffIssue.status !== "completed" && (
                       <label className="flex items-center gap-3 text-sm text-zinc-200">
                         <input type="checkbox" checked={staffIssueManagementForm.resolutionVerified}
                           onChange={(event) => setStaffIssueManagementForm((form) => ({ ...form, resolutionVerified: event.target.checked }))}
