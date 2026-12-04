@@ -1180,7 +1180,7 @@ michael-payment-build.log,michael-payment-production-readback.json.
 
 ## 4 December 2026 - BUG-000046 Buyout Creation And Blackout Authority
 
-STATUS: VERIFIED LOCALLY / FUNCTION INSTALLED / RELEASE PENDING
+STATUS: RELEASED / READY / BUG46 COMPLETED / EMAIL WITH OWNER CC VERIFIED
 
 Existing path:calendar Create Booking -> CorporateBuyoutCreator -> selected-show
 corporate-buyouts GET/POST -> create_corporate_buyout_priced_atomic -> original
@@ -1242,7 +1242,7 @@ Use prior unaffected refund/public/pricing/operational evidence,not extensive QA
 Never create a live booking or change customer data merely to prove save/reopen.
 
 Existing Kaden authenticated IAB session restored;System->Issues BUG46 selected,
-no update yet. Production release/READYaIias,installed-function/read-only performance
+ no update yet. Production release/READY alias,installed-function/read-only performance
 verification and authenticated completion/one reporter email with Kaden CC pending.
 Reporter notes max2plain sentences: "You can now create the Buyout while the show
 stays closed to public bookings. Please refresh Admin and try again."
@@ -1254,3 +1254,55 @@ guarded install script. No real booking/customer/payment/seating/ticket writes;
 PayFast credentials/config and isolated Frontend2/server untouched. Preserve all
 unrelated dirty records and rollback checkpoints. Rollback source is captured core
 function;reverse only this narrow creation/UI change if required,never business data.
+
+### Release And Operational Completion
+
+Release3638a1e48d050c8af1da4d42556c628727d89da7 pushedMain,including pending
+5b6016c Charlie evidence. Productiondpl_2txB263RgXjr6mPFbMwXkpdKxetT READY;
+exactGitSHA/buildcommit/livealiasbook.zingara.co.za match. Clean Vercel build
+passes existing unraised budgets:raw1309812/1320000,gzip318956/320000,
+largest169071/170000bytes. Increment only36raw/4gzip bytes. Public/Admin200,
+unauthenticated protected bookingmutation401. No new requests on normal page load.
+
+Function-only20261204120000 installed transactionally after captured-core MD5
+drift guard;only its own ledger entry. Core identity/contact/blackout guards read
+back as expected;priced wrapper and authority helper exactly unchanged. Core
+execute remains denied to anon/authenticated and granted only to service role.
+Allten exact current active identity bindings/all-venue scopes verify true,
+wrong-auth false. Targetshow row unchanged including blackout;zero active bookings
+and zero Buyouts. Readback initially compared total booking count to active count;
+one existing cancelled bookingZNG-5TNHLZ,created30October byLisa,accounts for the
+difference. It was not created/changed/reactivated by QA. No live financial,
+customer,seating or ticket record was changed by verification or the migration.
+
+Actual existing Kaden session restored in IAB;no sign-in credential was accessed.
+System->Issues selectedBUG46. After READY/function/operational verification,
+existing authenticated completion workflow recorded completed_at4December2026
+13:21:01.300699 SAST,original report12:44:48.239157. Elapsed2173.061542seconds;
+Admin and branded email display Resolved in36minutes. Original report metadata,
+description and creation time retained. Two plain reporter sentences confirmed
+fix and refresh/retry;no technical root cause or release details in email.
+
+Exactly one staff-issue-resolution delivery to Lisa's existing staff identity and
+one Communication,af533fc3-78db-43d0-8cdf-79433e4efafb,both sent13:21:10.407 SAST.
+Delivery cc_staff_profile_ids includes only Kaden owner profile
+e8598359-54a0-4e1f-a635-1ec8ae02cb78;Communication Cc header records
+kaden@kaden.co.za. This verifies SMTP acceptance/logging,not inbox receipt.
+No manual resend,unrelated issue closure or historical notification backfill.
+Generic report context lacks a meaningful target section/show ID;existing resolver
+omits CTA rather than inventing a destination or linking to bug. No notification
+template/routing/preferences changes were made in this task. BUG43 original
+reporter-delivery count remains1.
+
+Lisa refresh/retry is the genuine remaining operational action:staff,not QA,
+creates the actual Buyout. Full creation/save/reopen is verified on safe actual
+component/API/temporary SQL fixtures with BoxOfficeStaff permissions,both venues;
+no live customer booking was created as a test. Authenticated Production issue
+completion,livealias,installed guards and original performance state verified.
+Do not relabel a fixture save as an actual Production customer creation.
+
+Final records committed locally for next authorised release per README,no second
+Markdown-only deployment. Unrelated working notes and checkpoints preserved;
+PayFast credentials and Frontend2/server untouched. Private evidence:
+buyout-create-{production-readback,release,notification}.json,buyout-create-build.log,
+and workflow-results.json. No remaining BUG46 blocker identified in verified scope.

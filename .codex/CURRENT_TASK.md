@@ -1,6 +1,6 @@
 # BUG-000046 - Buyout Creation On Blackout Performances
 
-STATUS: VERIFIED LOCALLY / FUNCTION INSTALLED / PRODUCTION RELEASE PENDING
+STATUS: RELEASED / READY / BUG46 COMPLETED / REPORTER EMAIL AND CC VERIFIED
 
 DATE: 4 DECEMBER 2026
 
@@ -40,7 +40,26 @@ DATE: 4 DECEMBER 2026
   in System->Issues,not yet changed. No credential access. PayFast and Frontend2
   untouched. Internal evidence/archive:BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md,
  4December BUG46 section. Include pending5b6016c documentation in release.
-
+- Release3638a1e48d050c8af1da4d42556c628727d89da7 pushedMain,including5b6016c.
+  Productiondpl_2txB263RgXjr6mPFbMwXkpdKxetT READY;exact build SHA/livealias
+  book.zingara.co.za verified. Budgets pass without changing limits:
+ 1309812/1320000raw,318956/320000gzip,169071/170000largest(+4gzip bytes).
+- Function-only20261204120000 installed with original-definition hash guard;
+  service-only ACL retained,priced wrapper/authority helper unchanged. Allten
+  active/all-venue bindings true;wrongauth denied. Targetshow unchangedblackout,
+  zero active bookings/Buyouts. One pre-existing cancelled October booking
+  ZNG-5TNHLZ remains unchanged;total-row count is not active availability.
+- Authenticated Kaden System->Issues completedBUG46 at4December13:21:01.300699
+  SAST,elapsed2173.061542seconds;Admin/email show36minutes. Exactly one reporter
+  delivery and one Communication sent13:21:10.407 SAST;Lisa To,owner Kaden CC
+  recorded in both logs. SMTP acceptance verified,not inbox receipt. No resend.
+- Original report metadata retained;generic source context has no meaningful
+  destination,so existing email resolver safely omits CTA rather than guessing or
+  linking to bug itself. Notes remain two simple sentences with refresh/retry.
+- No real QA booking/payment/customer/seating/ticket writes. Lisa can refresh
+  Admin and create her actual Buyout herself without opening public sales.
+  Final evidence-only docs kept in local scoped commit for next authorised
+  release under README,no redundant deployment. No remaining task blocker.
 
 ---
 
