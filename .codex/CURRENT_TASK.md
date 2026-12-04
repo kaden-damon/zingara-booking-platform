@@ -1,8 +1,31 @@
 # BUG-000046 - Exact ACSA Buyout Regression
 
-STATUS: REOPENED / VERIFIED ISOLATED WORKFLOWS / RELEASE IN PROGRESS
+STATUS: REOPENED / ACTUAL SAVE REGRESSION CONFIRMED / CONTACT IDENTITY UNRESOLVED
 
 DATE: 4 DECEMBER 2026
+
+- User extended authority to actual ACSA creation after initial fcfcbc0 live
+  enabled-button verification/resolution at15:06SAST. Preserved that email/history;
+  reopened issue again before actual creation. One authorised save at15:17 failed:
+  Vercelrequest j7spc-1796390246886-67bac53c7a7a,SQLP0001audit_events are append-only.
+  Two other recent Production POSTs show the same cause. No blind retry.
+- Confirmed additional root: create_corporate_buyout_priced_atomic updates its
+  just-written creation audit when an agreed price is supplied. Production's
+  immutable audit trigger rejects the whole transaction. Earlier temporary-table
+  fixture omitted this guard;enabled Review and passing fixture were insufficient.
+  Function-only153000 replaces audit UPDATE with appended pricing_reconciled
+  evidence,retaining originalevent,before/after,actor andidempotency. Never disable
+  auditguard. Actual contact correction: user now says Debi Sheppard,not Debra.
+  Targeted current records show only Debra linkedACSA;no DebiSheppard. Do not rename,
+  substitute an unrelatedDebi or create duplicate. Asked for existingcontactID.
+- Actual creation remains pending safe contact identity and corrected-save release.
+  BUG46 staysInProgress;do not send another finalresolution before saved verification.
+-24Buyout targetedtests and lint pass. Bothvenues signed Lisa-equivalent andowner
+  Creator/API/atomicSQL/reopen now pass with immutableaudittrigger installed:
+  originalcreationevent plus one appendedpricingevent,835890correctcomponents,
+ 360guests,zero paid,same due,deferredtickets,blackout,idempotency andnegativeguards.
+  The one stalled temporaryowner connection was stopped;reruncompleted. No real
+  retry until correctedcontact is verified. Earlier authority evidence reused.
 
 - Supersedes the previous completion claim below. User reports Lisa and Kaden
   still blocked. Exact ACSA / Debra Sheppard, Cape Town 8December18:00,
@@ -31,7 +54,6 @@ DATE: 4 DECEMBER 2026
 - Release/live exact enabled form and updated notification pending. Preserve
   unrelated records,PayFast credentials and Frontend2/server. Prior8a9cc1b final
   release docs included in this authorised release;no new phase.
-
 
 ---
 

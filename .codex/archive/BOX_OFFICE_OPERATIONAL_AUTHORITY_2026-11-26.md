@@ -1334,4 +1334,31 @@ fresh checkbox,realcompletiontime,oldverifiedsnapshot retained inresolutionHisto
 distinctoutboxkey,existingSMTP/CC/preferences/dedup/logging.17notificationtests
 include updatedemail once,noteedit/retrynoresend and originaldeliveryunchanged.
 Rollback-only SQLtrigger verifies oldsnapshot/time,newtime and two distinctevents.
-No historicalemailbackfill/reset. Live verification and correctedemail pending.
+No historicalemailbackfill/reset.
+
+Initialregression releasefcfcbc0b7ab5b993648ad5b73bb322364b44003f,
+dpl_2NBzf4V9ywPog9RQ3PWnG2hwrFZb READY/livealiasverified. Budget1309820raw,
+318959gzip,169074largest;limitsunchanged. Exactauthenticatedownerformenabled with
+correct835890breakdown;noactualcreate under originalscope. Verifiedcompletion
+15:06:21.976341SAST,141minuteselapsed,updatedLisaemail15:06:31.135withownerCC,
+oldemail/snapshotunchanged. SMTPaccepted,notinboxproof.
+
+Userthenauthorised actualcreation;issue reopenedbeforewrite.15:17savefailed500:
+requestj7spc-1796390246886-67bac53c7a7a,create_corporate_buyout_priced_atomic tries
+UPDATEaudit_events on customagreedprice,conflicting with immutableaudittrigger.
+Transactionrolledback;twootherrecentPOSTs sameerror. Earlierfixture omittedaudit
+trigger;explicitlysupersede its claimed completeProductionparity. New153000function
+patch appends corporate.buyout.pricing_reconciled with originalcreationretained,
+before/afterpricing,actor andrequest. No guarddisabled,no financialrulechange.
+
+Contactcorrection:user saysDebiSheppard existingACSAcontact,notDebra. Bounded
+ProductionqueryshowsonlyDebraSheppard9da57dea-aa2a-46a6-ac5d-ebf89544d547 linked
+ACSA675c5a41-28fd-483f-b674-2f3547a51008;noDebiSheppard. AnotherDebi isunrelated.
+Do not rename,substitute orcreate. Existingcontactreference requested;actual
+creationandfinalresolutionblockedpendingverifiedidentity,notroutineapproval.
+
+Append-only correction verification:24Buyouttests,targetedlint;actualCreator,
+signedLisa-equivalent andowner API -> temporaryinstalledSQL with immutableaudit
+trigger -> reopen passesbothvenues. One originalcreatedaudit plusone appended
+pricingaudit,correct835890components/360guests,zeropaid/samedue,noCRMchanges,
+blackoutretained,idempotencyandnegativeguards. No actualretry/contactsubstitution.

@@ -61,6 +61,16 @@ test("blackout creation includes only recorded owner authority alongside approve
   assert.match(sql, /o.auth_user_id=p_actor_auth_user_id and o.authority='platform-owner'/);
 });
 
+test("agreed Buyout pricing appends its final evidence without rewriting creation history", async () => {
+  const sql = await source("../../supabase/migrations/20261204153000_buyout_agreed_price_append_only_audit.sql");
+  const replacement = sql.split("$patch$")[1];
+  assert.match(replacement, /insert into public.audit_events/);
+  assert.match(replacement, /corporate.buyout.pricing_reconciled/);
+  assert.match(replacement, /a.after_values/);
+  assert.doesNotMatch(replacement, /update public.audit_events|delete from public.audit_events/);
+  assert.match(sql, /BUYOUT_PRICED_AUDIT_FUNCTION_DRIFT/);
+});
+
 test("Grand Society and Private Salon gratuity retain their respective original agreed bases", () => {
   const packageTerms = { includedGuestCount: 400, maximumGuestCount: null };
   const grand = calculateCorporateBuyoutCommercials({ guestCount: 400, package: {
