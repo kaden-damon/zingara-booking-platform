@@ -1,8 +1,27 @@
 # Dietary Notifications - Fatima Delivery Investigation
 
-STATUS: FIX RELEASED / REAL TEST AND SUMMARY SENDS VERIFIED / INBOX CAUSE OPEN
+STATUS: RELEASED / KADEN TEST RECEIPT VERIFIED / FATIMA MAIL TRACE REQUIRES IT
 
 DATE: 6 DECEMBER 2026
+
+- Delivery-onlyfollowup:noresend,applicationchange,deployment,DNS/securitychange
+  orbusiness-datawrite. ConnectedOutlookKadenmailboxactuallycontainsbothdietary
+  tests:InternetMessage-IDs ef1a0a58-88fc-f627-be34-bf53307218da@zingara.co.za and
+ 94e622ea-e820-2853-ab7a-5421164c9c72@zingara.co.za;received06:55:48/49SAST.
+  From/Return-Pathbookings@zingara.co.za;ToFatima+Kaden. NotproofFatima'sreceipt.
+- ExportedreceivedHalaal.EML:SPFpass,DKIMpass(zingaraza.onmicrosoft.com),
+  DMARCbestguesspass,compauthpass,SCL1,NSPM. PublicSPFcorrect;_dmarcnameabsent
+  incurrentlookup. NoauthenticationfailureestablishedforFatima;noDNSchange.
+- Fatimaactuallyforwarded4Decemberpre-showtestsfromKayden@zingara.co.za.
+  Differentsenderfromdietarybookings@;comparisonsupportsonlyspecificmailtrace,
+  notspeculativererouting. Kaden'sdietarycopiessitinZingarafolder/customrules.
+- ExistingconnectioncannotaccessFatimaorsendermailbox(returnedInvalidUserin
+  Kaden'stenant,notproofmailboxesdonotexist). NoZingaratenantadmintrace/quarantine
+  accessavailable. SMTPwrapperdiscardedresponses/messageIDs;historical23and
+  summaryInternetIDsnotrecoverablelocally. NoFatimabounce/suppressionproven.
+- ReadyITpacketwithIDs,timestamps,all23historicalsendtimesandprecisetrace/
+  quarantine/rulechecks:local-evidence/DIETARY_EMAIL_IT_TRACE_2026-12-06.txt.
+  Do notresend;Fatima'sexactdeliveryfailurepointremainsunconfirmedpendingIT.
 
 - Read Phase64 andCorporate dietary records,recovered actual implementation.
   Fatima binding/email correct;23 application-sent claims cover21 bookings,

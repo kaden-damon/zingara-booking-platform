@@ -155,3 +155,96 @@ STATUS: FIX RELEASED / AUTHORISED EMAILS AND LOGS VERIFIED / INBOX CAUSE UNCONFI
 - Final closeout records committed locally,not pushed separately(Main deploys on
   Markdown changes);include in next authorised application release. Platform gaps
   corrected;historic mailbox delivery cause remains unconfirmed,not marked solved.
+
+## 6 December - Mail Delivery Trace Follow-Up
+
+STATUS: READ-ONLY COMPLETE / FATIMA TENANT TRACE REQUIRES AUTHORISED IT ACCESS
+
+### Verified Recipient-Side Evidence
+
+- Existing connected Outlook profile is kaden@kaden.co.za. Actual received
+  messages (not merely application claims) prove delivery of both dietary tests
+  to Kaden's mailbox. Native Outlook showed both in his Zingara folder;the Halaal
+  source records CustomRules folder handling. No inference about Fatima's rules.
+- Halaal subject:TEST — Zingara | Dietary Order — TEST-DIETARY-HALAAL.
+  Internet Message-ID:<ef1a0a58-88fc-f627-be34-bf53307218da@zingara.co.za>.
+  Header Date6December06:55:37SAST;Kaden received06:55:48SAST.
+- Kosher subject:TEST — Zingara | Dietary Order — TEST-DIETARY-KOSHER.
+  Internet Message-ID:<94e622ea-e820-2853-ab7a-5421164c9c72@zingara.co.za>.
+  Header Date6December06:55:40SAST;Kaden received06:55:49SAST.
+- Verified From/sender/Return-Path:bookings@zingara.co.za (Zingara Bookings).
+  Both test To headers explicitly contain fatima@zingara.co.za andKaden. A To
+  header is not evidence of final delivery for every recipient;trace separately.
+- Summary remains Fatima-only,application completion06:55:44.440SAST. Its Internet
+  Message-ID cannot be recovered from Kaden's mailbox because he was not a recipient.
+  Search exact subject Zingara | Upcoming dietary orders — 6 December 2026 and
+  sender/recipient in04:50-05:10UTC. Communications UUID is NOT an Internet ID.
+- Existing SMTP wrapper ignores Nodemailer sendMail result and returns onlyok.
+  Thus raw positive SMTP responses,per-recipient accepted/rejected arrays and
+  historical generated Message-IDs were not retained. Do not invent250responses
+  or equate staff delivery UUIDs with SMTP/Internet/Network message identifiers.
+
+### Authentication And Comparison
+
+- Exported actual received Halaal source through Outlook SaveAs to private local
+  EML;not reconstructed from rendered HTML. Final receiver Authentication-Results:
+  SPFpass(smtp.mailfrom=zingara.co.za),DKIMpass(header.d=zingaraza.onmicrosoft.com),
+  DMARCbestguesspass(actionnone),compauthpass(reason109). SCL1,SFVNSPM,CATNONE.
+  Earlier pre-signing Authentication-Results-Original hasdkim/dmarcnone;not a
+  contradiction of the later signed/verified recipient hop. These observations
+  apply to Kaden's Halaal copy,not unobserved Fatima headers or every historical send.
+- Public DNS readback:SPF v=spf1 include:spf.protection.outlook.com -all;
+  _dmarc.zingara.co.za lookupreturnedENOTFOUND. Microsoft documentsbestguesspass
+  as the no-DMARC-record case. This is a domain-authentication follow-up for IT,
+  not evidence that DMARC caused the missing internal messages. No DNS edits.
+- Actual4Decemberpre-show copies received byKaden are FromKayden@zingara.co.za.
+  Fatima forwarded her CapeTown/JHB versions toNicky-Anne,CCKaden at16:26:02/15
+  SAST;quoted original headers showKayden->Fatima around16:17. Demonstrated receipt
+  of those emails,not a guessed successful comparison. Dietary uses default
+  application senderbookings@;existing pre-show test uses alternate review sender.
+  Both use the sameSMTP library/branded system. Other staff digests usebookings@
+  as well,but their actual arrival atFatima is not established byKaden's copies.
+  Do not change the dietary sender merely because a different sender was received.
+
+### Access Limits, Failures And IT Handoff
+
+- Delegated reads for exactfatima@zingara.co.za andbookings@zingara.co.za returned
+  InvalidUser404 throughKaden'sconnection. This is a connected-tenant/access limit,
+  NOT evidence that either actual mailbox is invalid or absent. Native Outlook
+  exposes Kaden's and an unrelated employer account,not aZingaraadministrator
+  connection. Available connector has no Exchange message trace/quarantine tools.
+  No new access,credentials,roles,SMTPauthentication or securitypermissions granted.
+- A bounded personal-mailbox search found no matching test/summary NDRs. Cannot
+  inspect actual sender's bounce mailbox or Fatima's Junk/rules/quarantine;therefore
+  no authoritative denial/bounce/suppression verdict for her copies is available.
+- Bounded24hProductionruntime query returned one unrelatedSMTPerror on5December
+ 19:45:36.429SAST:Invalidlogin4214.3.2Service notactive fromMicrosoft365.
+  Different recipient/workflow;no matchingdietary/Fatimaerror in that window.
+  Not a demonstrated explanation for23November-onwarddietaryclaims. Private raw
+  evidence retained without copying the unrelated customer's address into records.
+- Reused23historicalsentclaims,not anotherbooking audit. Exactrefs/times assembled
+  in private IT packet;historicalrecipientlookupdefault is stableFatimaID and
+  applicationsenderbookings@ sincePhase64source. Missing snapshots prevent proving
+  historical delivered/envelopeaddresses individually without thetenanttrace.
+- Forwardable file:local-evidence/DIETARY_EMAIL_IT_TRACE_2026-12-06.txt. Includes
+  full actualtestMessage-IDs,summarysearchwindow,all23historicalsendtimestamps,
+  sendercomparison,authenticationfindings,read-onlyExchange/Defendersteps and
+  Get-MessageTraceV2->Get-MessageTraceDetailV2 example. ActualHalaalEML retained
+  atlocal-evidence/dietary-mail-halaal-source.eml;rawruntimeJSONprivatealso.
+- IT must use Zingara's tenant:ExchangeAdminCenter->Mailflow->Message trace,
+  exactrecipient/sender/IDs and6December04:50-05:10UTC;inspectper-recipientevents,
+  finaldestination,ruleactionsandenhancedSMTPcodes. Defender->Email&collaboration
+  ->Review->Quarantine,thenFatima'sJunk/Inboxrules/blockedlist/forwarding/delegates.
+  ADeliveredtracealoneisnotInboxproof. Compare4DecemberKaydensender. Historical
+  tracesuse10dayorshorterwindowswithin90dayretention. Do notreleasequarantine,
+  disableprotections,changeDNSorsender,orresendwithoutverifiedcause/authority.
+- Official instructions verified against Microsoft Learn:
+  https://learn.microsoft.com/en-us/exchange/monitoring/trace-an-email-message/message-trace-modern-eac
+  https://learn.microsoft.com/en-us/exchange/monitoring/trace-an-email-message/message-trace-faq
+  https://learn.microsoft.com/en-us/defender-office-365/quarantine-admin-manage-messages-files
+  https://learn.microsoft.com/en-us/defender-office-365/message-headers-eop-mdo
+- Outcome:no newly confirmed platform-side deliveryfailure requiringcodechange.
+  No application change,tests/resends,Productionbusinessdata/configurationchange,
+  migration,pushordeployment. PayFastandFrontend2/serveruntouched. Documentation
+  retainedlocallyfornextauthorisedrelease;Fatima'sfailurepointremainsOPENpending
+  authorisedmailtrace,notattributedspeculativelytofilteringorproviderfailure.
