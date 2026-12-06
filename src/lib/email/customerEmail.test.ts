@@ -115,10 +115,11 @@ test("automatic reminders and reviews use the customer email boundary", async ()
   assert.match(workflows, /message: item\.message/);
 });
 
-test("review emails use the configured authorised sender while unrelated email keeps the application sender", async () => {
+test("all customer email uses the branded mailbox independently of SMTP credentials", async () => {
   const smtp = await source("./smtp.ts");
 
-  assert.match(smtp, /process\.env\.EMAIL_FROM_ADDRESS/);
+  assert.doesNotMatch(smtp, /process\.env\.EMAIL_FROM_ADDRESS/);
+  assert.match(smtp, /address: APPLICATION_EMAIL_SENDER.address/);
   assert.match(smtp, /kind === "post_show_review" \? "review"/);
   assert.match(smtp, /address: "bookings@zingara\.co\.za"/);
   assert.match(smtp, /sender: ZingaraEmailSender = "application"/);
@@ -134,6 +135,13 @@ test("staff-only alert emails remain outside the customer branded boundary", asy
   assert.match(corporateHolds, /sendZingaraEmail\(\{/);
   assert.doesNotMatch(issueNotification, /sendOperationalCustomerEmail/);
   assert.doesNotMatch(corporateHolds, /sendOperationalCustomerEmail/);
+});
+
+test("pre-show tests use the same application sender as scheduled reminders", async () => {
+  const route = await source("../../app/api/admin/workflows/route.ts");
+  const send = route.slice(route.indexOf("const delivery = await sendZingaraEmail"));
+  assert.match(send, /to: preShowTestRecipient/);
+  assert.doesNotMatch(send, /sender: "review"/);
 });
 
 test("communication persistence remains separate from presentation", async () => {

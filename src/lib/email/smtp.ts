@@ -26,9 +26,7 @@ export function getZingaraEmailSender(sender: ZingaraEmailSender = "application"
   return sender === "review"
     ? {
         ...REVIEW_EMAIL_SENDER,
-        address:
-          process.env.EMAIL_FROM_ADDRESS?.trim() ||
-          APPLICATION_EMAIL_SENDER.address,
+        address: APPLICATION_EMAIL_SENDER.address,
       }
     : APPLICATION_EMAIL_SENDER;
 }

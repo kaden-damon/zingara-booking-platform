@@ -272,7 +272,6 @@ export async function POST(request: Request) {
         attachments: preview.attachments,
         html: preview.html,
         message: preview.message,
-        sender: "review",
         subject: preShowTestSubject,
         to: preShowTestRecipient,
       });

@@ -1,3 +1,33 @@
+# Customer Email Sender Correction
+
+STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+
+DATE: 6 DECEMBER 2026
+
+- Approved sender requirement supersedes previous sender-decision pending state:
+  all customer From addresses bookings@zingara.co.za;retain existing approved
+  Zingara/Zingara Bookings names,SMTP login and intentional staff Reply-To.
+- Existing shared smtp.ts now fixes review address independently of legacy
+  EMAIL_FROM_ADDRESS;pre-show test uses application sender like scheduled mail.
+  No credentials,transport,recipients,schedules,financial records or sendclaims
+  changed. AGENTS records permanent distinction between authentication and From.
+-37 targeted tests pass,including48 customer-kind/venue/branded MIME combinations,
+  actual staff Reply-To,internal CC,suppression,ticket and reminder regressions.
+  TypeScript and scoped lint pass. No customer test email sent. Performance budget
+  to be confirmed from exact-commit Vercel build before declaring release complete.
+- Historical mailbox search found105 Kayden From/Sender messages,all addressed to
+  owner,1July-4December. Includes customer-facing confirmation/payment/cancellation/
+  seating/update/COMP templates and tests. Current Production review-path counts
+  remain4029 invitations and230 replies;actual historical headers unavailable for
+  these guest sends,so4259 is a path-exposure count,not proven Kayden deliveries.
+- Full email-type/status matrix and historical evidence in existing
+  archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,6December correction.
+  Release/live previews and safe owner-only delivered-header verification pending.
+  Do not resend any historical messages or change existing internal notification
+  arrangements. PayFast/Frontend2 and unrelated working records preserved.
+
+---
+
 # Email Sender And Recipient Audit
 
 STATUS: READ-ONLY AUDIT COMPLETE / SENDER DECISION AWAITS APPROVAL

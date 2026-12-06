@@ -84,6 +84,12 @@ Frontend 2.0 / Phase 50.9 remains strictly isolated: do not modify, merge, deplo
 or connect it to live services without explicit approval. Staff two-factor
 authentication is deferred and is not authorised by this governance exercise.
 
+Customer-facing email From must be bookings@zingara.co.za with the existing
+approved Zingara display name. SMTP authentication identity is separate and must
+never become the visible From/Sender or an unintended Reply-To. Preserve intentional
+staff Reply-To and internal notification routes. Verify delivered headers where
+available;never infer historical sender or inbox delivery from sent status alone.
+
 ## Box Office Operational Authority (26 November 2026)
 
 Fatima, Lisa, Michael, Vanessa, Sharon, Rasmus, Hannah, Nosi, Nomza and Tao are
