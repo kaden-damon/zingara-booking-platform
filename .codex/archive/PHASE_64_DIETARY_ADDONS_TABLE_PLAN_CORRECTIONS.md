@@ -33,3 +33,66 @@ DATE: 30 OCTOBER 2026
 - No real dietary notification was sent. Confirmation gating, Fatima staff lookup, delivery claims and duplicate prevention were verified through focused tests and read-only Production configuration checks.
 - Generated workbook verification covers dietary quantities in V/W and the D79:K79 fill correction. No Production export was regenerated solely for QA.
 - Production business-data delta: none.
+
+## 6 December 2026 - Dietary Notification Investigation
+
+STATUS: VERIFIED GAPS FIXED LOCALLY / RELEASE AND AUTHORISED EMAILS PENDING
+
+- Scope/change contract: reuse `src/lib/email/dietaryOrderNotification.ts`,
+  existing `dietary-order` atomic staff delivery claims and SMTP/branded renderer.
+  Existing public reservation/PayFast/zero-value/mark-paid and metadata-add-on
+  paths already call it. General Admin state amendments did not: a confirmed
+  state or dietary increase through that save path could be missed. Queue the
+  same helper only after successful booking/audit persistence, with the same
+  booking-confirmed key or persisted amendment revision and previous quantities.
+- The existing sender recorded staff-email status only, not Communications or
+  the recipient address. Add existing Communications sending/sent/failed records,
+  exact recipient, booking/show/customer links and unchanged full order message.
+  Reject archived bookings as well as unconfirmed/cancelled bookings. No new
+  notification workflow, route, schedule, dependency or database structure.
+- Read-only Production audit:10,127 bookings/305 shows;31 current structured
+  restricted-meal bookings for performances since30October.24 non-archived
+  confirmed bookings.23 dietary delivery claims,all sent,cover21 bookings;zero
+  failed/processing records. No corresponding Communications records existed.
+  Fatima's original active ID3ac09b59-fc3f-4c6d-9bb3-8dd47a077188 resolves to
+  fatima@zingara.co.za. No disabled dietary routing setting exists;this workflow
+  intentionally routes directly to that active identity,not a marketing list.
+- All14 currently confirmed upcoming bookings (including6December) have recorded
+  sends:28StrictlyHalaal and5Kosher meals. No evidenced unmatched upcoming trigger.
+  Three confirmed historical orders without claims predate implementation and
+  require lifecycle-boundary classification,not automatic historical resends.
+  Pending/cancelled orders remain excluded. Do not manufacture supplier orders.
+- Important evidence gap:23sent records establish application/SMTP acceptance,
+  NOT inbox delivery. Existing logs do not retain SMTP message IDs or historical
+  recipient snapshots. No evidence proves whether Microsoft365 filtering,mail
+  rules or another delivery issue explains Fatima's statement. Do not claim that
+  fixing the demonstrated trigger/logging gaps proves her inbox problem resolved.
+  Use authorised real tests and recipient/subject/timestamp mail trace if needed.
+- Phase64 original Git commit is actually
+  cebd75764414d11b28364589cd84009a9eb3acab,30October2026at12:19:25SAST.
+  Completion record5337bb1 committed30October12:23:05SAST reports Production
+  verification. The full SHA above is erroneous and recorded deployment ID no
+  longer resolves. Two retained Vercel history pages and exact-SHA lookup contain
+  no October30 release. Recorded deployment DATE is30October;exact READY timestamp
+  is not independently recoverable. Preserve original evidence,do not invent it.
+-17 targeted tests pass:actual helper triggering/rendering,recipient,duplicate
+  claims,successful and failed delivery logs,unconfirmed/cancelled/archived
+  suppression,increases versus unchanged/reduced meals,both venues,existing
+  Corporate quantities and72hour before/exact/inside guards. Typecheck and scoped
+  lint pass. Table Plan mapping/quantities and all booking/financial data untouched.
+- Authorised post-release verification:synthetic full helper notifications for
+  StrictlyHalaal andKosher to Fatima andKaden,using real SMTP and separate fixture
+  delivery keys;no genuine booking writes. One Fatima-only consolidated upcoming
+  summary because historical inbox receipt is disputed,clearly distinguishing
+  recorded sends from known misses and unconfirmed requirements. No guest emails.
+- Rollback:scoped application reversal/redeploy previous341838d. No migration or
+  business-data rollback;retain actual test/summary delivery evidence. PayFast
+  credentials and Frontend2/server untouched. Private audit evidence lives under
+  local-evidence/dietary-notification-*;never commit customer-level extracts.
+- Historical boundary follow-up:ZNG-2B2Y83 confirmed7September andZNG-62Z2NG
+ 15September;ZNG-RLKP77 was already confirmed by22October. Its3November edit
+  retained the same1Kosher quantity;not a new/increased order. These are not
+  missed post-activation triggers. Audit search also found one removed order,
+  ZNG-E9CRQU(1StrictlyHalaal added2December,removed3December;now cancelled),
+  so32 distinct current/historical dietary references were considered. Do not
+  resend removed/cancelled requests or reinterpret them as live supplier orders.

@@ -3297,6 +3297,24 @@ async function persistBookingStateUpdate(request: Request, body: {
       await notifyAppleWalletBooking(supabase, bookingId);
     }
 
+    if (["confirmed", "checked_in"].includes(String(updatedBooking.booking_status))) {
+      const wasConfirmed = ["confirmed", "checked_in"].includes(currentBookingStatus);
+      const addonsChanged = JSON.stringify(previousMetadata?.addons ?? []) !== JSON.stringify(classifiedBooking.addons ?? []);
+      if (!wasConfirmed || addonsChanged) {
+        after(async () => {
+          try {
+            await notifyConfirmedDietaryOrderByBookingId(supabase, {
+              bookingId,
+              confirmationKey: wasConfirmed ? String(updatedBooking.updated_at) : "booking-confirmed",
+              existingAddons: wasConfirmed ? previousMetadata?.addons : undefined,
+            });
+          } catch (notificationError) {
+            console.error("[Zingara Dietary] Confirmed amendment notification failed", notificationError);
+          }
+        });
+      }
+    }
+
     return Response.json({ row: updatedBooking });
   } catch (error) {
     const message =

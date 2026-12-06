@@ -1,3 +1,25 @@
+# Dietary Notifications - Fatima Delivery Investigation
+
+STATUS: CONFIRMED TRIGGER/LOGGING GAPS FIXED / RELEASE AND LIVE EMAIL CHECKS PENDING
+
+DATE: 6 DECEMBER 2026
+
+- Read Phase64 andCorporate dietary records,recovered actual implementation.
+  Fatima binding/email correct;23 application-sent claims cover21 bookings,
+  zero failures. No Communications records or historical recipient snapshots.
+  Do not equate SMTP acceptance with Fatima's inbox receipt.
+- Add missing existing-helper trigger after general Admin state amendments and
+  existing Communications logging;preserve72hourcutoff,quantities,confirmation
+  gates and atomicduplicate protection. No new workflow/DBstructure/querypolling.
+-17 targeted tests,typecheck andscopedlint pass. All14 upcoming confirmed orders
+  already have sendclaims(28StrictlyHalaal/5Kosher);historical boundary check pending.
+- Release then real synthetic dietary tests to Fatima/Kaden and one Fatima-only
+  summary. Preserve booking/payment/TablePlan data,PayFast andFrontend2 untouched.
+- Existing archive/PHASE_64_DIETARY_ADDONS_TABLE_PLAN_CORRECTIONS.md contains
+  findings,evidence limits,originalrelease discrepancy andrelease/testcloseout.
+
+---
+
 # Christmas Present Drive - Pre-Show Reminders
 
 STATUS: RELEASED / READY / LIVE PREVIEW AND SIX TEST DELIVERIES VERIFIED

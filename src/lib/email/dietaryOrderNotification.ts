@@ -8,6 +8,7 @@ import {
   completeStaffEmailDelivery,
 } from "@/lib/email/staffEmailNotifications";
 import { sendZingaraEmail } from "@/lib/email/smtp";
+import { insertCommunicationPayload, completeClaimedEmailCommunication } from "@/lib/email/communicationIdempotency";
 
 export const fatimaStaffProfileId = "3ac09b59-fc3f-4c6d-9bb3-8dd47a077188";
 
@@ -18,11 +19,13 @@ type DietaryOrderNotificationInput = {
   confirmationKey: string;
   currentAddons: BookingAddon[];
   customerName: string;
+  customerId?: string | null;
   dietaryRequirements?: string;
   existingAddons?: BookingAddon[];
   performanceDate: string;
   performanceTime: string;
   venue: string;
+  showId?: string | null;
 };
 
 export async function sendConfirmedDietaryOrderNotification(
@@ -100,6 +103,19 @@ export async function sendConfirmedDietaryOrderNotification(
     message,
     subject,
   });
+  const loggedMessage = `To: ${fatima.email}\n${branded.message}`;
+  const communication = await insertCommunicationPayload(client, {
+    booking_id: input.bookingId,
+    channel: "email",
+    customer_id: input.customerId ?? null,
+    show_id: input.showId ?? null,
+    message: loggedMessage,
+    sent_at: null,
+    status: "sending",
+    subject,
+    type: "custom_message",
+  });
+  if (!communication) throw new Error("Dietary order delivery could not be logged.");
   const result = await sendZingaraEmail({
     attachments: branded.attachments,
     html: branded.html,
@@ -110,6 +126,11 @@ export async function sendConfirmedDietaryOrderNotification(
   await completeStaffEmailDelivery(client, deliveryId, {
     error: result.ok ? undefined : result.error,
     status: result.ok ? "sent" : "failed",
+  });
+  await completeClaimedEmailCommunication(client, communication.id, {
+    message: loggedMessage,
+    status: result.ok ? "sent" : "failed",
+    subject,
   });
   return result;
 }
@@ -124,11 +145,11 @@ export async function notifyConfirmedDietaryOrderByBookingId(
 ) {
   const { data: booking, error: bookingError } = await client
     .from("bookings")
-    .select("id,booking_reference,booking_status,company_name,customer_id,dietary_requirements,notes,show_id")
+    .select("id,booking_reference,booking_status,archived_at,company_name,customer_id,dietary_requirements,notes,show_id")
     .eq("id", input.bookingId)
     .maybeSingle();
   if (bookingError) throw bookingError;
-  if (!booking || !["confirmed", "checked_in"].includes(booking.booking_status)) {
+  if (!booking || booking.archived_at || !["confirmed", "checked_in"].includes(booking.booking_status)) {
     return { duplicate: false, ok: true, suppressed: true } as const;
   }
 
@@ -169,10 +190,12 @@ export async function notifyConfirmedDietaryOrderByBookingId(
     confirmationKey: input.confirmationKey,
     currentAddons,
     customerName: [customer?.first_name, customer?.surname].filter(Boolean).join(" "),
+    customerId: booking.customer_id,
     existingAddons: input.existingAddons,
     dietaryRequirements: booking.dietary_requirements ?? undefined,
     performanceDate: show.date,
     performanceTime: show.time,
     venue: show.venue ?? "Venue not recorded",
+    showId: booking.show_id,
   });
 }

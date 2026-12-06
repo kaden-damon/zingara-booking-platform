@@ -18,6 +18,19 @@ test("dietary notification resolves Fatima by stable staff id and claims an idem
   assert.match(notification, /company_name/);
   assert.match(notification, /dietary_requirements/);
   assert.match(notification, /completeStaffEmailDelivery/);
+  assert.match(notification, /completeClaimedEmailCommunication/);
+  assert.match(notification, /To: \$\{fatima.email\}/);
+  assert.match(notification, /booking.archived_at/);
+});
+
+test("general Admin confirmation and dietary amendments reuse the existing notification after persistence", async () => {
+  const route = await source("../../app/api/admin/bookings/route.ts");
+  const start = route.indexOf("async function persistBookingStateUpdate");
+  const end = route.indexOf("async function persistBookingMetadataUpdate", start);
+  const save = route.slice(start, end);
+  assert.ok(save.indexOf("notifyConfirmedDietaryOrderByBookingId") > save.indexOf("await recordAuditEvent"));
+  assert.match(save, /confirmationKey: wasConfirmed \? String\(updatedBooking.updated_at\) : "booking-confirmed"/);
+  assert.match(save, /existingAddons: wasConfirmed \? previousMetadata\?\.addons : undefined/);
 });
 
 test("only confirmed booking paths queue the dietary notification", async () => {
