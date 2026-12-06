@@ -1,6 +1,6 @@
 # Customer Email Sender Correction
 
-STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+STATUS: RELEASED / READY / LIVE PREVIEWS AND DELIVERED HEADERS VERIFIED
 
 DATE: 6 DECEMBER 2026
 
@@ -13,8 +13,8 @@ DATE: 6 DECEMBER 2026
   changed. AGENTS records permanent distinction between authentication and From.
 -37 targeted tests pass,including48 customer-kind/venue/branded MIME combinations,
   actual staff Reply-To,internal CC,suppression,ticket and reminder regressions.
-  TypeScript and scoped lint pass. No customer test email sent. Performance budget
-  to be confirmed from exact-commit Vercel build before declaring release complete.
+  TypeScript and scoped lint pass. No actual customer test email sent. Performance
+  budgets unchanged/passing:raw1309820/1320000,gzip318959/320000,largest169074/170000.
 - Historical mailbox search found105 Kayden From/Sender messages,all addressed to
   owner,1July-4December. Includes customer-facing confirmation/payment/cancellation/
   seating/update/COMP templates and tests. Current Production review-path counts
@@ -22,9 +22,18 @@ DATE: 6 DECEMBER 2026
   these guest sends,so4259 is a path-exposure count,not proven Kayden deliveries.
 - Full email-type/status matrix and historical evidence in existing
   archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,6December correction.
-  Release/live previews and safe owner-only delivered-header verification pending.
+  Production88a0e15237da0375bfa80cecc09468bb318ee0ef deployed READY as
+  dpl_GsPbgtoCRCkczGA5h8J1s6QPC8oW;livealiasbook.zingara.co.za verified.
+  Authenticated live preview confirms bookings@ for both reminder/review identities.
+  Two synthetic owner-only templates delivered07:42:12/18SAST;raw received .EML
+  verifies From/Return-Path bookings@,no Sender/Reply-To,SPF/DKIMpass. Each logged
+  once,no linked customer/booking/show;no actual customer emails or record changes.
   Do not resend any historical messages or change existing internal notification
   arrangements. PayFast/Frontend2 and unrelated working records preserved.
+  Historical per-guest delivered sender remains unknown without retained headers
+  or tenant trace;do not mislabel path-exposure counts as proven Kayden deliveries.
+  Closeout documentation retained locally for next authorised release,avoiding
+  an unnecessary second application deployment per README.
 
 ---
 

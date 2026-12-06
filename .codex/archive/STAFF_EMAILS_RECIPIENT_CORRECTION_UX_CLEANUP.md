@@ -324,7 +324,7 @@ retained locally for next authorised release per README,no documentation-only bu
 
 ## 6 December 2026 - Comprehensive Customer Sender Correction
 
-STATUS: LOCAL CHECKS PASS / RELEASE AND DELIVERED-HEADER VERIFICATION PENDING
+STATUS: RELEASED / READY / LIVE PREVIEWS AND DELIVERED HEADERS VERIFIED
 
 Approval supersedes the preceding sender-decision pending recommendation:
 Kayden may authenticate SMTP through existing Send As,but must not be customer
@@ -439,3 +439,55 @@ existing Node experimental-transform-types support;correct-mode run passes,not
 an application failure. No performance budget change,dependency,new API or query.
 Production exact-commit build,budget,previews and owner-only delivery closeout below
 will establish live verification before final completion.
+
+### Release And Actual Delivered Headers
+
+Completion evidence supersedes pending statements above. Application commit
+88a0e15237da0375bfa80cecc09468bb318ee0ef pushed through existing Main Git release,
+including three pending dietary/sender documentation commits. Exact-commit Vercel
+dpl_GsPbgtoCRCkczGA5h8J1s6QPC8oW READY;book.zingara.co.za alias resolves to it.
+Build commit evidence and budgets verified unchanged:1309820/1320000raw,
+318959/320000gzip,169074/170000largestgzip. Public/Admin200,unauthenticated
+protected booking mutation401. No migration or Production configuration change.
+
+Authenticated live Communications -> Guest Emails -> Preview Email shows Review
+Zingara <bookings@zingara.co.za> and Pre-Show Zingara Bookings <bookings@zingara.co.za>.
+No template save,guest send,workflow toggle or real booking navigation/action used.
+
+Two synthetic emails only to kaden@kaden.co.za rendered using released exact source,
+saved Production templates/settings and existing Production SMTP infrastructure.
+They were invoked by private QA runner,not the deployed Admin Send Test endpoint:
+that endpoint's existing one-time duplicate guard correctly prevents resending
+its old test,so no guard reset/bypass or historical-row rewrite was performed.
+Application/pre-show Cape Town and review/invitation Johannesburg exercise both
+sender identities with synthetic guests and safe preview links. Existing atomic
+staff-delivery claims and Communications logs verify sent once,attempt1,no CC/BCC,
+null booking/customer/show IDs. No real customer email or business data changes.
+
+Actual received Outlook metadata confirms From AND effective Sender bookings@
+for both. Native Outlook exported original received .EML;Python standard email
+parser confirms:
+- Reminder Message-ID328f0390-df4f-d26e-0eb9-f29684fc0e46@zingara.co.za,
+  sent6December07:42:03SAST,received07:42:12.
+- Review Message-IDbfa660b1-50d5-55de-15c0-3b7a226ed752@zingara.co.za,
+  sent07:42:05SAST,received07:42:18.
+- Each From and Return-Path bookings@;raw Sender and Reply-To absent;no Kayden
+  visible identity/on-behalf-of sender. Default replies resolve to bookings@.
+  SPFpass,DKIMpass,compauthpass,DMARCbestguesspass(consistent with earlier DNS
+  evidence,not a claim of newly published DMARC enforcement). To owner only.
+Intentional actor Reply-To preservation verified by real MIME fixtures,not a
+new customer reply send. Each customer type in the matrix shares the now-correct
+transport;we do not claim live delivery of every separate type or real guest QA.
+
+Private evidence:customer-email-sender-{release.json,build.log,deliveries.json,
+delivery-verification.json,test.mjs},zingara-sender-review-88a0e15.eml and
+zingara-sender-reminder-88a0e15.eml. Sender source test intentionally supplies
+Kayden SMTP username and legacy From value while requiring visible bookings@.
+No credential value was logged,changed or committed. PayFast/Frontend2 and all
+unrelated dirty financial task records preserved. Detailed22-row email matrix,
+105 historical owner-mail findings and4259 unverified review-path sender exposures
+remain above;tenant-wide historic delivered sender count cannot be reconstructed
+from existing application logs. No historical resend or audit-evidence rewrite.
+
+Closeout records committed locally for the next authorised release per README;
+do not push a redundant documentation-only Production deployment.
