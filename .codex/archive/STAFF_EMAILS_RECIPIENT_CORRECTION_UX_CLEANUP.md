@@ -188,3 +188,136 @@ no payloads/keys/customer records committed. Exact source rollback can revert
 presentation only;email rollback would require a fresh authorised account change,
 not overwriting staff activity. Final evidence-only docs committed locally for
 next authorised release per README,without another Markdown-only deployment.
+
+## 6 December 2026 - Read-Only Sender And Recipient Audit
+
+STATUS: COMPLETE FINDINGS / NO APPLICATION OR PRODUCTION CHANGES
+
+This appendix supersedes older routing descriptions only for current observed
+configuration. It does not authorise sender changes,staff-routing removal or
+historical email resends. Reused the dietary delivery and Christmas test evidence.
+
+### Sender Root Cause And Live Verification
+
+Authenticated Production Communications -> Guest Emails -> Preview Email showed:
+- Post-Show Review Request: Zingara <Kayden@zingara.co.za>.
+- Pre-Show Reminder: Zingara Bookings <bookings@zingara.co.za>.
+Only preview controls used;no sends,saves or toggles. Existing SMTP source
+src/lib/email/smtp.ts selects EMAIL_FROM_ADDRESS for sender="review",falling back
+to bookings@zingara.co.za. Application sender is fixed bookings@zingara.co.za.
+No global Reply-To override or automatic CC/BCC injection exists in the wrapper.
+
+Git dff8084b43c77d9e0421569f1e8ae426f77fdab9 introduced review sender on4October.
+bd443af42e0c9fbbc026465b05b449d1d7ebb13d,9October10:45:47SAST,"Use authorised
+review email sender",switched review noreply@ to EMAIL_FROM_ADDRESS. Thus the
+personal-looking Kayden sender is an existing review configuration dependency,
+not a dietary sender or evidence of account compromise. Commit wording records
+historical authorisation;no further business approval for that specific address
+was located. Whether it remains intended requires the owner's decision.
+
+### Fatima's Reminder Messages
+
+The two messages were authorised Christmas campaign tests,not guest copies:
+- Cape Town:4December16:16:43SAST,Communications af4e4dcc-e1e6-4374-8bcd-11b9aa3ea3e8.
+- Johannesburg:4December16:16:51SAST,df975c59-2ba1-4b4d-8a91-413a55be55e4.
+Both have TEST venue-prefixed subjects,synthetic Sample Guest/TEST-CHRISTMAS
+references,null booking/customer/show associations,and only Fatima as recipient.
+They form two of six explicitly requested individual sends to Kaden,Nicky-Anne
+and Fatima across both venues. No CC/BCC. Her forwarded received messages confirm
+Kayden From for these tests;prior dietary From bookings@ remains distinct.
+
+The private authorised test runner and existing Admin pre-show test route specify
+review sender. Actual scheduled pre-show delivery uses kind=show_reminder and
+application sender. This is a test/actual sender mismatch. Normal Admin pre-show
+Send Test routes to the owner,not an ongoing Fatima subscription. No current
+Fatima customer-linked Communications rows were found;three genuine pre-show
+staff-primary targets are Michael,Tristan,Vanessa on COMP bookings ZNG-BFSQVB,
+ZNG-4ZW9XS,ZNG-T3PH7B respectively. They are booking contacts,not staff copies.
+
+### Production Volumes And Customer Sender Inventory
+
+All available email Communications rows grouped server-side by type,status,
+venue and TEST subject;no date cutoff. Sent below excludes TEST-prefixed subjects.
+Counts mean application-recorded successful sends,not confirmed inbox deliveries.
+
+| Email type | Cape Town | Johannesburg | Unlinked | Current sender path |
+| --- | ---: | ---: | ---: | --- |
+| Pre-show reminder | 1496 | 1098 | 0 | bookings@ |
+| Post-show review invitation | 2048 | 1981 | 0 | EMAIL_FROM_ADDRESS (Kayden live) |
+| Payment confirmation | 3031 | 2849 | 0 | bookings@ |
+| Reservation confirmed | 2867 | 2710 | 0 | bookings@ |
+| Complimentary booking | 512 | 259 | 0 | bookings@ |
+| Refund notice | 4 | 7 | 0 | bookings@ |
+| Custom message | 2002 | 2177 | 81 | Normally bookings@;kind-based review/test exceptions |
+| Corporate tentative booking | 0 | 0 | 61 | bookings@ |
+| Manual post-show invitation | 0 | 1 | 0 | Review path;4October predates9October sender change |
+
+230 sent guest-review reply records:160 original Charlie/43 Nicky-Anne/27 current
+Charlie address snapshots. These replies use review sender and actual actor email
+as Reply-To;historical old actor email evidence remains immutable,not future routing.
+Platform-feedback replies/invitations have no rows. Booking-experience campaign
+is awaiting approval with automation disabled. Anonymous-publication permission
+requests and review invitations also select review sender when sent;no separate
+sent anonymous-permission Communications type found in this snapshot.
+
+4029 post-show sends include11 matching current staff customer emails;4018 do not
+match current staff emails. This confirms review delivery is not test-only. It is
+not a count of unique guests. No historical From snapshot exists for most rows;
+do not assert all4029+230 were historically sent from Kayden. Current source and
+live preview establish the active sender;only retained received headers establish
+the exact historical From for those individual messages.
+
+Other application paths inspected:booking confirmations/updates/cancellations,
+payment links/confirmations,COMP/ticket delivery/resends,Secret Guest List and
+waitlist acknowledgements,Corporate acknowledgements,accounting document email,
+booking-feedback campaign,staff notifications/digests/dietary/issue resolutions.
+They use application sender unless explicitly documented review-kind exception.
+Review and platform-feedback replies use actual staff Reply-To. Internal Secret
+Guest List notices use enquiring guest Reply-To;other inspected paths omit it,
+so replies normally go to From. No application BCC argument is supported or used.
+
+### Staff Routing And Internal Copies
+
+Current management routes resolved from actual active profiles:
+- Attendance confirmations:enabled,Rasmus/Nosi;no CC.
+- Daily waitlist reminder:enabled,Sharon/Rasmus/Michael/Lisa;no CC.
+- New waitlist enquiry:enabled,same four;Kaden CC.
+- Corporate enquiry:disabled,Lisa with Kaden CC retained as configuration.
+- Secret Guest List staff alert:disabled,four waitlist staff;no CC.
+- Invoice request reminder:disabled,Tristan/creditors/finance with Kaden CC.
+- Immediate new-review route:disabled,Nicky-Anne with Kaden/Charlie CC retained.
+- Review management config immediate/daily enabled;immediate additionally honours
+  disabled route above;daily active recipients Nicky-Anne/Kaden,not Fatima.
+- Daily booking-review enabled08:00;staff-specific reports,management Kaden CC.
+- Corporate payment-hold follow-up:staff creator plus owner management copy.
+- Dietary:explicit Fatima route;23 historical sends,two6December synthetic tests
+  to Fatima/Kaden,one Fatima-only consolidated summary;not guest-facing copies.
+- Bug-resolution reporter notifications:approved Kaden CC;8 recorded sends and
+  3 separate owner-only historical copies. No audit-triggered sends today.
+- Staff training acknowledgement:staff plus configured management recipients.
+- Legacy Dineplan scheduled mail disabled;do not infer active sends from old code.
+
+No evidence of unnecessary automatic staff CC/BCC on normal customer-facing
+reminders,confirmations or payment emails. Internal operational copies are separate
+intentional notifications. Current staff/customer matching is not an immutable
+historical recipient snapshot. External Microsoft365 forwarding/transport rules
+and mailbox-level delivery remain outside available access;cannot rule them out.
+
+### Recommendations And Evidence Limits
+
+Owner approval required before changes:select an intended branded review sender
+(bookings@ is existing application default),then align pre-show tests with genuine
+reminder sender. Preserve existing actor Reply-To and deliberate internal routing.
+Do not resend historical mail or remove all management copies indiscriminately.
+Future approved observability work could retain safe sender/recipient/Reply-To/CC
+and transport IDs without credentials or message bodies. Existing SMTP wrapper
+discards successful response/message IDs;sent status is not proof of inbox receipt.
+
+Private evidence:local-evidence/email-sender-recipient-before.json,
+email-routing-detail.json,existing christmas-drive-deliveries.json and dietary
+mail trace packet. Two read-only transactions with statement timeouts;local source
+and Git inspection;two live previews. Vercel secret pull unavailable;no secret
+values exported. CLI-created local link metadata removed;no Production config
+write. No email,test,application edit,DB write,migration,push or deployment.
+Live41f0b76 baseline,PayFast,Frontend2 and unrelated work preserved. Documentation
+retained locally for next authorised release per README,no documentation-only build.

@@ -1,3 +1,35 @@
+# Email Sender And Recipient Audit
+
+STATUS: READ-ONLY AUDIT COMPLETE / SENDER DECISION AWAITS APPROVAL
+
+DATE: 6 DECEMBER 2026
+
+- Live authenticated Communications previews confirm review From is
+  Zingara <Kayden@zingara.co.za>; scheduled pre-show From is
+  Zingara Bookings <bookings@zingara.co.za>. Review sender uses existing
+  EMAIL_FROM_ADDRESS policy introduced9October,not a new dietary change.
+- Fatima's4December16:16:43/51SAST reminders were two explicitly authorised
+  Christmas tests,individually addressed to her,synthetic and unlinked to guests.
+  The test runner and Admin pre-show Send Test use the review sender,unlike
+  genuine scheduled reminders. No guest BCC/CC or ongoing Fatima reminder route.
+- Production sent rows:pre-show2594(CT1496/JHB1098),post-show reviews4029
+  (CT2048/JHB1981),guest review replies230. The latter two use review sender.
+  These are recorded send counts,not inbox proof or immutable historicalFrom
+  counts. Historical sender snapshots/SMTP message IDs generally not retained.
+- Three staff-primary reminders linked to COMP bookings;no Fatima customer-linked
+  reminder found. No application BCC or global CC injection. Existing internal
+  digests/operational notifications have deliberate management routes,not guest
+  message copies. Review/feedback Reply-To is actual staff actor's email.
+- Complete source/routing inventory,volumes,evidence limits and proposed changes
+  appended to archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md.
+  Private evidence:local-evidence/email-sender-recipient-before.json and
+  email-routing-detail.json. No messages,configuration,data or application changes;
+  no tests or deployment. Preserve current41f0b76 live release and unrelated work.
+- Proposed only:approve branded review sender and make pre-show tests match actual
+  reminder sender;retain intentional internal routing. No historical resend.
+
+---
+
 # Dietary Notifications - Fatima Delivery Investigation
 
 STATUS: RELEASED / KADEN TEST RECEIPT VERIFIED / FATIMA MAIL TRACE REQUIRES IT
