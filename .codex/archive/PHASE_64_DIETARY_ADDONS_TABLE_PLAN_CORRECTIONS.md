@@ -36,7 +36,7 @@ DATE: 30 OCTOBER 2026
 
 ## 6 December 2026 - Dietary Notification Investigation
 
-STATUS: VERIFIED GAPS FIXED LOCALLY / RELEASE AND AUTHORISED EMAILS PENDING
+STATUS: FIX RELEASED / AUTHORISED EMAILS AND LOGS VERIFIED / INBOX CAUSE UNCONFIRMED
 
 - Scope/change contract: reuse `src/lib/email/dietaryOrderNotification.ts`,
   existing `dietary-order` atomic staff delivery claims and SMTP/branded renderer.
@@ -96,3 +96,41 @@ STATUS: VERIFIED GAPS FIXED LOCALLY / RELEASE AND AUTHORISED EMAILS PENDING
   ZNG-E9CRQU(1StrictlyHalaal added2December,removed3December;now cancelled),
   so32 distinct current/historical dietary references were considered. Do not
   resend removed/cancelled requests or reinterpret them as live supplier orders.
+
+### Live Verification And Delivery
+
+- Initial fix b29e95560fa3aaeb1fbaf63594b484b8aebe102d deployed READY as
+  dpl_B5VXDsX4W6pSg4cJxgSMdWnhqaXt,live book.zingara.co.za. Unchanged budgets
+  raw1309820/1320000,gzip318959/320000,largest169074/170000;public/Admin200,
+  unauthenticated protected booking API401. Closing guard uses already-loaded
+  `hasRestrictedDietaryAddons` to avoid notification lookups on ordinary amendments.
+  Only3 affected routing assertions rerun;passed. Remaining17-test evidence reused.
+- Real SMTP verification used the exact released notification helper,real active
+  Fatima identity,real atomic staff delivery claims,real shared branded renderer
+  and real Communications persistence. Only booking/customer/show reads were
+  replaced with explicitly synthetic fixtures;no real booking was created or
+  amended. Test envelope restricted to Fatima and Kaden. The same helper's
+  confirmation and confirmed-add-on-increase paths each sent once;repeated calls
+  returned duplicate without another email. No new production endpoint or control.
+  This proves helper triggering/rendering/SMTP/logging,not an actual customer
+  amendment made solely for QA or inbox arrival.
+- Test subjects:TEST — Zingara | Dietary Order — TEST-DIETARY-HALAAL and
+  TEST — Zingara | Dietary Order — TEST-DIETARY-KOSHER. Each To contains only
+  fatima@zingara.co.za and kaden@kaden.co.za. CapeTownHalaal/JohannesburgKosher
+  synthetic18December performance;one meal each,not a supplier order.
+- One Fatima-only consolidated summary sent after a fresh live eligible-order
+  query:14 confirmed upcoming bookings,28StrictlyHalaal/5Kosher;0without prior
+  send records. Includes6December,excludesunconfirmed/cancelled,shows references,
+  performance dates/times/venues/quantities;explains inbox receipt unverified and
+  asks supplier cross-check to prevent duplicate ordering. No historical or
+  customer emails resent.
+- Readback:3staff delivery records and3Communications records allsent,oneattempt
+  each;test/summary records have null genuine booking/show/customer associations.
+  Separate dietary-order-test/summary keys do not consume real order delivery
+  keys. Full IDs,subjects,recipients,times and sent content retained privately in
+  local-evidence/dietary-notification-live-results.json for Microsoft365 tracing.
+- Remaining action:Fatima/authorised mail administrator must confirm test receipt
+  and trace historic23sent messages using recipient,subject and timestamps.
+  No Microsoft365 tenant message trace or inbox access available in this task;
+  SMTP acceptance alone cannot identify filtering or establish delivery failure.
+  Do not label Fatima's original non-receipt cause conclusively resolved.

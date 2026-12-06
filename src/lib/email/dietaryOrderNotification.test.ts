@@ -31,6 +31,7 @@ test("general Admin confirmation and dietary amendments reuse the existing notif
   assert.ok(save.indexOf("notifyConfirmedDietaryOrderByBookingId") > save.indexOf("await recordAuditEvent"));
   assert.match(save, /confirmationKey: wasConfirmed \? String\(updatedBooking.updated_at\) : "booking-confirmed"/);
   assert.match(save, /existingAddons: wasConfirmed \? previousMetadata\?\.addons : undefined/);
+  assert.match(save, /hasRestrictedDietaryAddons\(classifiedBooking.addons\)/);
 });
 
 test("only confirmed booking paths queue the dietary notification", async () => {

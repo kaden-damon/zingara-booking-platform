@@ -43,7 +43,7 @@ import {
 } from "@/lib/bookingAddons";
 import { after } from "next/server";
 import { notifyConfirmedDietaryOrderByBookingId } from "@/lib/email/dietaryOrderNotification";
-import { enforceDietaryAddonOrdering } from "@/lib/dietaryAddonOrdering";
+import { enforceDietaryAddonOrdering, hasRestrictedDietaryAddons } from "@/lib/dietaryAddonOrdering";
 import {
   getBookingCapacityConflictResponse,
   validateBookingCapacityIncrease,
@@ -3297,7 +3297,7 @@ async function persistBookingStateUpdate(request: Request, body: {
       await notifyAppleWalletBooking(supabase, bookingId);
     }
 
-    if (["confirmed", "checked_in"].includes(String(updatedBooking.booking_status))) {
+    if (hasRestrictedDietaryAddons(classifiedBooking.addons) && ["confirmed", "checked_in"].includes(String(updatedBooking.booking_status))) {
       const wasConfirmed = ["confirmed", "checked_in"].includes(currentBookingStatus);
       const addonsChanged = JSON.stringify(previousMetadata?.addons ?? []) !== JSON.stringify(classifiedBooking.addons ?? []);
       if (!wasConfirmed || addonsChanged) {

@@ -1,6 +1,6 @@
 # Dietary Notifications - Fatima Delivery Investigation
 
-STATUS: CONFIRMED TRIGGER/LOGGING GAPS FIXED / RELEASE AND LIVE EMAIL CHECKS PENDING
+STATUS: FIX RELEASED / REAL TEST AND SUMMARY SENDS VERIFIED / INBOX CAUSE OPEN
 
 DATE: 6 DECEMBER 2026
 
@@ -12,9 +12,19 @@ DATE: 6 DECEMBER 2026
   existing Communications logging;preserve72hourcutoff,quantities,confirmation
   gates and atomicduplicate protection. No new workflow/DBstructure/querypolling.
 -17 targeted tests,typecheck andscopedlint pass. All14 upcoming confirmed orders
-  already have sendclaims(28StrictlyHalaal/5Kosher);historical boundary check pending.
-- Release then real synthetic dietary tests to Fatima/Kaden and one Fatima-only
-  summary. Preserve booking/payment/TablePlan data,PayFast andFrontend2 untouched.
+  already have sendclaims(28StrictlyHalaal/5Kosher);3historicalunclaimedorders
+  predateactivation.32current/removed dietaryreferences considered.
+- b29e955 initial fix READY,dpl_B5VXDsX4W6pSg4cJxgSMdWnhqaXt. Real synthetic
+  Halaal/Kosher tests eachSMTPaccepted toFatima/Kaden;duplicatesuppressed. One
+  Fatima-only summarysent14bookings/28Halaal/5Kosher/0missingpriorclaims. All3staff
+  andCommunicationslogs readbacksentsingleattempt. No guest/booking writes.
+- Finalguardlimitsnewamendmentlookupstoalready-loadedrestrictedmealbookings;
+ 3routingassertionspass. FinalREADY/alias/budgetcheckpending. PayFast/Frontend2
+  andallfinancial/dietaryrecords preserved.
+- Inboxrootcause notproven:historic23application-sentrecords cannot prove inbox
+  delivery. Fatima/mailadministrator shouldconfirmtestreceipt andmessage-trace
+  historicemails. Phase64 recordedrelease30October;originaldeploymentmetadata
+  unavailable andarchivefullSHAincorrect;verifiedGitSHAcorrectedinappendix.
 - Existing archive/PHASE_64_DIETARY_ADDONS_TABLE_PLAN_CORRECTIONS.md contains
   findings,evidence limits,originalrelease discrepancy andrelease/testcloseout.
 
