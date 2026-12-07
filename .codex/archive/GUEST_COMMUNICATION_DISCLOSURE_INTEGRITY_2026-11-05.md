@@ -60,10 +60,50 @@ not any unrecorded individual's intent. New exact-copy assertions and actual bra
 HTML/plain-text fixtures cover both venues and deposit/full payments, prepaid
 gratuity, special arrangements, terms and unchanged reminder schedules/claims.
 
-Release/test delivery/live evidence will be appended after verification. All test
-recipients explicitly authorised: Kaden, Nicky-Anne and Fatima. Synthetic contacts
-only; no real tickets, payments or customer communications. SMTP acceptance is
-not evidence of inbox receipt.
+### Release And Actual Verification
+
+- Final Main/live application: `5cf5fbb253a45265d81874517db7cb2a57aa1102`.
+  Vercel `dpl_3ut8FD1XP5LRGWdREpAvSy5zQ1AY`, READY; live alias
+  `book.zingara.co.za` confirmed. Initial6441784/dpl_2F6WdpN5HbQstdr8EfNa1XDNguaT
+  also passed but was superseded by the final applicability refinement: an agreed
+  price is not itself a distinct payment arrangement. No financial rule changed.
+- 34 targeted checks passed, including actual branded confirmation/reminder HTML
+  and plain text, exact copy, both venues/payment states, old gratuity, imported
+  uncertainty, Corporate/COMP/Buyout, contractual arrangements and policy text.
+  Affected22 checks rerun/pass after refinement; unaffected evidence reused.
+- Webpack Production build and TypeScript passed. Local Turbopack encountered the
+  known port restriction; Vercel's normal Turbopack Production build passed the
+  actual unchanged budgets: raw1,313,076/1,320,000; gzip319,781/320,000;
+  largest169,669/170,000. No extra API requests/dependencies or budget increases.
+  Scoped lint passes. Existing Find My Booking effect lint error and payment-link
+  internal-navigation warning remain in untouched code,not introduced here.
+- Authenticated Production Communications -> Guest Emails -> Preview Email shows
+  exact heading and both paragraphs in the branded pre-show sample. Actual live
+  booking/payment terms contain both paragraphs and prepaid/contractual exclusions.
+  Corporate public terms remain quote-specific. Public booking,Find My Booking,
+  Corporate and both terms pages return200. Real payment links were not exercised
+  because GET can expire records; no checkout/customer save or payment was created
+  merely to verify wording. Those result screens use the tested shared component;
+  they are not claimed independently end-to-end verified in Production.
+- Eight synthetic branded variants: confirmation and pre-show reminder,deposit
+  and fully paid,at CT and JHB. Each addressed to kaden@kaden.co.za,
+  nicky-annedebeer@zingara.co.za and fatima@zingara.co.za. Existing Production
+  saved templates/venue settings, final released renderers, SMTP and duplicate
+  claims reused; no actual booking/customer/show IDs or valid admission tickets.
+  Eight Communications rows and eight delivery claims read back sent,one attempt
+  per variant. No schedule/eligibility changes or historical resends.
+- All eight arrived in Kaden's mailbox7December12:16:12-12:16:27 SAST. Fetched
+  received bodies contain both paragraphs verbatim after transport line wrapping;
+  actual From and Sender bookings@zingara.co.za, display name Zingara Bookings.
+  Nicky-Anne/Fatima mailbox receipt is not independently established. Sent status
+  means the existing transport accepted the send,not proof of each inbox delivery.
+- Private evidence: `local-evidence/gratuity-wording-release.json`, build log,
+  deliveries/delivery-verification JSON and eight synthetic HTML renders. These
+  private QA artifacts are not committed. Main contains governance, root-cause
+  chronology and exact-copy protection. Post-release Markdown closeout committed
+  locally for next authorised release per README,no redundant deployment.
+- No booking/payment/pricing/financial records,migrations,sender settings,PayFast
+  credentials or Frontend2 changed. Unrelated uncommitted records preserved.
 
 ## 11 November 2026 - Seating Preview Venue Copy Correction
 

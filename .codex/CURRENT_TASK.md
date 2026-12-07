@@ -1,6 +1,6 @@
 # Approved Standard Gratuity Wording Correction
 
-STATUS: IMPLEMENTED / TARGETED VERIFICATION PASSED / RELEASE PENDING
+STATUS: RELEASED / READY / LIVE TERMS, PREVIEW AND RECEIVED TEST EMAILS VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -17,11 +17,31 @@ DATE: 7 DECEMBER 2026
 - 34 targeted tests pass, including actual branded confirmation/reminder rendering,
   both venues/payment states, exact sentences, historical/prepaid/contractual cases
   and terms. Previous tests asserted the substituted generic copy, not approved text.
-- Release and authorised synthetic email evidence pending. No real guests/booking
-  records modified. Preserve unrelated working records, PayFast and Frontend2.
+- Final application `5cf5fbb253a45265d81874517db7cb2a57aa1102` is READY as
+  `dpl_3ut8FD1XP5LRGWdREpAvSy5zQ1AY`, alias book.zingara.co.za verified.
+  Initial correction6441784 is superseded; final refinement distinguishes an
+  agreed price from an actual distinct payment arrangement. Standard agreed-price
+  bookings are not unnecessarily excluded. Budgets unchanged/passing: raw1313076/
+  1320000, gzip319781/320000, largest169669/170000. Production build/TypeScript pass.
+- Eight labelled synthetic variants (confirmation/reminder x deposit/full x both
+  venues) sent through existing saved templates/renderers and Production SMTP,
+  each addressed to Kaden/Nicky-Anne/Fatima. Eight Communications entries and
+  duplicate-protected claims read back sent,one attempt each,no real associations.
+  All eight actually received in Kaden's mailbox12:16:12-27 SAST; exact paragraphs
+  and bookings@ From/Sender verified. Other recipients' inbox receipt unverified.
+- Actual authenticated live reminder preview and live booking/payment terms show
+  exact text. Other customer result screens verified through shared call-path and
+  fixtures,not real payment-link/checkout/customer actions. No real booking/payment
+  changes or communications. Sender configuration,PayFast and Frontend2 untouched.
+- Local Webpack build passed after known Turbopack port restriction. Scoped lint
+  passes; broad Find My Booking lint still has its unchanged set-state-in-effect
+  baseline error and payment-link navigation warning. No unrelated lint edits.
+- Private evidence: local-evidence/gratuity-wording-{release,deliveries,
+  delivery-verification}.json and eight synthetic HTML renders. Post-release
+  documentation closeout retained locally for next authorised release per README;
+  no redundant documentation deployment. Unrelated working records preserved.
 - Detailed source/authority chronology and evidence limits are in the existing
   GUEST_COMMUNICATION_DISCLOSURE_INTEGRITY_2026-11-05.md archive, 7 December entry.
-
 
 ---
 
