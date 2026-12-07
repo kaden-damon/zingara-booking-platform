@@ -13,6 +13,48 @@ const maxBookings = 100000;
 const text = (v: unknown) => typeof v === "string" ? v : "";
 const amount = (v: unknown) => { const n = Number(v ?? 0); if (!Number.isFinite(n)) throw new CustomerExportError("A saved financial amount needs review.", 409); return toMoney(n); };
 const relation = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Row | null;
+const clean = (v: unknown) => text(v).trim().replace(/\s+/g, " ");
+const normalized = (v: unknown) => clean(v).normalize("NFKC").toLowerCase();
+const companyKey = (v: unknown) => normalized(v).replace(/&/g, "and").replace(/[^\p{L}\p{N}]/gu, "");
+const meaningfulCompany = (v: unknown) => !["", "-", "n/a", "none", "unknown", "not recorded", "mark"].includes(normalized(v));
+const activeBooking = (b: Row) => !["cancelled", "refunded", "waitlisted"].includes(text(b.booking_status));
+const metadata = (b: Row): Row => {
+  try {
+    const value = text(b.notes).startsWith("__zingara_booking_meta__:") ? JSON.parse(text(b.notes).slice("__zingara_booking_meta__:".length)) : {};
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  }
+  catch { return {}; }
+};
+const corporateBooking = (b: Row) => {
+  if (getBookingExportType({ bookingOrigin: text(b.booking_origin), bookingSource: text(b.booking_source), corporateRequestId: text(b.corporate_request_id) }) === "Corporate") return true;
+  const m = metadata(b);
+  return m.source === "corporate-direct" || m.bookingOrigin === "corporate" ||
+    (b.booking_origin === "data_import" && meaningfulCompany(b.company_name) && Boolean((m.importSource as Row)?.workbook));
+};
+type Entry = { customer: Row; bookings: Row[]; company: string; name: string; email: string; mobile: string };
+const normalizedPhone = (value: string) => {
+  const p = value.replace(/\D/g, "").replace(/^00/, "");
+  return /^0[6-8]\d{8}$/.test(p) ? `27${p.slice(1)}` : /^[6-8]\d{8}$/.test(p) ? `27${p}` : p;
+};
+
+function deduplicateContacts(entries: Entry[]) {
+  const result: Entry[] = [], identities = new Map<string, Entry>();
+  for (const entry of entries) {
+    const prefix = `${normalized(entry.company)}|${normalized(entry.name)}|`;
+    const phone = normalizedPhone(entry.mobile);
+    const keys = entry.name ? [/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email) ? `${prefix}email:${normalized(entry.email)}` : "", /^\d{9,15}$/.test(phone) ? `${prefix}phone:${phone}` : ""].filter(Boolean) : [];
+    const matches = [...new Set(keys.map(k => identities.get(k)).filter((e): e is Entry => Boolean(e)))];
+    const existing = matches.length === 1 ? matches[0] : undefined;
+    if (existing && !(existing.email && entry.email && normalized(existing.email) !== normalized(entry.email))) {
+      existing.bookings = [...new Map([...existing.bookings, ...entry.bookings].map(b => [text(b.id), b])).values()];
+      existing.email ||= entry.email; existing.mobile ||= entry.mobile;
+      for (const key of keys) identities.set(key, existing);
+    } else {
+      result.push(entry); for (const key of keys) if (!identities.has(key)) identities.set(key, entry);
+    }
+  }
+  return result;
+}
 
 // Every relation is independently paginated: no PostgREST default-limit truncation.
 async function pages(make: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>, limit = maxBookings) {
@@ -50,7 +92,7 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
   if (!selected && uniqueIds.length !== expectedTotal) throw new CustomerExportError("Customers changed during export. Please retry.", 409);
   for (let i = 0; i < uniqueIds.length; i += batchSize) {
     const batch = uniqueIds.slice(i, i + batchSize);
-    const profileFields = new Set(["id", "preferences"]);
+    const profileFields = new Set(["id", "preferences", "first_name", "surname", "email", "mobile", "company_id"]);
     const fields: Partial<Record<typeof options.columns[number], string[]>> = {
       name: ["first_name", "surname"], email: ["email"], mobile: ["mobile"], company: ["company_id"],
       jobTitle: ["job_title"], createdAt: ["created_at"], vip: ["vip_status"], notes: ["relationship_notes"], dietary: ["dietary_requirements"],
@@ -62,7 +104,7 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
       .in("id", batch).is("merged_into_customer_id", null).order("id").range(from, to), maxCustomers);
     for (const c of customerRows) customers.set(text(c.id), c);
     const bookingRows = await pages((from, to) => client.from("bookings")
-      .select("id,customer_id,show_id,section,booking_origin,booking_source,corporate_request_id,payment_status,booking_status,guest_count,total_amount,amount_paid,balance_outstanding,shows!inner(date,venue)")
+      .select(`id,customer_id,show_id,section,booking_origin,booking_source,corporate_request_id,payment_status,booking_status,guest_count,total_amount,amount_paid,balance_outstanding,shows!inner(date,venue)${options.kind === "corporate" || options.columns.includes("company") ? ",booking_reference,company_id,company_name,notes,updated_at" : ""}`)
       .in("customer_id", batch).order("id").range(from, to));
     for (const b of bookingRows) {
       const show = relation(b.shows); const venue = normalizeStaffLocation(text(show?.venue)); const date = text(show?.date);
@@ -78,13 +120,14 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
     for (const row of rows) buyoutIds.add(text(row.booking_id));
   }
   const kind = (b: Row) => buyoutIds.has(text(b.id)) || b.section === "Full Show Buyout" ? "buyout" :
-    b.payment_status === "comp_vip" ? "comp" : getBookingExportType({ bookingOrigin: text(b.booking_origin), bookingSource: text(b.booking_source), corporateRequestId: text(b.corporate_request_id) }).toLowerCase();
+    b.payment_status === "comp_vip" ? "comp" : corporateBooking(b) ? "corporate" : "standard";
+  const needsBooking = options.venue !== "all" || venues.length !== 2 || options.from || options.to || options.kind !== "all";
   const grouped = new Map<string, Row[]>();
   for (const [id, b] of bookings) {
-    if (options.kind !== "all" && kind(b) !== options.kind) { bookings.delete(id); continue; }
+    const matchesKind = options.kind === "all" || (options.kind === "corporate" ? corporateBooking(b) || kind(b) === "buyout" : kind(b) === options.kind);
+    if (!matchesKind || (needsBooking && !activeBooking(b))) { bookings.delete(id); continue; }
     const key = text(b.customer_id), group = grouped.get(key) ?? []; group.push(b); grouped.set(key, group);
   }
-  const needsBooking = options.venue !== "all" || venues.length !== 2 || options.from || options.to || options.kind !== "all";
   let eligible = [...customers.values()].filter(c => !needsBooking || grouped.has(text(c.id)));
   if (options.marketing) {
     // The audited CRM has preference labels only, no authoritative email-consent ledger.
@@ -107,26 +150,82 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
       payments.set(text(p.booking_id), toMoney((payments.get(text(p.booking_id)) ?? 0) + amount(p.amount)));
     }
   }
-  const companyNames = new Map<string, Set<string>>();
+  const companyNames = new Map<string, Set<string>>(), companies = new Map<string, string>(), companyAliases = new Map<string, Set<string>>();
+  const requests = new Map<string, Row>(), requestReferences = new Map<string, Row>();
   if (options.columns.includes("company")) {
     const companyIds = new Set(eligible.map(c => text(c.company_id)).filter(Boolean));
+    for (const b of bookings.values()) if (b.company_id) companyIds.add(text(b.company_id));
     const links: Row[] = [];
     for (let i = 0; i < eligible.length; i += batchSize) links.push(...await pages((from, to) => client.from("customer_company_associations").select("id,customer_id,company_id").in("customer_id", eligible.slice(i, i + batchSize).map(c => text(c.id))).is("removed_at", null).order("id").range(from, to)));
     for (const link of links) companyIds.add(text(link.company_id));
-    const companies = new Map<string, string>(); const list = [...companyIds];
-    for (let i = 0; i < list.length; i += batchSize) for (const c of await pages((from, to) => client.from("companies").select("id,legal_name,trading_name").in("id", list.slice(i, i + batchSize)).order("id").range(from, to))) companies.set(text(c.id), text(c.trading_name) || text(c.legal_name));
+    const list = [...companyIds];
+    for (let i = 0; i < list.length; i += batchSize) for (const c of await pages((from, to) => client.from("companies").select("id,legal_name,trading_name").in("id", list.slice(i, i + batchSize)).order("id").range(from, to))) {
+      const name = clean(c.trading_name) || clean(c.legal_name); companies.set(text(c.id), name);
+      for (const alias of [c.trading_name, c.legal_name].filter(meaningfulCompany)) {
+        const key = companyKey(alias), names = companyAliases.get(key) ?? new Set<string>(); names.add(name); companyAliases.set(key, names);
+      }
+    }
     for (const c of eligible) companyNames.set(text(c.id), new Set([companies.get(text(c.company_id)) ?? ""].filter(Boolean)));
     for (const link of links) { const name = companies.get(text(link.company_id)); if (name) companyNames.get(text(link.customer_id))?.add(name); }
+    const requestIds = [...new Set([...bookings.values()].map(b => text(b.corporate_request_id)).filter(Boolean))];
+    const references = [...new Set([...bookings.values()].map(b => text(b.booking_reference)).filter(Boolean))];
+    for (const [field, values] of [["id", requestIds], ["linked_booking_reference", references]] as const) {
+      for (let i = 0; i < values.length; i += batchSize) for (const r of await pages((from, to) => client.from("corporate_requests").select("id,linked_booking_reference,company_name,contact_name,email").in(field, values.slice(i, i + batchSize)).order("id").range(from, to))) {
+        requests.set(text(r.id), r); if (r.linked_booking_reference) requestReferences.set(text(r.linked_booking_reference), r);
+      }
+    }
   }
-  return eligible.sort((a, b) => text(a.id).localeCompare(text(b.id))).map(c => {
-    const rows = grouped.get(text(c.id)) ?? [], preferences = c.preferences as Row | null;
+  const splitCompanies = options.kind === "corporate" && options.columns.includes("company");
+  const entries: Entry[] = [];
+  for (const c of eligible.sort((a, b) => text(a.id).localeCompare(text(b.id)))) {
+    const customerBookings = grouped.get(text(c.id)) ?? [];
+    const recordedCompanyNames = new Set(customerBookings.map(b => normalized(b.company_name)));
+    const profileCompanies = [...(companyNames.get(text(c.id)) ?? [])].filter(meaningfulCompany);
+    const groups = new Map<string, Entry>(), bookingCompanies = new Set<string>();
+    for (const b of [...customerBookings].sort((a, b) => text(b.updated_at).localeCompare(text(a.updated_at)))) {
+      const m = metadata(b), contact = m.customer as Row | undefined;
+      const request = requests.get(text(b.corporate_request_id)) ?? requestReferences.get(text(b.booking_reference));
+      const header = text(m.operationalNotes).match(/(?:^|\n)\s*Company\s*:\s*([^\r\n]+)/i)?.[1];
+      let company = clean([companies.get(text(b.company_id)), b.company_name, request?.company_name, m.companyName, contact?.company, header,
+        profileCompanies.length === 1 ? profileCompanies[0] : ""].find(meaningfulCompany));
+      let name = clean(request?.contact_name) || clean(contact?.name) || clean([c.first_name, c.surname].filter(Boolean).join(" "));
+      name = clean(name.replace(/\s+\d+(?:st|nd|rd|th)\s+visit\s*$/i, ""));
+      for (const known of [company, ...profileCompanies]) {
+        if (normalized(name).startsWith(`${normalized(known)} / `)) name = clean(name.slice(known.length + 3));
+        else if (normalized(name).endsWith(` (${normalized(known)})`)) name = clean(name.slice(0, -known.length - 3));
+      }
+      const personParts = name.split(/\s+\/\s+/), companyParts = company.split(/\s+\/\s+/);
+      if (companyParts.length === 2 && personParts.length === 2 &&
+        ((normalized(personParts[0]) === normalized(companyParts[1]) && normalized(personParts[1]) === normalized(companyParts[0])) ||
+          (companyKey(companyParts[1]).startsWith(companyKey(personParts[0])) && companyKey(companyParts[0]).startsWith(companyKey(personParts[1]))))) {
+        company = companyParts[0]; name = companyParts[1];
+      } else if (companyParts.length === 2 && normalized(companyParts[1]) === normalized(name)) company = companyParts[0];
+      if (companyParts.length === 2 && personParts.length === 2 && normalized(companyParts[1]) === normalized(personParts[1]) &&
+        recordedCompanyNames.has(normalized(companyParts[0]))) company = companyParts[0];
+      if (companyParts.length === 2 && !name.includes("/") && companyKey(companyParts[1]).length >= 5 && companyKey(name).startsWith(companyKey(companyParts[1]))) company = companyParts[0];
+      const aliases = companyAliases.get(companyKey(company)); if (aliases?.size === 1) company = [...aliases][0];
+      if (meaningfulCompany(company)) bookingCompanies.add(company);
+      const key = splitCompanies ? normalized(company) : "";
+      const existing = groups.get(key);
+      if (existing) { existing.bookings.push(b); continue; }
+      groups.set(key, { customer: c, bookings: [b], company, name, email: clean(c.email) || clean(contact?.email) || clean(request?.email), mobile: clean(c.mobile) || clean(contact?.phone) || clean(request?.phone) });
+    }
+    if (!groups.size) groups.set("", { customer: c, bookings: [], company: profileCompanies.join("; "), name: clean([c.first_name, c.surname].filter(Boolean).join(" ")), email: clean(c.email), mobile: clean(c.mobile) });
+    if (!splitCompanies) groups.values().next().value!.company = [...new Set([...profileCompanies, ...bookingCompanies])].sort().join("; ");
+    entries.push(...groups.values());
+  }
+  const result = deduplicateContacts(entries);
+  if (result.length > maxCustomers) throw new CustomerExportError("This export is too large. Narrow the filters and try again.", 413);
+  if (splitCompanies) result.sort((a, b) => (a.company ? 0 : 1) - (b.company ? 0 : 1) || companyKey(a.company).localeCompare(companyKey(b.company)) || a.name.localeCompare(b.name));
+  return result.map(entry => {
+    const c = entry.customer, rows = entry.bookings, preferences = c.preferences as Row | null;
     const dates = rows.map(b => text(relation(b.shows)?.date)).sort();
     const sum = (field: string, activeOnly = false) => toMoney(rows.filter(b => !activeOnly || !["cancelled", "refunded"].includes(text(b.booking_status))).reduce((s, b) => s + amount(b[field]), 0));
     const paid = toMoney(rows.reduce((s, b) => s + (payments.get(text(b.id)) ?? 0), 0));
     const refunded = toMoney(rows.reduce((s, b) => s + (refunds.get(text(b.id)) ?? 0), 0));
     const values: Record<string, string | number | null> = {
-      id: text(c.id), name: [c.first_name, c.surname].filter(Boolean).join(" "), email: text(c.email), mobile: text(c.mobile),
-      company: [...(companyNames.get(text(c.id)) ?? [])].sort().join("; "), jobTitle: text(c.job_title), createdAt: text(c.created_at),
+      id: text(c.id), name: entry.name, email: entry.email, mobile: entry.mobile,
+      company: entry.company, jobTitle: text(c.job_title), createdAt: text(c.created_at),
       vip: Array.isArray(preferences?.vipTags) ? preferences.vipTags.join("; ") : text(c.vip_status),
       notes: text(c.relationship_notes), dietary: text(c.dietary_requirements), marketing: text(preferences?.marketingPreference) || "Unknown", archived: preferences?.archivedAt ? "Yes" : "No",
       bookings: rows.length, guests: sum("guest_count", true), firstShow: dates[0] ?? "", lastShow: dates.at(-1) ?? "",

@@ -13,20 +13,74 @@ export async function buildTabularWorkbook(input: {
   rows: Array<Record<string, string | number | null>>;
   title: string;
   exportedAt: string;
+  filterSummary?: string;
+  splitCompany?: boolean;
 }) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Zingara Booking Platform";
   workbook.created = new Date(input.exportedAt);
-  const sheet = workbook.addWorksheet(input.title);
-  sheet.columns = input.columns.map(header => ({ header, key: header, width: 24 }));
-  sheet.getRow(1).font = { bold: true, color: { argb: warmBlack } };
-  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: gold } };
-  sheet.getRow(1).alignment = { wrapText: true, vertical: "middle" };
-  sheet.getRow(1).height = 44;
-  input.columns.forEach((header, index) => { if (header.endsWith("(ZAR)")) sheet.getColumn(index + 1).numFmt = currencyFormat; });
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  for (const row of input.rows) sheet.addRow(row);
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: input.rows.length + 1, column: input.columns.length } };
+  const labels: Record<string, string> = { "Customer name": "Contact name", Company: "Company name", Email: "Email address", Mobile: "Mobile number" };
+  const companySort = (a: Record<string, string | number | null>, b: Record<string, string | number | null>) =>
+    String(a.Company ?? "").replace(/[^\p{L}\p{N}]/gu, "").localeCompare(String(b.Company ?? "").replace(/[^\p{L}\p{N}]/gu, ""), "en-ZA", { sensitivity: "base" }) || String(a["Customer name"] ?? "").localeCompare(String(b["Customer name"] ?? ""));
+  const groups = input.splitCompany && input.columns.includes("Company")
+    ? [{ name: "Companies", rows: input.rows.filter(r => String(r.Company ?? "").trim()).sort(companySort) },
+      { name: "Missing company", rows: input.rows.filter(r => !String(r.Company ?? "").trim()) }]
+    : [{ name: "Customers", rows: input.rows }];
+  for (const [groupIndex, group] of groups.entries()) {
+    if (groupIndex && !group.rows.length) continue;
+    const sheet = workbook.addWorksheet(group.name, { views: [{ state: "frozen", ySplit: 6, showGridLines: false }] });
+    sheet.properties.defaultRowHeight = 15;
+    const lastColumn = Math.max(input.columns.length, 1);
+    const reportTitle = input.splitCompany ? "Corporate booking company contacts" : "Customer export";
+    sheet.getCell("A2").value = reportTitle;
+    sheet.getCell("A2").font = { name: "Helvetica Neue", size: 14, bold: true, color: { argb: warmBlack } };
+    sheet.getRow(2).height = 24;
+    for (let col = 1; col <= lastColumn; col++) sheet.getCell(2, col).border = { bottom: { style: "thin", color: { argb: gold } } };
+    sheet.getCell("A3").value = `Exported ${new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short", timeZone: reportTimezone }).format(new Date(input.exportedAt))} SAST`;
+    sheet.getCell("A4").value = safeMetadata(input.filterSummary ?? "All matching customers");
+    sheet.getCell("A5").value = `${group.name}: ${group.rows.length.toLocaleString("en-ZA")} records. Total export: ${input.rows.length.toLocaleString("en-ZA")}.`;
+    sheet.getRow(4).height = Math.min(60, 15 * Math.max(1, Math.ceil((input.filterSummary?.length ?? 22) / Math.max(40, input.columns.length * 30))));
+    for (const row of [3, 4, 5]) {
+      if (lastColumn > 1) sheet.mergeCells(row, 1, row, lastColumn);
+      sheet.getRow(row).font = { name: "Helvetica Neue", size: 10, color: { argb: "595959" } };
+      sheet.getRow(row).alignment = { vertical: "middle", wrapText: true };
+    }
+    sheet.addTable({ name: `CustomerExport${groupIndex + 1}`, ref: "A6", headerRow: true,
+      columns: input.columns.map(c => ({ name: labels[c] ?? c, filterButton: true })),
+      rows: group.rows.map(r => input.columns.map(c => r[c] ?? "")),
+      style: { theme: "TableStyleLight1", showRowStripes: true },
+    });
+    sheet.getRow(6).height = 28;
+    input.columns.forEach((header, index) => {
+      const longest = group.rows.reduce((n, r) => Math.max(n, String(r[header] ?? "").split("\n").reduce((m, line) => Math.max(m, line.length), 0)), (labels[header] ?? header).length);
+      const width = Math.min(56, Math.max(input.columns.length === 1 ? 50 : header === "Mobile" ? 22 : 18, longest + 3));
+      const column = sheet.getColumn(index + 1); column.width = width;
+      column.font = { name: "Helvetica Neue", size: 10 };
+      if (header === "Mobile") column.numFmt = "@";
+      if (header.endsWith("(ZAR)")) column.numFmt = currencyFormat;
+      const cell = sheet.getCell(6, index + 1);
+      cell.font = { name: "Helvetica Neue", size: 10, bold: true, color: { argb: warmBlack } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: gold } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    });
+    sheet.getCell("A2").font = { name: "Helvetica Neue", size: 14, bold: true, color: { argb: warmBlack } };
+    for (const row of [3, 4, 5]) sheet.getRow(row).font = { name: "Helvetica Neue", size: 10, color: { argb: "595959" } };
+    const reportWidth = input.columns.reduce((total, _, i) => total + (sheet.getColumn(i + 1).width ?? 24), 0);
+    sheet.getRow(4).height = Math.min(180, 15 * Math.max(1, Math.ceil((input.filterSummary?.length ?? 22) / Math.max(20, reportWidth - 3))));
+    group.rows.forEach((values, index) => {
+      const row = sheet.getRow(index + 7);
+      let lines = 1;
+      input.columns.forEach((header, col) => {
+        const cell = row.getCell(col + 1), value = values[header];
+        cell.alignment = { vertical: "middle", horizontal: typeof value === "number" ? "right" : "left", wrapText: true };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: index % 2 ? "F7F5ED" : "FFFFFF" } };
+        lines = Math.max(lines, ...String(value ?? "").split("\n").map(line => Math.ceil(line.length / Math.max(10, (sheet.getColumn(col + 1).width ?? 24) - 3))));
+      });
+      row.height = Math.min(120, Math.max(15, lines * 15));
+    });
+    sheet.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    sheet.pageSetup.printTitlesRow = "1:6";
+  }
   return workbook.xlsx.writeBuffer();
 }
 

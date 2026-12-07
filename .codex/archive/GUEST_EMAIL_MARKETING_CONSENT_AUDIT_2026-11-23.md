@@ -434,3 +434,71 @@ Reference: https://vercel.com/kb/guide/how-to-bypass-vercel-body-size-limit-serv
   interactions tested with synthetic data, not a real Production export. Backend,
   data, finance, consent/permissions and Frontend 2.0 remain untouched. Final
   evidence recorded locally without a redundant documentation deployment.
+
+## Corporate Company Contact Export Audit — 7 December 2026
+
+Read-only authoritative Production snapshot15:31:40SAST plus supplied408-row
+Customers workbook and matching owner export audit(kindcorporate,allvenues,no
+dates,name/email/mobile/company). Existing loader requires a saved booking for
+Corporate filtering,so enquiry-only contacts are not included;however it does NOT
+exclude cancelled-only eligibility.43supplied contacts have only cancelled
+qualifying bookings;228supplied Company cells blank. Company resolution uses CRM
+company/associations only,not saved booking company names. Legacy company imports
+with sourceAdmin and separately classifiedBuyouts/COMP can be missed. Non-marketing
+dedup is by canonical customer ID,not duplicate identities across separate profiles.
+
+Bounded732candidate booking snapshot yields592eligible actual bookings across both
+venues/allrecordedhistory:393native/199imported. Exclude108cancelled candidate
+booking rows and76unconverted enquiries.55additional legacy company bookings have
+explicit imported booking-level company/source-workbook evidence despiteAdmin
+source;not classified from party size or customer affiliation alone. Include actual
+pending-payment and archived historical booking records,not enquiry-only requests.
+
+Delivered Companies tab343distinct recorded company names/377company-contact rows;
+157rows recover company evidence absent from profile associations. Preserve distinct
+contacts and multi-company relationships;2proven duplicate profiles consolidated
+in file only by matching name/company/phone after removing visit annotations.
+No database merges. Missing company tab172contacts retains unknown company blanks;
+same-name contacts without corroborating identifiers not guessed into one person.
+Mainlist55missing emails/160missingmobiles;all549rows166/288. Five compound company
+labels retained as recorded;company-name count is not independently verified legal
+entity/alias consolidation. No invented missing contact or company information.
+
+Fourrequestedcolumns,alphabetical company order,gold headers,filtertables,frozen
+headers,textphones. Bundled Artifact Tool authoring/rendering;all saved values
+independently compared using bundledopenpyxl. Style/print/formula scans pass;
+no nativeExcel interactive claim. Private evidence corporate-customer-export-*
+underlocal-evidence;final workbook inchat outputs/corporate-customers-2026-12-07.
+Currenttask updated. No application/permission/database/financial change,no audit
+write RPC,no export POST mutation,no emails,commit,push or deployment. Existing
+consent safeguard remains;this is an operational contact list,not a consented
+marketing audience. PayFast and Frontend2 untouched. Export-tool improvements
+are findings only and require a separately authorised implementation task.
+
+### Authorised Permanent Customer Export Correction — 7 December 2026
+
+Kaden now authorises the four audit corrections and approved reference formatting.
+Reuse existing serverloader/POST/ExcelJS builder,no UI/schema/API/dependency changes.
+Actual-booked filters exclude cancelled/refunded/waitlisted-only and enquiry-only
+contacts;unrestricted allCustomers preserves CRM-only and historical money reporting.
+Respect existing archive/search/selected/performance/venue filters. Corporate filter
+includes formalCorporate,Buyout/CorporateCOMP and recorded legacy company-import
+evidence. No size-only/company-affiliation guess. Booking/convertedrequest metadata
+recovers missing company/contact details;known legal/trading aliases are reused.
+Corporate-with-Company output groups each actual company/customer relationship,
+aggregates unique scoped booking IDs and consolidates only proven duplicate persons.
+Name alone/shared email across different people/invalid contact placeholders do not
+prove identity;conflicting identities remain separate. No CRM/profile/data merges.
+
+Both CSV/XLSX share revisedrows. CSV staysplainselectedcolumns;Excel now professional
+title/time/selectedfilters/counts,goldheading,alternatingtable rows/filterbuttons,
+frozenheadings,hidden gridlines,textphones/readable widths/wrap. Corporate company
+names sorted andMissing company worksheet used onlywhenCompanyselected. No added
+unselected fields. Existing permission/venue/consent/audit/streaming/limits preserved.
+Queries only onexplicit export;500rowindependentpages retained,batchedcompany/request
+lookups,no percustomerqueries;dedupidentitymaps andcompanysets bound CPU work.
+
+Snapshot parity377/172/549 PASS,zeroadded/removed values.20targetedloader/route/
+workbook/financial/privacy/filter/largepage tests pass;TypeScript noEmit passes.
+No Production mutation or permission change. Actual deployment/download verification
+pending;do not call the release complete from these tests alone.

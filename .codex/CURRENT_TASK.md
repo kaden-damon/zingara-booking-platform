@@ -1,3 +1,79 @@
+# Corporate Customer Export Audit
+
+STATUS: PERMANENT EXPORT CORRECTIONS VERIFIED / AUTHORISED RELEASE IN PROGRESS
+
+DATE: 7 DECEMBER 2026
+
+## Authorised Accuracy And Formatting Correction
+
+- Reused customerExportServer loader,customer-management authenticated POST and
+  existing buildTabularWorkbook/ExcelJS path. No new UI/API/schema/dependency.
+  Actual-booking filters now exclude cancelled/refunded/waitlisted-only and
+  enquiry-only profiles. Unrestricted all-Customers export still permits CRM-only
+  contacts and retains existing historical refund/payment aggregation. Respect
+  explicit customer archive/selected/search/date/venue filters;do not silently
+  remove those filters to match an all-history audit.
+- Corporate includes native/imported formal Corporate,Buyout/CorporateCOMP and
+  legacyAdmin imports with explicit recorded company + source-workbook evidence.
+  Company/contact fallback uses eligible booking company links/names,converted
+  request details and recorded metadata;profile associations only where unambiguous.
+  Corporate company output groups customer/company relationships,not global CRM
+  affiliations. Known legal/trading aliases reused;no guessed company identity.
+- Proven duplicates consolidate file rows only by same recorded name/company and
+  valid matching email/phone,with conflicting emails/unresolved identity kept
+  separate. Distinct contacts sharing a mailbox remain. Grouped booking IDs are
+  unique so financial rows consolidate receipts/refunds/value once,not multiply
+  them. No profile merge or historical-row rewrite. All queries remain batched;
+  identity maps/company-name sets avoid per-customer queries and quadratic dedup.
+- Same revised rows feed CSV and XLSX. Excel only uses approved professional
+  title,SAST export time,selectedfilters/counts,descriptive selected headings,
+  goldheaders,alternating rows,tables/filterbuttons,frozenheadings,hidden gridlines,
+  textmobile cells and bounded readable widths/wrap. Corporate with selectedCompany
+  sorts company names and separates Missing company;CSV keeps existing plain keys
+  and no report metadata. No unselected column or consent bypass.
+- Exact original Production snapshot reconciliation PASS:377Company rows +172
+  Missing company rows,549total,zero added/removed contact values.20targeted tests
+  pass covering eligibility/imports/Buyouts/COMP/conversion fallback,financial
+  grouping/dedup,permissions/venues/selected/search/date/largepages/consent,
+  actual export POST/streaming and formattedXLSX. TypeScript noEmit passed.
+  Original audit below retained as historical evidence,not overwritten.
+  Private customer-export-reconciliation.json proves parity;live downloads pending.
+
+## Preserved Audit Findings
+
+- Production15:31:40SAST repeatable-read/read-only bounded snapshot:732candidates,
+  592eligible actual bookings(393native/199imported),bothvenues/allavailablehistory.
+  Exclude108cancelled booking rows and76unconverted enquiries.55additional imported
+  company bookings recovered from explicit book-level company/source-workbook
+  evidence despiteAdmin classification;not inferred from customer affiliation or
+  guest count alone. Actual pending-payment bookings/history remain eligible.
+- Supplied408contact export matches today's owner audit(kindcorporate/allvenues/
+  nodates/4columns).43contacts have cancelled-only qualifying bookings;228company
+  cells blank. Existing tool lacks cancellation eligibility,book-company fallback,
+  historicalAdmin-company classification and cross-profile person deduplication;
+  Buyouts/COMP are separately classified. Existing permissions,venue,batch,consent
+  safeguards preserved. No application,Production data,permission or deployment change.
+- Companies sheet:343distinct recorded company names,377company/contact rows;
+  157company names recovered where profile associations lacked them. Repeated
+  bookings consolidated;2proven duplicate profiles collapsed in file only using
+  same name/company/phone after removing visit annotations. Distinct contacts and
+  multiple company relationships preserved;no CRM merge. Five compound/ambiguous
+  company labels retained as recorded,not guessed legal-entity consolidation.
+- Missing company sheet:172additional qualifying contacts,companyleftblank.
+  Mainlist missing55emails/160mobiles;all549rows missing166emails/288mobiles.
+  Same-name profiles without corroborating identifiers retained for review,not
+  falsely merged. Fourrequestedcolumns only,alphabetical company order,blanks
+  preserved.343 is recorded company-name count,not certified legal-entity count.
+- Bundled Artifact Tool output rendered both sheets;all saved values independently
+  read back using bundled openpyxl. Textphones,filtertables/frozenheaders/style/
+  print/calculation settings and formula scan pass. No native Excel UI claim.
+  Private source/clean/query/build evidence inlocal-evidence/corporate-customer-
+  export-*;deliverable inchat outputs/corporate-customers-2026-12-07/
+  Zingara_Corporate_Company_Contacts_2026-12-07.xlsx. No commit/push/deployment.
+  PayFast,Frontend2,financial data and unrelated work untouched.
+
+---
+
 # Vanessa Booking Amendments And Box Office Verification
 
 STATUS: BOTH AUTHORISED AMENDMENTS COMPLETED / PRODUCTION VERIFICATION PASSED

@@ -506,7 +506,14 @@ export async function POST(request: Request) {
         bytes = new TextEncoder().encode("\uFEFF" + createCsvFromSheet({ columns, rows }));
       } else {
         const { buildTabularWorkbook } = await import("@/lib/exports/bookingsWorkbook");
-        bytes = new Uint8Array(await buildTabularWorkbook({ columns, rows, title: "Customers", exportedAt }));
+        const filterSummary = [
+          `Location: ${options.venue === "all" ? "All permitted locations" : options.venue}`,
+          `Booking type: ${options.kind}`, `Performance dates: ${options.from || "Any"} to ${options.to || "Any"}`,
+          `Customers: ${options.archived}`, options.selectedIds ? `${options.selectedIds.length} selected customers` : "All matching customers",
+          ...(options.search ? [`Search: ${options.search}`] : []),
+        ].join("; ");
+        bytes = new Uint8Array(await buildTabularWorkbook({ columns, rows, title: "Customers", exportedAt, filterSummary,
+          splitCompany: options.kind === "corporate" && options.columns.includes("company") }));
       }
       const { tryRecordAuditEvent } = await import("@/lib/supabase/serverAudit");
       await tryRecordAuditEvent(auth.serviceClient, auth.staffProfile, auth.user, {

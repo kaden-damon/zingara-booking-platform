@@ -82,7 +82,7 @@ test("one row per customer: value, ledger payments, accepted refunds and outstan
 test("scope filters financial totals and contacts, never exposing other-venue-only customers", async () => {
   const data = fixture(); data.bookings.push({ ...data.bookings[1], id: id(14), customer_id: id(3) });
   const { client } = clientFor(data); const rows = await loadCustomerExportRows(client, options, ["cape-town"]);
-  assert.equal(rows.length, 2); assert.equal(rows[0][customerExportColumns.value], 1000);
+  assert.equal(rows.length, 1); assert.equal(rows[0][customerExportColumns.value], 1000);
   assert.equal(rows[0][customerExportColumns.outstanding], 0);
 });
 
@@ -151,7 +151,82 @@ test("CSV/XLSX retain Unicode, commas, newlines, quotes and numeric values witho
   assert.match(csv, /Zoë, ""Guest""/); assert.match(csv, /' =HYPERLINK/); assert.match(csv, /,-12.5/);
   const buffer = await buildTabularWorkbook({ columns, rows, title: "Customers", exportedAt: "2026-11-24T10:00:00Z" });
   const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-  assert.equal(workbook.worksheets[0].getCell("A2").value, rows[0].Name);
-  assert.equal(workbook.worksheets[0].getCell("A3").type, ExcelJS.ValueType.String);
-  assert.equal(workbook.worksheets[0].getCell("B2").value, -12.5);
+  assert.equal(workbook.worksheets[0].getCell("A7").value, rows[0].Name);
+  assert.equal(workbook.worksheets[0].getCell("A8").type, ExcelJS.ValueType.String);
+  assert.equal(workbook.worksheets[0].getCell("B7").value, -12.5);
+});
+
+test("actual Corporate customers exclude cancelled-only, refunded-only and enquiry-only profiles", async () => {
+  const data = fixture(); data.bookings.forEach(b => b.booking_source = "corporate-direct");
+  data.bookings[0].booking_status = "cancelled"; data.bookings[1].booking_status = "cancelled";
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate" }, ["all"]), /No customers match/);
+  data.bookings[1].booking_status = "pending_payment";
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate" }, ["all"]);
+  assert.equal(rows.length, 1); assert.equal(rows[0][customerExportColumns.bookings], 1);
+  assert.equal(rows[0][customerExportColumns.value], 1000);
+});
+
+test("Corporate export includes imported company evidence, archived bookings, Buyouts and Corporate COMP", async () => {
+  const data = fixture({ corporate_buyouts: [{ id: id(70), booking_id: id(12) }] });
+  Object.assign(data.bookings[0], { booking_origin: "data_import", booking_source: "admin", company_name: "Historical Company", archived_at: "2026-01-01", notes: '__zingara_booking_meta__:{"importSource":{"workbook":"Original.xlsx"}}' });
+  Object.assign(data.bookings[2], { booking_status: "confirmed", booking_source: "corporate-direct", payment_status: "comp_vip" });
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate" }, ["all"]);
+  assert.equal(rows.length, 2); assert.equal(rows[0][customerExportColumns.bookings], 2);
+  assert.equal(rows[1][customerExportColumns.bookings], 1);
+  const standard = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "standard" }, ["all"]).catch(() => []);
+  assert.equal(standard.length, 0);
+});
+
+test("booking companies recover names per relationship without duplicating financial totals", async () => {
+  const data = fixture(); data.bookings = data.bookings.slice(0, 2);
+  Object.assign(data.bookings[0], { booking_source: "corporate-direct", company_name: "Company A" });
+  Object.assign(data.bookings[1], { booking_source: "corporate-direct", company_name: "Company B" });
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", columns: ["company", "name", "value", "payments"] }, ["all"]);
+  assert.deepEqual(rows.map(r => r.Company), ["Company A", "Company B"]);
+  assert.equal(rows.reduce((s,r) => s + Number(r[customerExportColumns.value]), 0), 2000);
+  assert.equal(rows.reduce((s,r) => s + Number(r[customerExportColumns.payments]), 0), 1300);
+  const oneColumn = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", columns: ["email"] }, ["all"]);
+  assert.deepEqual(Object.keys(oneColumn[0]), ["Email"]); assert.equal(oneColumn.length, 1);
+});
+
+test("converted enquiry evidence can fill company/contact details but cannot include unconverted enquiries", async () => {
+  const data = fixture({ corporate_requests: [{ id: id(90), company_name: "Converted Company", contact_name: "Actual Contact", email: "contact@example.test" }, { id: id(91), company_name: "Enquiry only" }] });
+  data.bookings = [{ ...data.bookings[0], corporate_request_id: id(90) }];
+  data.customers[0].email = "";
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", columns: ["company", "name", "email"] }, ["all"]);
+  assert.deepEqual(rows, [{ Company: "Converted Company", "Customer name": "Actual Contact", Email: "contact@example.test" }]);
+});
+
+test("only proven duplicate people consolidate, distinct people sharing a mailbox remain, no CRM mutation", async () => {
+  const data = fixture(); data.bookings = [];
+  data.customers[0].first_name = "Person"; data.customers[1].first_name = "Person";
+  data.customers[1].email = data.customers[0].email;
+  const before = JSON.stringify(data);
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, columns: ["name", "email"] }, ["all"]);
+  assert.equal(rows.length, 2); assert.equal(JSON.stringify(data), before);
+  data.customers[1].first_name = "Different person";
+  assert.equal((await loadCustomerExportRows(clientFor(data).client, { ...options, columns: ["email"] }, ["all"])).length, 3);
+  data.customers[1].first_name = "Person";
+  for (const c of data.customers.slice(0,2)) Object.assign(c, { email: "Unknown", mobile: "Not supplied" });
+  assert.equal((await loadCustomerExportRows(clientFor(data).client, { ...options, columns: ["name"] }, ["all"])).length, 3);
+});
+
+test("Excel respects columns, sorts company names and separates missing companies with branded tables", async () => {
+  const columns = ["Company", "Customer name", "Mobile"];
+  const buffer = await buildTabularWorkbook({ columns, rows: [
+    { Company: "Zulu", "Customer name": "Zoe", Mobile: "+27821234567" },
+    { Company: "", "Customer name": "Missing", Mobile: "0820000000" },
+    { Company: "Alpha", "Customer name": "Anne", Mobile: "0821234567" },
+  ], title: "Customers", exportedAt: "2026-12-07T10:00:00Z", splitCompany: true, filterSummary: "Location: All locations; Booking type: corporate" });
+  const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
+  assert.deepEqual(workbook.worksheets.map(s => s.name), ["Companies", "Missing company"]);
+  const sheet = workbook.worksheets[0];
+  assert.equal(sheet.getCell("A7").value, "Alpha"); assert.equal(sheet.getCell("A8").value, "Zulu");
+  assert.equal(sheet.getCell("C7").value, "0821234567"); assert.equal(sheet.getCell("C7").numFmt, "@");
+  assert.equal(sheet.getCell("B6").value, "Contact name"); assert.equal(sheet.columnCount, 3);
+  assert.match(String(sheet.getCell("A4").value), /corporate/); assert.match(String(sheet.getCell("A5").value), /2 records.*3/);
+  assert.equal(sheet.getCell("A2").font.size, 14); assert.equal(sheet.getCell("A7").font.size, 10);
+  assert.equal(sheet.getTables().length, 1); assert.equal(sheet.views[0].showGridLines, false);
+  assert.equal((sheet.views[0] as ExcelJS.WorksheetViewFrozen).ySplit, 6);
+  assert.equal(workbook.worksheets[1].getCell("B7").value, "Missing");
 });
