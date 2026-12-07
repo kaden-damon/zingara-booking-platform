@@ -18,7 +18,14 @@ DATE: 7 DECEMBER 2026
   purchaser email in the link. Individual ticket reference alone is insufficient
   for financial API access; signed purchaser token or authorised staff required.
   This reuses existing contact-detail verification, not new account/OTP security.
-- 27 targeted tests plus two ticket-PDF visual/identity tests passed; TypeScript
+- Security gap confirmed: shareable ticket responses exposed purchaser contacts.
+  Response-only redaction now removes those contacts (including matching guest
+  contacts), communication history, payment tokens and internal notes. Original
+  stored data remains. Name-only saves omit hidden contacts instead of erasing them.
+  Existing push registration accepts a valid ticket/booking pair, resolving owner
+  contact server-side; it grants no financial access. Only an intentional push
+  registration adds the necessary indexed ticket check, not normal page loading.
+- 42 unique targeted/security/ticket-PDF tests passed; TypeScript
   passed. Existing two set-state-in-effect ESLint errors and two warnings reproduced
   against HEAD; no new lint errors when that unchanged baseline rule is excluded.
 - Actual component/API isolated fixtures: Cape Town and Johannesburg guest-name
@@ -31,10 +38,14 @@ DATE: 7 DECEMBER 2026
 - Apple Wallet links retained; actual device installation not verified. Get Booking
   Updates reaches existing browser permission request; permission grant and push
   delivery not completed in the automated browser. No real email or customer edit.
+  Isolated push API persisted valid-ticket subscriptions (200) and rejected wrong
+  tickets (401) at both venues. Hidden-contact UI save/reopen preserved original
+  purchaser/guest contacts and payment/ticket evidence.
 - Pending READY/live alias/budget and two-venue Production render/readback. Live
   samples selected from existing complete ticket populations; no legacy ticket
   initialisation or production customisation needed solely for QA.
-  No APIs, generation logic, queries, schema, Xero, PayFast or Frontend 2.0 changes.
+  Existing routes reused; no new endpoints, generation logic, schema, Xero,
+  PayFast or Frontend 2.0 changes. Follow-up supersedes initial layout-only 60e51ba.
 
 ---
 

@@ -50,6 +50,7 @@ export type PushDeviceStatusResult = {
 
 type PushRegistrationOptions = {
   bookingReference?: string;
+  ticketCode?: string;
   customerEmail?: string;
   customerName?: string;
 };
@@ -448,11 +449,7 @@ export async function registerZingaraPushSubscription(
       subscriptionCount?: number;
     }>("/api/push-subscriptions", {
       body: {
-        context: {
-          bookingReference: options.bookingReference,
-          customerEmail: options.customerEmail,
-          customerName: options.customerName,
-        },
+        context: options,
         diagnostics,
         subscription: subscription.toJSON(),
       },

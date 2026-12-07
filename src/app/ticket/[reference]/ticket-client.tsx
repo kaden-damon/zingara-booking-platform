@@ -325,7 +325,7 @@ export default function LiveTicketClient({
 
     const result = await registerZingaraPushSubscription({
       bookingReference: booking.reference,
-      customerEmail: booking.customer.email,
+      ticketCode: activeTicket?.ticketCode,
       customerName: booking.customer.name,
     });
 
@@ -353,9 +353,9 @@ export default function LiveTicketClient({
       `/api/tickets/${encodeURIComponent(ticket.ticketCode)}`,
       {
         body: JSON.stringify({
-          email: form.email,
+          email: ticket.email === undefined && !form.email ? undefined : form.email,
           fullName: form.fullName,
-          mobile: form.mobile,
+          mobile: ticket.mobile === undefined && !form.mobile ? undefined : form.mobile,
           ticketCode: ticket.ticketCode,
         }),
         headers: { "Content-Type": "application/json" },
@@ -640,8 +640,7 @@ export default function LiveTicketClient({
                 {activeTicket.fullName || booking.customer.name || "Guest"}
               </h2>
               <p className="mt-1 break-words text-sm text-zinc-400">
-                {activeTicket.email || booking.customer.email || "No email"} ·{" "}
-                {activeTicket.mobile || booking.customer.phone || "No phone"}
+                {[activeTicket.email, activeTicket.mobile].filter(Boolean).join(" · ")}
               </p>
 
               <div className="mt-4 space-y-3">

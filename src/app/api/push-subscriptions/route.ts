@@ -218,21 +218,32 @@ async function getVerifiedGuestContext(
   serviceClient: NonNullable<ReturnType<typeof getServiceClient>>,
   bookingReference: string,
   claimedEmail: string | undefined,
+  ticketCode?: string,
 ) {
   const normalizedEmail = claimedEmail?.trim().toLowerCase() ?? "";
 
-  if (!bookingReference || !normalizedEmail) {
+  if (!bookingReference || (!normalizedEmail && !ticketCode)) {
     return undefined;
   }
 
   const { data: booking, error: bookingError } = await serviceClient
     .from("bookings")
-    .select("customer_id")
+    .select("id,customer_id")
     .eq("booking_reference", bookingReference)
     .maybeSingle();
 
   if (bookingError || !booking?.customer_id) {
     return undefined;
+  }
+
+  // A valid ticket may subscribe to booking updates without exposing the
+  // purchaser's contact details or granting access to financial documents.
+  let validTicket = false;
+  if (typeof ticketCode === "string" && ticketCode && ticketCode.length <= 150) {
+    const { data: ticket, error } = await serviceClient.from("tickets")
+      .select("id").eq("booking_id", booking.id).eq("ticket_code", ticketCode)
+      .in("ticket_status", ["issued", "valid", "checked_in"]).maybeSingle();
+    validTicket = !error && Boolean(ticket);
   }
 
   const { data: customer, error: customerError } = await serviceClient
@@ -244,7 +255,7 @@ async function getVerifiedGuestContext(
   if (
     customerError ||
     !customer?.email ||
-    customer.email.trim().toLowerCase() !== normalizedEmail
+    (!validTicket && customer.email.trim().toLowerCase() !== normalizedEmail)
   ) {
     return undefined;
   }
@@ -278,6 +289,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       context?: {
         bookingReference?: string;
+        ticketCode?: string;
         customerEmail?: string;
         customerName?: string;
       };
@@ -314,6 +326,7 @@ export async function POST(request: Request) {
           serviceClient,
           guestBookingReference,
           body.context?.customerEmail,
+          body.context?.ticketCode,
         );
 
     if (!staffContext && !guestContext) {

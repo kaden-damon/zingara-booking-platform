@@ -29,3 +29,20 @@ test("compact ticket retains QR identity, original actions and venue schedule co
   assert.match(ticket, /onClick=\{\(\) => void saveTicket\(ticket\)\}/);
   assert.match(ticket, /await loadTicketData\(ticket.ticketCode\)/);
 });
+test("shareable ticket data cannot disclose purchaser verification contacts or erase hidden contacts", () => {
+  const api = readFileSync(new URL("../app/api/tickets/[reference]/route.ts", import.meta.url), "utf8");
+  assert.match(api, /customer: \{ name: payload.booking.customer.name, email: "", phone: "" \}/);
+  assert.match(api, /activeTicket: guestContact\(payload.activeTicket\)/);
+  assert.match(api, /guestTickets: payload.booking.guestTickets\?\.map\(guestContact\)/);
+  assert.match(api, /corporatePaymentToken: undefined/);
+  assert.match(ticket, /ticket.email === undefined && !form.email \? undefined : form.email/);
+  assert.match(ticket, /ticket.mobile === undefined && !form.mobile \? undefined : form.mobile/);
+});
+test("ticket-based booking updates remain separate from financial-document access", () => {
+  const push = readFileSync(new URL("../app/api/push-subscriptions/route.ts", import.meta.url), "utf8");
+  assert.match(push, /\.eq\("booking_id", booking.id\).eq\("ticket_code", ticketCode\)/);
+  assert.match(push, /\["issued", "valid", "checked_in"\]/);
+  assert.match(push, /!validTicket && customer.email.trim\(\).toLowerCase\(\) !== normalizedEmail/);
+  assert.match(ticket, /ticketCode: activeTicket\?\.ticketCode/);
+  assert.doesNotMatch(push, /createBookingDocumentToken|documentToken/);
+});

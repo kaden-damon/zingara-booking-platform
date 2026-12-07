@@ -22,6 +22,7 @@ import {
   insertCommunicationPayload,
 } from "@/lib/email/communicationIdempotency";
 import { resolveGuestVisibleTable } from "@/lib/guestTicketDisplay";
+import { normalizePhoneForComparison } from "@/lib/phone";
 import { sendOperationalCustomerEmail } from "@/lib/email/smtp";
 import { createZingaraTicketEmail } from "@/lib/email/ticketEmail";
 import {
@@ -138,10 +139,27 @@ function getGuestFacingTicketPayload(payload: TicketPayload) {
     payload.activeTicket,
   );
 
+  const purchaserEmail = payload.booking.customer.email.trim().toLowerCase();
+  const purchaserPhone = normalizePhoneForComparison(payload.booking.customer.phone);
+  const guestContact = (ticket: GuestTicket) => ({
+    ...ticket,
+    email: purchaserEmail && ticket.email?.trim().toLowerCase() === purchaserEmail ? undefined : ticket.email,
+    mobile: purchaserPhone && normalizePhoneForComparison(ticket.mobile ?? "") === purchaserPhone ? undefined : ticket.mobile,
+  });
   return {
     ...payload,
+    activeTicket: guestContact(payload.activeTicket),
     booking: {
       ...payload.booking,
+      // Ticket links are shareable, not purchaser-verification credentials.
+      customer: { name: payload.booking.customer.name, email: "", phone: "" },
+      guestTickets: payload.booking.guestTickets?.map(guestContact),
+      communicationHistory: [],
+      corporatePaymentToken: undefined,
+      operationalNotes: undefined,
+      refundNotes: undefined,
+      lifecycleHistory: undefined,
+      valueAllocation: undefined,
       tableId: "",
       tableNumber,
     },

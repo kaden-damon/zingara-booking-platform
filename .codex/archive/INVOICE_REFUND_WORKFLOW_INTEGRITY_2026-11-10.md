@@ -14,11 +14,17 @@ both completion layouts), add live-ticket Invoice/Receipt access, and compact th
 ticket presentation. Live links carry reference/venue only to Find My Booking;
 the existing owner contact verification supplies the signed document token and
 shared billing modal. Guest-ticket contact is rejected; no automatic use of the
-purchaser email exposed in existing ticket data. No new document generation,
-queries, APIs, permissions or financial/identity changes. Existing contact-based
+purchaser email exposed in existing ticket data. This confirmed leak is now closed:
+public responses redact purchaser contacts/matching guest contacts, communications,
+internal notes and payment tokens; stored data remains intact. Name-only editing
+omits hidden contacts, preserving original evidence. Push registration reuses its
+existing API with a valid ticket/booking pair, resolving purchaser contact only on
+the server; wrong tickets fail. Necessary indexed ticket lookup occurs only on
+intentional subscription, not normal loading. No new document generation,
+endpoints, financial/identity changes or schema. Existing contact-based
 verification is retained, not replaced with account or OTP authentication.
 
-27 tests plus two ticket-PDF visual/identity checks pass. Actual isolated component
+42 unique targeted/security/ticket-PDF tests pass. Actual isolated component
 and API guest edits save/reopen in both venues, individual QR identity follows the
 edited ticket, ticket PDF opens, purchaser billing/invoice/receipt works and repeat
 references remain stable. Guest email and unauthenticated document requests denied.
@@ -27,6 +33,9 @@ effect-state lint errors/two warnings reproduced on HEAD; no new errors. TypeScr
 passes. Wallet links retained; device installation unverified. Push workflow reaches
 browser permission request; grant/delivery unverified. No real customer mutations,
 emails, new documents, payments or subscriptions for QA. Live release pending.
+Both-venue isolated push API accepts/persists a valid ticket (200), rejects wrong
+ticket (401); hidden-contact save/reopen preserves original contacts and money.
+Final security follow-up supersedes initial layout-only commit 60e51ba.
 
 ### Invoice And Receipt PDF Presentation
 
