@@ -114,7 +114,7 @@ function formatDateTime(value: string | null | undefined) {
 
 const vipOptions = ["VIP", "High Value", "Birthday Guest", "Wine Lover", "Corporate Host"];
 const customerActionClass = "min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-zinc-300 outline-none transition-colors enabled:hover:border-[#D8C36A]/60 enabled:hover:bg-[#D8C36A]/10 enabled:hover:text-[#F2D66C] enabled:active:bg-[#D8C36A]/20 focus-visible:ring-2 focus-visible:ring-[#D8C36A]/70 disabled:cursor-not-allowed disabled:opacity-35";
-const customerCheckboxClass = "h-5 min-h-0 w-5 shrink-0 cursor-pointer appearance-none rounded-full border border-white/30 bg-black/35 accent-[#D8C36A] checked:border-[#D8C36A] checked:bg-[#D8C36A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] forced-colors:appearance-auto";
+const customerCheckboxClass = "h-5 min-h-0! w-5 shrink-0 cursor-pointer appearance-none rounded-full border border-white/30 bg-black/35 accent-[#D8C36A] checked:border-[#D8C36A] checked:bg-[#D8C36A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] forced-colors:appearance-auto";
 const marketingConsentMessage = "No customers have verified marketing consent.";
 const exportFieldLabels: Partial<Record<CustomerExportColumn, string>> = {
   value: "Booking value", recordedPaid: "Recorded paid",
