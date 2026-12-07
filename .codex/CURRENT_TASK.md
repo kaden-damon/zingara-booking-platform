@@ -1,6 +1,6 @@
 # Invoice And Receipt PDF Polish
 
-STATUS: VERIFIED / RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -24,9 +24,17 @@ DATE: 7 DECEMBER 2026
   TypeScript/ESLint pass. Twelve generated synthetic PDFs visually inspected via
   rendered contact sheets; no overlap or missing lines. Reuse unchanged access,
   billing/download/repeat-reference/financial integrity evidence from prior release.
-- Pending scoped release, READY alias and unchanged performance budget evidence.
+- Release `a1427d8625fde1dec5c615f6e46ffeed12380576`, READY deployment
+  `dpl_AbvAMrzyomfVx1HKG3npeNpDUwqU`, actual `book.zingara.co.za` alias
+  verified 7 December 2026, 20:09:52 SAST; `/book` and `/admin` HTTP 200.
+  Unchanged budgets pass: raw 1,313,473/1,320,000; gzip 319,964/320,000;
+  largest 169,711/170,000. No additional queries/client bundle impact.
+  PDF functional/visual verification used the actual shared renderer with isolated
+  synthetic snapshots, not newly issued real customer documents in Production.
   No real document issuance, emails, payments or refunds needed solely for QA.
   Preserve unrelated work, PayFast credentials and Frontend 2.0.
+- Final release-evidence Markdown locally committed for the next authorised
+  release, not pushed alone to trigger an unnecessary deployment.
 
 ---
 

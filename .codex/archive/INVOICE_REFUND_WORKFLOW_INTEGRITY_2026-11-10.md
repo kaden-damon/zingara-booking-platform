@@ -26,7 +26,14 @@ covering both venues and deposit/full/refunded states were rendered and visually
 inspected. Tests retain original snapshots byte-for-byte, verify existing VAT and
 fees, separate credits, conditional refunds, exact quantities and paginated history.
 Prior authenticated API/download/repeat-reference and Xero/access evidence reused.
-Production release evidence pending; no real documents or communications for QA.
+Release `a1427d8625fde1dec5c615f6e46ffeed12380576`, READY deployment
+`dpl_AbvAMrzyomfVx1HKG3npeNpDUwqU`, actual `book.zingara.co.za` alias verified
+7 December 2026, 20:09:52 SAST; `/book` and `/admin` HTTP 200. Exact unchanged
+budgets pass: raw 1,313,473/1,320,000, gzip 319,964/320,000, largest
+169,711/170,000. PDF functionality/visual checks use the same shared renderer on
+isolated synthetic snapshots, not new real document issuance in Production.
+No real documents or communications for QA. Final evidence-only Markdown locally
+committed for the next authorised release; no redundant deployment.
 
 ### UI And Future Numbering Polish
 
