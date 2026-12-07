@@ -1431,10 +1431,22 @@ tickets67680/gratuity8460,using prospective145/seven-seat fixture,not live appro
 Corporate fixed total intentionally uses existing separate financial editor;no new
 automatic repricing.36targeted tests and8authenticated guards pass:unauthenticated,
 unrelatedstaff,stale revision,noaudit,provider/legacy evidence and138capacity block.
-No new queries,bundle code,dependencies,UI or general capacity/refund permission.
+No normal-usage requests,bundle code,dependencies,UI or general capacity/refund
+permission added. Aggregate correction uses a bounded existing-audit lookup only
+on its exceptional receipt-free correction path.
 
 Real amendments/seating/ticket/report final verification remain blocked on Fatima
 capacity approval. No actual booking/payment/table/ticket changes yet;no communications.
 Novatec's original pending_payment/fully_paid/no individual rows remains a distinct
 unverified live ticket eligibility boundary. Do not claim fixture success completes
 live amendments. Existing private evidence and function rollback definitions retained.
+
+Released d5a1139dbe334eeab4abe5218525cba7a90ce679 toMain;Vercel
+dpl_CzMFfdLeUh1pyXfUffnHqboRh1zj READY,livebook.zingara.co.za alias matches at
+14:30SAST7December. Migration installed,original function execution ACLs unchanged;
+real bookings/tickets/all show tables unchanged against fresh pre-install snapshot.
+Public/Admin200. Budgets unchanged/pass1313404/1320000raw,319924/320000gzip,
+169669/170000largest. No live amendment,partial payment correction,capacity increase
+or communication. Prepared final arrangements await Fatima approval;fixture145
+does not authorise live145. Final evidence-only documentation kept locally for
+next authorised release under README,not a redundant deployment.

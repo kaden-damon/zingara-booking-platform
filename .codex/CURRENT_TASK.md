@@ -1,10 +1,21 @@
 # Vanessa Booking Amendments And Box Office Verification
 
-STATUS: WORKFLOW FIXES VERIFIED / FUNCTION MIGRATION INSTALLED / RELEASE IN PROGRESS / LIVE AMENDMENTS AWAIT FATIMA CAPACITY APPROVAL
+STATUS: WORKFLOW FIXES RELEASED / READY / LIVE AMENDMENTS AWAIT FATIMA CAPACITY APPROVAL
 
 DATE: 7 DECEMBER 2026
 
 ## Resumption — Supersedes The Pause Below
+
+- Release:d5a1139dbe334eeab4abe5218525cba7a90ce679 pushed Main;Vercel
+  dpl_CzMFfdLeUh1pyXfUffnHqboRh1zj READY and book.zingara.co.za alias matches,
+  verified7December14:30SAST. Existing budgets unchanged/pass:raw1313404/1320000,
+  gzip319924/320000,largest169669/170000;public booking/Admin200. Installed
+  functions and original execution permissions read back;both actual bookings,
+  tickets and all show tables byte-for-byte unchanged from pre-install snapshot.
+  Function fixture evidence proves saves;public/Admin200 alone is not proof of
+  real amendments. Actual live guest-count/payment/seating/report completion still
+  pending Fatima approval;Avio correction deliberately not partially applied while
+  its coupled attendance/allocation remains capacity-blocked. No actual email sent.
 
 - Confirmed two original-state defects, not Vanessa permissions: native Corporate
   audited paid aggregates without a separate receipt could not be corrected;the
@@ -42,6 +53,9 @@ DATE: 7 DECEMBER 2026
   report-results and release-before/after JSON under local-evidence. SQL installation
   changes only two function definitions and its own migration ledger entry;no
   historical-row rewrite. Rollback checkpoint retains original definitions/ACLs.
+  Final release JSON/build log retained privately. Evidence-only close-out is kept
+  as a scoped local documentation commit for the next authorised release,not a
+  redundant documentation-only Production deployment. Unrelated work retained.
 
 - Kaden explicitly resumed. Vanessa confirmed Avio receipts:6OctoberR45360,
   22OctoberR1620,17NovemberR1620,totalR48600. Authorised correction of erroneous
