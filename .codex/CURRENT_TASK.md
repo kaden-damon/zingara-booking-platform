@@ -55,6 +55,14 @@ DATE: 7 DECEMBER 2026
   loaded company relationships even if only another company has actual bookings;
   those unbooked rows carry no invented financial totals.24targeted tests PASS,
   all five snapshot scope counts unchanged. Final query-only release pending.
+- Query narrowing2098f07039cd7525d9c92ec026fca33fe6473d86 READY
+  dpl_DdQd4y84jbFFaoQSrx5Pa4L8TntZ;budgets raw1313404,gzip319923,
+  largest169669,unchanged limits. Native Excel expanded696row workbook opens
+  without repair;Missing company218sheet visual confirms metadata wrapping,
+  textmobiles,filterheaders/striping/blankcells.390pxmobile scope wraps without
+  overflow;existing globalinput44px minimum stretched checkbox circles. Scoped
+  Customer checkbox min-h-0 restores20pxcircles;44pxlabel targets retained.
+  No globalCSS or other module styling changes. Final UI sizing release pending.
 
 - Reused customerExportServer loader,customer-management authenticated POST and
   existing buildTabularWorkbook/ExcelJS path. No new UI/API/schema/dependency.

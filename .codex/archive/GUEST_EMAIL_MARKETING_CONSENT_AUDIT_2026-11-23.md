@@ -549,3 +549,11 @@ global profile discovery pages active catalogue,filtered booked queries use only
 matching booking-customer IDs. Same shared eligibility predicate. All company
 relationships retained without copying another company's money.24tests pass and
 all five scope snapshot counts unchanged;final query-only release pending.
+
+Query narrowing2098f07039cd7525d9c92ec026fca33fe6473d86 READY,
+dpl_DdQd4y84jbFFaoQSrx5Pa4L8TntZ;raw1313404,gzip319923,largest169669
+within unchanged limits. Native Excel expanded696row workbook/Missing company218
+opens without repair and visually passes.390pxscope wrapping passes;existing global
+mobileinput44pxminimum stretches selection circles. Local Customer checkbox
+min-h-0 restores20pxcircle while44pxlabels retain touch targets;no globalCSS change.
+Final sizing release pending;existing scope/data verification reused.
