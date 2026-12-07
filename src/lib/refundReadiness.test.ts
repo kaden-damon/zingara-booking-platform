@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { buildRefundEligibilityRows } from "./refundReadiness.ts";
+import { buildRefundEligibilityRows, resolveFullPayFastRefundAmount } from "./refundReadiness.ts";
 
 const booking = (overrides: Record<string, unknown> = {}) => ({
   amount_paid: 100,
@@ -27,8 +27,18 @@ test("refund readiness preserves single-provider-payment eligibility", () => {
   });
 
   assert.deepEqual(rows, [
-    { bookingReference: "ZNG-REFUND", eligible: true, reason: null },
+    { bookingReference: "ZNG-REFUND", eligible: true, refundAmount: 100, reason: null },
   ]);
+});
+
+test("refund preview and submission share the original gross payment including its recorded fee", () => {
+  for (const [gross, expected] of [[110,110],[null,100],[undefined,100],[0,0]] as const) {
+    const original = { amount: 100, booking_id: "booking-1", provider_gross_amount: gross };
+    assert.equal(resolveFullPayFastRefundAmount(original), expected);
+    const rows = buildRefundEligibilityRows({ bookings: [booking()], payments: [original], readinessReason: "", ready: true, refunds: [] });
+    assert.equal(rows[0].refundAmount, expected);
+    assert.equal(rows[0].eligible, true);
+  }
 });
 
 test("refund readiness remains fail-closed for multiple payments and active refunds", () => {
@@ -67,4 +77,10 @@ test("refund readiness route paginates payments and bounds booking filters", asy
   assert.match(route, /bookings!inner/);
   assert.doesNotMatch(route, /\.in\("id", bookingIds\)/);
   assert.doesNotMatch(route, /\.in\("booking_id", bookingIds\)/);
+  assert.match(route, /const refundAmount = resolveFullPayFastRefundAmount\(payment\)/);
+  assert.match(route, /body\.refundAmount !== refundAmount/);
+  const ui = await readFile(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+  const modal = ui.slice(ui.indexOf("{refundBookingReference &&"), ui.indexOf("{compBookingReference &&"));
+  assert.match(modal, /formatCurrency\(refundAmount\)/);
+  assert.doesNotMatch(modal, /refundFinancials\.amountPaid/);
 });

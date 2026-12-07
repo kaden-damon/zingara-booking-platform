@@ -850,6 +850,7 @@ type RefundEligibilityPayload = {
   rows: Array<{
     bookingReference: string;
     eligible: boolean;
+    refundAmount: number | null;
     reason?: string | null;
   }>;
 };
@@ -5928,7 +5929,7 @@ export default function AdminDashboardPage({
     useState(() => new Date().toISOString());
   const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
   const [refundEligibility, setRefundEligibility] = useState<
-    Record<string, { eligible: boolean; reason: string }>
+    Record<string, { eligible: boolean; reason: string; refundAmount: number | null }>
   >({});
   const [refundEligibilityLoaded, setRefundEligibilityLoaded] =
     useState(false);
@@ -7849,6 +7850,7 @@ export default function AdminDashboardPage({
               {
                 eligible: row.eligible,
                 reason: row.reason ?? "",
+                refundAmount: row.refundAmount,
               },
             ]),
           ),
@@ -13635,7 +13637,7 @@ export default function AdminDashboardPage({
 
     const result = refundEligibility[booking.reference];
 
-    if (result?.eligible) {
+    if (result?.eligible && result.refundAmount != null) {
       return "";
     }
 
@@ -14504,6 +14506,7 @@ export default function AdminDashboardPage({
           bookingReference: booking.reference,
           password,
           reason,
+          refundAmount: refundEligibility[booking.reference]?.refundAmount,
         },
         method: "POST",
       });
@@ -26299,9 +26302,7 @@ export default function AdminDashboardPage({
             const refundBooking = bookings.find(
               (booking) => booking.reference === refundBookingReference,
             );
-            const refundFinancials = refundBooking
-              ? getBookingFinancials(refundBooking)
-              : null;
+            const refundAmount = refundEligibility[refundBookingReference]?.refundAmount;
 
             return (
               <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/75 px-4 text-white backdrop-blur-md">
@@ -26317,11 +26318,10 @@ export default function AdminDashboardPage({
                     finance staff password confirmation. The booking is only
                     marked refunded after PayFast accepts the refund.
                   </p>
-                  {refundBooking && refundFinancials && (
+                  {refundBooking && refundAmount != null && (
                     <p className="mt-3 rounded-2xl border border-white/10 bg-black/35 p-3 text-sm text-zinc-400">
-                      Booking {refundBooking.reference} · Original payment{" "}
-                      {formatCurrency(refundFinancials.amountPaid)} · Available
-                      to refund {formatCurrency(refundFinancials.amountPaid)}
+                      Booking {refundBooking.reference} · Refund amount including booking fee{" "}
+                      {formatCurrency(refundAmount)}
                     </p>
                   )}
 

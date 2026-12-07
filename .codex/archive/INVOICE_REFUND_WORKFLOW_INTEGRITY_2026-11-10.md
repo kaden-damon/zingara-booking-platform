@@ -5,6 +5,99 @@
 
 ## Scope
 
+## Refund Access And Observed Staff Guide — 7 December 2026
+
+Superseding access verification only,no application changes. Existing active
+Rachelle Smuts(creditors@zingara.co.za,3ea8ff16-d914-477b-95fc-23380e71019a)
+andTristanChetty(tristan@zingara.co.za,1c9779e7-0e7e-4c58-9fa8-a58c9b16ea0d)
+already have the same refund allowlist,SuperAdminrole/alllocations/rolepermissions
+asKadenandWagheeda. No separateRochelle identityfound;no guessednewidentitygrant.
+No permissions/roles were changed;inparticular noSuperAdmin access was added.
+Both activeapproved IDs pass existingserverrefundGET/POST/quick-start policy.
+Currentatomicreconcilefunction isservice_roleonly,notdirectauthenticatedexecute.
+
+### Guide For Tristan
+
+1. Open **BOOKINGS**, then **STANDARD** for a Standard booking.
+2. Enter the booking reference in **Search bookings**, then open its matching
+   **Booking Details** result. Confirm the guest,performance andpayment.
+3. Under **PAYMENTS & FINANCIALS**,check the **PayFast payment** line,including
+   **Transaction Fee** and **Total Paid**,then choose **REFUND BOOKING**.
+4. Check **Full PayFast refund** andthebooking/paymentshown. There is no editable
+   amount field;partialrefunds are notavailable. Themodalcurrently excludes a
+   providerrecordedR10fee fromits summary,while theserveruses originalPayFastgross.
+   Do not assume the summary is the finalcashamount;verifytheoriginalpayment.
+5. Enter the approved context under **REFUND REASON**.
+6. Enter your own Zingara password under **FINANCE STAFF CONFIRMATION**.
+7. Click **PROCESS REFUND** once only when ready to issue the real refund.
+   **CANCEL** exits without submitting. Do not retry an unknown outcome.
+
+The live walkthrough used the existing Kaden session with verifiedidentical
+effective refund permissions toTristan,notTristan'scredentials orimpersonation.
+Observed on ZNG-PLN3W3:modalfields/buttons asabove,reasonentryremainsunsaved,
+PROCESS REFUND disabled withoutpassword. No passwordentered orrefundsubmitted.
+Cancelledmodal,closedBookingDetails,releasededitlock. Independentreadback:
+bookingconfirmed/paid5440/due0 unchanged,refundcounts unchanged,openlocks0.
+
+### After Submission And Verification Limits
+
+- On provideracceptance,theexistingPOSTcallsatomicreconciliation andreturns
+  **Refund processed successfully.** SQLsetsrefundaccepted,booking/paymentrefunded,
+  due0,ticketsrefunded,releasesbookedtables andappendslifecycle/booking.refund audit.
+  Originalpaidamount retained as evidence,notdeletedorrewrittenaszero.
+- SafeactualPOSTfixtures passed forbothstaffIDs,correctatomiccalleridentity,
+  duplicates,unauthorisedstaff,badpassword,multiplepayments,bankpayout,unknown
+  outcomesandrejection.8scenariospass,plus10existingtests. Auth/provider/database
+  collaborators mocked;no real refund/providercall oratomicSQLexecutionclaimed.
+- Customer notification:actualrequest sendsnotifyBuyer=true,notifyMerchant=false.
+  This requests PayFast notification;itdoesnot prove delivery and no separate
+  Zingara customerrefundemail was verified. AppleWalletnotificationcall occurs
+  afteracceptedreconciliation. Customerreceipt/banksettlementnotverified.
+- Productionhaszeroacceptedrefunds,sixfailed,oneunknown/reconciliationrequired.
+  There is no successfulhistoricalrefund evidence tovalidate livepostsubmission.
+  Finalbutton notclicked and passwordnotentered,so successfulProductionrefund
+  mustnotbeclaimed. CurrentdeployedSQL inspected,notfinanciallyexercised.
+- Existing automated path isfullsinglePayFastpayment tooriginalsource only.
+  BANK_PAYOUT,partial,multiplepayments andretainedcancellationallocations remain
+  outside it. Unknownoutcome locksanotherattempt untilprovidertruthisresolved.
+  These constraints applyequally toKaden,Wagheeda,RachelleandTristan;permissions
+  cannot make unsupported methods operational. No newproviderworkflow authorised.
+- Liveamountsafetygap:BookingDetailsTotalPaid5450includes10fee,modalshows5440,
+  serveruses5450provider_gross_amount. Noamountchange/fixmade inthisaccess/guide
+  task. Accuratepre-submitamountpresentation remains a correctionrecommendation.
+
+No applicationcode,permission/configuration,financialrecord,migration,push or
+deployment change. PayFastcredentials/Frontend2/performancebudgets untouched.
+Privateidentity/evidence/fixtures remainlocal-evidence/refund-* andarenotGit.
+
+## Original Scope
+
+### Authorised Amount Accuracy Correction — 7 December 2026
+
+SupersedesamountwarningintheguideaboveonceProductionverified. Existingmodalwas
+showingbookingamountPaid5440whilePOSTcorrectlysubmittedoriginalgross5450.
+ExistingreadinessGETalreadyloadsprovider_gross_amount;nowreturnsrefundAmount
+usingthesamehelperasPOST. Originalgross-or-paymentamountfallbackunchanged,no
+inventedfee,newquery,schema,eligibilityorpricingrule. Modalshows**Refund amount
+including booking fee** fromauthoritativeserverdata;no bookingpaidfallback.
+ReviewedamountisechoedbynewUIandcomparedbeforeanyattemptinsert/providercall;
+stale409requiresclose/reopen. Clientamountneverdeterminesfinancialrefund.
+Missingecho preservesoldclientcompatibility;newUIrequiresknownserveramount.
+
+Consistencyreview:payment_refunds.refund_amount,grossproviderrequest,andatomic
+booking.refundauditafter_values.amountalreadysharegrossvalue;booking-applied
+amountremainsoriginalevidence,notsilentlychangedtoincludeproviderfee. NotifyBuyer
+true/NotifyMerchantfalseunchanged;no separateZingaraCommunicationsrefundemail
+isscheduledbythisroute. Do notclaimactualprovideremaildeliveryorrefundsettlement.
+Currenthistoryhasnoacceptedrefundtosupplylivecompletionevidence. No backfill.
+
+11targetedtestsand9isolatedactualPOSTscenariospass;bothfinanceIDs,1010grossv1000
+applied,staleamountbeforewrites/provider,unknown/rejection/duplicates/authguards.
+TypeScriptpasses. LocalTurbopackbuildhitknownworkerportrestriction;Vercelsupported
+build/unchangedbudgetsandactualProductionmodalverificationpending. No financial
+transaction,passwordentry,customercommunication,permission/migration/PayFast/
+Frontend2change. Existingguidewilluseobservedfinalmodalafterrelease.
+
 Investigate Tristan's invoice and refund reports, correct confirmed shared
 integration defects, preserve all financial history, and avoid real Xero or
 PayFast transactions during QA.

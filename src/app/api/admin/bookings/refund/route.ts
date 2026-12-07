@@ -16,7 +16,7 @@ import {
   type StaffProfileRow,
 } from "@/lib/supabase/serverAdmin";
 import { tryRecordAuditEvent } from "@/lib/supabase/serverAudit";
-import { buildRefundEligibilityRows } from "@/lib/refundReadiness";
+import { buildRefundEligibilityRows, resolveFullPayFastRefundAmount } from "@/lib/refundReadiness";
 import { readReductionAllocation } from "@/lib/guestReductionPolicy";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ type RefundRequestBody = {
   bookingReference?: string;
   password?: string;
   reason?: string;
+  refundAmount?: number;
 };
 
 type BookingRefundRow = {
@@ -584,17 +585,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const refundAmount =
-    payment.provider_gross_amount === null ||
-    payment.provider_gross_amount === undefined
-      ? payment.amount
-      : payment.provider_gross_amount;
+  const refundAmount = resolveFullPayFastRefundAmount(payment);
 
   if (refundAmount <= 0) {
     return Response.json(
       { error: "Refund amount is not valid for this payment." },
       { status: 400 },
     );
+  }
+
+  if (body.refundAmount !== undefined && body.refundAmount !== refundAmount) {
+    return Response.json({ error: "Payment details changed. Close this window and reopen the refund." }, { status: 409 });
   }
 
   const config = getPayFastConfig();

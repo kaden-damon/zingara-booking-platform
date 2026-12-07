@@ -1,3 +1,79 @@
+# Refund Permissions And Verified User Guide
+
+STATUS: REFUND AMOUNT CORRECTION VERIFIED / AUTHORISED RELEASE IN PROGRESS
+
+DATE: 7 DECEMBER 2026
+
+## Authorised Refund Amount Correction
+
+- Confirmedrootcause:refundmodal usedgetBookingFinancials.amountPaid(booking-applied
+  value5440),wherePOST alreadyusesprovider_gross_amount5450includingexisting10fee.
+  Reuse existingGETreadiness paymentrows(alreadyselectgross) andexistingmodal;
+  returnrefundAmountfromsamesharedresolveFullPayFastRefundAmount usedbyPOST.
+  Null/undefinedgrossstillfallsbacktooriginalpaymentamount,exactlyasbefore;
+  never addan assumedfee orchangeeligibility/calculations. Noextraqueries/API.
+- ModalnowdisplaysRefund amount including booking fee fromserverreadiness,not
+  a clientbooking-totalreconstruction. No modal without knownserveramount.
+  NewUIechoesreviewedamount;POSTcompareswithoriginalpaymentbeforeinsertingany
+  refundattempt/providercall. Ifchanged409asksclose/reopen;clientamountisnever
+  trustedasrefundcalculation. Omittedfieldretainsoldrequestcompatibility.
+- Reconciliation/audit stillconsumeexistingpayment_refunds.refund_amount(gross),
+  preserveoriginalbooking/receiptappliedamountsandrecordseparaterefundvalue.
+  Providerbuyer-notificationrequestunchanged;no separateCommunications email
+  ornewemailworkflowiscreated. Delivery/settlementstillunverified,zeroaccepted
+  Productionhistoryasrecordedbelow. Rachelle/Tristan permissionsunchanged.
+-11unit/permission/readiness/transporttestsPASS;9isolatedactualPOSTscenariosPASS,
+  includingbothstaff,fee1010v1000,staleamount409beforerefundrow/provider,duplicates,
+  wrongpassword,bankpayout,multiplepayments,rejection/unknownlocks. TypeScriptPASS.
+  Localnpm buildblockedbyknownTurbopackCSSworkerportrestrictioneveninsupported
+  escalation;no repeatedattemptorbudgetincrease. Vercelbuild/budget/liveUIpending.
+  No realrefund,passwordentry,customeremail,financialrecordchange,migration,
+  PayFastcredentialorFrontend2change. PreserveallunrelateddirtyMarkdown/evidence.
+
+- Existing active accounts:Rachelle Smuts(creditors@zingara.co.za),staff
+  3ea8ff16-d914-477b-95fc-23380e71019a;Tristan Chetty(tristan@zingara.co.za),
+  staff1c9779e7-0e7e-4c58-9fa8-a58c9b16ea0d. No separateRochelle match found.
+  Both already explicitly allowlisted byrefundAuthorization.ts andalready have
+  Super Admin roles/alllocations,identical rolepermission arrays toKaden/Wagheeda.
+  No role/permission/database change needed ormade;no newSuperAdmin access granted.
+- ServerrefundGET/POST andquick-start useactive+approvedstaffID+existingauthority.
+  Reconcile RPC isservice_role only;authenticated direct executiondenied. Existing
+  password/reason/originalpayment/duplicate/unknown-outcome guards preserved.
+- Physically navigatedowner-authenticated Production withsameeffective refund
+  permissions asTristan(not impersonating/loggedinasTristan):BOOKINGS >STANDARD >
+  Search bookings >matchingOpen Booking Details >PAYMENTS & FINANCIALS >
+  REFUND BOOKING. Actualfinalmodal:Full PayFast refund,REFUND REASON,FINANCE STAFF
+  CONFIRMATION/password,Show Password,CANCEL,PROCESS REFUND. Enteredunsaved QA
+  reasononly;buttonremaineddisabledwithoutpassword. No password entered orsubmit
+  clicked. CANCEL thenBookingDetailsClose;independentreadback locks0,booking and
+  refundcounts unchanged. No customercommunications orfinancialwrites.
+- 10existingrefundauthorization/readiness/transporttests pass.8isolatedactualPOST
+  scenarios pass withTristan/Rachelle identities andmockedauth/provider/database:
+  acceptance/reconciliationcall,duplicateblock,unapproveddenial,badpassword,
+  multiplepayments,bankpayoutblocked,unknownoutcomelocked,rejectionunchanged.
+  Buyer-notificationrequested/merchant-notificationfalse asserted;provider gross
+  refund1010vsbooking1000 asserted. No realnetwork/refund. Currentdeployedatomic
+  SQL inspected(not executed):acceptedrefund,refundedbooking/payment/tickets,
+  due0,table release,lifecycle/audit;originalreceiptamount preserved.
+- Productionrefundhistory:0accepted,6failed,1reconciliation_required. No genuine
+  successfulrefund evidence exists toprove actualprovidercompletion/customeremail.
+  Do not claim settlement/inboxdelivery orlivefinalsubmissionverified. PayFast
+  notifyBuyer=true only requestsnotification;no automaticZingararefundemail shown.
+- Currentworkflow onlysupportsfullrefundofsinglematchingPayFasttransaction to
+  originalpaymentsource. Partial/multiple/providerBANK_PAYOUT andretainedreduction
+  allocations remainblocked. Existingunknownoutcome requiresreconciliation,never
+  blindretry. Cannotpromiseeveryrefund canbeprocessedentirelyinsideZingara.
+- Observedamountdiscrepancy:sampleBookingDetailsPayFastlineTotalPaid5450 includes
+  R10fee,butRefundmodaloriginal/available5440 usesbookingpaid. Serverrefund uses
+  provider_gross_amount5450. Do notquote modalamountasguaranteedfinalcashrefund;
+  verifyoriginalPayFastgross first. Recordedassafety/UIgap,not silentlychanged.
+- Staffguide andfull evidence recordedinexisting INVOICE_REFUND_WORKFLOW_INTEGRITY
+  archive. No applicationcode,migration,push/deployment,PayFastcredential,Frontend2
+  orperformancemutation. Existingunrelateddirtywork preserved. Privateevidence
+  refund-permissions-current/refund-guide-safe-fixture-results/production-safety.
+
+---
+
 # Corporate Customer Export Audit
 
 STATUS: COMPLETE / EXPANDED EXPORT LIVE AND PRODUCTION VERIFIED

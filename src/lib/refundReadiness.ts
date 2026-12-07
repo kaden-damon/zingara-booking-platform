@@ -9,7 +9,12 @@ export type RefundReadinessBooking = {
 export type RefundReadinessPayment = {
   amount: number | null;
   booking_id: string;
+  provider_gross_amount?: number | null;
 };
+
+export function resolveFullPayFastRefundAmount(payment: { amount: number; provider_gross_amount?: number | null }) {
+  return payment.provider_gross_amount ?? payment.amount;
+}
 
 export type RefundReadinessHistory = {
   booking_id: string;
@@ -76,6 +81,7 @@ export function buildRefundEligibilityRows(input: {
     return {
       bookingReference: booking.booking_reference,
       eligible,
+      refundAmount: fullRefundSupported ? resolveFullPayFastRefundAmount({ ...bookingPayments[0], amount: Number(bookingPayments[0].amount) }) : null,
       reason: reason || null,
     };
   });
