@@ -1450,3 +1450,39 @@ Public/Admin200. Budgets unchanged/pass1313404/1320000raw,319924/320000gzip,
 or communication. Prepared final arrangements await Fatima approval;fixture145
 does not authorise live145. Final evidence-only documentation kept locally for
 next authorised release under README,not a redundant deployment.
+
+### Kaden Authorises And Completes Vanessa Amendments — 7 December 2026
+
+Kaden explicitly superseded Fatima approval condition:145 operational Private Booth
+capacity for Johannesburg11December only;public/permanent138. Existing ratchet
+only protected already-used historical excess and rejected newly approved headroom.
+Two failed guarded transactions rolled back. Function-only migration160000 permits
+only this exact show/request/two booking IDs/approved six+one seats,maximum7;
+all other ratchets and public limits remain. Isolated noapproval138/wrongapproval138/
+exactapproval145 guards pass. Existing approval records and automatic booking audits
+record Kaden's approval and Codex execution;no fictitious temporary tables.
+
+Exact rollback then atomic actual amendment passed original revisions/locks,
+unchanged payment evidence/other-booking hashes/physical capacity/QR checks.
+Novatec47,total76140,paid66420,due9720,tickets67680/show gratuity8460;
+existing3,4,5,6,7,23,24 at7 seats each=49. Avio29,total/paid48600,due0,
+tickets41760/show gratuity5220/bar1620 including cancelled gratuity180;
+existing10,11,12,14,15 unchanged=30 seats. Existing Corporate count and financial
+atomic functions used with exact owner-scoped session-only delegation,not persistent
+permission changes. Codex execution/owner approval explicitly audited,not attributed
+to Vanessa. No fictitious receipts,refunds,automatic communication or other booking
+changes. Original erroneous manual64800 audit remains;append-only correction48600.
+
+Actual authenticated Booking Details reopened both:exactfinancials/table sets.
+Live tickets render47/29 scannable entitlements;Novatec first lookup uses existing
+population workflow. Original pending_payment lifecycle retained,not automatically
+confirmed. Avio Function Brief29/48600/48600/0 verified;existing operations Save
+updates old gratuity note to5220remaining and180included in1620bar,with history.
+Capacity readbackactive145/effective145/represented145/public138/temporary0.
+
+Actual JHB11December Table Plan downloaded:47/29 counts and singular finances;
+confirmed defect dropped manual allocation lacking paymentMethod. Existing export
+parser now retains numeric components and classifies method as unknown,never guessed
+card/EFT.40Table Plan/financial tests pass,including exact1620bar/5220gratuity case.
+No new export workflow,query,dependency or financial rewrite. Corrected live export
+and release evidence pending below. PayFast and Frontend2 untouched.

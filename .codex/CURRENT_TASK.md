@@ -1,10 +1,49 @@
 # Vanessa Booking Amendments And Box Office Verification
 
-STATUS: WORKFLOW FIXES RELEASED / READY / LIVE AMENDMENTS AWAIT FATIMA CAPACITY APPROVAL
+STATUS: BOTH AUTHORISED AMENDMENTS SAVED / FINAL REPORT AND RELEASE VERIFICATION IN PROGRESS
 
 DATE: 7 DECEMBER 2026
 
 ## Resumption — Supersedes The Pause Below
+
+- 7December latest authority supersedes Fatima condition:Kaden explicitly approves
+  Private Booth operational138->145 for JHB11December only,public/permanent138.
+  Existing capacity ratchet only protected already-booked excess,so an approval
+  could not create authorised headroom. Failed guarded approval transactions fully
+  rolled back. Function-only160000 correction recognises this exact show/request/
+  two booking IDs/six+one approved seats,maximum7. All other ratchets/public rules
+  unchanged. Rollback-only guards:no approval138,wrong approval138,exactapproval145.
+- Actual approved capacity records now saved with Kaden authority/Codex executor
+  and booking Timeline evidence. Both amendments committed together through existing
+  atomic Corporate count/financial functions,original revision/lock/payment guards,
+  and exact owner-authorised session-only financial delegation as in prior AVA
+  maintenance. No persistent staff/permission/function-authority changes. Existing
+  public functions retain validation;temporary clone cannot act outside exact two
+  references,owner identity,request,target counts and financial components.
+- Production readback:Novatec47,total76140,paid66420,due9720,tickets67680,
+  show gratuity8460. Existing physical booths3,4,5,6,7,23,24 set7(seats49).
+  Avio29,total/paid48600,due0,tickets41760,show gratuity5220,bar1620(includes
+  cancelled gratuity180). Existing booths10,11,12,14,15 unchanged(seats30).
+  Original payment rows unchanged(no fictitious receipts/refunds),original Avio QR
+  identities retained;actual29 tickets after correction. Other show bookings hash
+  unchanged. Capacity active145/effective145/physical145/public138,temporary0.
+- Authenticated Production Booking Details reopened both,showing exact counts,
+  money and table sets. Actual live ticket pages render47/29 individual tickets
+  with scannable QR;original pending_payment lifecycle retained,not silently changed
+  to confirmed. Novatec live lookup used existing ticket population workflow;
+  no customer communication. Avio Function Brief opened29/48600/48600/0;old free
+  text gratuity5400 replaced through existing audited operations Save with show5220
+  and cancelled gratuity180 included inbar1620. Original historical notes retained.
+- Actual Production Table Plan downloaded for JHB11December:47/29 guests across
+  retained7/5 booths;financial totals appear once. It revealed genuine export
+  parser defect:manual component allocation lacked paymentMethod,so bar1620 was
+  omitted. Existing parser now retains numeric allocation and uses unknown method
+  rather than inventing card/EFT. Focused generated-workbook regression passes;
+  no financial-data rewrite. Final deployed export verification pending.
+- Evidence:local-evidence/vanessa-dec11-completion-read/verify.json,authorised-
+  capacity.sql,rollback/apply-results.json,capacity-original.sql and private
+  execution scripts. Actual downloaded JHB11December Table Plan retained locally.
+  No PayFast,Frontend2,customer email,other booking or permanent/public capacity change.
 
 - Release:d5a1139dbe334eeab4abe5218525cba7a90ce679 pushed Main;Vercel
   dpl_CzMFfdLeUh1pyXfUffnHqboRh1zj READY and book.zingara.co.za alias matches,

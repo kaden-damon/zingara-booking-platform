@@ -948,15 +948,15 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
     const valueAllocation =
       allocation &&
       Number.isFinite(Number(allocation.ticketAmount)) &&
-      Number.isFinite(Number(allocation.barTabAmount)) &&
-      ["card", "eft", "unknown"].includes(allocation.paymentMethod)
+      Number.isFinite(Number(allocation.barTabAmount))
         ? {
             policyApplied: allocation.policyApplied === true,
             ticketPaidAmount: allocation.ticketPaidAmount,
             ticketGratuityPaidAmount: allocation.ticketGratuityPaidAmount,
             barGratuityAmount: allocation.barGratuityAmount,
             barTabAmount: Number(allocation.barTabAmount),
-            paymentMethod: allocation.paymentMethod,
+            paymentMethod: ["card", "eft", "unknown"].includes(allocation.paymentMethod)
+              ? allocation.paymentMethod : "unknown",
             ticketAmount: Number(allocation.ticketAmount),
             ticketGratuityAmount: Number(allocation.ticketGratuityAmount) || 0,
           }

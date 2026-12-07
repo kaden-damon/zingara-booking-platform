@@ -82,6 +82,31 @@ function cellNumber(value: ExcelJS.CellValue) {
   return 0;
 }
 
+test("audited allocations without a recorded payment method retain bar and gratuity once", async () => {
+  const buffer = await buildTablePlanWorkbook({
+    bookings: [booking("allocation", "ZNG-ALLOCATION", 29, "table-10", {
+      booking_origin: "corporate", amount_paid: 48600, balance_outstanding: 0,
+      payment_status: "fully_paid", total_amount: 48600, section: "Private Booths",
+      notes: "__zingara_booking_meta__:" + JSON.stringify({ valueAllocation: {
+        version: 1, policyApplied: true, ticketAmount: 41760, ticketPaidAmount: 41760,
+        ticketGratuityAmount: 5220, ticketGratuityPaidAmount: 5220, barTabAmount: 1620,
+      } }),
+    })],
+    configuredZonePrices: { "golden-circle": 1440, "middle-ring": 1440, "private-booths": 1440, "royal-balcony": 1440 },
+    customers: [customer("allocation", "Allocation Guest")], payments: [],
+    show: { date: "2026-12-11", id: "show", name: "Show", time: "17:00:00", venue: "johannesburg" },
+    tables: [table("table-10", "10", "allocation", { section: "Private Booths", capacity: 30 })],
+  });
+  const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Table Plan")!;
+  let bar = 0, gratuity = 0, outstanding = 0;
+  sheet.eachRow((row, index) => { if (index > 3 && row.getCell(8).value === "ZNG-ALLOCATION") {
+    bar += cellNumber(row.getCell(25).value); gratuity += cellNumber(row.getCell(24).value);
+    outstanding += cellNumber(row.getCell(18).value);
+  } });
+  assert.equal(bar, 1620); assert.equal(gratuity, 5220); assert.equal(outstanding, 0);
+});
+
 test("gift bookings show the attendee and purchaser without changing Table Plan financial columns", async () => {
   const buffer = await buildTablePlanWorkbook({
     bookings: [booking("gift", "ZNG-GIFT", 2, "table-300", { notes: '__zingara_booking_meta__:{"attendingGuestName":"Leigh-Ann","customer":{"name":"Marisa"}}' })],
