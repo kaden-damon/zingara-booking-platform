@@ -125,9 +125,20 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
   }
   const kind = (b: Row) => buyoutIds.has(text(b.id)) || b.section === "Full Show Buyout" ? "buyout" :
     b.payment_status === "comp_vip" ? "comp" : corporateBooking(b) ? "corporate" : "standard";
+  const matchesBooking = (b: Row) =>
+    (options.kind === "all" || (options.kind === "corporate" ? corporateBooking(b) || kind(b) === "buyout" : kind(b) === options.kind)) &&
+    (allContacts || (scopes.includes("booked") && activeBooking(b)) ||
+      (scopes.includes("pending") && ["new", "pending", "pending_payment"].includes(text(b.booking_status))) ||
+      (scopes.includes("cancelled") && ["cancelled", "refunded"].includes(text(b.booking_status))));
   const links: Row[] = [];
   if (options.columns.includes("company") || (options.kind === "corporate" && allContacts)) {
-    for (let i = 0; i < uniqueIds.length; i += batchSize) links.push(...await pages((from, to) => client.from("customer_company_associations").select("id,customer_id,company_id").in("customer_id", uniqueIds.slice(i, i + batchSize)).is("removed_at", null).order("id").range(from, to)));
+    const includesProfiles = allContacts && globalContacts && !options.from && !options.to && ["all", "corporate"].includes(options.kind);
+    const linkIds = includesProfiles ? uniqueIds : [...new Set([...bookings.values()].filter(matchesBooking).map(b => text(b.customer_id)))];
+    // The small global association catalogue avoids one empty lookup per CRM batch.
+    if (includesProfiles && linkIds.length > batchSize) {
+      links.push(...(await pages((from, to) => client.from("customer_company_associations").select("id,customer_id,company_id").is("removed_at", null).order("id").range(from, to)))
+        .filter(link => customers.has(text(link.customer_id))));
+    } else for (let i = 0; i < linkIds.length; i += batchSize) links.push(...await pages((from, to) => client.from("customer_company_associations").select("id,customer_id,company_id").in("customer_id", linkIds.slice(i, i + batchSize)).is("removed_at", null).order("id").range(from, to)));
   }
   const corporateCustomerIds = new Set([...customers.values()].filter(c => c.company_id).map(c => text(c.id)));
   for (const link of links) corporateCustomerIds.add(text(link.customer_id));
@@ -152,11 +163,7 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
   const needsBooking = !globalContacts || options.from || options.to || !allContacts || options.kind !== "all";
   const grouped = new Map<string, Row[]>();
   for (const [id, b] of bookings) {
-    const matchesKind = options.kind === "all" || (options.kind === "corporate" ? corporateBooking(b) || kind(b) === "buyout" : kind(b) === options.kind);
-    const matchesStatus = allContacts || (scopes.includes("booked") && activeBooking(b)) ||
-      (scopes.includes("pending") && ["new", "pending", "pending_payment"].includes(text(b.booking_status))) ||
-      (scopes.includes("cancelled") && ["cancelled", "refunded"].includes(text(b.booking_status)));
-    if (!matchesKind || !matchesStatus) { bookings.delete(id); continue; }
+    if (!matchesBooking(b)) { bookings.delete(id); continue; }
     const key = text(b.customer_id), group = grouped.get(key) ?? []; group.push(b); grouped.set(key, group);
   }
   let eligible = [...customers.values()].filter(c => !needsBooking || grouped.has(text(c.id)) ||
@@ -240,6 +247,9 @@ export async function loadCustomerExportRows(client: SupabaseClient, options: Cu
       const existing = groups.get(key);
       if (existing) { existing.bookings.push(b); continue; }
       groups.set(key, { customer: c, bookings: [b], company, name, email: clean(c.email) || clean(contact?.email) || clean(request?.email), mobile: clean(c.mobile) || clean(contact?.phone) || clean(request?.contact_number) });
+    }
+    if (splitCompanies && allContacts && globalContacts && !options.from && !options.to) for (const company of profileCompanies) {
+      if (!groups.has(normalized(company))) groups.set(normalized(company), { customer: c, bookings: [], company, name: clean([c.first_name, c.surname].filter(Boolean).join(" ")), email: clean(c.email), mobile: clean(c.mobile) });
     }
     if (!groups.size) for (const company of splitCompanies && profileCompanies.length ? profileCompanies : [profileCompanies.join("; ")]) groups.set(company, { customer: c, bookings: [], company, name: clean([c.first_name, c.surname].filter(Boolean).join(" ")), email: clean(c.email), mobile: clean(c.mobile) });
     if (!splitCompanies) groups.values().next().value!.company = [...new Set([...profileCompanies, ...bookingCompanies])].sort().join("; ");

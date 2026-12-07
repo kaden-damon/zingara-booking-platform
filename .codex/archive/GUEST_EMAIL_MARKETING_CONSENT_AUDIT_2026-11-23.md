@@ -539,3 +539,13 @@ source requests consolidate58contact entries;overlaps make counts nonadditive.
 147additional entries vs booked is authorised scope expansion. Original booked
 snapshot exact values still377/172,zeroadded/removed.22targetedtests/TypeScript
 pass. Final expanded Production release/download checks pending.
+
+Expanded35485d47916f260030f19db0a88c2ac4265a7ba4 READY,
+dpl_FDmW4ZimUePfhVZV4tLmxGkfgARJ,book.zingara.co.za. Owner-authenticated
+All Contacts Excel/CSV696(478/218) andBooked CSV549(377/172) match read-only
+snapshot values exactly. Multi-select/default/loading/reset observed in live UI.
+Final bounded association query narrowing removes repeated empty all-CRM batches:
+global profile discovery pages active catalogue,filtered booked queries use only
+matching booking-customer IDs. Same shared eligibility predicate. All company
+relationships retained without copying another company's money.24tests pass and
+all five scope snapshot counts unchanged;final query-only release pending.

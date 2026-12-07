@@ -259,6 +259,26 @@ test("enquiry archive/search filters and proven duplicates share the existing ex
   assert.equal(search.length, 1); assert.equal(search[0].Company, "Archive");
 });
 
+test("Corporate profile discovery pages the small association catalogue once, not every unrelated CRM batch", async () => {
+  const customers = Array.from({ length: 1201 }, (_, n) => ({ id: id(n + 1), first_name: `Guest ${n}`, preferences: {} }));
+  const data = fixture({ customers, bookings: [], companies: [{ id: id(9000), legal_name: "Loaded Company" }], customer_company_associations: [{ id: id(9001), customer_id: id(1), company_id: id(9000) }] });
+  const { client, calls } = clientFor(data);
+  const rows = await loadCustomerExportRows(client, { ...options, kind: "corporate", columns: ["company", "name"] }, ["all"]);
+  assert.equal(rows.length, 1); assert.equal(rows[0].Company, "Loaded Company");
+  assert.equal(calls.filter(c => c === "customer_company_associations").length, 1);
+});
+
+test("All Contacts retains separately loaded company relationships without copying another companys booking value", async () => {
+  const data = fixture({ companies: [{ id: id(50), legal_name: "Loaded Company" }] });
+  data.customers[0].company_id = id(50);
+  data.bookings = [{ ...data.bookings[0], booking_source: "corporate-direct", company_name: "Booked Company" }];
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", columns: ["company", "name", "value"] }, ["all"]);
+  assert.deepEqual(rows.map(r => r.Company), ["Booked Company", "Loaded Company"]);
+  assert.equal(rows[0][customerExportColumns.value], 1000); assert.equal(rows[1][customerExportColumns.value], 0);
+  const booked = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", scopes: ["booked"], columns: ["company"] }, ["all"]);
+  assert.deepEqual(booked, [{ Company: "Booked Company" }]);
+});
+
 test("Excel respects columns, sorts company names and separates missing companies with branded tables", async () => {
   const columns = ["Company", "Customer name", "Mobile"];
   const buffer = await buildTabularWorkbook({ columns, rows: [

@@ -43,6 +43,18 @@ DATE: 7 DECEMBER 2026
   All is147entries above booked-only;broader scope is intentional,not regression.
   Exact original booked snapshot remains zero added/removed values.22targeted
   tests pass;TypeScript noEmit passes. Expanded live downloads pending.
+- Expanded release35485d47916f260030f19db0a88c2ac4265a7ba4 READY,
+  dpl_FDmW4ZimUePfhVZV4tLmxGkfgARJ/livealias verified. Owner authenticated
+  All Contacts Excel+CSV696rows match16:18snapshot exactly(478/218);Booked CSV549
+  matches377/172. Live All default/non-All multi-select/loading/reset verified.
+  Scope/column/filter metadata persisted in XLSX;CSV formula protection retained.
+  Final safe query narrowing:profile discovery pages the small active association
+  catalogue for global exports instead of repeating empty CRM-batch lookups;
+  booked/restricted subsets lookup only matching booking customers. Same predicate
+  reused for output eligibility,not a second classification. All preserves separate
+  loaded company relationships even if only another company has actual bookings;
+  those unbooked rows carry no invented financial totals.24targeted tests PASS,
+  all five snapshot scope counts unchanged. Final query-only release pending.
 
 - Reused customerExportServer loader,customer-management authenticated POST and
   existing buildTabularWorkbook/ExcelJS path. No new UI/API/schema/dependency.
