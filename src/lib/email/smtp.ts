@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { bookingDocumentEmailActions } from "@/lib/bookingDocumentAccess";
 import {
   brandedCustomerEmailMarker,
   createBrandedCustomerEmail,
@@ -61,6 +62,7 @@ type EmailSendResult =
     };
 
 type OperationalCustomerEmailInput = EmailSendInput & {
+  bookingDocuments?: { reference: string; email: string };
   ctaLabel?: string;
   customerId: string;
   hidePrimaryUrlInHtml?: boolean;
@@ -179,6 +181,7 @@ export async function sendZingaraEmail({
 }
 
 export async function sendOperationalCustomerEmail({
+  bookingDocuments,
   ctaLabel,
   customerId,
   hidePrimaryUrlInHtml,
@@ -235,6 +238,7 @@ export async function sendOperationalCustomerEmail({
     ...email,
     ctaLabel,
     hidePrimaryUrlInHtml,
+    actions: bookingDocuments ? bookingDocumentEmailActions(bookingDocuments.reference, bookingDocuments.email) : undefined,
   });
 
   return sendZingaraEmail({

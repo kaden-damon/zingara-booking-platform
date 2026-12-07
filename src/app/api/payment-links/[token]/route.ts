@@ -15,6 +15,7 @@ import { calculatePayFastTransactionAmounts } from "@/lib/payfast/transactionFee
 import { getCustomerExperienceTimes } from "@/lib/experienceTimes";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
 import { isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
+import { createBookingDocumentToken } from "@/lib/bookingDocumentAccess";
 import type { DemoBooking } from "@/lib/zingaraDemo";
 import {
   getShowLocationOption,
@@ -134,6 +135,7 @@ export async function GET(_request: Request, context: PaymentLinkContext) {
 
     return Response.json({
       booking: {
+        documentToken: (metadata?.customer.email || customer?.email) ? createBookingDocumentToken(booking.booking_reference, metadata?.customer.email || customer!.email!) : undefined,
         amountPaid: Math.max(Number(booking.amount_paid) || 0, 0),
         bookingReference: booking.booking_reference,
         customerName: getCustomerName(customer) || metadata?.customer.name || "Guest",

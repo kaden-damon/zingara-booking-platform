@@ -312,6 +312,8 @@ async function getEmailDeliveryStatus(
   }
 
   let email: Parameters<typeof sendOperationalCustomerEmail>[0] = {
+    bookingDocuments: bookingReference && recipient && ["booking-confirmation", "payment-confirmation", "reservation-confirmed"].includes(record.trigger ?? "")
+      ? { reference: bookingReference, email: recipient } : undefined,
     customerId,
     kind: getOperationalCommunicationKind(record.trigger),
     message: record.message,

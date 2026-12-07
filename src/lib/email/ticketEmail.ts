@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { bookingDocumentEmailActions } from "@/lib/bookingDocumentAccess";
 import {
   defaultVenueSettings,
   getDisplayZoneTitle,
@@ -221,6 +222,8 @@ export async function createZingaraTicketEmail({
 
   const subject = `Your Zingara Ticket · ${booking.reference}`;
   const branded = await createBrandedCustomerEmail({
+    actions: !ticket || !ticket.email || ticket.email.trim().toLowerCase() === booking.customer.email.trim().toLowerCase()
+      ? bookingDocumentEmailActions(booking.reference, booking.customer.email) : undefined,
     ctaLabel: "OPEN LIVE TICKET",
     ctaUrl: liveTicketUrl,
     heading: "YOUR TICKET",

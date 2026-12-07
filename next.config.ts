@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: browserSecurityHeaders },
       { source: "/admin/:path*", headers: privateNoStoreHeaders },
       { source: "/find-booking", headers: privateNoStoreHeaders },
+      { source: "/documents", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/booking-documents", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/payment/:path*", headers: privateNoStoreHeaders },
       { source: "/ticket/:path*", headers: privateNoStoreHeaders },
       { source: "/api/admin/:path*", headers: privateNoStoreHeaders },
@@ -33,6 +35,7 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
+    "/api/booking-documents": ["public/brand/wax-seal.png"],
     "/api/admin/tickets/[reference]/download-all": [
       "public/brand/tickets/*",
     ],

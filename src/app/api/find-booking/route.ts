@@ -18,6 +18,7 @@ import { getServiceClient } from "@/lib/supabase/serverAdmin";
 import { normalizePhoneForComparison } from "@/lib/phone";
 import { isGuestManageableStandardBooking } from "@/lib/bookingManagementPolicy";
 import { isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
+import { createBookingDocumentToken } from "@/lib/bookingDocumentAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -405,6 +406,7 @@ export async function POST(request: Request) {
     );
 
     return Response.json({
+      documentToken: customerEmail ? createBookingDocumentToken(booking.booking_reference, customerEmail) : null,
       booking: {
         balanceDue:
           metadataBooking?.balanceDue ?? Number(booking.balance_outstanding ?? 0),

@@ -333,8 +333,8 @@ function drawInvoice(document: XeroPdfDocument) {
   return pages.map((item) => ({ content: item.content, height: item.height, width: item.width }));
 }
 
-function logoHex() {
-  const binary = atob(zingaraDocumentLogo);
+function logoHex(base64 = zingaraDocumentLogo) {
+  const binary = atob(base64);
   let result = "";
   for (let index = 0; index < binary.length; index += 1) {
     result += binary.charCodeAt(index).toString(16).padStart(2, "0");
@@ -342,14 +342,14 @@ function logoHex() {
   return `${result}>`;
 }
 
-function buildPdf(pages: PdfPage[]) {
+function buildPdf(pages: PdfPage[], logo?: { base64: string; width: number; height: number }) {
   const encoder = new TextEncoder();
-  const image = logoHex();
+  const image = logoHex(logo?.base64);
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>", "",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-    `<< /Type /XObject /Subtype /Image /Width 357 /Height 210 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${image.length} >>\nstream\n${image}\nendstream`,
+    `<< /Type /XObject /Subtype /Image /Width ${logo?.width ?? 357} /Height ${logo?.height ?? 210} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${image.length} >>\nstream\n${image}\nendstream`,
   ];
   const pageRefs: string[] = [];
   for (const page of pages) {
@@ -383,8 +383,9 @@ export class ZingaraDocumentCanvas extends Canvas {}
 
 export function buildZingaraDocumentPdf(
   pages: Array<{ content: string; height: number; width: number }>,
+  logo?: { base64: string; width: number; height: number },
 ) {
-  return buildPdf(pages);
+  return buildPdf(pages, logo);
 }
 
 export function measureZingaraDocumentText(value: string, size: number, bold = false) {

@@ -2,6 +2,8 @@
 import CancellationPolicyNotice from "../../components/CancellationPolicyNotice";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+const BookingFinancialDocuments = dynamic(() => import("../../components/BookingFinancialDocuments"), { ssr: false });
 import YourEvening from "../../components/YourEvening";
 import AgeRestrictionNotice from "../../components/AgeRestrictionNotice";
 import GuestBookingDisclosures from "../../components/GuestBookingDisclosures";
@@ -9,6 +11,7 @@ import type { CustomerExperienceTimes } from "@/lib/experienceTimes";
 
 type PaymentLinkLookupResponse = {
   booking?: {
+    documentToken?: string;
     amountPaid: number;
     bookingReference: string;
     customerName: string;
@@ -253,6 +256,7 @@ export default function PaymentLinkClient({ token }: { token: string }) {
                   {booking.showDate ?? "To be confirmed"}
                 </span>
               </p>
+              {booking.documentToken && <BookingFinancialDocuments token={booking.documentToken} />}
               {booking.experienceTimes && (
                 <YourEvening
                   times={booking.experienceTimes}

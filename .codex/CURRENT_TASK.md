@@ -1,3 +1,62 @@
+# Self-Service Invoices And Receipts
+
+STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Authority: attached self-service invoice/receipt request, including synthetic
+  test emails to kaden@kaden.co.za only. No real payments/refunds or Xero sync.
+- Existing paths: BookingDocumentsSection, xero/documentPdf + documentMath +
+  bookingInvoice, find-booking verification, customerEmail/smtp and Communications.
+  Current Xero invoices are Accounts-issued; no public receipt/document download.
+- Contract: reuse PDF/maths/sender/auth; on-demand isolated document retrieval,
+  immutable persistent numbering, existing issued invoice reuse, invoice-specific
+  billing only (never CRM updates), server venue/customer access and duplicate
+  protection. No checkout/payment processing wait for PDF generation.
+- SARS source: Tax Invoices + VAT checklist, checked 7 December 2026. Full
+  invoices above R5,000 require recipient name/address and VAT number if vendor.
+  Approved supplier details already used in xero/documentPdf; do not invent.
+- Reference PDFs visually inspected: clean invoice/receipt layout, adjacent
+  supplier/recipient, structured amounts and receipt payment history.
+- Previous live baseline 2a139d8 / dpl_APv6odEn5khTds9sWK1iBMNvCsKp READY;
+  gzip headroom only 36 bytes. Keep new document UI lazy; do not raise budgets.
+- Preserve unrelated dirty Markdown, private evidence/output and Frontend 2.0.
+  Essential verification: tax cents/receipts/deposits/refunds, issued-reference
+  reuse/access/duplicate/Xero isolation; actual safe customer/Admin download and
+  billing/email workflows; visual PDFs, desktop/mobile, Production READY/budgets.
+- Implemented: shared lazy BookingFinancialDocuments in Booking Details, Find My
+  Booking, public success summaries and payment-link pages; document-only signed
+  email links in shared ticket/confirmation and payment-confirmation rendering.
+  No PDF generation in checkout, ITN or confirmation critical paths.
+- Reused existing PDF canvas/logo, invoice/VAT maths, booking itemisation, supplier
+  details, active-staff/session/venue checks, SMTP suppression/sender, Communications
+  and audit_events. Billing is invoice-only; no customer/profile mutation.
+- Additive migration 20261207180000: private immutable snapshots and serial refs;
+  reuse linked issued accounting invoices, including Corporate-request linkage;
+  no queue worker/invoice creation in Xero. A narrow queue guard prevents a future
+  competing Xero invoice for a supply already invoiced locally. Existing records
+  and queue untouched. Rolled-back temporary-table SQL checks passed (9).
+- 39 targeted tests passed; TypeScript and changed-source ESLint passed. Supported
+  webpack Production compile passed. The budget checker requires Turbopack's
+  manifest, so unchanged exact budgets must pass on Vercel before completion.
+- Isolated actual API/service/auth workflow: 8 venue/payment-state combinations,
+  5 access/retry checks and 10 additional Corporate/import/refund/existing-invoice
+  checks passed. Actual branded component download, invoice billing save/reopen,
+  receipt/email actions at 1280 and 390px passed; zero eager requests, external DB
+  or SMTP calls. Synthetic PDFs visually inspected against both supplied references.
+- Guarded boundaries: no invented itemisation, dates, methods or receipts against
+  unpaid/COMP/unverified aggregates. Existing incomplete accounting drafts, multiple
+  issued invoices, unknown refunds or unreconciled financial components retain a
+  clear Accounts path, not a competing or fabricated tax invoice. Issued invoice
+  identity/tax lines remain immutable; current booking balances are shown separately.
+  Receipt dates use structured EFT received_on where recorded, otherwise the
+  recorded processing date; missing imported dates are explicitly not recorded.
+- Pending: confirm installed schema readback, scoped commit/push, READY alias and
+  exact performance budgets, authenticated live controls and two synthetic emails
+  to kaden@kaden.co.za only. No real customer document issuance or payments for QA.
+
+---
+
 # Refund Permissions And Verified User Guide
 
 STATUS: COMPLETE / PRODUCTION VERIFIED / NO REAL REFUND EXECUTED

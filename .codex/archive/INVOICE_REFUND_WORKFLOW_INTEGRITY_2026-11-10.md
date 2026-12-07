@@ -5,6 +5,62 @@
 
 ## Scope
 
+## Self-Service Documents - 7 December 2026
+
+Authorised by the attached self-service invoice/receipt request. This extends the
+existing invoice/PDF/customer communications workflow, not Xero synchronisation.
+
+- Shared lazy UI: `src/app/components/BookingFinancialDocuments.tsx`. Customer
+  success pages, Find My Booking and payment-link pages expose Download Invoice
+  and Download Receipt. Existing Admin BookingDocumentsSection also exposes
+  Email Invoice and Email Receipt. Billing modal uses purchaser name/email,
+  circular gold controls, mandatory address above R5,000 and a recipient VAT
+  number when VAT-registered. No billing update touches CRM or booking finances.
+- SARS references, checked 7 December 2026:
+  https://www.sars.gov.za/businesses-and-employers/government/tax-invoices/
+  and https://www.sars.gov.za/wp-content/uploads/Docs/Government/Tax-Invoice-Checklist-Version-2-29032016.pdf.
+  Supplier details and per-line VAT/non-VAT gratuity reuse existing approved
+  `xero/documentPdf`, `bookingInvoice` and `documentMath`, not new pricing rules.
+- POST-only `/api/booking-documents` uses existing active-staff/session/role and
+  venue authorisation or a signed document-only purchaser link. Links are scoped
+  to booking reference + hashed purchaser email, expire after 30 days, and can be
+  renewed via the existing verified Find My Booking lookup. No credentials or
+  raw customer email in the token; private no-store/no-referrer document routes.
+- `bookingFinancialDocumentServer` loads financial evidence only on request.
+  Successful provider/manual/import evidence is distinguished from pending rows,
+  platform placeholders, COMP and credits. Provider gross/applied/fee remain
+  separate. Structured EFT receipt dates/references are reused. Unknown dates and
+  methods are not invented. Accepted refunds are separate; unknown outcomes block
+  a misleading receipt. Documents do not initiate payments/refunds or notifications
+  beyond an explicitly requested staff document email.
+- Migration `20261207180000_customer_financial_documents.sql` adds immutable,
+  service-only issued snapshots, persistent unique references and one invoice
+  identity per booking. Atomic issuance rechecks booking/payment/refund state.
+  Existing linked Xero invoices retain their number, date and lines; Corporate
+  enquiry links are checked too. Repeat downloads never reissue the supply.
+  Issued original amounts remain intact after amendments; current booking balances
+  are displayed separately. Receipt statements retain prior issued snapshots.
+- No Xero API/worker invocation. A narrow duplicate guard on the existing outbox
+  prevents later competing invoices where a local invoice is already issued;
+  existing Corporate documents, queues, rules and records are not rewritten.
+  Existing accounting drafts/multiple invoices, insufficient historical components
+  and unresolved refunds require verification rather than fabricated documents.
+- Staff-requested emails reuse branded customer HTML, bookings@zingara.co.za,
+  customer suppression/preferences and Communications. One request ID prevents
+  retry duplicates; uncertain outcomes must be checked, never blindly resent.
+  Existing audit records capture actual staff/document actions without token data.
+- Verification: 39 targeted tests, TypeScript and focused ESLint passed. Eight
+  isolated API/auth/customer/payment-state workflows across both venues plus five
+  retry/access checks and ten Corporate/import/refund/existing-document scenarios
+  passed. Nine real PostgreSQL checks used temporary cloned tables and rollback.
+  Actual component save/download/reopen/email passed at 1280/390px; no eager data
+  query, external database or SMTP call. PDFs rendered and visually inspected.
+  Webpack compile passed; exact unchanged Turbopack budget check remains a release
+  gate on Vercel. Private evidence: `local-evidence/self-service-document-*`.
+- Production release/live UI/two owner-only synthetic test emails are pending.
+  No actual customer document, financial transaction, refund, PayFast credential
+  change or Frontend 2.0 change was performed for verification.
+
 ## Refund Access And Observed Staff Guide — 7 December 2026
 
 Superseding access verification only,no application changes. Existing active

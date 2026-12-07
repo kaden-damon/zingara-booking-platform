@@ -918,6 +918,7 @@ async function ensureCommunication(
   }
 
   const result = await sendOperationalCustomerEmail({
+    bookingDocuments: { reference: booking.reference, email: booking.customer.email },
     attachments: ticketEmail?.attachments,
     customerId,
     html: ticketEmail?.html,

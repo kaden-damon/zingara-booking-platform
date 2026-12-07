@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { FormEvent, useEffect, useState } from "react";
 import { calculatePayFastTransactionAmounts } from "@/lib/payfast/transactionFee";
 import YourEvening from "../components/YourEvening";
@@ -10,6 +11,7 @@ import InternationalPhoneInput from "../components/InternationalPhoneInput";
 import { getPublicVenueSettings } from "@/lib/supabase/venueSettings";
 import { defaultVenueSettings } from "@/lib/zingaraDemo";
 import ManageBookingPanel from "./ManageBookingPanel";
+const BookingFinancialDocuments = dynamic(() => import("../components/BookingFinancialDocuments"), { ssr: false });
 
 type PayFastCheckoutResponse = {
   actionUrl?: string;
@@ -56,6 +58,7 @@ type FoundBooking = {
 };
 
 type LookupResult = {
+  documentToken?: string;
   booking: FoundBooking;
   tickets: FoundTicket[];
 };
@@ -519,6 +522,7 @@ export default function FindBookingPage() {
                   ))}
                 </div>
 
+                {result.documentToken && <BookingFinancialDocuments key={result.documentToken} token={result.documentToken} />}
                 <YourEvening
                   settings={venueSettings}
                   location={normalizeEntryLocation(result.booking.venue)}

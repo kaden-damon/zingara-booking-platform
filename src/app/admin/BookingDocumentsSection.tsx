@@ -61,6 +61,7 @@ type DocumentListResponse = {
 const CreditNoteManager = dynamic(() => import("./CreditNoteManager"), {
   ssr: false,
 });
+const BookingFinancialDocuments = dynamic(() => import("../components/BookingFinancialDocuments"), { ssr: false });
 
 const actionClass =
   "inline-flex min-h-10 items-center justify-center rounded-full border border-[#D8C36A]/40 px-4 py-2 text-xs font-semibold text-[#F2D66C] transition hover:border-[#F2D66C] hover:bg-[#D8C36A] hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2D66C] disabled:cursor-wait disabled:opacity-50";
@@ -231,6 +232,7 @@ export default function BookingDocumentsSection({
       className="mt-4 rounded-xl border border-white/10 bg-black/25 p-4"
       aria-labelledby={`booking-documents-${bookingReference}`}
     >
+      <BookingFinancialDocuments bookingReference={bookingReference} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">

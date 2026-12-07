@@ -3,6 +3,7 @@ import { getSeatingBookingLimit } from "@/lib/seatingBookingLimits";
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+const BookingFinancialDocuments = dynamic(() => import("../components/BookingFinancialDocuments"), { ssr: false });
 import AttendingGuestField from "../components/AttendingGuestField";
 import {
   type ReactNode,
@@ -4218,6 +4219,7 @@ export default function BookingPage({
                   {ticketDownloadStatus}
                 </span>
               )}
+              <BookingFinancialDocuments verification={{ reference: bookingReference, email: customerInfo.email }} />
             </div>
           </div>
         </div>
@@ -6821,6 +6823,7 @@ export default function BookingPage({
                           {ticketDownloadStatus}
                         </span>
                       )}
+                      <BookingFinancialDocuments verification={{ reference: bookingReference, email: customerInfo.email }} />
                     </div>
                   </div>
                   </>
