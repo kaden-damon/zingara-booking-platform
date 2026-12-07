@@ -70,7 +70,7 @@ test("PDFs show reference, exact values and payment history, never unrelated ref
     const pdf = new TextDecoder().decode(createBookingFinancialDocumentPdf(financialDocumentFixture(kind)));
     assert.match(pdf, /%PDF-1.4/); assert.match(pdf, /TEST-DOCUMENT/); assert.match(pdf, /4450323193/);
     assert.match(pdf, /Synthetic Guest/); assert.doesNotMatch(pdf, /OpenAI|PW6LTANA|Kaden Damon/);
-    if (kind === "receipt") { assert.match(pdf, /Payment history/); assert.match(pdf, /510,00/); }
+    if (kind === "receipt") { assert.match(pdf, /Payment history/); assert.match(pdf, /R510\.00/); }
   }
 });
 test("long invoice and receipt documents paginate while retaining all line items and totals", () => {
@@ -78,7 +78,46 @@ test("long invoice and receipt documents paginate while retaining all line items
   fixture.lines = Array.from({ length: 65 }, (_, index) => ({ ...fixture.lines[0], description: `Synthetic line ${index + 1} with sufficient details to wrap without being truncated` }));
   const pdf = new TextDecoder().decode(createBookingFinancialDocumentPdf(fixture));
   assert.ok((pdf.match(/\/Type \/Page\b/g)?.length ?? 0) > 1);
-  assert.match(pdf, /Synthetic line 65/); assert.match(pdf, /Payment history/); assert.match(pdf, /Net receipts/);
+  assert.match(pdf, /Synthetic line 65/); assert.match(pdf, /Payment history/); assert.match(pdf, /Amount paid/);
+});
+test("PDF presentation retains immutable amounts across venues, deposits, full payments and refunds", () => {
+  for (const venue of ["cape-town", "johannesburg"]) for (const kind of ["invoice", "receipt"] as const) {
+    for (const state of ["deposit", "paid", "refunded"]) {
+      const snapshot = financialDocumentFixture(kind, venue);
+      snapshot.guests = 5;
+      snapshot.lines[0] = { ...snapshot.lines[0], description: "Tickets - 5 guests" };
+      if (state !== "deposit") {
+        snapshot.bookingPaidCents = 100000; snapshot.outstandingCents = 0;
+        snapshot.payments[0] = { ...snapshot.payments[0], appliedCents: 100000, grossCents: 101000 };
+      }
+      if (state === "refunded") snapshot.refundCents = 25000;
+      const original = JSON.stringify(snapshot);
+      const pdf = new TextDecoder().decode(createBookingFinancialDocumentPdf(snapshot));
+      assert.equal(JSON.stringify(snapshot), original);
+      assert.match(pdf, /Booking total/); assert.match(pdf, /Payments applied/); assert.match(pdf, /Outstanding balance/);
+      assert.match(pdf, /\(5\) Tj/); assert.match(pdf, /R198\.00/); assert.match(pdf, /R1,000\.00/);
+      assert.doesNotMatch(pdf, /Original invoice|Booking payments|Verified payments|Net receipts/);
+      if (kind === "receipt") {
+        assert.match(pdf, /Payment method/); assert.match(pdf, /Receipt number/); assert.match(pdf, /Booking fees paid/);
+        assert.match(pdf, /R10\.00/); assert.match(pdf, /PayFast/);
+        assert.doesNotMatch(pdf, /Visa|Mastercard/);
+        if (state === "refunded") { assert.match(pdf, /Net amount paid/); assert.match(pdf, /R760\.00/); }
+        else assert.doesNotMatch(pdf, /\(Refunds\)/);
+      }
+    }
+  }
+});
+test("other applied credits remain separate from cash and unknown ticket quantities stay aggregated", () => {
+  const snapshot = financialDocumentFixture("receipt");
+  snapshot.bookingPaidCents = 70000;
+  snapshot.lines[0] = { ...snapshot.lines[0], description: "Tickets - 3 guests" };
+  const pdf = new TextDecoder().decode(createBookingFinancialDocumentPdf(snapshot));
+  assert.match(pdf, /Other applied credits/); assert.match(pdf, /R200\.00/);
+  assert.match(pdf, /\(1\) Tj/); assert.doesNotMatch(pdf, /R333\.33/);
+  snapshot.payments = Array.from({ length: 45 }, (_, index) => ({ ...snapshot.payments[0], reference: `Recorded payment ${index + 1}` }));
+  const long = new TextDecoder().decode(createBookingFinancialDocumentPdf(snapshot));
+  assert.match(long, /Recorded payment 45/);
+  assert.ok((long.match(/\(Payment method\)/g)?.length ?? 0) > 1);
 });
 test("storage is append-only, private, persistent and cannot enqueue competing Xero invoices", () => {
   const sql = readFileSync(new URL("../../supabase/migrations/20261207180000_customer_financial_documents.sql", import.meta.url), "utf8");

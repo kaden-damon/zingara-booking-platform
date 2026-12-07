@@ -7,6 +7,27 @@
 
 ## Self-Service Documents - 7 December 2026
 
+### Invoice And Receipt PDF Presentation
+
+7 December owner approval extends only bookingFinancialDocumentPdf.ts, not the
+accounting/Xero quote renderer or immutable issued snapshots. Plain summary labels,
+conditional Refunds and Net amount paid, en-GB currency R6,810.00, no leading
+subtotal divider, and structured payment-history columns replace the old layout.
+Recorded payment fees are separately displayed, never added again to booking total
+or VAT. Other applied credits remain separate from verified receipts; no missing
+cash/method/card details are inferred. The history uses the current genuine receipt
+number and retains each original payment reference beneath its recorded method.
+Exactly divisible saved Tickets - N guests aggregates show N and the corresponding
+unit amount; unknown/non-divisible itemisation and fixed packages stay aggregated.
+No snapshot, number, finance, permission, billing, query or schema changes.
+
+Sixteen targeted tests, TypeScript and ESLint pass. Twelve invoice/receipt PDFs
+covering both venues and deposit/full/refunded states were rendered and visually
+inspected. Tests retain original snapshots byte-for-byte, verify existing VAT and
+fees, separate credits, conditional refunds, exact quantities and paginated history.
+Prior authenticated API/download/repeat-reference and Xero/access evidence reused.
+Production release evidence pending; no real documents or communications for QA.
+
 ### UI And Future Numbering Polish
 
 7 December owner approval: heading above document actions, consistent spacing,

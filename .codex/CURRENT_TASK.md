@@ -1,3 +1,35 @@
+# Invoice And Receipt PDF Polish
+
+STATUS: VERIFIED / RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Existing path: bookingFinancialDocumentPdf.ts, shared by actual Admin/customer
+  downloads and email attachments through renderCustomerFinancialDocument.
+  Gap: technical labels, unstructured history, locale-dependent comma decimals,
+  aggregate ticket quantities and redundant line before subtotal.
+- Presentation only: approved plain labels, optional Refunds/Net amount paid,
+  other applied credits separated from verified cash (never assumed to be cash),
+  recorded booking fees separately shown without adding them to booking/VAT totals.
+  Currency is R6,810.00. Existing issued values, snapshots, numbering, permissions,
+  VAT maths, billing and Xero paths unchanged; no queries, dependencies or migration.
+- Payment history now has aligned method/date/amount/receipt columns and repeated
+  headers on continued pages. Receipt number is the genuine document reference;
+  original recorded payment reference remains beneath its actual known method.
+  PayFast is not relabelled as a card brand; unavailable details are not invented.
+- A saved Tickets - N guests aggregate displays N and its exact divisible unit
+  value; non-divisible/unknown aggregates and fixed packages remain unchanged.
+- 16 targeted tests pass, including both venues/types and deposit/paid/refunded
+  states, snapshot immutability, credits, unknown quantities and long histories.
+  TypeScript/ESLint pass. Twelve generated synthetic PDFs visually inspected via
+  rendered contact sheets; no overlap or missing lines. Reuse unchanged access,
+  billing/download/repeat-reference/financial integrity evidence from prior release.
+- Pending scoped release, READY alias and unchanged performance budget evidence.
+  No real document issuance, emails, payments or refunds needed solely for QA.
+  Preserve unrelated work, PayFast credentials and Frontend 2.0.
+
+---
+
 # Financial Document UI And Numbering Polish
 
 STATUS: COMPLETE / PRODUCTION VERIFIED
