@@ -1,6 +1,6 @@
 # Self-Service Invoices And Receipts
 
-STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+STATUS: LIVE / FINAL RESPONSE-COMPATIBILITY RELEASE PENDING
 
 DATE: 7 DECEMBER 2026
 
@@ -54,6 +54,24 @@ DATE: 7 DECEMBER 2026
 - Pending: confirm installed schema readback, scoped commit/push, READY alias and
   exact performance budgets, authenticated live controls and two synthetic emails
   to kaden@kaden.co.za only. No real customer document issuance or payments for QA.
+- First release 769719bdb8feaf42ae0170352b2089db99c499cd READY on actual domain,
+  dpl_ENecXtBsgmUx3wc8cXpiutpWcmdZ, checked 18:41:20 SAST. Budgets passed
+  unchanged: raw 1313473/1320000, gzip 319963/320000, largest 169711/170000.
+- Live owner session: BOOKING Details exposes all four document buttons; Download
+  Invoice opens the actual prepopulated modal, mandatory billing address and VAT
+  controls. Closed without issuing/sending a real document. Readback: zero issued
+  customer documents, lock released, sample 5440 paid/0 due unchanged. Xero remains
+  12 documents/1 existing queue record, exactly the pre-release counts.
+- Two synthetic owner-only emails accepted and logged once: Invoice (Cape Town)
+  and Receipt (Johannesburg), bookings@ sender, no real booking/customer linkage.
+  Communications 8b6dddca-b775-490f-9fd3-99f8d85bdb29 and
+  b2a4586b-bee7-4b7d-be32-68c1825964c0. No inbox-receipt claim. Rendering and
+  SMTP evidence is from the released shared renderer; no real customer PDF was
+  issued through Production for QA. Full download/save/reopen used safe fixtures.
+- Final backend compatibility guard accepts both composite RPC object and
+  single-row array results. Eleven extended scenarios now pass, including both
+  shapes. TypeScript/ESLint passed; existing UI/PDF/mail/test evidence reused.
+  No migration, calculation, template, permission or client change in follow-up.
 
 ---
 

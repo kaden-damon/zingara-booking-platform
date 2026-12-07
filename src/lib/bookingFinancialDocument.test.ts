@@ -86,4 +86,7 @@ test("storage is append-only, private, persistent and cannot enqueue competing X
   assert.match(sql, /unique\(booking_id,kind,document_key\)/); assert.match(sql, /customer_financial_one_invoice_idx/);
   assert.match(sql, /before update or delete/); assert.match(sql, /EXISTING_ACCOUNTING_DOCUMENT/);
   assert.doesNotMatch(sql, /insert into public\.xero_sync_outbox|update public\.bookings|update public\.payments/i);
+  const server = readFileSync(new URL("./bookingFinancialDocumentServer.ts", import.meta.url), "utf8");
+  assert.match(server, /Array\.isArray\(data\) \? data\[0\] : data/);
+  assert.match(server, /if \(!issued\?\.snapshot\)/);
 });

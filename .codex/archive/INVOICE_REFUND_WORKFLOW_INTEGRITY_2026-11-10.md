@@ -61,6 +61,40 @@ existing invoice/PDF/customer communications workflow, not Xero synchronisation.
   No actual customer document, financial transaction, refund, PayFast credential
   change or Frontend 2.0 change was performed for verification.
 
+### Self-Service Release Verification
+
+Initial release `769719bdb8feaf42ae0170352b2089db99c499cd` is READY,
+`dpl_ENecXtBsgmUx3wc8cXpiutpWcmdZ`, actual `book.zingara.co.za` checked
+7 December 2026, 18:41:20 SAST. Exact budgets passed without changes:
+raw 1,313,473/1,320,000; gzip 319,963/320,000; largest 169,711/170,000.
+The preceding pending bullets are historical checkpoints superseded here.
+
+Live authenticated owner session physically confirmed all four Admin document
+buttons and opened the real billing form with existing name/email, circular
+checkbox, mandatory address and VAT controls. No real invoice/receipt was issued,
+no customer email or financial action submitted. Closed modal and Booking Details;
+readback lock zero, sample total/paid 5440 and due zero unchanged. Installed table
+has zero issued documents; Xero retains 12 documents and its one existing queue
+record. Unauthenticated API returned 401; tampered token 403. Document page is
+private/no-store/no-referrer and returns 200. Customer completion/download and
+staff email/save/reopen were exercised with safe authenticated fixtures, not by
+issuing a tax invoice against a real customer solely for QA.
+
+Two synthetic emails only to kaden@kaden.co.za were SMTP-accepted and logged once:
+TEST - Zingara Invoice - Cape Town (Communications
+`8b6dddca-b775-490f-9fd3-99f8d85bdb29`) and TEST - Zingara Receipt - Johannesburg
+(`b2a4586b-bee7-4b7d-be32-68c1825964c0`). Staff-delivery records each show one
+attempt/sent. Visible configured From is bookings@zingara.co.za / Zingara Bookings.
+Synthetic PDFs use the released shared renderer and are explicitly not valid
+accounting documents; no booking/customer/show links or real invoice records.
+Inbox delivery is not inferred from SMTP acceptance. Do not resend this test batch.
+
+A final server-only compatibility guard normalises composite RPC responses
+(object or single-row array), with eleven extended scenarios, TypeScript and
+focused ESLint passing. Existing UI/PDF/SMTP/regression evidence is reused.
+The final follow-up release reference is pending; no additional migration,
+permission, calculation, client bundle or email-content change was needed.
+
 ## Refund Access And Observed Staff Guide — 7 December 2026
 
 Superseding access verification only,no application changes. Existing active

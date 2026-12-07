@@ -125,7 +125,9 @@ export async function getBookingFinancialDocument(client: SupabaseClient, contex
     p_source_xero_id: invoice?.id ?? null,
   });
   if (issueError) throw new Error("The booking or document changed. Refresh and try again; no duplicate document was issued.");
-  return data.snapshot as FinancialDocumentSnapshot;
+  const issued = Array.isArray(data) ? data[0] : data;
+  if (!issued?.snapshot) throw new Error("The issued document could not be retrieved. Please try the download again.");
+  return issued.snapshot as FinancialDocumentSnapshot;
 }
 
 export async function emailBookingFinancialDocument(client: SupabaseClient, context: BookingDocumentContext, snapshot: FinancialDocumentSnapshot, requestId: string) {
