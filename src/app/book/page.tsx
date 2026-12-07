@@ -6375,6 +6375,7 @@ export default function BookingPage({
             />
 
             <GuestBookingDisclosures
+              standardBooking={!isCorporateInvoice && !isSettledComplimentary && !isMixedAllComplimentary}
               balanceOutstanding={balanceDue}
               className="mt-4"
               gratuityPolicy={

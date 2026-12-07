@@ -1,3 +1,30 @@
+# Approved Standard Gratuity Wording Correction
+
+STATUS: IMPLEMENTED / TARGETED VERIFICATION PASSED / RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Explicit current approval requires Nicky-Anne's exact two conditional paragraphs
+  and heading, without paraphrase. Shared guestDisclosures source reused across
+  public checkout, confirmation/payment email renderers, payment links, Find My
+  Booking, reminder HTML/plain text and booking/payment terms at both venues.
+- Existing prepaid gratuity, Corporate/COMP/Buyout and identifiable separately
+  agreed arrangements retain their disclosures. Unknown imported arrangements are
+  not reclassified as ordinary Standard terms. No price/payment rules change.
+- Reminder query now carries existing classification/metadata in the same batched
+  request to distinguish historical and agreed arrangements. No new API, request,
+  dependency, database migration or financial change. Sender remains bookings@.
+- 34 targeted tests pass, including actual branded confirmation/reminder rendering,
+  both venues/payment states, exact sentences, historical/prepaid/contractual cases
+  and terms. Previous tests asserted the substituted generic copy, not approved text.
+- Release and authorised synthetic email evidence pending. No real guests/booking
+  records modified. Preserve unrelated working records, PayFast and Frontend2.
+- Detailed source/authority chronology and evidence limits are in the existing
+  GUEST_COMMUNICATION_DISCLOSURE_INTEGRITY_2026-11-05.md archive, 7 December entry.
+
+
+---
+
 # Add-ons Filter And Fresh Dietary Tests
 
 STATUS: RELEASED / READY / AUTHENTICATED FILTERS AND FULL EXPORT VERIFIED

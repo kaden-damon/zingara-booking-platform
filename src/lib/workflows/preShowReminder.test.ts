@@ -77,7 +77,7 @@ test("Christmas drive uses each venue's hospital and only 4–23 December 2026 p
         assert.ok(result.message.includes("We'll be delivering the gifts on the 24th December. Together, let’s make Christmas a little brighter."));
         assert.ok(result.html.includes(hospital.replaceAll("'", "&#39;")));
       }
-      assert.ok(result.message.includes("PAYMENT & GRATUITY"));
+      assert.ok(result.message.includes("Payment and gratuity:"));
       assert.ok(result.message.includes(booking.booking_reference));
     }
   }
@@ -178,7 +178,7 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   assert.doesNotMatch(email.html, /A decadent 4 course dinner/);
   assert.match(
     email.html,
-    /Applicable gratuity and additional drinks are payable at the venue\./,
+    /If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night\./,
   );
   assert.doesNotMatch(email.html, /outstanding ticket balance/);
   assert.match(email.html, /width="100%" valign="top"/);
@@ -188,7 +188,7 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   const actions = email.html.indexOf("YES - ATTENDING");
   const details = email.html.indexOf("YOUR BOOKING");
   const inclusions = email.html.indexOf("YOUR EXPERIENCE INCLUDES");
-  const payment = email.html.indexOf("PAYMENT &amp; GRATUITY");
+  const payment = email.html.indexOf("Payment and gratuity:");
   const age = email.html.indexOf("AGE RESTRICTION");
   assert.ok(welcome > 0 && intro > welcome && actions > intro && details > actions);
   assert.ok(inclusions > details && payment > inclusions && age > payment);
@@ -295,4 +295,32 @@ test("Production reminder scheduling is live, atomic and fails closed", async ()
   );
   const send = workflow.indexOf("sendOperationalCustomerEmail", claim);
   assert.ok(claim > 0 && send > claim);
+});
+
+test("both venues render verbatim Standard copy for deposit and full payment, retaining special arrangements", async () => {
+  const configuration = defaultWorkflowConfigurations.find((item) => item.workflowKey === "pre_show_reminder")!;
+  const deposit = "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.";
+  const full = "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.";
+  for (const venue of ["cape-town", "johannesburg"]) {
+    for (const balance of [0, 2000]) {
+      const email = await renderConfiguredWorkflowEmail({
+        booking: { ...booking, balance_outstanding: balance, payment_status: balance ? "deposit_paid" : "fully_paid" },
+        configuration, recipientName: "Synthetic Guest", show: { ...show, venue }, venueSettings,
+      });
+      for (const sentence of [deposit, full]) {
+        assert.ok(email.html.includes(sentence));
+        assert.ok(email.message.includes(sentence));
+      }
+    }
+    for (const context of [
+      { booking_source: "corporate-direct" },
+      { payment_status: "comp_vip" },
+      { service_fee: 100 },
+      { notes: '__zingara_booking_meta__:{"agreedPriceSource":"staff-agreed"}' },
+      { notes: '__zingara_booking_meta__:{"gratuityCollectedAmount":100}' },
+    ]) {
+      const email = await renderConfiguredWorkflowEmail({ booking: { ...booking, ...context }, configuration, recipientName: "Synthetic Guest", show: { ...show, venue }, venueSettings });
+      assert.ok(!email.message.includes(full));
+    }
+  }
 });

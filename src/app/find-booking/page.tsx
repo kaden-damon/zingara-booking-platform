@@ -29,6 +29,7 @@ type FoundTicket = {
 };
 
 type FoundBooking = {
+  standardBooking?: boolean;
   balanceDue: number;
   bookingReference: string;
   bookingStatus: string;
@@ -525,6 +526,7 @@ export default function FindBookingPage() {
                 />
                 <AgeRestrictionNotice className="mt-4" compact />
                 <GuestBookingDisclosures
+                  standardBooking={result.booking.standardBooking}
                   balanceOutstanding={result.booking.balanceDue}
                   className="mt-4"
                   gratuityPolicy={result.booking.gratuityPolicy}

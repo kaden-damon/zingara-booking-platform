@@ -14,6 +14,8 @@ import { getServiceClient } from "@/lib/supabase/serverAdmin";
 import { calculatePayFastTransactionAmounts } from "@/lib/payfast/transactionFee";
 import { getCustomerExperienceTimes } from "@/lib/experienceTimes";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
+import { isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
+import type { DemoBooking } from "@/lib/zingaraDemo";
 import {
   getShowLocationOption,
   normalizeShowLocation,
@@ -146,7 +148,14 @@ export async function GET(_request: Request, context: PaymentLinkContext) {
         paymentStatus: booking.payment_status,
         section: booking.section ?? metadata?.zoneTitle ?? "Not recorded",
         gratuityPolicy: metadata?.gratuityPolicy ?? null,
-        serviceFeeAmount: Math.max(Number(booking.service_fee) || 0, 0),
+        standardBooking: isStandardPaymentDisclosure({
+          ...metadata,
+          source: booking.booking_source as DemoBooking["source"],
+          bookingOrigin: booking.booking_origin as DemoBooking["bookingOrigin"],
+          corporateRequestId: booking.corporate_request_id ?? undefined,
+          paymentStatus: booking.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"],
+        }),
+        serviceFeeAmount: Math.max(Number(booking.service_fee) || 0, metadata?.serviceFeeAmount ?? 0, metadata?.gratuityCollectedAmount ?? 0),
         showDate: show?.date ?? null,
         showLabel,
         showTime: showTime || null,

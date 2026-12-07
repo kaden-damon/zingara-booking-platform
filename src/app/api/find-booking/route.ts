@@ -17,6 +17,7 @@ import {
 import { getServiceClient } from "@/lib/supabase/serverAdmin";
 import { normalizePhoneForComparison } from "@/lib/phone";
 import { isGuestManageableStandardBooking } from "@/lib/bookingManagementPolicy";
+import { isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
 
 export const dynamic = "force-dynamic";
 
@@ -429,8 +430,15 @@ export async function POST(request: Request) {
         isArchived: Boolean(booking.archived_at),
         seatingZone: metadataBooking?.zoneTitle ?? booking.section ?? "Seating",
         gratuityPolicy: metadataBooking?.gratuityPolicy ?? null,
+        standardBooking: isStandardPaymentDisclosure({
+          ...metadataBooking,
+          source: booking.booking_source as DemoBooking["source"],
+          bookingOrigin: booking.booking_origin as DemoBooking["bookingOrigin"],
+          corporateRequestId: booking.corporate_request_id ?? undefined,
+          paymentStatus: booking.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"],
+        }),
         serviceFeeAmount:
-          metadataBooking?.serviceFeeAmount ?? Number(booking.service_fee ?? 0),
+          Math.max(Number(booking.service_fee ?? 0), metadataBooking?.serviceFeeAmount ?? 0, metadataBooking?.gratuityCollectedAmount ?? 0),
         show: showRow?.name ?? "The Royal Countess Zingara",
         table: guestVisibleTable || "TBC",
         ticketStatus,

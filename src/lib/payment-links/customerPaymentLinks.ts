@@ -14,6 +14,8 @@ import { isPaymentLinkBalanceSnapshotCurrent } from "./paymentLinkBalance";
 export const bookingMetadataPrefix = "__zingara_booking_meta__:";
 
 export type PaymentLinkBookingRow = {
+  booking_origin?: string | null;
+  corporate_request_id?: string | null;
   amount_paid: number | null;
   archived_at: string | null;
   balance_outstanding: number | null;
@@ -189,7 +191,7 @@ export async function loadBookingForPaymentLink(
   const { data, error } = await supabase
     .from("bookings")
     .select(
-      "id,customer_id,show_id,booking_reference,booking_source,booking_status,payment_status,payment_policy_snapshot,total_amount,amount_paid,balance_outstanding,guest_count,section,service_fee,notes,archived_at",
+      "id,customer_id,show_id,booking_reference,booking_source,booking_status,payment_status,payment_policy_snapshot,total_amount,amount_paid,balance_outstanding,guest_count,section,service_fee,notes,archived_at,booking_origin,corporate_request_id",
     )
     .eq("booking_reference", bookingReference)
     .maybeSingle();

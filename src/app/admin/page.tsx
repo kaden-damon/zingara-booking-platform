@@ -665,6 +665,7 @@ import {
 } from "../../lib/publicBookingSales";
 import {
   getGuestPaymentDisclosures,
+  isStandardPaymentDisclosure,
   getGuestVenueInclusions,
 } from "../../lib/guestDisclosures";
 import { resolveGratuityStatus } from "../../lib/gratuityTransition";
@@ -22428,9 +22429,10 @@ export default function AdminDashboardPage({
             const disclosureLines = [
               ...getGuestVenueInclusions(previewShow?.location ?? previewShow?.venueName),
               ...getGuestPaymentDisclosures({
+                standardBooking: isStandardPaymentDisclosure(templatePreviewBooking),
                 balanceOutstanding: templatePreviewBooking.balanceDue,
                 gratuityPolicy: templatePreviewBooking.gratuityPolicy,
-                serviceFeeAmount: templatePreviewBooking.serviceFeeAmount,
+                serviceFeeAmount: Math.max(templatePreviewBooking.serviceFeeAmount ?? 0, templatePreviewBooking.gratuityCollectedAmount ?? 0),
               }),
             ];
 

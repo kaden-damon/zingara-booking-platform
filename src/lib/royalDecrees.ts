@@ -1,3 +1,14 @@
+import { standardPaymentAndGratuity } from "./guestDisclosures";
+
+const standardPaymentSection = {
+  heading: standardPaymentAndGratuity.heading,
+  body: [
+    standardPaymentAndGratuity.deposit,
+    standardPaymentAndGratuity.full,
+    "These payment arrangements apply to Standard bookings. Gratuity already included in your booking is not payable again. Corporate, complimentary and Buyout bookings, and separately agreed payment arrangements, retain their agreed terms.",
+  ],
+};
+
 export type RoyalDecreeSection = {
   body: string[];
   heading: string;
@@ -171,6 +182,7 @@ export const royalDecrees: RoyalDecree[] = [
           "A booking may remain pending until payment is successfully confirmed and the platform issues the relevant confirmation or ticket.",
         ],
       },
+      standardPaymentSection,
       {
         heading: "Digital Ticket Delivery",
         body: [
@@ -327,6 +339,7 @@ export const royalDecrees: RoyalDecree[] = [
           "A booking may remain pending until successful payment confirmation is received. Tickets are not issued merely because a guest started checkout.",
         ],
       },
+      standardPaymentSection,
       {
         heading: "Duplicate Payments And Chargebacks",
         body: [

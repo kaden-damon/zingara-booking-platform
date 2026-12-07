@@ -48,6 +48,8 @@ import {
 } from "@/lib/advertisingConversionOutbox";
 import {
   getGuestPaymentDisclosures,
+  isStandardPaymentDisclosure,
+  standardPaymentAndGratuity,
   getGuestVenueInclusions,
 } from "@/lib/guestDisclosures";
 
@@ -855,10 +857,12 @@ async function ensureCommunication(
         ].join("\n")
       : "",
     [
-      "PAYMENT & GRATUITY",
+      standardPaymentAndGratuity.heading,
       ...getGuestPaymentDisclosures({
+        standardBooking: isStandardPaymentDisclosure(booking),
+        gratuityPolicy: booking.gratuityPolicy,
         balanceOutstanding: booking.balanceDue,
-        serviceFeeAmount: booking.serviceFeeAmount,
+        serviceFeeAmount: Math.max(booking.serviceFeeAmount ?? 0, booking.gratuityCollectedAmount ?? 0),
       }),
     ].join("\n"),
   ].filter(Boolean).join("\n\n");

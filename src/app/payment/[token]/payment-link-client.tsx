@@ -24,6 +24,7 @@ type PaymentLinkLookupResponse = {
     section: string;
     gratuityPolicy?: "online-collected" | "pay-at-venue" | null;
     serviceFeeAmount: number;
+    standardBooking?: boolean;
     showDate: string | null;
     showLabel: string;
     showTime: string | null;
@@ -291,6 +292,7 @@ export default function PaymentLinkClient({ token }: { token: string }) {
             </div>
 
             <GuestBookingDisclosures
+              standardBooking={booking.standardBooking}
               balanceOutstanding={booking.outstandingAmount}
               className="mt-4"
               gratuityPolicy={booking.gratuityPolicy}

@@ -90,6 +90,25 @@ never become the visible From/Sender or an unintended Reply-To. Preserve intenti
 staff Reply-To and internal notification routes. Verify delivered headers where
 available;never infer historical sender or inbox delivery from sent status alone.
 
+## Approved Standard Payment Disclosure (7 December 2026)
+
+Reuse `standardPaymentAndGratuity` in `src/lib/guestDisclosures.ts` verbatim across
+Standard booking/checkout, confirmations, payment links, Find My Booking,
+pre-show reminders and applicable booking/payment terms at both venues:
+
+Payment and gratuity:
+
+If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.
+
+If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.
+
+No paraphrasing, shortening, removal or substitution without Kaden's explicit
+approval. Presentation brevity never overrides this approved copy. Retain exact
+copy regression tests and verify rendered HTML/plain text, not only defaults or
+template presence. Historical prepaid gratuity must never be charged/described as
+due again. Corporate, COMP, Buyout and separately agreed payment arrangements
+retain their specific terms. This disclosure changes no calculation or payment rule.
+
 ## Box Office Operational Authority (26 November 2026)
 
 Fatima, Lisa, Michael, Vanessa, Sharon, Rasmus, Hannah, Nosi, Nomza and Tao are

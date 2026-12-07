@@ -1,5 +1,70 @@
 # Guest Communication & Disclosure Integrity
 
+## 7 December 2026 - Verbatim Standard Payment And Gratuity Correction
+
+Authority: current explicit Kaden instruction reproduces Nicky-Anne's exact
+heading and two paragraphs, now retained verbatim in AGENTS.md and shared
+`standardPaymentAndGratuity`. Ordinary Standard disclosures show both conditional
+paragraphs, including before payment; neither asserts that an unpaid guest paid.
+Corporate/COMP/Buyout, recorded separately agreed arrangements and historical
+prepaid gratuity retain their booking-specific disclosures. Uncertain imports
+without a gratuity policy are conservatively excluded from Standard wording.
+No financial calculations, payment obligations or historical data are changed.
+
+### Verified Change Chronology And Authority Boundary
+
+- Nicky-Anne's 2 November 15:34:57 SAST email, "Ticket prices wording", explicitly
+  requested a R550 deposit and balance plus dinner/drinks gratuity on the night.
+  It is related approved copy, not the exact two If-paragraphs quoted today.
+- `368a13f606a5fe949bc2973e5138cdd3eaaf868d`, 5 November 21:44:39 SAST,
+  "refine pre-show reminder email": replaced the old editable reminder's six-plus
+  gratuity note with generated Payment & Gratuity details. Used shortened deposit
+  and full-payment variants mentioning dinner and drinks. Exact approved sentences
+  were not used. Relevant task was pre-show presentation/attendance refinement;
+  available Git/archive records do not reproduce its full original instruction.
+- `6a9515bf231b8b590a9b232b53e182e34f260a06`, 22:26:39 SAST,
+  "align guest booking disclosures": replaced those variants with shared copy and
+  spread it across checkout, confirmation/payment messages, payment links and Find
+  My Booking. Archive explicitly says current six-plus gratuity was collected
+  online, so on-night/discretionary copy conflicted with the then-current charging
+  implementation. This explains the recorded engineering rationale; it does not
+  establish explicit approval to substitute Nicky-Anne's words.
+- `70447e550c08929758de2838eff5fdfbfc4d9062`, 23:05:12 SAST,
+  "transition online gratuity to venue": new public pricing changed to pay-at-venue
+  and the renderer introduced "Applicable gratuity and additional drinks are
+  payable at the venue." Transition archive records activation 23:10:59 SAST and
+  an internal update email, not an explicit approval of that precise paraphrase.
+- Kaden's 5 November 22:57 email reported journey alignment complete. Nicky-Anne's
+  6 November replies approved/refined venue inclusions; they are not explicit
+  approval of gratuity substitutions. Original Codex development instructions are
+  not preserved verbatim in the inspected repository records: do not infer them
+  or treat commit authorship as proof of commercial approval.
+- Git exact-string history and current saved Production templates yielded no
+  evidence that today's exact two sentences were ever implemented then removed.
+  The confirmed earlier implementation was the shorter 368a13f version.
+- Actual received 4 December CT/JHB test reminders and live 7 December Admin preview
+  both showed the generic sentence, confirming real rendering, not just defaults.
+  Nicky-Anne replied "looks fine" to the JHB Christmas preview at 11:15:39 on
+  7 December, then reiterated exact gratuity wording on the CT thread at 11:20:45.
+  This is evidence of inconsistent review feedback, not permission to override her
+  latest explicit wording. Hannah's 28 November email independently reports guest
+  confusion about the confirmation's balance-payment instructions.
+
+### Verification Gap And Correction
+
+Old tests matched generic phrases/section presence, pricing evidence and successful
+rendering; they did not compare approved sentences verbatim or prove management
+approval. Original live evidence was HTTP availability and Corporate content, with
+no authenticated Admin preview at that release. That explains the coverage gap,
+not any unrecorded individual's intent. New exact-copy assertions and actual branded
+HTML/plain-text fixtures cover both venues and deposit/full payments, prepaid
+gratuity, special arrangements, terms and unchanged reminder schedules/claims.
+
+Release/test delivery/live evidence will be appended after verification. All test
+recipients explicitly authorised: Kaden, Nicky-Anne and Fatima. Synthetic contacts
+only; no real tickets, payments or customer communications. SMTP acceptance is
+not evidence of inbox receipt.
+
 ## 11 November 2026 - Seating Preview Venue Copy Correction
 
 - Updated the shared venue disclosure source to Nicky-Anne's approved copy.

@@ -7,6 +7,8 @@ import {
   getGuestPaymentDisclosures,
   getGuestVenueInclusions,
   getSeatingPreviewTicketInclusion,
+  isStandardPaymentDisclosure,
+  standardPaymentAndGratuity,
 } from "./guestDisclosures.ts";
 
 test("venue inclusions remain venue specific", () => {
@@ -62,7 +64,7 @@ test("payment notices distinguish outstanding balances from included gratuity", 
   assert.match(deposit.join(" "), /discounted seating and add-on subtotal/);
   assert.doesNotMatch(fullyPaid.join(" "), /outstanding ticket balance/);
   assert.doesNotMatch(fullyPaid.join(" "), /12\.5%/);
-  assert.match(fullyPaid.join(" "), /payable at the venue/);
+  assert.deepEqual(fullyPaid, [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]);
 });
 
 test("new online bookings disclose venue-paid gratuity", () => {
@@ -71,6 +73,38 @@ test("new online bookings disclose venue-paid gratuity", () => {
     serviceFeeAmount: 0,
   });
 
-  assert.match(notices.join(" "), /Applicable gratuity/);
+  assert.deepEqual(notices, [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]);
   assert.doesNotMatch(notices.join(" "), /included in the booking total/);
+});
+
+test("approved Standard copy is verbatim in both payment scenarios", () => {
+  const expected = [
+    "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.",
+    "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.",
+  ];
+  assert.equal(standardPaymentAndGratuity.heading, "Payment and gratuity:");
+  for (const balanceOutstanding of [0, 2200]) {
+    assert.deepEqual(getGuestPaymentDisclosures({ balanceOutstanding, gratuityPolicy: "pay-at-venue", serviceFeeAmount: 0 }), expected);
+  }
+});
+
+test("agreed, Corporate, COMP and uncertain imported arrangements do not get Standard terms", () => {
+  for (const booking of [
+    { source: "corporate-direct" as const },
+    { corporateRequestId: "buyout" },
+    { paymentStatus: "comp-vip" as const },
+    { agreedPriceSource: "staff-agreed" as const },
+    { bookingOrigin: "data_import" as const },
+  ]) {
+    assert.equal(isStandardPaymentDisclosure(booking), false);
+    assert.ok(!getGuestPaymentDisclosures({ standardBooking: false }).includes(standardPaymentAndGratuity.deposit));
+  }
+  assert.equal(isStandardPaymentDisclosure({ source: "box-office", bookingOrigin: "admin_staff" }), true);
+});
+
+test("persisted prepaid gratuity takes priority over a venue-policy snapshot", () => {
+  const notices = getGuestPaymentDisclosures({ gratuityPolicy: "pay-at-venue", serviceFeeAmount: 100 });
+  assert.ok(!notices.includes(standardPaymentAndGratuity.full));
+  assert.match(notices.join(" "), /included in the booking total/);
+  assert.match(notices.at(-1)!, /gratuity on drinks/);
 });

@@ -1,4 +1,24 @@
+import { isAuthoritativeCorporateBooking } from "./bookingClassification";
+import type { DemoBooking } from "./zingaraDemo";
+
 type EntryLocationKey = "cape-town" | "johannesburg";
+
+export function isStandardPaymentDisclosure(booking: Partial<DemoBooking>) {
+  return !isAuthoritativeCorporateBooking({
+    bookingSource: booking.source,
+    bookingOrigin: booking.bookingOrigin,
+    corporateRequestId: booking.corporateRequestId,
+  }) && booking.paymentStatus !== "comp-vip" && !booking.complimentaryCategory &&
+    !(booking.bookingOrigin === "data_import" && !booking.gratuityPolicy) &&
+    !booking.operationalFinancialAgreement && booking.agreedPriceSource !== "staff-agreed" &&
+    booking.pricingProvenance?.source !== "staff-agreed" && !booking.corporatePaymentBasis;
+}
+
+export const standardPaymentAndGratuity = {
+  heading: "Payment and gratuity:",
+  deposit: "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.",
+  full: "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.",
+} as const;
 
 function resolveGuestVenueLocation(
   venue: EntryLocationKey | string | null | undefined,
@@ -15,6 +35,7 @@ function resolveGuestVenueLocation(
 }
 
 export type GuestPaymentDisclosureInput = {
+  standardBooking?: boolean;
   balanceOutstanding?: number | null;
   gratuityPolicy?: "online-collected" | "pay-at-venue" | null;
   serviceFeeAmount?: number | null;
@@ -70,11 +91,16 @@ export function formatSeatingPreviewRecommendation(
 }
 
 export function getGuestPaymentDisclosures({
+  standardBooking = true,
   balanceOutstanding = 0,
   gratuityPolicy,
   serviceFeeAmount = 0,
 }: GuestPaymentDisclosureInput) {
   const notices: string[] = [];
+
+  if (standardBooking && Number(serviceFeeAmount) === 0 && gratuityPolicy !== "online-collected") {
+    return [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full];
+  }
 
   if (Number(balanceOutstanding) > 0) {
     notices.push(
@@ -89,7 +115,7 @@ export function getGuestPaymentDisclosures({
   }
 
   notices.push(
-    gratuityPolicy === "pay-at-venue" || Number(serviceFeeAmount) === 0
+    Number(serviceFeeAmount) === 0
       ? "Applicable gratuity and additional drinks are payable at the venue."
       : "Additional drinks and gratuity on drinks are payable on the night.",
   );

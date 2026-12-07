@@ -20,7 +20,7 @@ test("ticket email contains the complete branded ticket presentation", async () 
   assert.match(email, /getGuestVenueInclusions/);
   assert.match(email, /getGuestPaymentDisclosures/);
   assert.match(email, /YOUR EXPERIENCE INCLUDES/);
-  assert.match(email, /PAYMENT &amp; GRATUITY/);
+  assert.match(email, /standardPaymentAndGratuity\.heading/);
   assert.match(email, /introMessage/);
   assert.match(email, /OPEN LIVE TICKET/);
 });

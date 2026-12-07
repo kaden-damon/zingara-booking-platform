@@ -32,11 +32,14 @@ import {
   type CustomerExperienceTimes,
 } from "@/lib/experienceTimes";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
-import type { DemoVenueSettings } from "@/lib/zingaraDemo";
+import type { DemoBooking, DemoVenueSettings } from "@/lib/zingaraDemo";
+import { parseBookingMetadata } from "@/lib/payment-links/customerPaymentLinks";
 import { getOrCreateAttendanceLinks } from "@/lib/attendance/attendanceServer";
 import {
   getGuestPaymentDisclosures,
   getGuestVenueInclusions,
+  isStandardPaymentDisclosure,
+  standardPaymentAndGratuity,
 } from "@/lib/guestDisclosures";
 
 export type AutomatedWorkflowKey = "pre_show_reminder" | "post_show_review";
@@ -102,6 +105,10 @@ type WorkflowConfigRow = {
 };
 
 export type WorkflowBookingTemplateContext = {
+  booking_source?: string;
+  booking_origin?: string | null;
+  corporate_request_id?: string | null;
+  notes?: string | null;
   amount_paid: number;
   archived_at: string | null;
   balance_outstanding: number;
@@ -561,9 +568,18 @@ function getPreShowVenueInclusions(show: WorkflowShowTemplateContext) {
 }
 
 function getPreShowPaymentNotices(booking: WorkflowBookingTemplateContext) {
+  const metadata = parseBookingMetadata(booking.notes ?? null);
   return getGuestPaymentDisclosures({
+    standardBooking: isStandardPaymentDisclosure({
+      ...metadata,
+      source: (booking.booking_source as DemoBooking["source"]) ?? metadata?.source,
+      bookingOrigin: (booking.booking_origin as DemoBooking["bookingOrigin"]) ?? metadata?.bookingOrigin,
+      corporateRequestId: booking.corporate_request_id ?? metadata?.corporateRequestId,
+      paymentStatus: booking.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"],
+    }),
+    gratuityPolicy: metadata?.gratuityPolicy,
     balanceOutstanding: booking.balance_outstanding,
-    serviceFeeAmount: booking.service_fee,
+    serviceFeeAmount: Math.max(booking.service_fee ?? 0, metadata?.gratuityCollectedAmount ?? 0, metadata?.serviceFeeAmount ?? 0),
   });
 }
 
@@ -618,14 +634,14 @@ function renderPreShowDetails(input: {
     <div style="margin-top:14px;">${createZingaraEmailCta("OPEN DIGITAL TICKET", ticketUrl)}</div>
   </div>
   ${inclusions.length ? `<div style="margin:0 0 20px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR EXPERIENCE INCLUDES</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(inclusions)}</ul></div>` : ""}
-  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">PAYMENT &amp; GRATUITY</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>
+  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">${standardPaymentAndGratuity.heading}</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>
   ${christmasHospital ? `<div style="margin:20px 0 0;padding:16px;border:1px solid #4f4525;border-radius:12px;background:#0e0c0a;"><h2 style="margin:0 0 10px;color:#f2d66c;font-size:18px;line-height:1.4;">A Little Christmas Magic</h2>${christmasParagraphs.map((paragraph) => `<p style="margin:0 0 10px;color:#fffaf0;font-size:14px;line-height:1.6;">${escapeWorkflowEmailHtml(paragraph)}</p>`).join("")}</div>` : ""}`;
   const message = [
     "YOUR BOOKING",
     ...details.map(([label, value]) => `${label}: ${value}`),
     `Digital ticket: ${ticketUrl}`,
     ...(inclusions.length ? ["YOUR EXPERIENCE INCLUDES", ...inclusions] : []),
-    "PAYMENT & GRATUITY",
+    standardPaymentAndGratuity.heading,
     ...paymentNotices,
     ...(christmasHospital ? ["", "A Little Christmas Magic", ...christmasParagraphs] : []),
   ].join("\n");
@@ -940,7 +956,7 @@ async function loadWorkflowDataset(supabase: SupabaseClient) {
       supabase
         .from("bookings")
         .select(
-          "id,customer_id,show_id,booking_reference,booking_status,payment_status,guest_count,section,service_fee,total_amount,amount_paid,balance_outstanding,archived_at,table_id",
+          "id,customer_id,show_id,booking_reference,booking_status,payment_status,guest_count,section,service_fee,total_amount,amount_paid,balance_outstanding,archived_at,table_id,booking_source,booking_origin,corporate_request_id,notes",
         )
         .range(from, to),
     ),

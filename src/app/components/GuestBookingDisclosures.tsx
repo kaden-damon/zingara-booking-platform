@@ -1,9 +1,11 @@
 import {
   getGuestPaymentDisclosures,
   getGuestVenueInclusions,
+  standardPaymentAndGratuity,
 } from "@/lib/guestDisclosures";
 
 type GuestBookingDisclosuresProps = {
+  standardBooking?: boolean;
   balanceOutstanding?: number | null;
   className?: string;
   gratuityPolicy?: "online-collected" | "pay-at-venue" | null;
@@ -12,6 +14,7 @@ type GuestBookingDisclosuresProps = {
 };
 
 export default function GuestBookingDisclosures({
+  standardBooking,
   balanceOutstanding,
   className = "",
   gratuityPolicy,
@@ -20,6 +23,7 @@ export default function GuestBookingDisclosures({
 }: GuestBookingDisclosuresProps) {
   const inclusions = getGuestVenueInclusions(venue);
   const paymentNotices = getGuestPaymentDisclosures({
+    standardBooking,
     balanceOutstanding,
     gratuityPolicy,
     serviceFeeAmount,
@@ -44,7 +48,7 @@ export default function GuestBookingDisclosures({
       )}
       <section className="rounded-2xl border border-[#D8C36A]/25 bg-black/30 p-4">
         <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">
-          Payment &amp; Gratuity
+          {standardPaymentAndGratuity.heading}
         </h3>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-zinc-300">
           {paymentNotices.map((item) => (
