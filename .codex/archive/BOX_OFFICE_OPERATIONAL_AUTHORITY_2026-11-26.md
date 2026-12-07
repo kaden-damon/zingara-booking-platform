@@ -1394,3 +1394,47 @@ No new tests,application changes or deployment in this final authorised action.
 ExactlyoneBuyout exists. Finalcompletion15:28:46.179430SAST,elapsed2hours43minutes;
 finalemailSMTPaccepted15:28:55.343SAST,toLisaCCKaden,oneattempt,Communications
 andstaffdeliverylogsent. No claimofinboxreceipt. Earliernoticesnotreset/resent.
+
+### Vanessa December 11 Amendments — Resumed 7 December 2026
+
+Latest user confirms Avio receipts45360+1620+1620=48600 and correction of erroneous
+64800 aggregate. Final authorised29 guests,tickets41760,show gratuity5220,
+bar1620(includes cancelled gratuity180),paid48600,due0. Novatec41->47 uses existing
+R1440+R180 agreed rate:total76140,paid66420,due9720. No guessed components.
+
+Vanessa's verified active profile1ede862e-6e46-48d5-a66f-03094bea28dd/auth
+c95dcc6b-5934-419d-8932-80d0c46cdd3e has existingall-location operational authority;
+no role/permission grant needed. Genuine Private Booth limit138 is currently full.
+Both changes require145 operational guests. Public/permanent limit138 stays.
+Kaden's7December13:31SAST message expressly awaits Fatima approval;no approval found
+in targeted accessible records. Do not infer approval from client seven-seat consent.
+Prepare Novatec's existing booths3,4,5,6,7,23,24 atseven(seats49);Avio existing
+10,11,12,14,15 seats30 already fit29. No fictitious temporary tables or displacement.
+
+Two genuine workflow gaps reproduced through original-state authenticated fixtures:
+native corporate-direct paid aggregate with real historical staff financial audit
+but no separate receipt rejected correction;historical surplus ticket invalidation
+audit format was not accepted for exact QR restoration. Migration20261207150000
+extends existing financial/ticket functions only. Native aggregate correction requires
+matching successful real-actor audit,no payments/legacy/refunds/reversals/transfers,
+and retains inner validation,locks,revision checks,provider evidence and existing
+authorisation. One append-only correction audit;no fictitious receipt or refund.
+Historical ticket audit supports earlier void_ticket_codes alongside modern format;
+existing identity,family,scan,replacement and terminal-state guards remain.
+
+Operational matrix:Vanessa-equivalent actual component/API/atomic SQL isolated
+save/reopen passed Avio28->30,agreedprice/paid48600,then30->29 eligible bar transfer;
+29original valid unique QR entitlements,paid48600,due0,tickets41760/gratuity5220/
+bar1620. Table Plan/Function Brief readers reconcile exact amounts. Novatec41->47
+save/reopen then existing agreed-price/breakdown save/reopen passed76140/66420/9720,
+tickets67680/gratuity8460,using prospective145/seven-seat fixture,not live approval.
+Corporate fixed total intentionally uses existing separate financial editor;no new
+automatic repricing.36targeted tests and8authenticated guards pass:unauthenticated,
+unrelatedstaff,stale revision,noaudit,provider/legacy evidence and138capacity block.
+No new queries,bundle code,dependencies,UI or general capacity/refund permission.
+
+Real amendments/seating/ticket/report final verification remain blocked on Fatima
+capacity approval. No actual booking/payment/table/ticket changes yet;no communications.
+Novatec's original pending_payment/fully_paid/no individual rows remains a distinct
+unverified live ticket eligibility boundary. Do not claim fixture success completes
+live amendments. Existing private evidence and function rollback definitions retained.

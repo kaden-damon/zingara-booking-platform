@@ -1,3 +1,130 @@
+# Vanessa Booking Amendments And Box Office Verification
+
+STATUS: WORKFLOW FIXES VERIFIED / FUNCTION MIGRATION INSTALLED / RELEASE IN PROGRESS / LIVE AMENDMENTS AWAIT FATIMA CAPACITY APPROVAL
+
+DATE: 7 DECEMBER 2026
+
+## Resumption — Supersedes The Pause Below
+
+- Confirmed two original-state defects, not Vanessa permissions: native Corporate
+  audited paid aggregates without a separate receipt could not be corrected;the
+  ticket reconciler did not recognise the earlier surplus-ticket cleanup audit
+  format. Function-only migration20261207150000 reuses both existing functions,
+  preserves provider/legacy/refund/reversal/reallocation guards and recognises
+  exact historically voided ticket identities without bypassing scan/replacement
+  checks. No new UI,API,dependency,schema,role or payment workflow.
+- Verification:36 targeted tests passed;8 authenticated API/atomic guard cases
+  passed,including absent audit/provider/legacy/stale revision/unauthorised staff
+  and genuine capacity rejection at138. Existing component/API/atomic SQL used
+  with Vanessa's actual identity/role/permissions in rollback-only isolated data.
+  Avio full UI save/reopen28->30,financial correction48600,then30->29/bar transfer:
+  tickets41760,show gratuity5220,bar1620(includes180 transferred gratuity),paid48600,
+  due0,29unique active original QR identities,no payments rows created,one aggregate
+  correction audit. Table Plan and Function Brief financial readers reconcile.
+  Novatec full UI save/reopen41->47 then existing agreed-price editor:total76140,
+  paid66420,due9720,tickets67680,gratuity8460. Existing seven-booth fixture used
+  seven seats each;no automatic split or new table. Browser reopen verified;
+  final private JSON state capture was unavailable after fixture server stopped.
+- Fixture capacity145 is conditional test data,NOT live approval. Latest accessible
+  Kaden email still awaits Fatima. Both actual bookings,public/operational limits,
+  physical tables,payments and tickets remain unchanged pending that approval.
+  Do not describe fixture outputs as completed Production amendments. Novatec's
+  pre-existing pending_payment lifecycle/no per-guest rows requires existing ticket
+  eligibility verification when actually amended;do not infer paid means confirmed.
+- Independent staff path:Booking Details -> Edit Guest Count -> Save;Corporate
+  agreed totals are retained by that existing control,so use Edit Agreed Price ->
+  Agreed financial breakdown for verified revised pricing. For Avio use the
+  verified intended30 financial basis before timely/authorised30->29 reduction,
+  selecting Transfer eligible ticket value to bar. No mandatory reason or approval
+  added to commercial saves. Physical seating still requires approved capacity;
+  do not work around138 by fabricating temporary tables.
+- Private evidence:vanessa-dec11-baseline-result,guard-results,avio-ui-result,
+  report-results and release-before/after JSON under local-evidence. SQL installation
+  changes only two function definitions and its own migration ledger entry;no
+  historical-row rewrite. Rollback checkpoint retains original definitions/ACLs.
+
+- Kaden explicitly resumed. Vanessa confirmed Avio receipts:6OctoberR45360,
+  22OctoberR1620,17NovemberR1620,totalR48600. Authorised correction of erroneous
+  R64800 through existing audited workflow;no refund or fictitious receipt.
+  Final intended29 attendees,tickets+show gratuityR46980,bar including transferred
+  gratuityR1620,total paidR48600,due0. Novatec47 at verifiedR1440ticket+R180gratuity
+  gives tickets67680,gratuity8460,total76140,existing paid66420,due9720.
+- Capacity increase remains CONDITIONAL on Fatima approval. Outlook7December
+  13:31SAST email from Kaden explicitly says awaiting Fatima go-ahead;focused
+  Novatec/fromFatima/December search found no approval. Do not infer approval from
+  the client's seven-seat agreement or quoted request for approval. No fictitious
+  temporary tables;prepare existing physical-booth allocation only pending approval.
+- Current correction SQL requires exactly one separate manual receipt before a
+  native paid aggregate can decrease. Avio has no such receipt row;existing manual
+  financial-reconciliation audit records old paid total. Reproduce safely before
+  any proposed fix;provider/legacy/refund evidence remains protected. No live
+  amendment or capacity change has been made at this resumption checkpoint.
+
+## Preserved Pre-Pause Findings
+
+- Kaden explicitly paused the ENTIRE task pending Vanessa's financial confirmation
+  and further capacity authorisation. Do not amend either booking, increase
+  capacity, continue investigations/tests, commit,push or deploy until explicitly
+  instructed to resume. This record update alone is authorised by the pause.
+- Requested:Novatec ZNG-PW76RM41->47 guests,seven per booth;Avio ZNG-9G8L4828->29,
+  intended30 with one timely cancellation transferred to bar. Both performances
+  confirmed Johannesburg,11December2026,17:00,sold_out. No actual amendments made.
+- Read-only Production snapshot:Private Booth active guest count138;effective
+  approved operational limit138;permanent public limit138. Combined increases
+  would require145. Seven-per-booth agreement does not itself update the recorded
+  operational limit. Kaden explicitly declined any capacity increase/amendment for
+  now. No seats,tables,assignments,public capacity or other bookings changed.
+- Vanessa's existing active profile1ede862e-6e46-48d5-a66f-03094bea28dd,
+  authc95dcc6b-5934-419d-8932-80d0c46cdd3e,vanessa@zingara.co.za is Super Admin,
+  venue_scope[all]. Actual permissions include bookings:manage,bookings:reconcile,
+  tables:manage,communications:manage,analytics:read,crm:read,settings:manage,
+  tickets:validate,waitlist:manage. Production has_booking_operational_authority
+  returns true for her verified profile/auth pair. No permission changes made.
+  Permanent seating/capacity editing remains separately restricted to Kaden/Fatima.
+- Novatec:41 guests,total/paidR66420,dueR0,subtotalR59040,gratuityR7380.
+  Existing pricing provenanceR1440ticket per person. Seven currently assigned
+  booths3,4,5,6,7,23,24 at six seats each(capacity42). Financial audit14November
+  records payment66420 and notes client agreement for seven per booth/additional
+  guests. No payments rows returned;retain original manual payment/audit evidence.
+  No per-guest tickets rows returned;ticket entitlement workflow remains to verify,
+  not a confirmed ticket defect. Booking lifecycle currently pending_payment while
+  payment_status is fully_paid;do not silently reinterpret historical status.
+- Avio:28 guests,total/paidR64800,dueR0,subtotalR57600,gratuityR7200:the original
+  forty-ticket breakdown atR1440. Created40 guests22September,reduced40->28 on
+  25September;9October manual financial audit records paid64800. No payments or
+  legacy evidence rows returned;do not erase or alter the recorded paid aggregate.
+  Vanessa's current notes instead say paidR46980,and operations notes reference
+  intended30,final29,one ticket to bar,gratuityR5400 for30. Conflicting payment/
+  pricing evidence requires confirmed invoice/payment and cancelled-gratuity
+  treatment before reallocation. No assumed correction,refund or credit applied.
+  Five assigned booths10,11,12,14,15 at six each(capacity30);28 valid tickets.
+  Cash bar/no dietary reported by current instruction;existing operational record
+  still says bar not-confirmed. Not changed while paused.
+- Source review only:existing BookingReconciliationModal/reconciliation API,
+  BookingTableSetTransfer,show-tables API and atomic SQL. Current internal policy
+  permits sold_out staff increases,but genuine zone-capacity guard rejects an
+  increase beyond138. Corporate count editor currently retains agreed total;
+  existing financial component editor is available separately. Whether these
+  exact original-state workflows contain another defect is NOT yet established.
+  Vanessa's historical note says performance not open;the current code does not
+  establish which historical request produced that message. No runtime-log query,
+  authenticated Vanessa-equivalent UI save/reopen fixture,Production save,reopen,
+  ticket,Table Plan or Function Brief verification completed in this paused task.
+- Existing source/API/SQL fixtures and prior operational-authority archive located
+  for reuse,but not run or altered. No application source changes,tests,emails,
+  migrations,Production writes,commits,pushes or deployments during this task.
+  PayFast credentials,Frontend2 and its server untouched. Unrelated working
+  records preserved. Private bounded read-only evidence:
+  local-evidence/vanessa-dec11-before.json and vanessa-dec11-context.json,with
+  associated read scripts. Initial read query had an incorrect venue column;
+  corrected to existing venue_table_id relationship and completed read-only.
+- Outstanding decisions:verified Avio agreed invoice/payment total and gratuity
+  treatment;explicit performance-only operational capacity authorisation if still
+  requested;explicit instruction to resume. Then verify actual authorised UI/API/
+  atomic save/reopen with safe fixtures before applying any authorised live change.
+
+---
+
 # Approved Guest Arrival Wording Amendments
 
 STATUS: RELEASED / READY / LIVE PREVIEW AND FOUR RECEIVED TEST EMAILS VERIFIED

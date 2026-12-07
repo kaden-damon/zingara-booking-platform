@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { bookingOperationalStaffIds, hasBookingOperationalAuthority, validateOperationalFinancialComponents } from "./bookingOperationalAuthority.ts";
 import { previewGuestReduction, type GuestReductionBasis } from "./guestReductionPolicy.ts";
 import { calculateAddedGuestFinancials, resolveAddedGuestPricingBasis } from "./addedGuestFinancials.ts";
@@ -98,4 +99,33 @@ test("later guest increases reuse the saved net ticket and actual gratuity agree
   assert.equal(pricing.unitAmount, 1440);
   const a = calculateAddedGuestFinancials({ basis: pricing, currentGuestCount: 4, newGuestCount: 6, currentOutstanding: 5760 });
   assert.equal(a.additionalAmount, 2880);
+});
+
+test("Vanessa's approved December amendments retain ticket, gratuity and paid bar values", () => {
+  const pricing = resolveAddedGuestPricingBasis({ metadata: { partySize: 41,
+    operationalFinancialAgreement: { ...components, ticketAmount: 59040, gratuityAmount: 7380 } }, bookingOrigin: "corporate" });
+  const added = calculateAddedGuestFinancials({ basis: pricing, currentGuestCount: 41, newGuestCount: 47, currentOutstanding: 0 });
+  assert.equal(added.additionalAmount, 9720);
+  const reduction = previewGuestReduction({ ...basis, guestCount: 30, ticketAmount: 43200,
+    gratuityAmount: 5400, totalAmount: 48600, amountPaid: 48600, performanceDate: "2026-12-11",
+    operationalAuthority: true, operationalException: { waivePenalty: true, transferGratuity: true } },
+    29, "bar-credit", new Date("2026-12-07T12:00:00Z"))!;
+  assert.equal(reduction.ticketAmount, 41760);
+  assert.equal(reduction.ticketGratuityAmount, 5220);
+  assert.equal(reduction.barTabAmount, 1620);
+  assert.equal(reduction.gratuityTransferred, 180);
+  assert.equal(reduction.totalRetainedValue, 48600);
+  assert.equal(reduction.newOutstanding, 0);
+});
+
+test("historical corrections retain provenance and existing receipt/ticket security guards", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20261207150000_audited_native_payment_aggregate_correction.sql", import.meta.url), "utf8");
+  for (const table of ["payments", "legacy_booking_payment_evidence", "payment_refunds", "manual_payment_reversals", "payment_reallocations"]) {
+    assert.ok(sql.includes(`not exists(select 1 from public.${table}`));
+  }
+  assert.match(sql, /e\.outcome='success' and e\.actor_staff_profile_id is not null/);
+  assert.match(sql, /'original_evidence_preserved',true/);
+  assert.doesNotMatch(sql, /insert into public\.payments|update public\.tickets|alter table/i);
+  assert.match(sql, /HISTORICAL_TICKET_AUDIT_FUNCTION_DRIFT/);
+  assert.match(sql, /booking\.surplus-guest-tickets-invalidated/);
 });
