@@ -1486,3 +1486,18 @@ parser now retains numeric components and classifies method as unknown,never gue
 card/EFT.40Table Plan/financial tests pass,including exact1620bar/5220gratuity case.
 No new export workflow,query,dependency or financial rewrite. Corrected live export
 and release evidence pending below. PayFast and Frontend2 untouched.
+
+Final actual verification:47/29valid unique tickets;all40originalAvioQRidentities
+retained,no duplicates. Otherbookings/non-Novatectables/payments unchanged;locks0.
+Function Brief readers reconcile saved money,including existing embeddedR10 inside
+Novatecticket67680,chargedgrat8460,paid66420/due9720;Avio41760/5220/1620/48600/0.
+Original pending_payment lifecycle retained,not silently confirmed. Fresh actual
+Production XLSX afterrelease shows47/29pax,onefinancialrow perbooking,Avio1620bar/
+5220grat,Novatec66420paid/9720due;formulas retained. No fictitious paymentmethod.
+Release3abf394ed00654c5bfb3e18c88258fe63bbee259,Main,Vercel
+dpl_BFhtNgC27x8byuDoAv21dZ5Tm98F READY,livealiasbook.zingara.co.za,15:12SAST.
+Existingbudgets1313404/1320000raw,319924/320000gzip,169669/170000largest unchanged
+andpass. Fortyfinancial/exporttests and3capacityguards pass;earlierevidence reused.
+Both requested amendments complete,no furtherapprovalneeded. Private final/live-
+export/release evidence retained. Finaldocs localcommit fornextauthorisedrelease;
+no redundant deployment. PayFast/Frontend2/customercommunications untouched.

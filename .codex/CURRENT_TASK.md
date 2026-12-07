@@ -1,10 +1,31 @@
 # Vanessa Booking Amendments And Box Office Verification
 
-STATUS: BOTH AUTHORISED AMENDMENTS SAVED / FINAL REPORT AND RELEASE VERIFICATION IN PROGRESS
+STATUS: BOTH AUTHORISED AMENDMENTS COMPLETED / PRODUCTION VERIFICATION PASSED
 
 DATE: 7 DECEMBER 2026
 
 ## Resumption — Supersedes The Pause Below
+
+- FINAL7December15:12SAST:3abf394ed00654c5bfb3e18c88258fe63bbee259 pushed Main;
+  dpl_BFhtNgC27x8byuDoAv21dZ5Tm98F READY,book.zingara.co.za alias matches.
+  Budgets unchanged/pass raw1313404/1320000,gzip319924/320000,largest169669/170000.
+  Forty Table Plan/financial tests and3capacity approval guards pass;earlier36tests/
+  8authenticated workflow guards reused. Actual atomic amendments verified below.
+- Final independent readback:Novatec47valid unique tickets,Avio29valid unique
+  tickets;all40 original Avio QR identities retained. Booking/customer/primarytable
+  IDs and original pending_payment lifecycle retained. Other bookings/non-Novatec
+  tables/paymentrows unchanged;no editlocks held. Actual Function Brief readers
+  reconcile:Novatec existingR10 embedded fee remains within67680ticket component,
+  chargedgratuity8460,paid66420,due9720;Avio41760tickets/5220grat/1620bar/paid48600.
+- Fresh actual Production Table Plan XLSX after READY confirms47/29pax across7/5
+  booths and singular paid/due amounts. Avio1620bar/5220grat now exported correctly,
+  unknown tender remains unclassified;existing TIPS formula retained. Evidence:
+  local-evidence/vanessa-dec11-final-verification.json,live-table-plan-verification.json,
+  release.json/build.log;actualDownloads/Zingara_Table_Plan_JHB_2026-12-11 (1).xlsx.
+  No outstanding amendment approval;historical notes/status labels retained rather
+  than silently rewritten. No customer email,refund,duplicate payment/QR,PayFast or
+  Frontend2 change. Final evidence-only documentation retained in a scoped local
+  commit for the next authorised release;no redundant deployment.
 
 - 7December latest authority supersedes Fatima condition:Kaden explicitly approves
   Private Booth operational138->145 for JHB11December only,public/permanent138.
