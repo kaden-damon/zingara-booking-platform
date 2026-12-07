@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { fetchSupabaseApi } from "@/lib/supabase/apiClient";
 import type { DocumentBilling } from "@/lib/bookingFinancialDocument";
 
-const button = "inline-flex min-h-10 items-center justify-center rounded-full border border-[#D8C36A]/40 px-4 py-2 text-sm font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] disabled:cursor-wait disabled:opacity-50";
+const button = "inline-flex min-h-10 max-w-full items-center justify-center rounded-full border border-[#D8C36A]/40 px-4 py-2 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] disabled:cursor-wait disabled:opacity-50";
 const field = "mt-1 min-h-11 w-full rounded-full border border-[#D8C36A]/35 bg-black px-4 py-2 text-white outline-none focus:border-[#F2D66C]";
 type Context = { billing: DocumentBilling; totalCents: number; canEmail: boolean; issued: boolean };
 
@@ -24,6 +24,7 @@ export default function BookingFinancialDocuments({ bookingReference, token, ver
   const busyRef = useRef(false);
   useEffect(() => { busyRef.current = busy; }, [busy]);
   const addressId = useId();
+  const messageIsError = !busy && Boolean(message) && !["Document downloaded.", "Email sent."].includes(message);
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -92,7 +93,7 @@ export default function BookingFinancialDocuments({ bookingReference, token, ver
     setBusy(false); void perform("receipt", true);
   }
   return <div className="space-y-3">
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-3">
       <button className={button} disabled={busy} type="button" onClick={() => void invoice()}>Download Invoice</button>
       <button className={button} disabled={busy} type="button" onClick={() => void perform("receipt")}>Download Receipt</button>
       {bookingReference && !token && !verification && <>
@@ -100,7 +101,7 @@ export default function BookingFinancialDocuments({ bookingReference, token, ver
         <button className={button} disabled={busy} type="button" onClick={() => void receiptEmail()}>Email Receipt</button>
       </>}
     </div>
-    {message && <p role={busy ? "status" : "alert"} aria-live="polite" className="text-sm text-[#D8C36A]">{busy && <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent align-middle" />}{message}</p>}
+    {message && <p role={messageIsError ? "alert" : "status"} aria-live="polite" className={`text-xs ${messageIsError ? "text-rose-200" : "text-zinc-400"}`}>{busy && <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent align-middle" />}{message}</p>}
     {open && context && <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/85 p-4">
       <form ref={form} role="dialog" aria-modal="true" aria-labelledby="invoice-billing-heading" className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#D8C36A]/40 bg-[#0b0b0b] p-5 text-white shadow-2xl sm:p-7"
         onSubmit={event => { event.preventDefault(); void perform("invoice", emailInvoice); }}>

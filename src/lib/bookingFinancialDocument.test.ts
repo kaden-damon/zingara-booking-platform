@@ -90,3 +90,18 @@ test("storage is append-only, private, persistent and cannot enqueue competing X
   assert.match(server, /Array\.isArray\(data\) \? data\[0\] : data/);
   assert.match(server, /if \(!issued\?\.snapshot\)/);
 });
+
+test("document polish preserves issuance and places the heading before compact actions", () => {
+  const panel = readFileSync(new URL("../app/admin/BookingDocumentsSection.tsx", import.meta.url), "utf8");
+  const rendering = panel.slice(panel.indexOf("  return ("));
+  assert.ok(rendering.indexOf("Financial Documents") < rendering.indexOf("<BookingFinancialDocuments"));
+  assert.match(rendering, /mt-4 flex flex-wrap items-center justify-between gap-3 border-t/);
+  const ui = readFileSync(new URL("../app/components/BookingFinancialDocuments.tsx", import.meta.url), "utf8");
+  assert.match(ui, /flex flex-wrap gap-3/);
+  assert.match(ui, /role=\{messageIsError \? "alert" : "status"\}/);
+  const sql = readFileSync(new URL("../../supabase/migrations/20261207190000_customer_document_numbering_start.sql", import.meta.url), "utf8");
+  assert.match(sql, /previous_value >= 1000000 then return/);
+  assert.match(sql, /floor\(random\(\) \* 7000000\)/);
+  assert.match(sql, /start with %s restart with %s/);
+  assert.doesNotMatch(sql, /update |delete |zingara_invoice_draft_number_seq|setval\(/i);
+});

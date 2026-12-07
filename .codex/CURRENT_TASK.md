@@ -1,3 +1,41 @@
+# Financial Document UI And Numbering Polish
+
+STATUS: VERIFIED / PRODUCTION RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Scope: user-approved presentation polish and future local numbering only.
+  Existing paths BookingDocumentsSection/BookingFinancialDocuments and the shared
+  customer_financial_document_number_seq are extended; no new workflow/counter.
+- Financial Documents heading now precedes actions; 16px separation and divider
+  above Quotes & Invoices, consistent 12px button gaps/compact pill styling.
+  Success/loading feedback is small neutral text/status; errors retain alert role.
+  No new queries, calculations, PDF/template, billing, permission or Xero changes.
+- Existing invoice/receipt types share one local counter, separate from the
+  accounting invoice counter. Migration 20261207190000 advances it once under a
+  transactional sequence lock to a random seven-digit start; current approved
+  setting is 6,869,371. Future values continue sequentially, not randomly per issue.
+  Reruns do not restart a counter already above the one-million threshold.
+- Before/after: issued ZREC-0000001 reference and immutable snapshot hash
+  unchanged; accounting invoice-draft counter remains 1001/called. No existing
+  document, financial record or accounting sequence was renumbered or modified.
+  Migration affects only future locally issued invoices/receipts, not Xero refs.
+- SARS retains individual serialised number/date requirements; no requirement
+  inferred that numbering must start at one. Sources are retained in the existing
+  invoice/refund archive. PostgreSQL transactional RESTART/ALTER locks reused.
+- Verification: 14 targeted tests, TypeScript and focused ESLint passed. Five
+  temporary-sequence SQL checks passed with zero Production numbers consumed.
+  Actual shared panel with Box Office-equivalent authenticated fixtures passed
+  invoice/receipt download and repeat-reference checks, billing reopen, heading
+  order, equal pill heights, Quotes controls and quiet accessible feedback.
+  Desktop 1280 / mobile 390 / narrow 320 inspected, no overflow/eager query.
+- Reuse the completed financial/PDF/access/Xero evidence. No emails, real payments
+  or refunds needed. PayFast credentials, Frontend 2.0 and unrelated dirty work
+  preserved. Pending: scoped commit/push, READY/live alias/budgets, one live layout
+  check and final issued-reference/counter readback. No further exploratory QA.
+
+---
+
 # Self-Service Invoices And Receipts
 
 STATUS: COMPLETE / PRODUCTION VERIFIED / OWNER TEST EMAILS LOGGED

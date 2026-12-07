@@ -7,6 +7,41 @@
 
 ## Self-Service Documents - 7 December 2026
 
+### UI And Future Numbering Polish
+
+7 December owner approval: heading above document actions, consistent spacing,
+compact pill wrapping and quiet feedback. Reuse existing panel/actions; no new
+requests or workflow. Quotes & Invoices Open/Hide and all four actions remain.
+Changes are confined to BookingDocumentsSection/BookingFinancialDocuments and
+the forward-only local sequence migration; PDF design, billing, financial maths,
+permissions and Xero document handling are unchanged.
+
+Existing invoices and receipts use one shared local document counter, not the
+accounting invoice-draft sequence. `20261207190000_customer_document_numbering_start`
+locks that counter transactionally, chooses a random start in [1,000,000,8,000,000),
+then retains sequential increments and existing duplicate/idempotency guards.
+It sets both recorded START and future RESTART values and skips any counter
+already above the threshold, preventing repeated reseeding. Never renumber an
+issued snapshot or reset downward. The Production start selected was **6,869,371**.
+ZREC-0000001 and its snapshot hash remain unchanged; the separate accounting
+invoice-draft counter remains 1001/called. No original document or money changed.
+
+Sources checked: SARS requires an individual serialised invoice number and issue
+date: https://www.sars.gov.za/businesses-and-employers/government/tax-invoices/.
+PostgreSQL documents transactional RESTART and blocking of concurrent sequence
+use: https://www.postgresql.org/docs/current/sql-altersequence.html. This is an
+approved documented forward change, not a claim of a new statutory numbering rule.
+
+14 targeted tests, TypeScript and changed-component ESLint passed. Five SQL tests
+used a temporary sequence with rollback, verifying high start, increments and
+idempotent rerun without consuming a real number. Existing authenticated fixture
+was reused for both downloads, repeat references, billing reopening, heading/action
+order, equal heights, Quotes controls, small accessible statuses and 1280/390/320px
+layouts. Screenshots visually inspected; no overflow, eager requests or external
+database/SMTP calls. Prior financial/PDF/permission/Xero evidence retained.
+Release/live layout/final counter evidence pending. No test emails or real invoices,
+receipts, payments or refunds were created solely for this verification.
+
 Authorised by the attached self-service invoice/receipt request. This extends the
 existing invoice/PDF/customer communications workflow, not Xero synchronisation.
 

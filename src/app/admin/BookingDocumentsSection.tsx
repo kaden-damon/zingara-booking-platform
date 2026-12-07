@@ -232,19 +232,15 @@ export default function BookingDocumentsSection({
       className="mt-4 rounded-xl border border-white/10 bg-black/25 p-4"
       aria-labelledby={`booking-documents-${bookingReference}`}
     >
+      <h4
+        id={`booking-documents-${bookingReference}`}
+        className="mb-4 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#D8C36A]"
+      >
+        Financial Documents
+      </h4>
       <BookingFinancialDocuments bookingReference={bookingReference} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">
-            Financial Documents
-          </p>
-          <h4
-            id={`booking-documents-${bookingReference}`}
-            className="mt-1 text-sm font-semibold text-white"
-          >
-            Quotes &amp; Invoices
-          </h4>
-        </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        <p className="text-sm font-semibold text-white">Quotes &amp; Invoices</p>
         <button type="button" onClick={toggleOpen} className={actionClass}>
           {open ? "Hide" : "Open"}
         </button>
