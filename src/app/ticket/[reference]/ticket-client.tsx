@@ -524,8 +524,8 @@ export default function LiveTicketClient({
   }
 
   return (
-    <main className="min-h-screen bg-black px-5 py-10 text-white">
-      <header className="mx-auto mb-6 flex max-w-4xl justify-start">
+    <main className="min-h-screen bg-black px-3 py-4 text-white sm:px-5 sm:py-6">
+      <header className="mx-auto mb-3 flex max-w-4xl justify-start">
         <nav
           aria-label="Live ticket navigation"
           className="flex items-center"
@@ -539,29 +539,26 @@ export default function LiveTicketClient({
           </button>
         </nav>
       </header>
-      <section className="mx-auto max-w-4xl overflow-hidden rounded-[2rem] border border-[#D8C36A]/40 bg-[radial-gradient(circle_at_top,#2B1D0B_0%,#101010_48%,#050505_100%)] shadow-2xl shadow-[#8D7A2F]/15">
-        <div className="border-b border-[#D8C36A]/25 px-6 py-6 sm:px-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.28em] text-[#D8C36A]">
+      <section className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-[#D8C36A]/40 bg-[#0b0b0b] shadow-xl">
+        <div className="border-b border-[#D8C36A]/25 p-4 sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D8C36A]">
             {venueConfig.ticketBranding.accentText ||
               venueConfig.venueName}
           </p>
           <div
             aria-label={venueConfig.brandTitle}
-            className="mb-4 h-16 w-44 bg-contain bg-left bg-no-repeat"
+            className="mt-2 h-9 w-28 bg-contain bg-left bg-no-repeat"
             style={{
               backgroundImage: `url("${venueConfig.ticketBranding.ticketLogoUrl || venueConfig.logoUrl}")`,
             }}
           />
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="mt-2 text-4xl font-bold sm:text-5xl">
+              <h1 className="text-2xl font-bold sm:text-3xl">
                 Live Digital Ticket
               </h1>
-              <p className="mt-3 text-zinc-400">
-                Individual guest tickets for attendance and check-in.
-              </p>
             </div>
-            <div className="flex flex-wrap gap-3 sm:max-w-md sm:justify-end">
+            <div className="flex flex-wrap gap-2 sm:max-w-md sm:justify-end">
               {booking && booking.partySize > 1 && (
                 <button
                   type="button"
@@ -626,8 +623,8 @@ export default function LiveTicketClient({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_280px]">
-            <div>
+          <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   className={`rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${getTicketStateClasses(ticketState)}`}
@@ -639,40 +636,36 @@ export default function LiveTicketClient({
                 </span>
               </div>
 
-              <h2 className="mt-6 text-3xl font-bold">
+              <h2 className="mt-3 break-words text-2xl font-bold">
                 {activeTicket.fullName || booking.customer.name || "Guest"}
               </h2>
-              <p className="mt-2 text-zinc-400">
+              <p className="mt-1 break-words text-sm text-zinc-400">
                 {activeTicket.email || booking.customer.email || "No email"} ·{" "}
                 {activeTicket.mobile || booking.customer.phone || "No phone"}
               </p>
 
-              <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                    Booking Reference
-                  </p>
-                  <p className="mt-2 font-mono text-sm text-[#D8C36A]">
-                    {booking.reference}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                    Date
-                  </p>
-                  <p className="mt-2 font-semibold">
-                    {show ? getSouthAfricaShowDate(show) : "To be confirmed"}
-                  </p>
-                </div>
+              <div className="mt-4 space-y-3">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-white/10 py-3 text-sm [&_dt]:text-xs [&_dt]:text-zinc-500 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:font-semibold">
+                  <div><dt>Booking reference</dt><dd className="font-mono text-[#D8C36A]">{booking.reference}</dd></div>
+                  <div><dt>Date</dt><dd>{show ? getSouthAfricaShowDate(show) : "To be confirmed"}</dd></div>
+                  {ticketLocationOption && <>
+                    <div><dt>Location</dt><dd>{ticketLocationOption.city}</dd></div>
+                    <div><dt>Court</dt><dd>{ticketLocationOption.courtName}</dd></div>
+                  </>}
+                  <div><dt>Seating</dt><dd>{booking.zoneTitle}</dd></div>
+                  {guestVisibleTable && <div><dt>Table</dt><dd>{guestVisibleTable}</dd></div>}
+                  <div className="col-span-2"><dt>Table colour</dt><dd className="flex items-center gap-2"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border" style={{ backgroundColor: tableColour.background, borderColor: tableColour.border }} />{tableColour.label}</dd></div>
+                </dl>
                 {showLocation && (
                   <YourEvening
                     settings={venueConfig}
                     location={showLocation}
-                    className="sm:col-span-2"
+                    compact
+                    className="rounded-xl"
                   />
                 )}
                 {secretPassword && (
-                  <div className="rounded-2xl border border-[#D8C36A]/35 bg-black/55 p-5 text-center sm:col-span-2">
+                  <div className="rounded-xl border border-[#D8C36A]/35 bg-black/55 p-3 text-center">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">
                       {secretPassword.heading}
                     </p>
@@ -684,82 +677,17 @@ export default function LiveTicketClient({
                     </p>
                   </div>
                 )}
-                <AgeRestrictionNotice className="sm:col-span-2" compact />
-                {ticketLocationOption && (
-                  <>
-                    <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                        Location
-                      </p>
-                      <p className="mt-2 font-semibold">
-                        {ticketLocationOption.city}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                        Court
-                      </p>
-                      <p className="mt-2 font-semibold">
-                        {ticketLocationOption.courtName}
-                      </p>
-                    </div>
-                  </>
-                )}
-                <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                    Seating
-                  </p>
-                  <p className="mt-2 font-semibold">
-                    {booking.zoneTitle}
-                  </p>
-                </div>
-                {guestVisibleTable && (
-                  <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                      Table
-                    </p>
-                    <p className="mt-2 font-semibold">
-                      {guestVisibleTable}
-                    </p>
-                  </div>
-                )}
-                <div className="rounded-2xl border border-white/10 bg-black/35 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                    Table Colour
-                  </p>
-                  <div className="mt-2 flex items-center gap-3">
-                    <span
-                      className="h-5 w-5 rounded-full border"
-                      style={{
-                        backgroundColor: tableColour.background,
-                        borderColor: tableColour.border,
-                      }}
-                    />
-                    <span className="font-semibold">
-                      {tableColour.label}
-                    </span>
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/35 p-5 sm:col-span-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                    Payment Status
-                  </p>
-                  <p className="mt-2 font-semibold">
-                    {paymentStatus
-                      ? paymentStatusLabels[paymentStatus]
-                      : "Pending Payment"}
-                  </p>
-                </div>
+                <AgeRestrictionNotice compact />
               </div>
 
-              <div className="mt-6 rounded-2xl border border-[#D8C36A]/25 bg-black/35 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">
-                  Payment Summary
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="text-sm font-semibold text-[#D8C36A]">
+                  {paymentStatus ? paymentStatusLabels[paymentStatus] : "Pending Payment"}
                 </p>
                 <p className="mt-2 text-sm text-zinc-400">
                   {hasPayFastTransactionSummary ? (
                     <>
-                      Applied to Booking{" "}
+                      Latest payment: Applied{" "}
                       {formatCurrency(
                         booking.lastBookingAppliedAmount ?? 0,
                       )}{" "}
@@ -767,7 +695,7 @@ export default function LiveTicketClient({
                       {formatCurrency(
                         booking.lastTransactionFeeAmount ?? 0,
                       )}{" "}
-                      · Total Paid{" "}
+                      · Received{" "}
                       {formatCurrency(
                         booking.lastProviderGrossAmount ?? 0,
                       )}{" "}
@@ -991,11 +919,12 @@ export default function LiveTicketClient({
               )}
             </div>
 
-            <div className="flex flex-col items-center">
+              <div className="order-first flex min-w-0 flex-col items-center lg:order-last">
               <ScannableQrCode
                 value={activeTicket.ticketCode}
                 label="Scannable individual ticket QR code"
                 logoUrl={venueConfig.faviconUrl}
+                className="max-w-[240px] rounded-xl shadow-none"
               />
               <p className="mt-4 text-center text-sm font-semibold text-white">
                 Ticket {activeTicket.index} of {activeTicket.total}
@@ -1026,6 +955,13 @@ export default function LiveTicketClient({
                   {ticketActionStatus[activeTicket.ticketCode]}
                 </p>
               )}
+              <div aria-label="Booking financial documents" className="mt-4 flex w-full flex-wrap justify-center gap-2 border-t border-white/10 pt-4">
+                {(["Invoice", "Receipt"] as const).map(kind => (
+                  <a key={kind} href={`/find-booking?reference=${encodeURIComponent(booking.reference)}${showLocation ? `&location=${encodeURIComponent(showLocation)}` : ""}`} className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#D8C36A]/40 px-4 py-2 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#D8C36A]">
+                    Download {kind}
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         )}

@@ -1,3 +1,43 @@
+# Digital Ticket UI And Document Access
+
+STATUS: VERIFIED FIXTURES / PRODUCTION RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Existing path: ticket/[reference]/ticket-client.tsx, existing ticket GET/PATCH,
+  shared YourEvening/AgeRestrictionNotice/ScannableQrCode, Find My Booking and
+  BookingFinancialDocuments. Payment-success screens already include the shared
+  document controls beside ticket actions in both completion layouts; retained.
+- Compact live ticket: smaller header/padding, single seating information list,
+  existing compact schedule/age controls, QR/actions first on mobile, balanced
+  desktop columns, shorter payment headings without deleting financial amounts.
+  Original customisation, ticket actions, wallet URLs and push workflow retained.
+- Live Invoice/Receipt actions route to existing Find My Booking with exact
+  booking/venue context, then owner verification and the existing billing modal.
+  Never mint document access from shared ticket payload/contact details or pass
+  purchaser email in the link. Individual ticket reference alone is insufficient
+  for financial API access; signed purchaser token or authorised staff required.
+  This reuses existing contact-detail verification, not new account/OTP security.
+- 27 targeted tests plus two ticket-PDF visual/identity tests passed; TypeScript
+  passed. Existing two set-state-in-effect ESLint errors and two warnings reproduced
+  against HEAD; no new lint errors when that unchanged baseline rule is excluded.
+- Actual component/API isolated fixtures: Cape Town and Johannesburg guest-name
+  edits saved/reopened, active ticket/QR follows saved guest, original identities
+  retained. Ticket PDF opened and visually checked. 320/390/default desktop layout
+  inspected, no horizontal overflow. Correct venue schedules retained.
+- Actual Find My Booking rejects guest-ticket email, accepts purchaser email,
+  opens shared billing modal, downloads invoice and receipt; repeat references
+  stable. Unauthenticated financial API rejected, fixture money unchanged.
+- Apple Wallet links retained; actual device installation not verified. Get Booking
+  Updates reaches existing browser permission request; permission grant and push
+  delivery not completed in the automated browser. No real email or customer edit.
+- Pending READY/live alias/budget and two-venue Production render/readback. Live
+  samples selected from existing complete ticket populations; no legacy ticket
+  initialisation or production customisation needed solely for QA.
+  No APIs, generation logic, queries, schema, Xero, PayFast or Frontend 2.0 changes.
+
+---
+
 # Invoice And Receipt PDF Polish
 
 STATUS: COMPLETE / PRODUCTION VERIFIED

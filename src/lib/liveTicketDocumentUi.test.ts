@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const ticket = readFileSync(new URL("../app/ticket/[reference]/ticket-client.tsx", import.meta.url), "utf8");
+test("live ticket document actions reuse owner verification, never purchaser details from a shared ticket", () => {
+  assert.match(ticket, /\["Invoice", "Receipt"\]/);
+  assert.match(ticket, /\/find-booking\?reference=\$\{encodeURIComponent\(booking.reference\)\}/);
+  assert.doesNotMatch(ticket, /createBookingDocumentToken|BookingFinancialDocuments|documentToken/);
+  const route = readFileSync(new URL("../app/api/booking-documents/route.ts", import.meta.url), "utf8");
+  assert.match(route, /readBookingDocumentToken\(body.token\)/);
+  assert.match(route, /documentCustomerFingerprint\(context.billing.email\) !== access.customerFingerprint/);
+  assert.match(route, /requireActiveStaff\(request\)/);
+  assert.doesNotMatch(route, /ticketCode|guestTicket/);
+});
+test("payment completion retains the existing owner-verified shared billing and document actions", () => {
+  const book = readFileSync(new URL("../app/book/page.tsx", import.meta.url), "utf8");
+  assert.equal((book.match(/<BookingFinancialDocuments verification=\{\{ reference: bookingReference, email: customerInfo.email \}\} \/>/g) ?? []).length, 2);
+  const lookup = readFileSync(new URL("../app/api/find-booking/route.ts", import.meta.url), "utf8");
+  assert.ok(lookup.indexOf("if (!isVerified(") < lookup.indexOf("documentToken: customerEmail"));
+});
+test("compact ticket retains QR identity, original actions and venue schedule components", () => {
+  assert.match(ticket, /minmax\(0,1fr\)_240px/);
+  assert.match(ticket, /order-first.*lg:order-last/);
+  assert.match(ticket, /value=\{activeTicket.ticketCode\}/);
+  for (const action of ["Customise Tickets", "Get Booking Updates", "Download Ticket", "Add to Apple Wallet", "Email Ticket", "Resend Ticket", "Regenerate"]) assert.ok(ticket.includes(action));
+  assert.match(ticket, /<AgeRestrictionNotice compact/);
+  assert.match(ticket, /<YourEvening[\s\S]*?location=\{showLocation\}[\s\S]*?compact/);
+  assert.match(ticket, /onClick=\{\(\) => void saveTicket\(ticket\)\}/);
+  assert.match(ticket, /await loadTicketData\(ticket.ticketCode\)/);
+});

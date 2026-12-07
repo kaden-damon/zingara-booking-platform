@@ -7,6 +7,27 @@
 
 ## Self-Service Documents - 7 December 2026
 
+### Live Ticket Access And Compact Presentation
+
+7 December approval: reuse existing payment-success document controls (already in
+both completion layouts), add live-ticket Invoice/Receipt access, and compact the
+ticket presentation. Live links carry reference/venue only to Find My Booking;
+the existing owner contact verification supplies the signed document token and
+shared billing modal. Guest-ticket contact is rejected; no automatic use of the
+purchaser email exposed in existing ticket data. No new document generation,
+queries, APIs, permissions or financial/identity changes. Existing contact-based
+verification is retained, not replaced with account or OTP authentication.
+
+27 tests plus two ticket-PDF visual/identity checks pass. Actual isolated component
+and API guest edits save/reopen in both venues, individual QR identity follows the
+edited ticket, ticket PDF opens, purchaser billing/invoice/receipt works and repeat
+references remain stable. Guest email and unauthenticated document requests denied.
+320/390/default desktop layouts visually checked without overflow. Existing two
+effect-state lint errors/two warnings reproduced on HEAD; no new errors. TypeScript
+passes. Wallet links retained; device installation unverified. Push workflow reaches
+browser permission request; grant/delivery unverified. No real customer mutations,
+emails, new documents, payments or subscriptions for QA. Live release pending.
+
 ### Invoice And Receipt PDF Presentation
 
 7 December owner approval extends only bookingFinancialDocumentPdf.ts, not the
