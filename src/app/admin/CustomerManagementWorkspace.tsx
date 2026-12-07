@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import InternationalPhoneInput from "../components/InternationalPhoneInput";
 import ZingaraDatePicker from "./ZingaraDatePicker";
 import { fetchSupabaseApi, fetchSupabaseBlob, SupabaseApiError } from "@/lib/supabase/apiClient";
-import { customerExportColumns, defaultCustomerExportColumns, type CustomerExportColumn, type CustomerExportOptions } from "@/lib/customerExport";
+import { customerExportColumns, customerExportScopes, defaultCustomerExportColumns, type CustomerExportColumn, type CustomerExportOptions } from "@/lib/customerExport";
 import {
   operationalPauseDurations,
   operationalPauseReasons,
@@ -146,6 +146,7 @@ export default function CustomerManagementWorkspace({
   const [exportError, setExportError] = useState("");
   const [exportFields, setExportFields] = useState<CustomerExportColumn[]>(defaultCustomerExportColumns);
   const [exportFilters, setExportFilters] = useState({ venue: "all", from: "", to: "", kind: "all", marketing: false });
+  const [exportScopes, setExportScopes] = useState<string[]>(["all"]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -534,7 +535,7 @@ export default function CustomerManagementWorkspace({
     if (exporting) return;
     setExporting(true); setExportError("");
     try {
-      const body = { action: "export", ...exportFilters, columns: exportFields, format, search, archived,
+      const body = { action: "export", ...exportFilters, scopes: exportScopes, columns: exportFields, format, search, archived,
         selectedIds: exportSelected ? exportIds : null } as CustomerExportOptions;
       const blob = await fetchSupabaseBlob("/api/admin/customer-management", { method: "POST", body });
       const url = URL.createObjectURL(blob), anchor = document.createElement("a");
@@ -573,6 +574,7 @@ export default function CustomerManagementWorkspace({
           <label className="text-xs text-zinc-400">Customers<select aria-label="Customers to export" value={exportSelected ? "selected" : "all"} onChange={e => setExportSelected(e.target.value === "selected")} className={`${inputClass()} mt-1`}><option value="all">All matching customers</option><option value="selected">Selected customers ({exportIds.length})</option></select></label>
           <label className="text-xs text-zinc-400">Export purpose<select aria-label="Export purpose" value={exportFilters.marketing ? "marketing" : "crm"} onChange={e => setExportFilters(f => ({ ...f, marketing: e.target.value === "marketing" }))} className={`${inputClass()} mt-1`}><option value="crm">Customer information</option><option value="marketing">Marketing — verified consent only</option></select></label>
         </div>
+        <fieldset><legend className="mb-2 text-xs font-semibold uppercase text-zinc-400">Customer Scope</legend><div className="flex flex-wrap gap-x-5 gap-y-1">{Object.entries(customerExportScopes).map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-2 text-sm text-zinc-300"><input type="checkbox" className={customerCheckboxClass} checked={exportScopes.includes(key)} onChange={e => setExportScopes(current => { const next = key === "all" ? ["all"] : e.target.checked ? [...current.filter(s => s !== "all"), key] : current.filter(s => s !== key); return next.length ? next : ["all"]; })} />{label}</label>)}</div></fieldset>
         <fieldset><legend className="mb-2 text-xs font-semibold uppercase text-zinc-400">Columns</legend>
           <div className="mb-3 flex flex-wrap gap-2"><button type="button" onClick={() => setExportFields(Object.keys(customerExportColumns) as CustomerExportColumn[])} className={customerActionClass}>Select All Columns</button><button type="button" onClick={() => setExportFields([])} className={customerActionClass}>Clear Columns</button></div>
           <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">{Object.entries(customerExportColumns).map(([key, label]) => <label key={key} title={label.replace(/ \(ZAR\)$/, "")} className="flex min-h-11 items-center gap-3 py-1 text-sm text-zinc-300"><input type="checkbox" className={customerCheckboxClass} checked={exportFields.includes(key as CustomerExportColumn)} onChange={e => setExportFields(fields => e.target.checked ? [...fields, key as CustomerExportColumn] : fields.filter(f => f !== key))} />{(exportFieldLabels[key as CustomerExportColumn] ?? label).replace(/ \(ZAR\)$/, "")}</label>)}</div></fieldset>

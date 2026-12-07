@@ -14,12 +14,14 @@ export const customerExportColumns = {
 } as const;
 export type CustomerExportColumn = keyof typeof customerExportColumns;
 export const defaultCustomerExportColumns: CustomerExportColumn[] = ["name", "email", "mobile", "company", "bookings", "value", "payments", "refunds", "outstanding"];
+export const customerExportScopes = { all: "All Contacts", booked: "Booked Customers Only", pending: "Pending", cancelled: "Cancelled", enquiries: "Unconverted Enquiries" } as const;
 export type CustomerExportOptions = {
   action: "export"; columns: CustomerExportColumn[]; format: "csv" | "xlsx";
   search: string; archived: "active" | "archived" | "all";
   venue: "all" | "cape-town" | "johannesburg"; from: string; to: string;
   kind: "all" | "standard" | "corporate" | "buyout" | "comp";
   selectedIds: string[] | null; marketing: boolean;
+  scopes?: Array<keyof typeof customerExportScopes>;
 };
 export class CustomerExportError extends Error {
   status: number;
@@ -40,13 +42,14 @@ export function parseCustomerExportOptions(input: unknown): CustomerExportOption
     !["csv", "xlsx"].includes(b.format ?? "") || !["active", "archived", "all"].includes(b.archived ?? "") ||
     !["all", "cape-town", "johannesburg"].includes(b.venue ?? "") ||
     !["all", "standard", "corporate", "buyout", "comp"].includes(b.kind ?? "") ||
+    (b.scopes !== undefined && (!Array.isArray(b.scopes) || !b.scopes.length || b.scopes.length > 5 || b.scopes.some(s => !Object.hasOwn(customerExportScopes, s)) || (b.scopes.includes("all") && b.scopes.length > 1))) ||
     typeof b.search !== "string" || b.search.length > 200 || typeof b.from !== "string" || typeof b.to !== "string" ||
     (b.from && !dateValid(b.from)) || (b.to && !dateValid(b.to)) || (b.from && b.to && b.from > b.to) || typeof b.marketing !== "boolean" ||
     (b.selectedIds !== null && (!Array.isArray(b.selectedIds) || !b.selectedIds.length || b.selectedIds.length > 20000 ||
       b.selectedIds.some(id => typeof id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))))) {
     throw new CustomerExportError("Check the selected fields, customers, format and date range.");
   }
-  return { ...b, columns: [...new Set(b.columns)], selectedIds: b.selectedIds === null ? null : [...new Set(b.selectedIds)] } as CustomerExportOptions;
+  return { ...b, scopes: b.scopes ?? ["all"], columns: [...new Set(b.columns)], selectedIds: b.selectedIds === null ? null : [...new Set(b.selectedIds)] } as CustomerExportOptions;
 }
 
 export function customerExportVenues(scope: string[], venue: CustomerExportOptions["venue"]) {

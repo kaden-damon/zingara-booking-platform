@@ -1,10 +1,48 @@
 # Corporate Customer Export Audit
 
-STATUS: PERMANENT EXPORT CORRECTIONS VERIFIED / AUTHORISED RELEASE IN PROGRESS
+STATUS: ACCURACY/FORMATTING LIVE; EXPANDED CUSTOMER SCOPE VERIFIED / RELEASE IN PROGRESS
 
 DATE: 7 DECEMBER 2026
 
 ## Authorised Accuracy And Formatting Correction
+
+- Superseding Tracy clarification7December:All Contacts is the export default.
+  Add Customer Scope inside existing export panel:All Contacts,Booked Customers
+  Only,Pending,Cancelled,Unconverted Enquiries;non-All options combine as OR.
+  Booked retains prior active actual-booking eligibility(including unpaid/pending
+  actual bookings),not cancelled/refunded/waitlisted-only or enquiry-only records.
+  Pending selects new/pending/pending_payment actual bookings;Cancelled includes
+  cancelled/refunded booking history. All includes all saved booking states,
+  company-linked/associated CRM contacts without bookings and unconverted requests.
+  Existing search,archive,selection,dates,venue/type/column permissions remain.
+  No CRM merge/data rewrite. Query only on export,independent bounded500rowpages.
+- Unconverted requests have no structured venue;CRM-only contacts have no show.
+  Include unknown-venue records only for all-location staff exporting all venues.
+  Performance date filters match request preferred date;undated CRM-only contacts
+  cannot match a performance period. Selected Customers includes only explicitly
+  linked CRM IDs,never standalone enquiries. Merged/unavailable/search-excluded
+  linked profiles are not reintroduced. Requests linked by either ID/reference or
+  actual booking.corporate_request_id are not unconverted. No invented venue/date.
+- Consent:Customer Information remains authorised operational CRM portability,
+  NOT a marketing audience or evidence of opt-in. All scopes retain server-side
+  marketing permissions and fail closed without verified consent;enquiry/company
+  membership/booking/preference labels do not establish consent. No enrolment,
+  customer transfer,consent modification or external marketing integration.
+- Interim82bf62aada7f3be76b59dc5c9c880d8131b616ba READY
+  dpl_2tg2bwXbz4i5G2Nj2j7LHZ95Bcby/livebook.zingara.co.za verified.
+  Authenticated owner Excel+CSV downloads549rows exactly match audit377+172;
+  CSV formula-safety apostrophes intentionally retained. Native Microsoft Excel
+  opened actual downloaded file without repair;goldheader,tables/filterbuttons,
+  textphones,blankcells,widths/spacing/shading/gridlines inspected. Artifact Tool
+  import preview incorrectly renders some blanks as13;actual XLSX/openpyxl/native
+  Excel show blanks correctly. No application defect or data change from preview.
+- Expanded16:18:27SAST read-only Production snapshot643profiles/723candidate
+  bookings/100requests:All Contacts696(478company/218missing),Booked549(377/172),
+  Pending158(157/1),Cancelled104(59/45),Unconverted58(56/2).76raw unconverted
+  requests consolidate58contact entries. Counts overlap and are not additive.
+  All is147entries above booked-only;broader scope is intentional,not regression.
+  Exact original booked snapshot remains zero added/removed values.22targeted
+  tests pass;TypeScript noEmit passes. Expanded live downloads pending.
 
 - Reused customerExportServer loader,customer-management authenticated POST and
   existing buildTabularWorkbook/ExcelJS path. No new UI/API/schema/dependency.
@@ -37,7 +75,8 @@ DATE: 7 DECEMBER 2026
   grouping/dedup,permissions/venues/selected/search/date/largepages/consent,
   actual export POST/streaming and formattedXLSX. TypeScript noEmit passed.
   Original audit below retained as historical evidence,not overwritten.
-  Private customer-export-reconciliation.json proves parity;live downloads pending.
+  Private customer-export-reconciliation.json proves original booked parity;
+  customer-export-scope-source/expected.json records expanded scope evidence.
 
 ## Preserved Audit Findings
 

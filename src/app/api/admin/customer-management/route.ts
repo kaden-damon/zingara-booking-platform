@@ -5,7 +5,7 @@ import {
   requireActiveStaff,
 } from "@/lib/supabase/serverAdmin";
 import { normalizePhoneForComparison, parseInternationalPhone } from "@/lib/phone";
-import { canExportCustomerFields, CustomerExportError, customerExportColumns, parseCustomerExportOptions } from "@/lib/customerExport";
+import { canExportCustomerFields, CustomerExportError, customerExportColumns, customerExportScopes, parseCustomerExportOptions } from "@/lib/customerExport";
 
 export const dynamic = "force-dynamic";
 
@@ -509,6 +509,7 @@ export async function POST(request: Request) {
         const filterSummary = [
           `Location: ${options.venue === "all" ? "All permitted locations" : options.venue}`,
           `Booking type: ${options.kind}`, `Performance dates: ${options.from || "Any"} to ${options.to || "Any"}`,
+          `Customer scope: ${(options.scopes ?? ["all"]).map(s => customerExportScopes[s]).join(", ")}`,
           `Customers: ${options.archived}`, options.selectedIds ? `${options.selectedIds.length} selected customers` : "All matching customers",
           ...(options.search ? [`Search: ${options.search}`] : []),
         ].join("; ");
@@ -521,7 +522,7 @@ export async function POST(request: Request) {
         outcome: "success", sourceArea: "Customers", request, reason: "Authorised customer export.",
         afterValues: { row_count: rows.length, columns: options.columns, venue: options.venue,
           performance_from: options.from, performance_to: options.to, kind: options.kind, format: options.format,
-          selected_count: options.selectedIds?.length ?? null, marketing: options.marketing },
+          selected_count: options.selectedIds?.length ?? null, marketing: options.marketing, customer_scopes: options.scopes ?? ["all"] },
       });
       // Stream native response chunks instead of hitting buffered download limits.
       let offset = 0;

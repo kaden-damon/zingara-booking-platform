@@ -31,7 +31,7 @@ export async function buildTabularWorkbook(input: {
     const sheet = workbook.addWorksheet(group.name, { views: [{ state: "frozen", ySplit: 6, showGridLines: false }] });
     sheet.properties.defaultRowHeight = 15;
     const lastColumn = Math.max(input.columns.length, 1);
-    const reportTitle = input.splitCompany ? "Corporate booking company contacts" : "Customer export";
+    const reportTitle = input.splitCompany ? "Corporate company contacts" : "Customer export";
     sheet.getCell("A2").value = reportTitle;
     sheet.getCell("A2").font = { name: "Helvetica Neue", size: 14, bold: true, color: { argb: warmBlack } };
     sheet.getRow(2).height = 24;

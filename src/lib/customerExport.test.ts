@@ -10,7 +10,7 @@ import { buildTabularWorkbook } from "./exports/bookingsWorkbook.ts";
 type Row = Record<string, unknown>;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const options: CustomerExportOptions = { action: "export", format: "csv", columns: ["id", "name", "email", "bookings", "guests", "value", "recordedPaid", "payments", "refunds", "netPayments", "outstanding", "unitemised"],
-  venue: "all", from: "", to: "", kind: "all", selectedIds: null, search: "", archived: "active", marketing: false };
+  venue: "all", from: "", to: "", kind: "all", scopes: ["all"], selectedIds: null, search: "", archived: "active", marketing: false };
 function fixture(extra: Record<string, Row[]> = {}) {
   const customers = [1, 2, 3].map(n => ({ id: id(n), first_name: `Guest ${n}`, surname: "Example", email: `guest${n}@example.test`, preferences: {} }));
   const booking = (n: number, customer: number, venue: string, overrides = {}) => ({ id: id(n), customer_id: id(customer), shows: { date: "2026-12-02", venue }, booking_source: "online", booking_origin: "customer_public", booking_status: "confirmed", payment_status: "fully_paid", guest_count: 2, total_amount: 1000, amount_paid: 1000, balance_outstanding: 0, ...overrides });
@@ -48,7 +48,8 @@ function clientFor(data: Record<string, Row[]>) {
 
 test("validates columns, formats, date ranges and selected UUIDs; rejects empty selection", () => {
   assert.deepEqual(parseCustomerExportOptions(options), options);
-  for (const changes of [{ columns: [] }, { columns: ["password"] }, { format: "pdf" }, { from: "2026-02-30" }, { from: "2026-12-03", to: "2026-12-02" }, { selectedIds: [] }, { selectedIds: ["bad"] }]) {
+  assert.deepEqual(parseCustomerExportOptions({ ...options, scopes: undefined }).scopes, ["all"]);
+  for (const changes of [{ scopes: [] }, { scopes: ["all", "booked"] }, { scopes: ["invalid"] }, { columns: [] }, { columns: ["password"] }, { format: "pdf" }, { from: "2026-02-30" }, { from: "2026-12-03", to: "2026-12-02" }, { selectedIds: [] }, { selectedIds: ["bad"] }]) {
     assert.throws(() => parseCustomerExportOptions({ ...options, ...changes }));
   }
 });
@@ -81,7 +82,7 @@ test("one row per customer: value, ledger payments, accepted refunds and outstan
 
 test("scope filters financial totals and contacts, never exposing other-venue-only customers", async () => {
   const data = fixture(); data.bookings.push({ ...data.bookings[1], id: id(14), customer_id: id(3) });
-  const { client } = clientFor(data); const rows = await loadCustomerExportRows(client, options, ["cape-town"]);
+  const { client } = clientFor(data); const rows = await loadCustomerExportRows(client, { ...options, scopes: ["booked"] }, ["cape-town"]);
   assert.equal(rows.length, 1); assert.equal(rows[0][customerExportColumns.value], 1000);
   assert.equal(rows[0][customerExportColumns.outstanding], 0);
 });
@@ -159,9 +160,9 @@ test("CSV/XLSX retain Unicode, commas, newlines, quotes and numeric values witho
 test("actual Corporate customers exclude cancelled-only, refunded-only and enquiry-only profiles", async () => {
   const data = fixture(); data.bookings.forEach(b => b.booking_source = "corporate-direct");
   data.bookings[0].booking_status = "cancelled"; data.bookings[1].booking_status = "cancelled";
-  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate" }, ["all"]), /No customers match/);
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", scopes: ["booked"] }, ["all"]), /No customers match/);
   data.bookings[1].booking_status = "pending_payment";
-  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate" }, ["all"]);
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", scopes: ["booked"] }, ["all"]);
   assert.equal(rows.length, 1); assert.equal(rows[0][customerExportColumns.bookings], 1);
   assert.equal(rows[0][customerExportColumns.value], 1000);
 });
@@ -193,7 +194,7 @@ test("converted enquiry evidence can fill company/contact details but cannot inc
   const data = fixture({ corporate_requests: [{ id: id(90), company_name: "Converted Company", contact_name: "Actual Contact", email: "contact@example.test" }, { id: id(91), company_name: "Enquiry only" }] });
   data.bookings = [{ ...data.bookings[0], corporate_request_id: id(90) }];
   data.customers[0].email = "";
-  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", columns: ["company", "name", "email"] }, ["all"]);
+  const rows = await loadCustomerExportRows(clientFor(data).client, { ...options, kind: "corporate", scopes: ["booked"], columns: ["company", "name", "email"] }, ["all"]);
   assert.deepEqual(rows, [{ Company: "Converted Company", "Customer name": "Actual Contact", Email: "contact@example.test" }]);
 });
 
@@ -209,6 +210,53 @@ test("only proven duplicate people consolidate, distinct people sharing a mailbo
   data.customers[1].first_name = "Person";
   for (const c of data.customers.slice(0,2)) Object.assign(c, { email: "Unknown", mobile: "Not supplied" });
   assert.equal((await loadCustomerExportRows(clientFor(data).client, { ...options, columns: ["name"] }, ["all"])).length, 3);
+});
+
+test("All Contacts includes loaded Corporate profiles, cancelled bookings and unconverted enquiries without CRM writes", async () => {
+  const data = fixture({ companies: [{ id: id(50), legal_name: "Loaded Company" }], customer_company_associations: [{ id: id(60), customer_id: id(3), company_id: id(50) }],
+    corporate_requests: [{ id: id(90), company_name: "Enquiry Company", contact_name: "Interested Guest", email: "interested@example.test", contact_number: "0821234567", preferred_event_date: "2026-12-20" },
+      { id: id(91), company_name: "Converted", contact_name: "Do not add", preferred_event_date: "2026-12-20" }] });
+  data.bookings.forEach(b => b.booking_source = "corporate-direct");
+  data.bookings[0].booking_status = "cancelled"; data.bookings[1].booking_status = "pending_payment";
+  data.bookings[0].company_name = "Converted";
+  data.bookings[1].company_name = "Converted";
+  data.bookings[1].corporate_request_id = id(91);
+  data.bookings = data.bookings.slice(0, 2);
+  const before = JSON.stringify(data);
+  const exportOptions = { ...options, kind: "corporate" as const, columns: ["company", "name", "mobile", "bookings", "value"] as CustomerExportOptions["columns"] };
+  const rows = await loadCustomerExportRows(clientFor(data).client, exportOptions, ["all"]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.find(r => r.Company === "Loaded Company")?.[customerExportColumns.bookings], 0);
+  assert.equal(rows.find(r => r.Company === "Enquiry Company")?.Mobile, "0821234567");
+  assert.equal(rows.some(r => r["Customer name"] === "Do not add"), false);
+  assert.equal(JSON.stringify(data), before);
+  const union = await loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["pending", "cancelled"] }, ["all"]);
+  assert.equal(union.length, 1); assert.equal(union[0][customerExportColumns.bookings], 2);
+  const cancelled = await loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["cancelled"] }, ["all"]);
+  assert.equal(cancelled[0][customerExportColumns.value], 0);
+  const pending = await loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["pending"] }, ["all"]);
+  assert.equal(pending[0][customerExportColumns.bookings], 1);
+  const enquiries = await loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["enquiries"] }, ["all"]);
+  assert.equal(enquiries.length, 1); assert.equal(enquiries[0][customerExportColumns.value], 0);
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["enquiries"], selectedIds: [id(1)] }, ["all"]), /No customers match/);
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["enquiries"] }, ["cape-town"]), /No customers match/);
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...exportOptions, scopes: ["enquiries"], from: "2027-01-01" }, ["all"]), /No customers match/);
+  await assert.rejects(loadCustomerExportRows(clientFor(data).client, { ...exportOptions, marketing: true }, ["all"]), /verified email-marketing consent/);
+});
+
+test("enquiry archive/search filters and proven duplicates share the existing export safeguards", async () => {
+  const data = fixture({ bookings: [], companies: [{ id: id(50), legal_name: "Company" }], corporate_requests: [
+    { id: id(90), contact_customer_id: id(1), company_name: "Company", contact_name: "Guest 1 Example", email: "guest1@example.test", preferred_event_date: "2026-12-10" },
+    { id: id(91), company_name: "Archive", contact_name: "Archived Contact", archived_at: "2026-12-01", preferred_event_date: "2026-12-10" },
+  ] });
+  data.customers[0].company_id = id(50);
+  const o = { ...options, kind: "corporate" as const, columns: ["company", "name", "bookings"] as CustomerExportOptions["columns"] };
+  const rows = await loadCustomerExportRows(clientFor(data).client, o, ["all"]);
+  assert.equal(rows.length, 1); assert.equal(rows[0][customerExportColumns.bookings], 0);
+  const archived = await loadCustomerExportRows(clientFor(data).client, { ...o, archived: "archived", scopes: ["enquiries"] }, ["all"]);
+  assert.equal(archived[0].Company, "Archive");
+  const search = await loadCustomerExportRows(clientFor(data).client, { ...o, archived: "all", scopes: ["enquiries"], search: "Archived" }, ["all"]);
+  assert.equal(search.length, 1); assert.equal(search[0].Company, "Archive");
 });
 
 test("Excel respects columns, sorts company names and separates missing companies with branded tables", async () => {

@@ -502,3 +502,40 @@ Snapshot parity377/172/549 PASS,zeroadded/removed values.20targetedloader/route/
 workbook/financial/privacy/filter/largepage tests pass;TypeScript noEmit passes.
 No Production mutation or permission change. Actual deployment/download verification
 pending;do not call the release complete from these tests alone.
+
+### Superseding Export Scope — 7 December 2026
+
+Tracy explicitly requires all Corporate contacts,not only booked customers.
+Existing export now gains Customer Scope:All Contacts(default),Booked Customers
+Only,Pending,Cancelled,Unconverted Enquiries;combine non-All scopes as OR. All
+includes all booking states,loaded company-linked/associated CRM profiles and
+unconverted requests. Booked retains approved actual-booking eligibility including
+pending receipts,excluding cancelled/refunded/waitlisted-only and enquiries. Pending
+means new/pending/pending_payment actual bookings;Cancelled includes refunds.
+Existing archive/search/selected/date/venue/type/column controls still intersect.
+Standalone enquiries are never included under selected-CRM-ID mode. Unconverted
+requires no linked booking ID/reference or booking.corporate_request_id evidence.
+No request venue exists:unknown venue contacts only appear in all-venue exports
+by staff with both venues. Request date uses preferred_event_date;CRM-only contacts
+without performance cannot match date filters. No invented attribution.
+
+Customer Information is operational CRM export only,not consent or a marketing
+audience. Marketing still requires existing permissions AND verified consent;
+company/enquiry/booking/preference cannot bypass it. Current consent ledger gap
+remains,no automatic enrolment or transfer. No permission/data/schema change.
+
+Interim accuracy/formatting release82bf62aada7f3be76b59dc5c9c880d8131b616ba,
+READY dpl_2tg2bwXbz4i5G2Nj2j7LHZ95Bcby,aliasbook.zingara.co.za. Owner actual
+Excel/CSV downloads reconcile549rows(377/172) exactly to audit;CSV formula-safety
+escaping retained. Native Excel opens without repair and visually confirms gold
+filterheaders,bandedtables,widths/textphones/blankcells/hidden gridlines. Artifact
+Tool import-render has blank-to13 preview defect;not in actual XLSX/native Excel.
+Performance unchanged raw1313404/1320000,gzip319924/320000,largest169669/170000.
+
+Expanded16:18:27SAST read-only bounded snapshot643profiles/723candidate bookings/
+100requests;actual revised loader gives All696(478company/218missing),Booked549
+(377/172),Pending158(157/1),Cancelled104(59/45),Enquiries58(56/2).76unconverted
+source requests consolidate58contact entries;overlaps make counts nonadditive.
+147additional entries vs booked is authorised scope expansion. Original booked
+snapshot exact values still377/172,zeroadded/removed.22targetedtests/TypeScript
+pass. Final expanded Production release/download checks pending.
