@@ -44,6 +44,6 @@ test("both booking lists and complete Excel export pass add-ons to the existing 
   }
   assert.match(page, /addons: bookingAddonFilter/);
   assert.match(page, /All Add-ons/);
-  assert.match(page, /h-5 min-h-5 w-5/);
+  assert.match(page, /style=\{\{ minHeight: "1.25rem" \}\}/);
   assert.match(page, /setBookingAddonFilter\(\[\]\)/);
 });
