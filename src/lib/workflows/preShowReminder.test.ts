@@ -316,7 +316,7 @@ test("both venues render verbatim Standard copy for deposit and full payment, re
       { booking_source: "corporate-direct" },
       { payment_status: "comp_vip" },
       { service_fee: 100 },
-      { notes: '__zingara_booking_meta__:{"agreedPriceSource":"staff-agreed"}' },
+      { notes: '__zingara_booking_meta__:{"corporatePaymentBasis":"invoice-outstanding"}' },
       { notes: '__zingara_booking_meta__:{"gratuityCollectedAmount":100}' },
     ]) {
       const email = await renderConfiguredWorkflowEmail({ booking: { ...booking, ...context }, configuration, recipientName: "Synthetic Guest", show: { ...show, venue }, venueSettings });

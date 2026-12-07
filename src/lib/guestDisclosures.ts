@@ -10,8 +10,7 @@ export function isStandardPaymentDisclosure(booking: Partial<DemoBooking>) {
     corporateRequestId: booking.corporateRequestId,
   }) && booking.paymentStatus !== "comp-vip" && !booking.complimentaryCategory &&
     !(booking.bookingOrigin === "data_import" && !booking.gratuityPolicy) &&
-    !booking.operationalFinancialAgreement && booking.agreedPriceSource !== "staff-agreed" &&
-    booking.pricingProvenance?.source !== "staff-agreed" && !booking.corporatePaymentBasis;
+    !booking.corporatePaymentBasis;
 }
 
 export const standardPaymentAndGratuity = {

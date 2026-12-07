@@ -93,13 +93,14 @@ test("agreed, Corporate, COMP and uncertain imported arrangements do not get Sta
     { source: "corporate-direct" as const },
     { corporateRequestId: "buyout" },
     { paymentStatus: "comp-vip" as const },
-    { agreedPriceSource: "staff-agreed" as const },
+    { corporatePaymentBasis: "invoice-outstanding" as const },
     { bookingOrigin: "data_import" as const },
   ]) {
     assert.equal(isStandardPaymentDisclosure(booking), false);
     assert.ok(!getGuestPaymentDisclosures({ standardBooking: false }).includes(standardPaymentAndGratuity.deposit));
   }
   assert.equal(isStandardPaymentDisclosure({ source: "box-office", bookingOrigin: "admin_staff" }), true);
+  assert.equal(isStandardPaymentDisclosure({ agreedPriceSource: "staff-agreed" }), true);
 });
 
 test("persisted prepaid gratuity takes priority over a venue-policy snapshot", () => {

@@ -40,7 +40,7 @@ test("prepaid and contractual confirmations never imply dinner gratuity is owed 
     { source: "corporate-direct" as const },
     { corporateRequestId: "synthetic-buyout" },
     { paymentStatus: "comp-vip" as const },
-    { agreedPriceSource: "staff-agreed" as const },
+    { corporatePaymentBasis: "invoice-outstanding" as const },
   ]) {
     const email = await createZingaraTicketEmail({
       booking: { ...booking, ...context }, qrPayload: "TEST ONLY - NOT VALID FOR ADMISSION",
