@@ -33,7 +33,10 @@ DATE: 7 DECEMBER 2026
   live verification and final release evidence. No customer emails or booking writes.
 - Detail: GUEST_COMMUNICATION_DISCLOSURE_INTEGRITY_2026-11-05.md, dated section.
   Prior unrelated working records remain preserved and excluded from this release.
-
+- Initial ee31e8e deployment dpl_2xGivtDojTiZqWx48xcXiAxtVaTQ correctly failed
+  unchanged gzip budget (320133/320000); live stayed on de4e5f0. Removed redundant
+  full-schedule addition from plain template-body preview; actual branded email
+  preview already uses shared schedule renderer. No budget increase or lost copy.
 
 ---
 

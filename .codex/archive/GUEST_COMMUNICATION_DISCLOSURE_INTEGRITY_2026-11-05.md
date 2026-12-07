@@ -314,3 +314,10 @@ reminder configuration, no send yet. Private evidence arrival-copy-*.
 
 Release/live verification and four owner-only test sends remain pending at this
 entry. Do not infer delivery or completion from these local checks.
+
+Release guard: ee31e8e/dpl_2xGivtDojTiZqWx48xcXiAxtVaTQ failed unchanged gzip
+budget at320133/320000; no promotion or Production template writes/test sends.
+The redundant new full schedule in plain template-body preview was removed:
+that view retains saved opening/inclusions and the existing actual branded email
+preview already renders the complete shared schedule. No budget adjustment,
+customer-facing copy loss or unrelated optimisation. Corrected release pending.
