@@ -33,7 +33,7 @@ export function createPdfBytesFromPageContent(input: {
   return encoder.encode(pdf);
 }
 
-function escapePdfText(value: string) {
+export function escapePdfText(value: string) {
   return value
     .normalize("NFKD")
     .replace(/[^\x20-\x7E\n]/g, " ")
@@ -42,7 +42,7 @@ function escapePdfText(value: string) {
     .replaceAll(")", "\\)");
 }
 
-function wrapText(value: string, maxLength: number) {
+export function wrapText(value: string, maxLength: number) {
   const lines: string[] = [];
   for (const paragraph of value.split(/\r?\n/)) {
     const words = paragraph.trim().split(/\s+/).filter(Boolean);

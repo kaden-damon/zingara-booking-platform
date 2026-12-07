@@ -338,3 +338,52 @@ actualcomponent/globalCSS fixtures pass44px/14px,wrapping,nooverflow,filters/PDF
 lazy/cache/scope checks. No physicaliPhoneSafari claim. No remaining task blocker.
 Unrelated dirtyrecords andFrontend2/checkpoints preserved. Evidence-only closeout
 commit retainedlocally fornextauthorisedrelease,avoids unnecessary docs deployment.
+# 7 December 2026 - Reporting Basis And Management PDF
+
+Current explicit approval supersedes the original submission-only default.
+Existing shared MonthlyGuestReviewReport remains in both report locations; no new
+module or duplicated calculation. Report by defaults Performance Date,with Review
+Submission Date retained. A November performance's December review belongs in
+November on performance basis and December on submission basis. Selected-month
+performance cohort includes all later invitations/responses up to report.asOf.
+
+Response rate reuses calculateReviewAnalytics:unique automated response bookings
+matched to unique recorded sent-invitation bookings in that cohort. Nonresponders
+remain in denominator; duplicate sends do not inflate it. Category/star filters
+scope matching responses,not the invitation denominator. Manual/unknown sources
+never become invented automated responses. Submission basis retains the old
+submission-month/sent-month matching. Sent/SMTP acceptance is not inbox delivery.
+
+Shared server loaders scope review rows by joined show.date or submitted_at,SAST
+month boundaries and asOf;cohort sends by those performances or sent_at. Same
+selection applies to totals,ratings,category averages,themes,feedback,paginated
+performance/venue details and PDF. API validates basis and retains analytics:read
+plus venue restrictions. No credentials/permissions/review records changed.
+
+PDF reuses existing createPdfBytesFromPageContent and text escaping/wrapping;
+Helvetica/Helvetica-Bold,white A4,gold accents,one page. Report month,basis,location,
+asOf,filters,summary,response fraction/rate,horizontal star bars,category sample
+counts,venue comparisons,separate positives/complaints and compact methodology.
+No dependencies or modifications to other document outputs beyond exporting the
+existing escaping/wrapping helpers unchanged. Generated PDFs from both live-data
+bases and an empty report were rendered with Poppler and visually inspected.
+
+22 targeted tests pass,including exact cross-month case,submission SAST boundary,
+asOf future exclusion,nonresponders,duplicate sends,manual source exclusion,rating
+filters,venue guards and 2,005/2,010-row pagination. Existing analytic evidence
+reused. TypeScript passes. Necessary cohort retrieval runs alongside existing
+primary review query;other secondary histories remain lazy. No normal unrelated
+Admin/Reports query changes. Budgets must remain unchanged at release.
+
+Read-only Production snapshot at the timestamp in private review-basis-production
+JSON:November performances531 reviews,overall4.6967984934,531/1827=29.06403941%;
+November submissions569 reviews,overall4.7082601054,547/1959=27.92240939%. Independent
+bounded read-only SQL exactly matches totals,averages,matched responses,denominators
+and both venues. Performance:CPT303/1029,JHB228/798. Submission:CPT324 reviews,
+312/1104 responses;JHB245 reviews,235/855 responses. Different totals reflect date
+cohorts,not missing reviews. Both primary/detail invitation and feedback counts
+match. Direct scoped loader latency1.69s cold/1.33s warm across the local network;
+not presented as a controlled pre/post Production latency comparison.
+
+Release/live evidence pending. Private generated PDFs/snapshots remain outside Git.
+No customer communication,financial data,migration,PayFast or Frontend2 changes.

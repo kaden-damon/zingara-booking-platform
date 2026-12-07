@@ -1,13 +1,17 @@
 import { calculateReviewAnalytics, type ReviewAnalyticsReview } from "@/lib/reviews/reviewAnalytics";
 import { getJohannesburgDateKey, type AnalyticsVenue } from "@/lib/managementAnalytics";
-import { createZingaraTextPdf } from "@/lib/exports/zingaraTextPdf";
-import { reviewCategories, reviewStarLabel, selectedReviewScore, type ReviewRatingFilters } from "./reviewRatingFilters";
+import { createPdfBytesFromPageContent, escapePdfText, wrapText } from "@/lib/exports/zingaraTextPdf";
+import { reviewCategories, reviewStarLabel, selectedReviewScore, reviewReportBasisLabel, type ReviewRatingFilters } from "./reviewRatingFilters";
 
 export type MonthlyReviewRow = Pick<ReviewAnalyticsReview, "id" | "bookingId" | "showId" | "venue" | "rating" | "ambienceRating" | "foodRating" | "serviceRating" | "valueRating" | "reviewText" | "submittedAt" | "moderationStatus"> & {
   invitationId: string;
   bookingReference: string | null;
+  performanceDate?: string;
+  invitationType?: ReviewAnalyticsReview["invitationType"];
 };
 export type ReviewReportVenue = "all" | AnalyticsVenue;
+export type MonthlyReviewInvitation = { bookingId: string; showId: string; venue: AnalyticsVenue; bookingReference: string | null };
+export const isTestReviewBooking = (reference: string | null) => /^(qa|test|demo)[-_]/i.test(reference ?? "");
 
 export function reviewReportMonth(month: string) {
   if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Choose a valid month.");
@@ -35,8 +39,9 @@ export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month
   const ids = new Set<string>(), invitations = new Set<string>(), replays = new Set<string>();
   let excludedTests = 0, excludedDuplicates = 0;
   const rows = [...input.rows].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id)).filter((row) => {
-    if (getJohannesburgDateKey(row.submittedAt).slice(0, 7) !== input.month || new Date(row.submittedAt).getTime() > new Date(input.asOf).getTime() || (input.venue !== "all" && row.venue !== input.venue)) return false;
-    if (/^(qa|test|demo)[-_]/i.test(row.bookingReference ?? "")) { excludedTests++; return false; }
+    const date = input.basis === "submission" ? getJohannesburgDateKey(row.submittedAt) : row.performanceDate ?? "";
+    if (date.slice(0, 7) !== input.month || new Date(row.submittedAt).getTime() > new Date(input.asOf).getTime() || (input.venue !== "all" && row.venue !== input.venue)) return false;
+    if (isTestReviewBooking(row.bookingReference)) { excludedTests++; return false; }
     const replay = JSON.stringify([row.bookingId || row.invitationId, new Date(row.submittedAt).toISOString(), row.rating, row.ambienceRating, row.foodRating, row.serviceRating, row.valueRating, row.reviewText.trim()]);
     if (ids.has(row.id) || (row.invitationId && invitations.has(row.invitationId)) || replays.has(replay)) { excludedDuplicates++; return false; }
     ids.add(row.id); if (row.invitationId) invitations.add(row.invitationId); replays.add(replay);
@@ -48,21 +53,23 @@ export function selectMonthlyReviewRows(input: { rows: MonthlyReviewRow[]; month
   }), excludedTests, excludedDuplicates };
 }
 
-export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string } & ReviewRatingFilters) {
+export function buildMonthlyGuestReviewReport(input: { rows: MonthlyReviewRow[]; month: string; venue: ReviewReportVenue; asOf: string; sentInvitations?: MonthlyReviewInvitation[] } & ReviewRatingFilters) {
   const month = reviewReportMonth(input.month);
   const { rows, excludedTests, excludedDuplicates } = selectMonthlyReviewRows(input);
   const categoryKeys = ["ambienceRating", "foodRating", "serviceRating", "valueRating"] as const;
   const reviews: ReviewAnalyticsReview[] = rows.map((r) => ({ ...r, rating: selectedReviewScore(r,input.category)!,
     ...Object.fromEntries(categoryKeys.map((key) => [key, typeof r[key] === "number" && Number.isFinite(r[key]) && r[key]! >= 1 && r[key]! <= 5 ? r[key] : null])),
-    contactRequested: false, displayName: "Guest", featured: false, invitationType: "automated_verified", publicationConsent: false, unpublishedAt: null, verifiedGuest: false }));
+    contactRequested: false, displayName: "Guest", featured: false, invitationType: r.invitationType ?? "unknown", publicationConsent: false, unpublishedAt: null, verifiedGuest: false }));
+  const sent = (input.sentInvitations ?? []).filter(r => !isTestReviewBooking(r.bookingReference) && (input.venue === "all" || r.venue === input.venue));
   const analytics = calculateReviewAnalytics({ asOf: input.asOf, filters: { performanceFrom: "", performanceTo: "", performanceId: "", submittedFrom: "", submittedTo: "", venue: input.venue }, reviews,
-    shows: [...new Map(rows.map((r) => [r.showId, { id: r.showId, date: "", time: "", name: "", venue: r.venue }])).values()],
-    evidence: { attended: [], invitations: [], sent: [] }, workflow: { activatedAt: null, enabled: false, timingOffsetDays: 1 } });
+    shows: [...new Map([...rows, ...sent].map((r) => [r.showId, { id: r.showId, date: "", time: "", name: "", venue: r.venue }])).values()],
+    evidence: { attended: [], invitations: [], sent }, workflow: { activatedAt: null, enabled: false, timingOffsetDays: 1 } });
   const summaries = themes.map((theme) => ({ label: theme.label, kind: theme.kind, count: rows.filter((r) => r.reviewText.split(/[.!?;\n]+/).some((clause) => theme.pattern.test(clause) && (theme.kind !== "positive" || !/\b(?:not|never|no|wasn't|weren't|isn't|didn't|terrible|poor|disappointing)\b/i.test(clause)))).length })).filter((t) => t.count >= 2).sort((a,b) => b.count-a.count);
-  return { month: input.month, monthLabel: month.label, venue: input.venue, asOf: input.asOf, category: input.category ?? "overall", stars: input.stars ?? [],
+  return { month: input.month, monthLabel: month.label, venue: input.venue, asOf: input.asOf, basis: input.basis ?? "performance", category: input.category ?? "overall", stars: input.stars ?? [],
+    responseRate: analytics.kpis.responseRate, matchedResponses: analytics.kpis.matchedAutomatedResponses, invitedBookings: analytics.funnel.mailerAccepted,
     total: analytics.kpis.reviewsReceived, average: analytics.kpis.guestRating, distribution: analytics.ratingDistribution,
     categories: categoryKeys.map((key) => ({ label: ({ambienceRating:"Ambiance",foodRating:"Food",serviceRating:"Service",valueRating:"Value"})[key], average: analytics.kpis.categoryRatings[({ambienceRating:"ambience",foodRating:"food",serviceRating:"service",valueRating:"value"} as const)[key]], count: reviews.filter((r) => r[key] !== null).length })),
-    byVenue: analytics.venueComparison.map((v) => ({ venue: v.venue, total: v.reviewsReceived, average: v.guestRating })),
+    byVenue: analytics.venueComparison.map((v) => ({ venue: v.venue, total: v.reviewsReceived, average: v.guestRating, responseRate: v.responseRate })),
     positives: summaries.filter((t) => t.kind === "positive").slice(0,4), complaints: summaries.filter((t) => t.kind === "complaint").slice(0,4),
     excludedTests, excludedDuplicates };
 }
@@ -72,14 +79,84 @@ export const reviewScoreLabel = (score: number | null) => score === null ? "Not 
 
 export function createMonthlyGuestReviewPdf(report: MonthlyGuestReviewReport) {
   const asOf = new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23" }).format(new Date(report.asOf));
-  return createZingaraTextPdf({ title: "Guest Reviews Report", subtitle: `${report.monthLabel} | ${reviewVenueLabel(report.venue)} | As of ${asOf} SAST`,
-    footer: "Zingara | Internal guest feedback report | All publication states included",
-    sections: [
-      { title:"Overview",rows:[{label:"Rating filters",value:`${reviewCategories[report.category]} | ${report.stars.length === 1 ? reviewStarLabel(report.stars[0]) : report.stars.length ? report.stars.join(", ")+" stars" : "All ratings"}`},{label:"Reviews received",value:String(report.total)},{label:`${reviewCategories[report.category]} average`,value:reviewScoreLabel(report.average)}] },
-      { title:"Star ratings",rows:report.distribution.map((r)=>({label:reviewStarLabel(r.rating),value:`${r.count} reviews (${(r.percentage*100).toFixed(1)}%)`})) },
-      { title:"Category ratings",rows:report.categories.map((r)=>({label:r.label,value:`${reviewScoreLabel(r.average)} (${r.count} submitted scores)`})) },
-      ...(report.venue === "all" ? [{title:"Locations",rows:report.byVenue.map((v)=>({label:reviewVenueLabel(v.venue),value:`${v.total} reviews | ${reviewScoreLabel(v.average)}`}))}] : []),
-      {title:"Recurring positives",rows:report.positives.length ? report.positives.map((t)=>({value:`${t.label}: ${t.count} reviews`})) : [{value:"No positive theme repeated in at least two reviews."}]},
-      {title:"Recurring complaints",rows:report.complaints.length ? report.complaints.map((t)=>({value:`${t.label}: ${t.count} reviews`})) : [{value:"No complaint theme repeated in at least two reviews."}]},
-      {title:"Report coverage",rows:[{value:"Based on reviews submitted during the selected month, regardless of publication status. Missing category scores are not counted as zero."},{value:`${report.excludedTests} test records and ${report.excludedDuplicates} duplicate records excluded. Themes count explicit repeated comment phrases, not every mention of a topic. Current-month figures are month to date.`}]} ] });
+  const gold = "0.62 0.48 0.17", ink = "0.12 0.13 0.14", muted = "0.40 0.42 0.44";
+  let content = "1 1 1 rg 0 0 595 842 re f\n";
+  const text = (value: string, x: number, y: number, size = 9, bold = false, color = ink) => {
+    content += `${color} rg BT /${bold ? "F2" : "F1"} ${size} Tf ${x} ${y} Td (${escapePdfText(value)}) Tj ET\n`;
+  };
+  const rect = (x: number, y: number, w: number, h: number, color: string) => { content += `${color} rg ${x} ${y} ${w} ${h} re f\n`; };
+  const rule = (y: number) => rect(36, y, 523, 0.6, "0.87 0.87 0.85");
+  const rate = (n: number | null) => n === null ? "Not available" : `${(n * 100).toFixed(1)}%`;
+  const paragraph = (value: string, x: number, y: number, width: number, size = 8.5, color = muted) => {
+    for (const line of wrapText(value, width)) { text(line, x, y, size, false, color); y -= size + 3; }
+    return y;
+  };
+  text("ZINGARA  /  GUEST EXPERIENCE", 36, 798, 9, true, gold);
+  text("Guest Reviews Report", 36, 767, 24, true);
+  text(`${report.monthLabel}  |  ${reviewVenueLabel(report.venue)}`, 36, 746, 11);
+  text(`Report by: ${reviewReportBasisLabel(report.basis)}`, 36, 728, 9, true, gold);
+  text(`As of ${asOf} SAST`, 350, 728, 8, false, muted);
+  const ratings = `${reviewCategories[report.category]} | ${report.stars.length === 1 ? reviewStarLabel(report.stars[0]) : report.stars.length ? report.stars.join(", ") + " stars" : "All ratings"}`;
+  text(ratings, 36, 710, 9, false, muted);
+  rect(36, 695, 523, 2, gold);
+  const metrics = [
+    ["REVIEWS RECEIVED", String(report.total)],
+    [`${reviewCategories[report.category].toUpperCase()} AVERAGE`, reviewScoreLabel(report.average)],
+    ["RESPONSE RATE", rate(report.responseRate)],
+    ["INVITED BOOKINGS", String(report.invitedBookings)],
+  ];
+  metrics.forEach(([label, value], i) => {
+    const x = 36 + i * 134;
+    text(label, x, 672, 7.5, true, muted);
+    text(value, x, 646, value.length > 12 ? 15 : 22, true, i === 2 ? gold : ink);
+  });
+  text(`${report.matchedResponses} matching responses / ${report.invitedBookings} unique invited bookings`, 36, 625, 8, false, muted);
+  rule(613);
+  text("STAR RATINGS", 36, 590, 10, true);
+  text("CATEGORY RATINGS", 376, 590, 10, true);
+  report.distribution.forEach((r, i) => {
+    const y = 565 - i * 25;
+    text(reviewStarLabel(r.rating), 36, y, 9);
+    rect(88, y - 1, 174, 7, "0.93 0.93 0.92");
+    if (r.percentage > 0) rect(88, y - 1, 174 * r.percentage, 7, gold);
+    text(`${r.count}  (${(r.percentage * 100).toFixed(1)}%)`, 274, y, 8.5);
+  });
+  report.categories.forEach((r, i) => {
+    const y = 565 - i * 29;
+    text(r.label, 376, y, 9);
+    text(reviewScoreLabel(r.average), 479, y, 9, true);
+    text(`${r.count} submitted scores`, 376, y - 12, 7.5, false, muted);
+  });
+  rule(447);
+  text("LOCATION COMPARISON", 36, 426, 10, true);
+  ["Location", "Reviews", "Average", "Response rate"].forEach((label, i) => text(label, [36, 260, 350, 468][i], 406, 8, true, muted));
+  report.byVenue.forEach((r, i) => {
+    const y = 385 - i * 23;
+    text(reviewVenueLabel(r.venue), 36, y);
+    text(String(r.total), 260, y);
+    text(reviewScoreLabel(r.average), 350, y);
+    text(rate(r.responseRate), 468, y);
+  });
+  const feedbackTop = 385 - report.byVenue.length * 23 - 21;
+  rule(feedbackTop + 10);
+  let feedbackBottom = feedbackTop;
+  for (const [x, title, items] of [[36, "RECURRING POSITIVES", report.positives], [310, "RECURRING COMPLAINTS", report.complaints]] as const) {
+    text(title, x, feedbackTop - 10, 10, true, gold);
+    let y = feedbackTop - 31;
+    if (!items.length) y = paragraph("No theme repeated in at least two reviews.", x, y, 44);
+    for (const item of items) {
+      y = paragraph(`${item.label} (${item.count})`, x, y, 43, 9, ink) - 8;
+    }
+    feedbackBottom = Math.min(feedbackBottom, y);
+  }
+  const footerTop = Math.min(feedbackBottom - 16, 190);
+  rule(footerTop + 8);
+  text("COVERAGE & METHODOLOGY", 36, footerTop - 6, 8, true, gold);
+  const basisNote = report.basis === "performance"
+    ? "Reviews and unique invited bookings relate to performances in the selected month. Later invitations and responses are included up to the as-of time."
+    : "Reviews are selected by submission month in SAST. Response rate matches those responses to invitations sent in the same month.";
+  paragraph(`${basisNote} Response rate uses automated responses matched to recorded sent invitations, not attendance or inbox delivery. Rating filters affect responses, not the invitation denominator. All publication states included; missing category scores excluded. ${report.excludedTests} test records and ${report.excludedDuplicates} duplicate reviews excluded. Themes require repeated explicit guest comments.`, 36, footerTop - 22, 112, 8);
+  text("Zingara | Internal management report", 36, 28, 7, false, muted);
+  text("1 / 1", 535, 28, 7, false, muted);
+  return createPdfBytesFromPageContent({ height: 842, width: 595, pages: [content] });
 }

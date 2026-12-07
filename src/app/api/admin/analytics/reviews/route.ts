@@ -88,14 +88,16 @@ export async function GET(request: Request) {
     const month = url.searchParams.get("month") ?? "";
     const venue = url.searchParams.get("venue") ?? "all";
     const format = url.searchParams.get("format") ?? "json";
+    const basis = url.searchParams.get("basis") ?? "performance";
     const section = url.searchParams.get("section");
     const page = url.searchParams.get("page") ?? "1";
     const asOf = url.searchParams.get("asOf");
     const now = asOf ? new Date(asOf) : new Date();
-    if ([...url.searchParams.keys()].some((key) => !["month","venue","format","section","page","asOf","category","stars"].includes(key)) || !["all","cape-town","johannesburg"].includes(venue) || !["json","pdf"].includes(format) || section && (!["performances","venues","invitations","feedback"].includes(section) || format!=="json") || !/^[1-9]\d{0,5}$/.test(page) || !Number.isFinite(now.getTime()) || now.getTime()>Date.now()) return Response.json({error:"Invalid report filters."},{status:400});
+    if ([...url.searchParams.keys()].some((key) => !["month","venue","format","section","page","asOf","category","stars","basis"].includes(key)) || !["performance","submission"].includes(basis) || !["all","cape-town","johannesburg"].includes(venue) || !["json","pdf"].includes(format) || section && (!["performances","venues","invitations","feedback"].includes(section) || format!=="json") || !/^[1-9]\d{0,5}$/.test(page) || !Number.isFinite(now.getTime()) || now.getTime()>Date.now()) return Response.json({error:"Invalid report filters."},{status:400});
     try { reviewReportMonth(month); } catch { return Response.json({error:"Choose a valid month."},{status:400}); }
     let filters;
     try { filters=parseReviewRatingFilters(url.searchParams.get("category")??"overall",url.searchParams.get("stars")??""); } catch { return Response.json({error:"Choose valid rating filters."},{status:400}); }
+    filters.basis = basis as "performance" | "submission";
     try {
       if(section){const detail=await loadMonthlyReviewDetail(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue,section as ReviewDetailSection,Number(page),now,filters);return Response.json({detail},{headers:{"Cache-Control":"private, no-store"}});}
       const report = await loadMonthlyGuestReviewReport(auth.serviceClient,auth.staffProfile.venue_scope,month,venue as ReviewReportVenue,now,filters);

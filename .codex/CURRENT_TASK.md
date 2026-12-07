@@ -1,3 +1,40 @@
+# Guest Reviews Reporting Basis And Management PDF
+
+STATUS: IMPLEMENTED / TARGETED AND PRODUCTION-DATA VERIFICATION PASSED / RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Reuse MonthlyGuestReviewReport in both existing Analytics/Reports locations,
+  current analytics API, shared calculations and low-level Zingara PDF writer.
+  Approved gap:submission-only reporting and basic text PDF. No new report module.
+- Report by defaults Performance Date; Review Submission Date preserves previous
+  behaviour. Performance cohort uses selected show month plus all submissions and
+  recorded sent invitations up to frozen asOf,including later-month responses.
+  Unique booking denominators retain unresponded invitations; rating filters scope
+  responses,not the unknown ratings of invited nonresponders. Submission reporting
+  retains submission-month/sent-month matching. All dates use SAST/month boundaries.
+- Primary,individual feedback,performance/venue/invitation sections and PDF share
+  basis,location,rating filters and exact asOf. Both report entry points share UI.
+  PDF one-page A4,white/Helvetica/gold,summary metrics,response counts/rate,horizontal
+  distribution bars,category scores,venue comparison,separate themes/methodology.
+-22 targeted tests pass:cross-month/default/boundaries,unique invitations,manual
+  sources,nonresponders,2,005 reviews/2,010 invites batching,filters,venue guards,
+  existing analytics/ratings/deduplication. TypeScript and scoped lint pass.
+  Local Webpack Production build passes. PDFs rendered/visually inspected:both
+  November bases and empty report,all readable/no overlap/one page.
+- Read-only Production snapshot and independent bounded SQL agree exactly:
+  November performance531 reviews,4.69679849 average,531/1827=29.0640% response;
+  submission569 reviews,4.70826011 average,547/1959=27.9224%. All venue figures agree.
+  API-backed secondary invitation/feedback counts also reconcile. Primary adds only
+  the necessary parallel scoped sent-invitation cohort query; no upfront secondary
+  histories,unrelated Reports queries,new dependencies,migration or data writes.
+- Release/budget/authenticated live filter/PDF evidence pending. Preserve existing
+  permissions,review data,unrelated records,PayFast and Frontend2. Details in existing
+  MONTHLY_GUEST_REVIEW_REPORT_2026-11-30.md archive,7December follow-up.
+
+
+---
+
 # Approved Standard Gratuity Wording Correction
 
 STATUS: RELEASED / READY / LIVE TERMS, PREVIEW AND RECEIVED TEST EMAILS VERIFIED

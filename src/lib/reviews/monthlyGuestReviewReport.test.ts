@@ -3,8 +3,8 @@ import test from "node:test";
 import { buildMonthlyGuestReviewReport, createMonthlyGuestReviewPdf, reviewReportMonth, type MonthlyReviewRow } from "./monthlyGuestReviewReport";
 import { parseReviewRatingFilters, reviewStarLabel, type ReviewRatingCategory } from "./reviewRatingFilters";
 
-const row = (id:string, patch:Partial<MonthlyReviewRow>={}):MonthlyReviewRow => ({id,invitationId:id,bookingId:id,bookingReference:`ZNG-${id}`,showId:"show",venue:"cape-town",rating:5,ambienceRating:null,foodRating:4,serviceRating:5,valueRating:null,reviewText:"An amazing show and delicious food.",submittedAt:"2026-11-15T12:00:00Z",moderationStatus:"needs_review",...patch});
-const report=(rows:MonthlyReviewRow[],venue:"all"|"cape-town"|"johannesburg"="all")=>buildMonthlyGuestReviewReport({rows,month:"2026-11",venue,asOf:"2026-11-30T12:00:00Z"});
+const row = (id:string, patch:Partial<MonthlyReviewRow>={}):MonthlyReviewRow => ({id,invitationId:id,bookingId:id,bookingReference:`ZNG-${id}`,showId:"show",venue:"cape-town",performanceDate:"2026-11-15",invitationType:"automated_verified",rating:5,ambienceRating:null,foodRating:4,serviceRating:5,valueRating:null,reviewText:"An amazing show and delicious food.",submittedAt:"2026-11-15T12:00:00Z",moderationStatus:"needs_review",...patch});
+const report=(rows:MonthlyReviewRow[],venue:"all"|"cape-town"|"johannesburg"="all")=>buildMonthlyGuestReviewReport({rows,month:"2026-11",venue,basis:"submission",asOf:"2026-11-30T12:00:00Z"});
 
 test("all publication states count, and missing category scores are not zero",()=>{
  const r=report([row("a"),row("b",{rating:1,moderationStatus:"not_published",foodRating:null,serviceRating:1}),row("c",{rating:3,moderationStatus:"published",foodRating:2})]);
@@ -32,8 +32,21 @@ test("category and multiple stars select actual submitted scores, not overall sc
  const r=buildMonthlyGuestReviewReport({rows,month:"2026-11",venue:"cape-town",asOf:"2026-11-30T12:00:00Z",category:"food",stars:[1,2]});
  assert.equal(r.total,2);assert.equal(r.average,1.5);assert.deepEqual(r.distribution.map(x=>x.count),[0,0,0,1,1]);assert.equal(r.categories.find(c=>c.label==="Service")?.average,5);
  assert.equal(r.positives.find(t=>t.label==="Food praised")?.count,2);
- const pdf=Buffer.from(createMonthlyGuestReviewPdf(r)).toString();assert.ok(pdf.includes("Food average"));assert.ok(pdf.includes("Food | 1, 2 stars"));
+ const pdf=Buffer.from(createMonthlyGuestReviewPdf(r)).toString();assert.ok(pdf.includes("FOOD AVERAGE"));assert.ok(pdf.includes("Food | 1, 2 stars"));
  assert.equal(buildMonthlyGuestReviewReport({rows,month:"2026-11",venue:"all",asOf:"2026-11-30T12:00:00Z",category:"food"}).total,4);
+});
+
+test("performance is the default and includes cross-month submissions with unique invited-booking rates",()=>{
+ const rows=[row("late",{submittedAt:"2026-12-05T12:00:00Z"}),row("october",{performanceDate:"2026-10-31"}),row("future",{submittedAt:"2026-12-09T12:00:00Z"}),row("manual",{invitationType:"manual_link"})];
+ const invited={bookingId:"late",showId:"show",venue:"cape-town" as const,bookingReference:"ZNG-late"};
+ const input={rows,month:"2026-11",venue:"all" as const,asOf:"2026-12-07T12:00:00Z",sentInvitations:[invited,invited,{...invited,bookingId:"no-response"}]};
+ const r=buildMonthlyGuestReviewReport(input);
+ assert.equal(r.basis,"performance");assert.equal(r.total,2);assert.equal(r.invitedBookings,2);assert.equal(r.matchedResponses,1);assert.equal(r.responseRate,0.5);
+ assert.equal(r.byVenue.find(v=>v.venue==="cape-town")?.responseRate,0.5);
+ assert.equal(buildMonthlyGuestReviewReport({...input,basis:"submission"}).total,2);
+ const pdf=Buffer.from(createMonthlyGuestReviewPdf(r)).toString();assert.ok(pdf.includes("Performance Date"));assert.ok(pdf.includes("50.0%"));assert.ok(pdf.includes("0.62 0.48 0.17 rg"));
+ assert.equal(buildMonthlyGuestReviewReport({...input,stars:[1]}).responseRate,0);
+ assert.equal(buildMonthlyGuestReviewReport({...input,sentInvitations:[]}).responseRate,null);
 });
 test("all five rating categories, empty results and filter validation",()=>{
  assert.equal(reviewStarLabel(1),"1 star");assert.equal(reviewStarLabel(2),"2 stars");

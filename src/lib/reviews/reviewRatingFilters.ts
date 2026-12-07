@@ -2,7 +2,9 @@ import type { MonthlyReviewRow } from "./monthlyGuestReviewReport";
 
 export const reviewCategories = { overall: "Overall", ambiance: "Ambiance", food: "Food", service: "Service", value: "Value" } as const;
 export type ReviewRatingCategory = keyof typeof reviewCategories;
-export type ReviewRatingFilters = { category?: ReviewRatingCategory; stars?: number[] };
+export type ReviewReportBasis = "performance" | "submission";
+export type ReviewRatingFilters = { category?: ReviewRatingCategory; stars?: number[]; basis?: ReviewReportBasis };
+export const reviewReportBasisLabel = (basis: ReviewReportBasis) => basis === "performance" ? "Performance Date" : "Review Submission Date";
 export const reviewStarLabel = (rating: number) => `${rating} ${rating === 1 ? "star" : "stars"}`;
 
 export function parseReviewRatingFilters(category = "overall", stars = ""): ReviewRatingFilters {
