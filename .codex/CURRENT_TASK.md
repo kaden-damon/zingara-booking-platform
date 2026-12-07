@@ -1,10 +1,23 @@
 # Refund Permissions And Verified User Guide
 
-STATUS: CORRECTED AMOUNT LIVE / FINAL REFRESH GUIDANCE RELEASE IN PROGRESS
+STATUS: COMPLETE / PRODUCTION VERIFIED / NO REAL REFUND EXECUTED
 
 DATE: 7 DECEMBER 2026
 
 ## Authorised Refund Amount Correction
+
+- Final Main/live commit: `2a139d847492ab8e6ebf7fbbf1c802aef0cc594a`.
+  Production `dpl_APv6odEn5khTds9sWK1iBMNvCsKp` READY; actual alias
+  `book.zingara.co.za` verified 7 December 2026, 17:55:05 SAST.
+  Public `/book` and `/admin` HTTP 200. Unchanged budgets passed:
+  raw 1,313,473/1,320,000; gzip 319,964/320,000; largest 169,711/170,000.
+  Final change only clarified server error guidance; authenticated UI evidence
+  below remains applicable. Final evidence-only documentation is locally
+  committed for the next authorised release, not pushed to trigger another build.
+- Completion: confirmation and submission use the same saved provider gross;
+  calculations, eligibility and Rachelle/Tristan permissions remain unchanged.
+  Guide is in the existing invoice/refund archive. No real refund submitted;
+  settlement and customer email delivery remain explicitly unverified.
 
 - Main e8765de478bd8c083e9a53073c9d057ec866fa8a READY,
   dpl_14AQ9wo1vpvqMAXu6kR3hCqo91Q8,livebook.zingara.co.za checked17:50:50SAST.
@@ -23,7 +36,7 @@ DATE: 7 DECEMBER 2026
 - Finalserver409guidanceclarifiedto**Refresh the page and reopen the refund**:
   readinessisloadedonpageinitialisation;close/reopenalonewouldkeepoldpreview.
   Thisiserrorguidanceonly,noUI/calculationchange.9POSTfixturespass;earlier11tests/
-  TypeScript/Vercel/liveUIevidencereused. Finalguidancedeploymentpending.
+  TypeScript/Vercel/liveUIevidencereused. Finalguidancedeploymentverifiedabove.
 
 - Confirmedrootcause:refundmodal usedgetBookingFinancials.amountPaid(booking-applied
   value5440),wherePOST alreadyusesprovider_gross_amount5450includingexisting10fee.
@@ -34,7 +47,7 @@ DATE: 7 DECEMBER 2026
 - ModalnowdisplaysRefund amount including booking fee fromserverreadiness,not
   a clientbooking-totalreconstruction. No modal without knownserveramount.
   NewUIechoesreviewedamount;POSTcompareswithoriginalpaymentbeforeinsertingany
-  refundattempt/providercall. Ifchanged409asksclose/reopen;clientamountisnever
+  refundattempt/providercall. Ifchanged409asksrefreshpage/reopen;clientamountisnever
   trustedasrefundcalculation. Omittedfieldretainsoldrequestcompatibility.
 - Reconciliation/audit stillconsumeexistingpayment_refunds.refund_amount(gross),
   preserveoriginalbooking/receiptappliedamountsandrecordseparaterefundvalue.
@@ -45,7 +58,7 @@ DATE: 7 DECEMBER 2026
   includingbothstaff,fee1010v1000,staleamount409beforerefundrow/provider,duplicates,
   wrongpassword,bankpayout,multiplepayments,rejection/unknownlocks. TypeScriptPASS.
   Localnpm buildblockedbyknownTurbopackCSSworkerportrestrictioneveninsupported
-  escalation;no repeatedattemptorbudgetincrease. Vercelbuild/budget/liveUIpending.
+  escalation;no repeatedattemptorbudgetincrease. Vercelbuild/budget/liveUIverifiedabove.
   No realrefund,passwordentry,customeremail,financialrecordchange,migration,
   PayFastcredentialorFrontend2change. PreserveallunrelateddirtyMarkdown/evidence.
 

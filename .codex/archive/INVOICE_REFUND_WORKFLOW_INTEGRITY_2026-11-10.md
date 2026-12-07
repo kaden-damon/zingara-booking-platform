@@ -76,6 +76,16 @@ Privateidentity/evidence/fixtures remainlocal-evidence/refund-* andarenotGit.
 
 #### Corrected Production Guide And Evidence
 
+Final release: `2a139d847492ab8e6ebf7fbbf1c802aef0cc594a`, READY deployment
+`dpl_APv6odEn5khTds9sWK1iBMNvCsKp`, actual `book.zingara.co.za` alias verified
+7 December 2026, 17:55:05 SAST. `/book` and `/admin` returned HTTP 200.
+Unchanged performance budgets passed with the byte counts below. The final
+server-only refresh guidance did not change the observed modal or calculations.
+Task complete; actual settlement/customer email delivery remain unverified
+because no real refund was authorised or executed. This final evidence-only
+closeout is locally committed for the next authorised release, without a new
+documentation-only Production build.
+
 Supersedes the prior R10 warning. e8765de478bd8c083e9a53073c9d057ec866fa8a,
 READY dpl_14AQ9wo1vpvqMAXu6kR3hCqo91Q8,book.zingara.co.za17:50:50SAST.
 Build/typecheckingpasses;unchangedbudgetsraw1313473/1320000,gzip319964/320000,
@@ -110,7 +120,8 @@ fixturesonly. Rachelle/Tristanpermissionsunchanged,no realrefund executed.
 Finalserver409textrequirespage refresh before reopening because readinessis
 loadedoninitialisation;close/reopenalonewouldnotrefreshstaleamount.Onlyguidance
 changedaftertheaboveUIverification;9POSTfixturespass,remainingevidencereused.
-Finalguidancedeploymentpending. Privateevidence refund-amount-accuracy-*.
+Finalguidancedeploymentverifiedabove. Privateevidence refund-amount-accuracy-*
+and refund-amount-final-release.json/refund-amount-final-build.log.
 
 SupersedesamountwarningintheguideaboveonceProductionverified. Existingmodalwas
 showingbookingamountPaid5440whilePOSTcorrectlysubmittedoriginalgross5450.
@@ -119,7 +130,7 @@ usingthesamehelperasPOST. Originalgross-or-paymentamountfallbackunchanged,no
 inventedfee,newquery,schema,eligibilityorpricingrule. Modalshows**Refund amount
 including booking fee** fromauthoritativeserverdata;no bookingpaidfallback.
 ReviewedamountisechoedbynewUIandcomparedbeforeanyattemptinsert/providercall;
-stale409requiresclose/reopen. Clientamountneverdeterminesfinancialrefund.
+stale409requirespagerefresh/reopen. Clientamountneverdeterminesfinancialrefund.
 Missingecho preservesoldclientcompatibility;newUIrequiresknownserveramount.
 
 Consistencyreview:payment_refunds.refund_amount,grossproviderrequest,andatomic
@@ -132,9 +143,9 @@ Currenthistoryhasnoacceptedrefundtosupplylivecompletionevidence. No backfill.
 11targetedtestsand9isolatedactualPOSTscenariospass;bothfinanceIDs,1010grossv1000
 applied,staleamountbeforewrites/provider,unknown/rejection/duplicates/authguards.
 TypeScriptpasses. LocalTurbopackbuildhitknownworkerportrestriction;Vercelsupported
-build/unchangedbudgetsandactualProductionmodalverificationpending. No financial
+build/unchangedbudgetsandactualProductionmodalverificationcompletedabove. No financial
 transaction,passwordentry,customercommunication,permission/migration/PayFast/
-Frontend2change. Existingguidewilluseobservedfinalmodalafterrelease.
+Frontend2change. CorrectedguideaboveusesobservedfinalProductionmodal.
 
 Investigate Tristan's invoice and refund reports, correct confirmed shared
 integration defects, preserve all financial history, and avoid real Xero or
