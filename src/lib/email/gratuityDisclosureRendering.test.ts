@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createZingaraTicketEmail } from "./ticketEmail.ts";
-import { defaultVenueSettings, type DemoBooking } from "../zingaraDemo.ts";
+import { defaultCommunicationTemplates, defaultVenueSettings, renderCommunicationTemplate, type DemoBooking } from "../zingaraDemo.ts";
 import { standardPaymentAndGratuity } from "../guestDisclosures.ts";
 import { royalDecrees } from "../royalDecrees.ts";
 
@@ -48,6 +48,28 @@ test("prepaid and contractual confirmations never imply dinner gratuity is owed 
       venueSettings: defaultVenueSettings,
     });
     assert.ok(!email.message.includes(standardPaymentAndGratuity.full));
+  }
+});
+
+test("approved confirmation opening omits operational time while retaining venue schedules", async () => {
+  for (const location of ["cape-town", "johannesburg"] as const) {
+    const show = { id: "", date: "2026-12-18", time: location === "cape-town" ? "18:00" : "17:00", label: "Synthetic", location };
+    for (const trigger of ["reservation-confirmed", "complimentary-booking"]) {
+      const template = defaultCommunicationTemplates.find(item => item.channel === "email" && item.trigger === trigger)!;
+      const introMessage = renderCommunicationTemplate(template.body, booking, show);
+      assert.doesNotMatch(introMessage, /at (17:00|18:00)/);
+      const email = await createZingaraTicketEmail({ booking, show, introMessage, qrPayload: "TEST ONLY", venueSettings: defaultVenueSettings });
+      assert.match(email.message, /Show Starts — 19:30/);
+      if (location === "cape-town") {
+        assert.match(email.message, /Canapés served: 17:30 to 18:30/);
+        assert.match(email.html, /A welcome drink and canapés on arrival\./);
+        assert.ok(email.html.indexOf("Grounds Open") < email.html.indexOf("Canapés served"));
+        assert.ok(email.html.indexOf("Canapés served") < email.html.indexOf("Guest Seating"));
+      } else {
+        assert.doesNotMatch(email.html, /Canapés|canapés/);
+        assert.match(email.html, /A welcome drink on arrival\./);
+      }
+    }
   }
 });
 

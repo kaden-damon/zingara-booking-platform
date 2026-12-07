@@ -2,6 +2,8 @@ import { isAuthoritativeCorporateBooking } from "./bookingClassification";
 import type { DemoBooking } from "./zingaraDemo";
 
 type EntryLocationKey = "cape-town" | "johannesburg";
+export const capeTownWelcomeInclusion = "A welcome drink and canapés on arrival.";
+const johannesburgWelcomeInclusion = "A welcome drink on arrival.";
 
 export function isStandardPaymentDisclosure(booking: Partial<DemoBooking>) {
   return !isAuthoritativeCorporateBooking({
@@ -47,7 +49,7 @@ export function getGuestVenueInclusions(
 
   if (location === "cape-town") {
     return [
-      "Welcome drinks and canapés on arrival.",
+      capeTownWelcomeInclusion,
       "A decadent 3 course dinner.",
       "2½-hour performance experience.",
     ];
@@ -55,7 +57,7 @@ export function getGuestVenueInclusions(
 
   if (location === "johannesburg") {
     return [
-      "Welcome drink on arrival.",
+      johannesburgWelcomeInclusion,
       "A decadent 4 course dinner.",
       "2½-hour performance experience.",
     ];
@@ -70,10 +72,10 @@ export function getSeatingPreviewTicketInclusion(
   const location = resolveGuestVenueLocation(venue);
 
   if (location === "cape-town") {
-    return "Your ticket includes a welcome drink and canapés on arrival, a decadent 3-course dinner and a 2½-hour performance experience.";
+    return `Your ticket includes: ${capeTownWelcomeInclusion} A decadent 3-course dinner and a 2½-hour performance experience.`;
   }
   if (location === "johannesburg") {
-    return "Your ticket includes a welcome drink on arrival, a decadent 4-course dinner and a 2½-hour performance experience.";
+    return `Your ticket includes: ${johannesburgWelcomeInclusion} A decadent 4-course dinner and a 2½-hour performance experience.`;
   }
   return "";
 }

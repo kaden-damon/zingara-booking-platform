@@ -109,6 +109,22 @@ template presence. Historical prepaid gratuity must never be charged/described a
 due again. Corporate, COMP, Buyout and separately agreed payment arrangements
 retain their specific terms. This disclosure changes no calculation or payment rule.
 
+## Approved Guest Arrival Copy (7 December 2026)
+
+Remove the performance time only from confirmation opening sentences; retain the
+detailed guest schedule and operational show/reminder times. Cape Town ONLY uses
+the exact inclusion "A welcome drink and canapés on arrival." and the schedule row
+"Canapés served: 17:30 to 18:30", between Grounds Open and Guest Seating.
+Kaden relayed Nicky-Anne's final explicit approval: Johannesburg uses exactly
+"A welcome drink on arrival." with no canapés or serving time. This supersedes
+the earlier comma wording. Shared venue configuration gives both venues Grounds Open
+17:00, Guest Seating 18:30 and Show Starts 19:30, independently of operational
+show times. Do not invent shifted canapé times if a later schedule conflicts.
+Apply approved copy through shared customer content, saved templates, previews,
+emails and ticket schedules; no WhatsApp changes. Preserve exact Standard gratuity
+wording, prepaid/contractual exclusions, Christmas campaign and sender policy.
+Future changes, including paraphrasing, require explicit approval.
+
 ## Box Office Operational Authority (26 November 2026)
 
 Fatima, Lisa, Michael, Vanessa, Sharon, Rasmus, Hannah, Nosi, Nomza and Tao are

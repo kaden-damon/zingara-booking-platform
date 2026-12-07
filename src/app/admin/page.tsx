@@ -670,7 +670,7 @@ import {
 } from "../../lib/guestDisclosures";
 import { resolveGratuityStatus } from "../../lib/gratuityTransition";
 import { getCorporatePaymentHoldStatus } from "../../lib/bookingDeadlines";
-import { isValidExperienceTimes } from "../../lib/experienceTimes";
+import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getExperienceLocation, isValidExperienceTimes } from "../../lib/experienceTimes";
 import {
   bookingBelongsToOperationalShow,
   getArrivedGuestCount,
@@ -22426,7 +22426,9 @@ export default function AdminDashboardPage({
             }
             const previewShow =
               getBookingShow(templatePreviewBooking) ?? workflowShow;
+            const experienceTimes = getCustomerExperienceTimes(venueSettings, getExperienceLocation(previewShow?.location ?? previewShow?.venueName));
             const disclosureLines = [
+              ...(experienceTimes ? [formatCustomerExperienceSchedule(experienceTimes)] : []),
               ...getGuestVenueInclusions(previewShow?.location ?? previewShow?.venueName),
               ...getGuestPaymentDisclosures({
                 standardBooking: isStandardPaymentDisclosure(templatePreviewBooking),

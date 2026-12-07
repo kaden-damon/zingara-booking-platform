@@ -1324,7 +1324,7 @@ export const defaultCommunicationTemplates: CommunicationTemplate[] = [
     trigger: "reservation-confirmed",
     name: "Reservation Confirmed",
     subject: "Your Zingara reservation is confirmed",
-    body: "Dear {{guest_name}}, your Zingara reservation for {{guest_count}} guests on {{date}} at {{time}} is confirmed. Section: {{section}}. Total: {{ticket_price}}. Live ticket: {{ticketUrl}}",
+    body: "Dear {{guest_name}}, your Zingara reservation for {{guest_count}} guests on {{date}} is confirmed. Section: {{section}}. Total: {{ticket_price}}. Live ticket: {{ticketUrl}}",
     updatedAt: "2026-06-15T00:00:00.000Z",
   },
   {
@@ -1342,7 +1342,7 @@ export const defaultCommunicationTemplates: CommunicationTemplate[] = [
     trigger: "complimentary-booking",
     name: "Complimentary Booking",
     subject: "Your Zingara complimentary reservation",
-    body: "Dear {{guest_name}}, your complimentary Zingara reservation for {{guest_count}} guests on {{date}} at {{time}} has been confirmed. Section: {{section}}. Live ticket: {{ticketUrl}}",
+    body: "Dear {{guest_name}}, your complimentary Zingara reservation for {{guest_count}} guests on {{date}} has been confirmed. Section: {{section}}. Live ticket: {{ticketUrl}}",
     updatedAt: "2026-06-15T00:00:00.000Z",
   },
   {

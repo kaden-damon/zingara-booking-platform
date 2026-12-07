@@ -28,6 +28,7 @@ import { getReviewPreviewUrl } from "@/lib/reviews/reviews";
 import { normalizeGuestCountGrammar } from "@/lib/guestCountPresentation";
 import {
   getCustomerExperienceTimes,
+  getCustomerExperienceScheduleRows,
   getExperienceLocation,
   type CustomerExperienceTimes,
 } from "@/lib/experienceTimes";
@@ -525,6 +526,7 @@ function getReminderTemplateVariables(
   if (!experienceTimes) return null;
 
   return {
+    ...(experienceTimes.canapesServed ? { canapesServed: experienceTimes.canapesServed } : {}),
     groundsOpen: experienceTimes.groundsOpen,
     guestSeating: experienceTimes.guestSeating,
     showStarts: experienceTimes.showStarts,
@@ -589,7 +591,7 @@ function renderPreShowDetails(input: {
   venueSettings?: DemoVenueSettings;
 }) {
   const reminderTimes = input.venueSettings
-    ? getReminderTemplateVariables(input.show, input.venueSettings)
+    ? getReminderExperienceTimes(input.show, input.venueSettings)
     : null;
   const details = [
     ["Booking reference", input.booking.booking_reference],
@@ -599,9 +601,7 @@ function renderPreShowDetails(input: {
     ["Seating zone", input.booking.section ?? "Not recorded"],
     ...(reminderTimes
       ? [
-          ["Grounds Open", reminderTimes.groundsOpen],
-          ["Guest Seating", reminderTimes.guestSeating],
-          ["Show Starts", reminderTimes.showStarts],
+          ...getCustomerExperienceScheduleRows(reminderTimes),
         ]
       : []),
   ];

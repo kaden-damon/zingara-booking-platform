@@ -169,7 +169,7 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   assert.match(email.html, />NO - NOT ATTENDING</);
   assert.match(email.html, /Dear Kaden,/);
   assert.doesNotMatch(email.html, /I&#39;LL BE THERE|CAN&#39;T MAKE IT|YES —|NO —/);
-  assert.match(email.html, /Welcome drinks and canapés on arrival\./);
+  assert.match(email.html, /A welcome drink and canapés on arrival\./);
   assert.match(email.html, /A decadent 3 course dinner/);
   assert.match(email.html, /2½-hour performance experience\./);
   assert.match(email.html, />Grounds Open<\/td><td[^>]*>16:45<\/td>/);
@@ -219,7 +219,7 @@ test("Johannesburg deposit and six-plus wording follows booking financial eviden
     venueSettings,
   });
 
-  assert.match(email.html, /Welcome drink on arrival\./);
+  assert.match(email.html, /A welcome drink on arrival\./);
   assert.match(email.html, /A decadent 4 course dinner/);
   assert.doesNotMatch(email.html, /canapés|A decadent 3 course dinner/);
   assert.match(

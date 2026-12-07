@@ -13,12 +13,12 @@ import {
 
 test("venue inclusions remain venue specific", () => {
   assert.deepEqual(getGuestVenueInclusions("cape-town"), [
-    "Welcome drinks and canapés on arrival.",
+    "A welcome drink and canapés on arrival.",
     "A decadent 3 course dinner.",
     "2½-hour performance experience.",
   ]);
   assert.deepEqual(getGuestVenueInclusions("Johannesburg"), [
-    "Welcome drink on arrival.",
+    "A welcome drink on arrival.",
     "A decadent 4 course dinner.",
     "2½-hour performance experience.",
   ]);
@@ -34,11 +34,11 @@ test("seating preview recommendation keeps spaces around dynamic text", () => {
 test("seating preview uses the approved venue-specific ticket inclusion", () => {
   assert.equal(
     getSeatingPreviewTicketInclusion("cape-town"),
-    "Your ticket includes a welcome drink and canapés on arrival, a decadent 3-course dinner and a 2½-hour performance experience.",
+    "Your ticket includes: A welcome drink and canapés on arrival. A decadent 3-course dinner and a 2½-hour performance experience.",
   );
   assert.equal(
     getSeatingPreviewTicketInclusion("Johannesburg"),
-    "Your ticket includes a welcome drink on arrival, a decadent 4-course dinner and a 2½-hour performance experience.",
+    "Your ticket includes: A welcome drink on arrival. A decadent 4-course dinner and a 2½-hour performance experience.",
   );
   assert.equal(getSeatingPreviewTicketInclusion(null), "");
 });

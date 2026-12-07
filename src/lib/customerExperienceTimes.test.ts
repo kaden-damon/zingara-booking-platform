@@ -4,6 +4,8 @@ import test from "node:test";
 
 import {
   getCustomerExperienceTimes,
+  formatCustomerExperienceSchedule,
+  getCustomerExperienceScheduleRows,
   isValidExperienceTimes,
 } from "./experienceTimes.ts";
 import { getStandardShowTime } from "./showScheduleDefaults.ts";
@@ -20,10 +22,28 @@ test("authoritative venue experience schedules use the approved times", () => {
     showStarts: "19:30",
   });
   assert.deepEqual(getCustomerExperienceTimes(defaultVenueSettings, "cape-town"), {
+    canapesServed: "17:30 to 18:30",
     groundsOpen: "17:00",
     guestSeating: "18:30",
     showStarts: "19:30",
   });
+});
+
+test("canapés are Cape Town only and retain the approved schedule order", () => {
+  const capeTown = getCustomerExperienceTimes(defaultVenueSettings, "cape-town")!;
+  assert.deepEqual(getCustomerExperienceScheduleRows(capeTown).map(([label]) => label), [
+    "Grounds Open", "Canapés served", "Guest Seating", "Show Starts",
+  ]);
+  assert.match(formatCustomerExperienceSchedule(capeTown), /Canapés served: 17:30 to 18:30/);
+  assert.doesNotMatch(formatCustomerExperienceSchedule(getCustomerExperienceTimes(defaultVenueSettings, "johannesburg")!), /Canapés/);
+  const shifted = normalizeVenueSettings({ operationalSettings: {
+    ...defaultVenueSettings.operationalSettings,
+    customerExperienceTimes: {
+      ...defaultVenueSettings.operationalSettings.customerExperienceTimes,
+      "cape-town": { groundsOpen: "18:00", guestSeating: "19:00", showStarts: "20:00" },
+    },
+  } });
+  assert.equal(getCustomerExperienceTimes(shifted, "cape-town")?.canapesServed, undefined);
 });
 
 test("experience schedule validation requires strict chronological ordering", () => {
@@ -90,7 +110,7 @@ test("PDF and branded ticket email contain all three explicit labels", async () 
   for (const label of ["GROUNDS OPEN", "GUEST SEATING", "SHOW STARTS"]) {
     assert.match(pdf, new RegExp(label));
   }
-  assert.match(email, /\["Grounds Open", experienceTimes\.groundsOpen\]/);
+  assert.match(email, /getCustomerExperienceScheduleRows\(experienceTimes\)/);
   assert.match(email, /formatCustomerExperienceSchedule/);
 });
 

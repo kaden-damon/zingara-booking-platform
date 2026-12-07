@@ -52,6 +52,7 @@ function ticketInput(ticketIndex: number, location: "cape-town" | "johannesburg"
     courtName: location === "johannesburg" ? "THE SPRING COURT" : "THE NIGHT COURT",
     guestName: ticketIndex === 1 ? "GEETA MAKKAN" : `GUEST ${ticketIndex}`,
     groundsOpen: "17:00",
+    ...(location === "cape-town" ? { canapesServed: "17:30 to 18:30" } : {}),
     guestSeating: "18:30",
     location,
     secretPassword: null,

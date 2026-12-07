@@ -13,6 +13,7 @@ import {
 import {
   formatCustomerExperienceSchedule,
   getCustomerExperienceTimes,
+  getCustomerExperienceScheduleRows,
 } from "@/lib/experienceTimes";
 import { getServiceClient } from "@/lib/supabase/serverAdmin";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
@@ -168,9 +169,7 @@ export async function createZingaraTicketEmail({
     ["Booking reference", booking.reference],
     ["Venue", venue],
     ["Date", showDate],
-    ["Grounds Open", experienceTimes.groundsOpen],
-    ["Guest Seating", experienceTimes.guestSeating],
-    ["Show Starts", experienceTimes.showStarts],
+    ...getCustomerExperienceScheduleRows(experienceTimes),
     ...(secretPassword ? [[secretPassword.heading, secretPassword.phrase]] : []),
     ["Seating section", zone],
     ...(table ? [["Table", table]] : []),

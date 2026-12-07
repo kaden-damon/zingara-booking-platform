@@ -263,3 +263,54 @@ remain unchanged.
 Authenticated live Admin preview inspection remains outstanding because the
 available Production browser session presented the Admin login screen. This is
 an evidence limitation only; no functional or build defect was identified.
+
+## 7 December 2026 — Approved Arrival Wording Amendments
+
+Current authorisation: remove performance time from confirmation opening sentences
+at both venues; retain detailed schedule. Latest explicit Nicky-Anne approval,
+relayed by Kaden during this task, supersedes the original comma wording. Exact
+Cape Town inclusion is "A welcome drink and canapés on arrival."; Johannesburg
+uses "A welcome drink on arrival." with no canapés or serving times.
+Exact added Cape Town schedule row is "Canapés served: 17:30 to 18:30"
+between Grounds Open and Guest Seating. Kaden explicitly answered "Cape Town only"
+to the venue clarification, then explicitly confirmed both final inclusion lines.
+Nicky-Anne's 7 December 12:28 SAST reply concerned the Cape Town test confirmation;
+its WhatsApp suggestion is outside this authorised task and is not implemented.
+
+Read-only Production evidence: shared venue_settings guest schedules both venues
+17:00/18:30/19:30. Upcoming show groups 7 December–31 January use CT18:00/JHB17:00
+operational times independently; no alternate time groups. Existing Phase52 and
+52.1 records confirm these are separate concepts. No operational time, show row,
+reminder eligibility, due time, capacity, customer or payment record changes.
+The fixed canapé window is not guessed/shifted if a future configured schedule
+cannot accommodate it; such a changed schedule needs a confirmed service window.
+
+Existing paths extended: experienceTimes.ts/shared schedule rows; YourEvening.tsx
+(public booking/checkout, payment links, Find My Booking, live ticket); shared
+guestDisclosures.ts inclusion; zingaraDemo.ts email defaults; ticketEmail.ts;
+automatedWorkflows.ts reminder rows/template variables; Admin template preview;
+ticketPdf.ts fourth Cape Town column; appleWalletPass.ts Cape Town schedule back
+field. No new API, query, dependency or schema. No full schedule paragraphs added
+to unrelated payment-only terms or messages. Exact gratuity and prepaid/Corporate/
+COMP/Buyout exceptions, Christmas copy, sender and all financial rules unchanged.
+
+Two active saved Production bodies contain the obsolete opening-time token:
+reservation_confirmed 3ca31c16-508e-4540-9404-3f628fc7d6da and complimentary_booking
+bfad4aa4-5c43-4ca4-bcb7-f197517f3bf8. Planned compare-and-set removes ONLY
+" at {{time}}" after date; subjects/IDs/status/rest of body preserved. Existing
+booking_confirmation opening is already time-free; pending-payment text unchanged.
+Never rewrite historical Communications. Preserve before/after evidence privately.
+
+Verification before release:47 targeted tests pass; exact copy/venue/order,
+confirmation and reminder rendering, Standard deposit/full/prepaid/contractual
+cases, Christmas dates, ticket rendering and existing shared callers. One existing
+unrelated public Corporate source assertion expects "use Standard Booking", absent
+from unchanged HEAD page; disclose/exclude, not fix out of scope. TypeScript/local
+Webpack build pass. Scoped lint zero errors/one existing unused-zone warning.
+Both synthetic ticket PDFs rendered and visually inspected;four CT columns and
+unchanged three JHB columns readable/no clipping. Four synthetic emails rendered
+against live saved settings, staged time-free confirmation body and current saved
+reminder configuration, no send yet. Private evidence arrival-copy-*.
+
+Release/live verification and four owner-only test sends remain pending at this
+entry. Do not infer delivery or completion from these local checks.

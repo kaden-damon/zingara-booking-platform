@@ -11,7 +11,7 @@ import {
 } from "@/lib/appleWalletSync";
 import { getShowLocationOption, normalizeShowLocation } from "@/lib/zingaraDemo";
 import type { DemoVenueSettings } from "@/lib/zingaraDemo";
-import { getCustomerExperienceTimes } from "@/lib/experienceTimes";
+import { getCustomerExperienceTimes, formatCustomerExperienceSchedule } from "@/lib/experienceTimes";
 import {
   resolveOptionalServerSecretPassword,
   type ResolvedSecretPassword,
@@ -495,6 +495,7 @@ async function buildAppleWalletPass(
   );
 
   pass.backFields.push(
+    ...(experienceTimes.canapesServed ? [{ key: "your-evening", label: "YOUR EVENING", value: formatCustomerExperienceSchedule(experienceTimes) }] : []),
     {
       key: "age-restriction",
       label: "AGE RESTRICTION",

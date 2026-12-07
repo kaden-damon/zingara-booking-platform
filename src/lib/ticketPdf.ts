@@ -31,6 +31,7 @@ const zingaraStampUrl = "/brand/tickets/zingara-stamp.png";
 export type TicketPdfLocation = "cape-town" | "johannesburg";
 
 export type DownloadableTicketPdfInput = {
+  canapesServed?: string;
   courtName?: string;
   guestName: string;
   groundsOpen: string;
@@ -457,6 +458,7 @@ export function resolveDownloadableTicketPdfInput(
     guestName: normalizeTicketText(source.ticket.fullName),
     groundsOpen: experienceTimes.groundsOpen,
     guestSeating: experienceTimes.guestSeating,
+    ...(experienceTimes.canapesServed ? { canapesServed: experienceTimes.canapesServed } : {}),
     location: location.key,
     secretPassword: source.secretPassword,
     showDate: formatTicketDisplayDate(source.show?.date),
@@ -632,20 +634,21 @@ export async function createDownloadableTicketPdfBytes(
 
   const schedule = [
     ["GROUNDS OPEN", groundsOpen],
+    ...(input.canapesServed ? [["CANAPÉS SERVED", input.canapesServed]] : []),
     ["GUEST SEATING", guestSeating],
     ["SHOW STARTS", showStarts],
   ] as const;
   schedule.forEach(([label, value], index) => {
-    const x = 270 + index * 270;
-    context.fillStyle = index === 2 ? "#D8C36A" : "#A1A1AA";
-    fitText(context, label, x, 1505, 230, {
+    const x = 135 + (index + 0.5) * (810 / schedule.length);
+    context.fillStyle = index === schedule.length - 1 ? "#D8C36A" : "#A1A1AA";
+    fitText(context, label, x, 1505, 810 / schedule.length - 32, {
       family: sansFont,
       maxSize: 19,
       minSize: 14,
       weight: "700",
     });
-    context.fillStyle = index === 2 ? "#F2D66C" : "#FFFFFF";
-    fitText(context, value, x, 1545, 210, {
+    context.fillStyle = index === schedule.length - 1 ? "#F2D66C" : "#FFFFFF";
+    fitText(context, value, x, 1545, 810 / schedule.length - 32, {
       family: sansFont,
       maxSize: 31,
       minSize: 23,

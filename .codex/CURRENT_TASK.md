@@ -1,3 +1,42 @@
+# Approved Guest Arrival Wording Amendments
+
+STATUS: IMPLEMENTED / TARGETED CHECKS PASS / RELEASE AND LIVE VERIFICATION PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Reuse experienceTimes, YourEvening, guestDisclosures, existing confirmation
+  templates, branded ticket/reminder renderers, PDF and Wallet schedules. No new
+  workflow, API, query, dependency, migration, payment or scheduling change.
+- Remove operational performance time from confirmation opening sentences only.
+  Keep detailed guest schedules. Kaden explicitly confirmed Cape Town ONLY for
+  "Canapés served: 17:30 to 18:30". Latest explicit approval supersedes earlier
+  inclusion wording: CT "A welcome drink and canapés on arrival."; Johannesburg
+  "A welcome drink on arrival." with no canapés. Both Production guest
+  schedules are 17:00/18:30/19:30; show records remain CT18:00/JHB17:00. No alternate
+  show-time group found in the bounded 7 December–31 January read-only check.
+- Shared public booking/checkout, payment links, Find My Booking, digital ticket,
+  email and preview surfaces inherit relevant copy. Ticket PDF adds a fourth CT
+  schedule column; Wallet adds the complete CT schedule on its back. Existing
+  QR identities, front Wallet fields, gratuity text, Christmas and sender preserved.
+- 47 targeted tests pass, including actual confirmation/reminder HTML/plain text,
+  both venues, payment states, approved copy, historical exclusions and ticket PDF
+  rendering. One unrelated pre-existing source assertion expects obsolete public
+  Corporate wording "use Standard Booking"; excluded from scoped passing run, not
+  changed or claimed fixed. TypeScript and local Webpack Production build pass;
+  scoped lint has no errors (existing unused zone warning in zingaraDemo remains).
+- Synthetic Production-settings rendering passes all four owner-only email
+  variants. Both ticket PDFs rendered/visually inspected; CT four columns and JHB
+  original three fit without overlap. Test fixture initially lacked zone colours;
+  corrected fixture only, no application issue or Production write.
+- Pending: release with unchanged performance budgets; compare-and-set only two
+  saved confirmation bodies; four explicitly authorised test emails to Kaden only;
+  live verification and final release evidence. No customer emails or booking writes.
+- Detail: GUEST_COMMUNICATION_DISCLOSURE_INTEGRITY_2026-11-05.md, dated section.
+  Prior unrelated working records remain preserved and excluded from this release.
+
+
+---
+
 # Guest Reviews Reporting Basis And Management PDF
 
 STATUS: RELEASED / READY / BOTH LIVE REPORT LOCATIONS AND PDF DOWNLOADS VERIFIED

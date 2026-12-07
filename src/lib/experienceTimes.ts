@@ -2,6 +2,7 @@ import type { DemoVenueSettings } from "./zingaraDemo";
 
 export type ExperienceLocation = "cape-town" | "johannesburg";
 export type CustomerExperienceTimes = {
+  canapesServed?: string;
   groundsOpen: string;
   guestSeating: string;
   showStarts: string;
@@ -32,7 +33,24 @@ export function getCustomerExperienceTimes(
 
   const times = settings.operationalSettings.customerExperienceTimes[location];
 
-  return times && isValidExperienceTimes(times) ? times : null;
+  if (!times || !isValidExperienceTimes(times)) return null;
+  return {
+    groundsOpen: times.groundsOpen,
+    guestSeating: times.guestSeating,
+    showStarts: times.showStarts,
+    ...(location === "cape-town" && times.groundsOpen <= "17:30" && times.guestSeating >= "18:30"
+      ? { canapesServed: "17:30 to 18:30" }
+      : {}),
+  };
+}
+
+export function getCustomerExperienceScheduleRows(times: CustomerExperienceTimes) {
+  return [
+    ["Grounds Open", times.groundsOpen],
+    ...(times.canapesServed ? [["Canapés served", times.canapesServed]] : []),
+    ["Guest Seating", times.guestSeating],
+    ["Show Starts", times.showStarts],
+  ];
 }
 
 export function getExperienceLocation(
@@ -56,9 +74,7 @@ export function formatCustomerExperienceSchedule(
 ) {
   return [
     "YOUR EVENING",
-    `Grounds Open — ${times.groundsOpen}`,
-    `Guest Seating — ${times.guestSeating}`,
-    `Show Starts — ${times.showStarts}`,
+    ...getCustomerExperienceScheduleRows(times).map(([label, value]) => `${label}${label === "Canapés served" ? ": " : " — "}${value}`),
     "Please arrive after grounds open and allow sufficient time to be seated before the show begins.",
   ].join("\n");
 }
