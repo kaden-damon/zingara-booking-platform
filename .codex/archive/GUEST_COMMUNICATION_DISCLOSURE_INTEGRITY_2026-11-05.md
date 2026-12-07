@@ -321,3 +321,48 @@ The redundant new full schedule in plain template-body preview was removed:
 that view retains saved opening/inclusions and the existing actual branded email
 preview already renders the complete shared schedule. No budget adjustment,
 customer-facing copy loss or unrelated optimisation. Corrected release pending.
+
+### Final Release And Actual Delivery Evidence
+
+- Final application b169627f4ccd562d159ecf25ba02e0e17c7f8afd, READY deployment
+  dpl_A1yqW8bBjwNi3H3HVKgAoiJwak8A; book.zingara.co.za resolves to exact deployment.
+  raw1313404/1320000,gzip319924/320000,largest169669/170000. No budget change.
+  Public booking,Find My Booking,booking/payment terms HTTP200. Gzip headroom76
+  bytes remains tight;future tasks must continue preserving the existing budget.
+- Both saved confirmation bodies safely updated/read back after READY; existing
+  IDs,types,subjects,activation and remaining copy retained. Before/after private
+  arrival-copy-templates-*.json. No historical Communications rewritten.
+- Actual authenticated Kaden Admin session:Communications -> Guest Emails ->
+  Template Management displays saved opening without time. Pre-Show Reminder ->
+  Preview Email uses actual Production server renderer and shows Cape Town sample:
+  Grounds Open17:00,Canapés served17:30to18:30,Guest Seating18:30,Show Starts19:30;
+  exact latest inclusion,gratuity paragraphs,Christmas and bookings@ sender retained.
+  That built-in sample is Cape Town even when performance selector shows JHB;
+  Johannesburg correctness proven separately by received synthetic email bodies,
+  not inferred from the selected performance label. No unrelated preview redesign.
+- Four owner-only synthetic tests accepted/logged once;notification key
+  approved-arrival-copy-test-20261207. Communications IDs:
+  CT confirmation055012f3-0f1a-4aa9-b4dd-f9322920471d;
+  CT reminder69cefc6f-00ba-47dd-83ca-4f6fa3eba806;
+  JHB confirmation115298cb-270e-4d89-86ce-bb012ab54540;
+  JHB reminder10e012b2-e3fb-464e-a399-65d161c5ce57.
+  All sent,no real booking/customer/show association,one delivery attempt each.
+- Actual Outlook receipt and full bodies verified7December13:05:05–13:05:11SAST.
+  To only kaden@kaden.co.za,noCC/BCC;both From and Sender Zingara Bookings
+  <bookings@zingara.co.za>. Exact CT/JHB inclusions,CT-only serving row and order,
+  time-free confirmation openings,retained detailed schedule and exact gratuity
+  paragraphs verified in received messages. Reminder Christmas/hospitals retained.
+  Internet message IDs (CTconfirmation,CTreminder,JHBconfirmation,JHBreminder):
+  <1e77e34f-4c06-a1a4-b461-6a1afc6a8c96@zingara.co.za>,
+  <b832c660-cd11-ebb1-b01b-1b90ccdfd3c8@zingara.co.za>,
+  <4d63751e-7e80-8869-ced1-f9900d25980c@zingara.co.za>,
+  <4a4af57b-9190-a02e-0007-e84264907260@zingara.co.za>.
+- Evidence boundary:shared callers/safe fixtures cover public checkout,payment
+  links,Find My Booking and digital ticket;no customer checkout/payment/link or
+  valid-ticket interaction performed for QA. Both PDF layouts visually inspected;
+  Wallet back-field source checked,not installed on a physical phone. No WhatsApp,
+  PayFast,Frontend2,customer communications,financial or scheduling changes.
+- Rollback:scoped application commits ee31e8e/b169627 and two saved-body before
+  snapshots define the boundary. Do not blindly restore templates over later edits.
+  Final documentation retained locally for next authorised release under README's
+  no-redundant-deployment rule. Unrelated uncommitted records/evidence preserved.

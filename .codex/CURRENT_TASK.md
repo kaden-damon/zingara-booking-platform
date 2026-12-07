@@ -1,6 +1,6 @@
 # Approved Guest Arrival Wording Amendments
 
-STATUS: IMPLEMENTED / TARGETED CHECKS PASS / RELEASE AND LIVE VERIFICATION PENDING
+STATUS: RELEASED / READY / LIVE PREVIEW AND FOUR RECEIVED TEST EMAILS VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -28,15 +28,34 @@ DATE: 7 DECEMBER 2026
   variants. Both ticket PDFs rendered/visually inspected; CT four columns and JHB
   original three fit without overlap. Test fixture initially lacked zone colours;
   corrected fixture only, no application issue or Production write.
-- Pending: release with unchanged performance budgets; compare-and-set only two
-  saved confirmation bodies; four explicitly authorised test emails to Kaden only;
-  live verification and final release evidence. No customer emails or booking writes.
+- Final application b169627f4ccd562d159ecf25ba02e0e17c7f8afd is READY as
+  dpl_A1yqW8bBjwNi3H3HVKgAoiJwak8A, book.zingara.co.za alias verified.
+  Budgets unchanged/pass: raw1313404/1320000,gzip319924/320000,largest169669/170000.
+  Public booking,Find My Booking,booking/payment terms return200.
+- Two saved confirmation bodies compare-and-set updated/read back; only opening
+  time removed. Authenticated Admin Template Management shows time-free opening;
+  actual server-rendered Cape Town reminder preview has approved inclusion and
+  canapés between Grounds Open/Guest Seating;gratuity/Christmas/sender preserved.
+- Four synthetic confirmations/reminders sent to Kaden ONLY,one per venue/type.
+  Four Communications and delivery records sent,one attempt each,no real booking/
+  customer/show association. Actual Outlook receipt confirmed7December13:05:05–11
+  SAST;all four From AND Sender bookings@zingara.co.za,only Kaden recipient,noCC/BCC.
+  Received full bodies verify exact venue inclusions,CT-only serving range/order,
+  time-free confirmation opening,retained detailed times and exact gratuity copy.
+  Both reminders retain their respective hospital/Christmas section. No guest sends.
+- Evidence levels:shared callers and safe rendering fixtures cover checkout/payment
+  links/Find My Booking/live ticket; actual live Admin preview and received emails
+  verified. No real checkout/payment or customer ticket interaction performed just
+  for QA;Wallet new back-field source verified,not installed on a physical device.
+  No WhatsApp,PayFast,Frontend2,financial or reminder-scheduling changes.
 - Detail: GUEST_COMMUNICATION_DISCLOSURE_INTEGRITY_2026-11-05.md, dated section.
   Prior unrelated working records remain preserved and excluded from this release.
 - Initial ee31e8e deployment dpl_2xGivtDojTiZqWx48xcXiAxtVaTQ correctly failed
   unchanged gzip budget (320133/320000); live stayed on de4e5f0. Removed redundant
   full-schedule addition from plain template-body preview; actual branded email
   preview already uses shared schedule renderer. No budget increase or lost copy.
+- Closeout documentation retained locally for next authorised application release
+  per README;do not cause a redundant deployment. Unrelated working records intact.
 
 ---
 
