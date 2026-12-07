@@ -1,6 +1,6 @@
 # Financial Document UI And Numbering Polish
 
-STATUS: VERIFIED / PRODUCTION RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -31,8 +31,18 @@ DATE: 7 DECEMBER 2026
   Desktop 1280 / mobile 390 / narrow 320 inspected, no overflow/eager query.
 - Reuse the completed financial/PDF/access/Xero evidence. No emails, real payments
   or refunds needed. PayFast credentials, Frontend 2.0 and unrelated dirty work
-  preserved. Pending: scoped commit/push, READY/live alias/budgets, one live layout
-  check and final issued-reference/counter readback. No further exploratory QA.
+  preserved. No further exploratory QA.
+- Released commit `e20bff41b736372707d79adc7ed2d8ed4bf2cfd5`, READY deployment
+  `dpl_8yxfLrbedCnPMGuHKSCSG3F1cMkL`, alias `book.zingara.co.za` verified
+  7 December 2026, 19:54:13 SAST; `/book` and `/admin` HTTP 200.
+  Unchanged budgets pass: raw 1,313,473/1,320,000; gzip 319,964/320,000;
+  largest 169,711/170,000. Only 36 gzip bytes headroom remains.
+- Live authenticated Booking Details visually confirms heading, four pill actions,
+  divider and separated Quotes & Invoices/Open row. View closed without saving.
+  Final read-only counter check confirms start 6,869,371, all original document
+  references/snapshot hashes preserved and accounting sequence unchanged.
+- Final evidence-only Markdown is locally committed for the next authorised
+  release; do not push it alone and trigger a redundant deployment.
 
 ---
 

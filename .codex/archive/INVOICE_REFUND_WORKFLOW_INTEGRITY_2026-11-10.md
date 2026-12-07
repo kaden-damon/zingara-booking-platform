@@ -39,8 +39,19 @@ was reused for both downloads, repeat references, billing reopening, heading/act
 order, equal heights, Quotes controls, small accessible statuses and 1280/390/320px
 layouts. Screenshots visually inspected; no overflow, eager requests or external
 database/SMTP calls. Prior financial/PDF/permission/Xero evidence retained.
-Release/live layout/final counter evidence pending. No test emails or real invoices,
-receipts, payments or refunds were created solely for this verification.
+No test emails or real invoices, receipts, payments or refunds were created solely
+for this verification.
+
+Final release: `e20bff41b736372707d79adc7ed2d8ed4bf2cfd5`, READY deployment
+`dpl_8yxfLrbedCnPMGuHKSCSG3F1cMkL`, actual `book.zingara.co.za` alias verified
+7 December 2026, 19:54:13 SAST; `/book` and `/admin` HTTP 200. Unchanged budgets
+pass: raw 1,313,473/1,320,000, gzip 319,964/320,000, largest 169,711/170,000.
+Live owner-authenticated Booking Details visually confirms heading above all four
+pill actions and the separated Quotes & Invoices/Open row. Closed without edits.
+Final read-only verification preserves all original references/snapshot hashes and
+accounting sequence, with local start 6,869,371. This supersedes pending release
+checkpoints. Evidence-only Markdown is locally committed for the next authorised
+release, not pushed alone to trigger a redundant deployment. Unrelated work retained.
 
 Authorised by the attached self-service invoice/receipt request. This extends the
 existing invoice/PDF/customer communications workflow, not Xero synchronisation.
