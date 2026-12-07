@@ -940,6 +940,7 @@ export async function getBookingsPage(
   const searchParams = adminBookingListSearchParams(filters);
   searchParams.set("includeHistory", "0");
   const payload = await fetchSupabaseApi<{
+    addonOptions: Array<{ value: string; label: string }>;
     archivedTotal: number;
     page: number;
     pageSize: number;
@@ -951,6 +952,7 @@ export async function getBookingsPage(
   });
 
   return {
+    addonOptions: payload.addonOptions ?? [],
     archivedTotal: payload.archivedTotal ?? 0,
     page: payload.page ?? filters.page,
     pageSize: payload.pageSize ?? filters.pageSize,

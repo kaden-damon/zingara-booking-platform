@@ -8,6 +8,7 @@ import { tryRecordAuditEvent } from "@/lib/supabase/serverAudit";
 import { resolveBookingCreatedWindow } from "@/lib/bookingSalesFilters";
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import type { AdminBookingListFilters } from "@/lib/adminBookingList";
+import { expandBookingAddonFilter } from "@/lib/bookingAddons";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
             auth.staffProfile.venue_scope ?? [],
           ),
           p_filters: {
+            addons: expandBookingAddonFilter(body.filters.addons),
             archive: body.filters.archive,
             attendance: body.filters.attendance,
             bookingDate: body.filters.bookingDate,

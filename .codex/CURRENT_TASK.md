@@ -1,3 +1,35 @@
+# Add-ons Filter And Fresh Dietary Tests
+
+STATUS: CHECKS PASS / MIGRATION INSTALLED / RELEASE PENDING
+
+DATE: 7 DECEMBER 2026
+
+- Reuse existing shared Standard/Corporate list,Admin API,paging SQL and complete
+  Excel export. Add multi-select OR filter:catalogue and recorded historical/custom
+  names,actual current quantity>0 only. Empty selection unfiltered;reset page1 on
+  change;preserve other filters,venue permissions and financial/dietary rules.
+- Historical options load once on dropdown open,not ordinary paging. Initial
+  always-on lookup was rejected after benchmark regression;corrected unfiltered
+  mean147.07ms vs147.12ms baseline. No extra ordinary requests or dependencies.
+-30 targeted tests and rollback-only temporary SQL fixtures pass;Production
+  unfiltered IDs/counts identical. Restricted-dietary snapshot32 across both venues
+  and booking kinds with historical/cancelled explicitly included. Narrow existing
+  paging-function migration20261207100000 installed;service-only execute retained.
+  No booking/payment/customer/dietary records changed. TypeScript and scoped lint
+  pass(two existing unused-helper warnings in supabase/bookings.ts).
+- Two fresh synthetic dietary emails sent through existing notification helper
+  and Production SMTP to Fatima/Kaden. Both accepted and logged once in existing
+  Communications/delivery registry,no real booking/customer/show associations.
+  Actual Kaden receipt11:38:01/05SAST,From/effectiveSender bookings@,existing Zingara
+  Bookings name. Fatima inbox receipt not independently established. No sender
+  configuration/authentication changes,historical resend or new summary.
+- Details:archive/PHASE_64_DIETARY_ADDONS_TABLE_PLAN_CORRECTIONS.md,7December.
+  Private:addon-filter-{before,db-tests,timings,installed}.json and
+  dietary-fresh-tests-20261207*.json. Live UI/export/release evidence pending.
+  PayFast/Frontend2 and unrelated working records preserved.
+
+---
+
 # Customer Email Sender Correction
 
 STATUS: RELEASED / READY / LIVE PREVIEWS AND DELIVERED HEADERS VERIFIED

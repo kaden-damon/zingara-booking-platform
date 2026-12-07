@@ -5010,6 +5010,10 @@ export default function AdminDashboardPage({
   const [bookingTotal, setBookingTotal] = useState(0);
   const [archivedBookingTotal, setArchivedBookingTotal] = useState(0);
   const [bookingPromoOptions, setBookingPromoOptions] = useState<string[]>([]);
+  const [bookingAddonOptions, setBookingAddonOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [bookingAddonFilter, setBookingAddonFilter] = useState<string[]>([]);
+  const bookingAddonOptionsLoaded = useRef(false);
+  const [bookingAddonOptionsState, setBookingAddonOptionsState] = useState<"idle" | "loading" | "error">("idle");
   const [bookingDetailLoadingReference, setBookingDetailLoadingReference] =
     useState("");
   const [bookingDetailError, setBookingDetailError] = useState<{
@@ -6112,6 +6116,7 @@ export default function AdminDashboardPage({
       setBookingTotal(result.total);
       setArchivedBookingTotal(result.archivedTotal);
       setBookingPromoOptions(result.promoOptions);
+      if (!bookingAddonOptionsLoaded.current) setBookingAddonOptions(result.addonOptions);
       void loadPaymentsForBookings(nextBookings);
       return nextBookings;
     } catch (error) {
@@ -20991,6 +20996,7 @@ export default function AdminDashboardPage({
       selectedCreator,
       selectedCreatedDate,
       selectedPromo,
+      bookingAddonFilter.length ? `Add-ons: ${bookingAddonFilter.join(", ")}` : "All Add-ons",
       hideCancelledBookings ? "Cancelled hidden" : "Cancelled included",
       bookingSearch.trim() ? `Search: ${bookingSearch.trim()}` : "No search",
     ].join(" · ");
@@ -21176,6 +21182,7 @@ export default function AdminDashboardPage({
   const compactBookingSortDirection = activeCompactBookingSort.direction;
   function getActiveBookingListFilters(): AdminBookingListFilters {
     return {
+      addons: bookingAddonFilter,
       archive: bookingArchiveFilter,
       attendance: bookingAttendanceFilter,
       bookingCreatedDateFilter,
@@ -21222,6 +21229,7 @@ export default function AdminDashboardPage({
     activeAdminTab,
     bookingArchiveFilter,
     bookingAttendanceFilter,
+    bookingAddonFilter,
     bookingCreatedByFilter,
     bookingCreatedDateFilter,
     bookingCreatedFrom,
@@ -21249,6 +21257,7 @@ export default function AdminDashboardPage({
     isBookingManagementWorkspace,
   ]);
   const activeSecondaryBookingFilterCount = [
+    bookingAddonFilter.length > 0,
     bookingShowFilter !== "all",
     bookingLocationFilter !== "all",
     bookingSourceFilter !== "all",
@@ -38513,6 +38522,28 @@ export default function AdminDashboardPage({
 
               {bookingFiltersExpanded && (
               <div className="grid gap-3 rounded-2xl border border-white/10 bg-black/20 p-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <details className="relative min-w-0" onToggle={(event) => {
+                  if (!event.currentTarget.open || bookingAddonOptionsLoaded.current || bookingAddonOptionsState === "loading") return;
+                  setBookingAddonOptionsState("loading");
+                  void fetchSupabaseApi<{ addonOptions: Array<{ value: string; label: string }> }>("/api/admin/bookings?listPage=1&addonOptionsOnly=1")
+                    .then((result) => { setBookingAddonOptions(result.addonOptions); bookingAddonOptionsLoaded.current = true; setBookingAddonOptionsState("idle"); })
+                    .catch(() => setBookingAddonOptionsState("error"));
+                }}>
+                  <summary aria-label="Add-ons" className="flex h-11 cursor-pointer list-none items-center justify-between rounded-full border border-white/15 bg-black/35 px-4 text-sm font-semibold text-zinc-300 transition hover:border-[#D8C36A]/50 active:bg-[#D8C36A]/10 focus-visible:outline-2 focus-visible:outline-[#D8C36A]">
+                    <span>{bookingAddonFilter.length ? `Add-ons · ${bookingAddonFilter.length}` : "All Add-ons"}</span><span aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="absolute left-0 right-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-lg border border-[#D8C36A]/35 bg-[#090909] p-2 shadow-xl">
+                    {bookingAddonOptionsState === "loading" && <p role="status" className="px-3 py-2 text-xs text-zinc-400">Loading add-ons...</p>}
+                    {bookingAddonOptionsState === "error" && <p role="alert" className="px-3 py-2 text-xs text-red-200">Add-ons could not be loaded. Close and reopen to retry.</p>}
+                    <button type="button" className="mb-1 w-full rounded-full px-3 py-2 text-left text-sm text-[#D8C36A] transition hover:bg-[#D8C36A]/10 active:bg-[#D8C36A]/20" onClick={() => { setBookingAddonFilter([]); setBookingPage(1); }}>All Add-ons</button>
+                    {bookingAddonOptions.map((option) => (
+                      <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/5">
+                        <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-full border border-white/30 bg-black/35 accent-[#D8C36A] checked:border-[#D8C36A] checked:bg-[#D8C36A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] forced-colors:appearance-auto" checked={bookingAddonFilter.includes(option.value)} onChange={(event) => { setBookingAddonFilter((current) => event.target.checked ? [...current, option.value] : current.filter((value) => value !== option.value)); setBookingPage(1); }} />
+                        {option.label}
+                      </label>
+                    ))}
+                  </div>
+                </details>
                 <div className="relative block min-w-0">
                     <span className="sr-only">Filter bookings by show</span>
                     <PerformanceCalendarSelector
@@ -39077,6 +39108,7 @@ export default function AdminDashboardPage({
                   bookingPaymentStatusFilter === "all" &&
                   bookingZoneFilter === "all" &&
                   bookingPromoFilter === "all" &&
+                  bookingAddonFilter.length === 0 &&
                   bookingDateFilter === "all" &&
                   !bookingPerformanceFrom &&
                   !bookingPerformanceTo &&
@@ -39087,6 +39119,7 @@ export default function AdminDashboardPage({
                   setBookingShowFilter("all");
                   setBookingLocationFilter("all");
                   setBookingPromoFilter("all");
+                  setBookingAddonFilter([]);
                   setBookingSourceFilter("all");
                   setBookingCreatedByFilter("all");
                   setBookingCreatedDateFilter("all");

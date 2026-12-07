@@ -43,6 +43,32 @@ function normalizedAddonName(value: unknown) {
   return String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-ZA");
 }
 
+export function normalizeBookingAddonFilter(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 100 || value.some(
+    (item) => typeof item !== "string" || !item.trim() || item.length > 200,
+  )) throw new Error("Choose valid add-ons.");
+  return [...new Set(value.map(normalizedAddonName))];
+}
+
+export function getBookingAddonFilterOptions(recorded: string[] = []) {
+  const catalogue = getBookingAddonCatalogue(null, { includeCorporateBarTab: true });
+  const names = new Map(catalogue.map((addon) => [normalizedAddonName(addon.name), addon.name]));
+  for (const name of recorded) {
+    const key = normalizedAddonName(name);
+    if (key && !names.has(key)) names.set(key, name.trim());
+  }
+  return [...names].map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function expandBookingAddonFilter(value: unknown) {
+  const selected = normalizeBookingAddonFilter(value);
+  return [...new Set([...selected, ...getBookingAddonCatalogue(null, { includeCorporateBarTab: true })
+    .filter((addon) => selected.includes(normalizedAddonName(addon.name)))
+    .map((addon) => addon.id.toLowerCase())])];
+}
+
 export function isUnavailableBookingAddonName(value: unknown) {
   const normalizedName = normalizedAddonName(value);
   return [...unavailableAddonNames].some(

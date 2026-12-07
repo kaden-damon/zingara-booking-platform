@@ -8,6 +8,7 @@ import type { CompactBookingSortDirection, CompactBookingSortKey } from "@/lib/c
 export type AdminBookingListKind = "all" | "corporate" | "standard";
 
 export type AdminBookingListFilters = {
+  addons?: string[];
   archive: "active" | "all" | "archived";
   attendance: "all" | "awaiting" | "confirmed" | "declined";
   bookingCreatedDateFilter: BookingCreatedDateFilter;
@@ -41,6 +42,7 @@ export function isExactBookingReferenceSearch(search: string) {
 export function adminBookingListSearchParams(filters: AdminBookingListFilters) {
   const searchesExactReference = isExactBookingReferenceSearch(filters.search);
   const params = new URLSearchParams({
+    addons: JSON.stringify(filters.addons ?? []),
     archive: searchesExactReference ? "all" : filters.archive,
     attendance: filters.attendance,
     bookingCreatedDateFilter: filters.bookingCreatedDateFilter,

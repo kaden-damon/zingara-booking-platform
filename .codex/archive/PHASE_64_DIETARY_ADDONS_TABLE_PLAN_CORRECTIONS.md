@@ -248,3 +248,63 @@ STATUS: READ-ONLY COMPLETE / FATIMA TENANT TRACE REQUIRES AUTHORISED IT ACCESS
   migration,pushordeployment. PayFastandFrontend2/serveruntouched. Documentation
   retainedlocallyfornextauthorisedrelease;Fatima'sfailurepointremainsOPENpending
   authorisedmailtrace,notattributedspeculativelytofilteringorproviderfailure.
+
+## 7 December 2026 - Fresh Tests And Universal Booking Add-ons Filter
+
+STATUS: VERIFIED LOCALLY / FUNCTION MIGRATION INSTALLED / RELEASE PENDING
+
+Existing paths:bookingAddons.ts catalogue and recorded booking metadata;
+shared Standard/Corporate Booking Management in admin/page.tsx;adminBookingList.ts
+request serializer;api/admin/bookings GET and existing get_admin_booking_page;
+api/admin/bookings/export complete matching Excel export. Extend these,not a
+second filtering workflow. Catalogue options plus recorded positive-quantity
+historical/custom names,case/whitespace deduplicated. Known catalogue names expand
+to canonical IDs as well,retaining ID-based matching after a label change. Do not
+guess Strictly Halaal from ambiguous Halaal Meal names or unstructured notes.
+Zero,negative,missing,invalid quantities and removed items never match. Multiple
+selections use ANY;default empty selection unfiltered. All existing filters,
+search,page sizing,sort and server venue scope retained. Changing selections
+resets page1;Excel receives same values through existing complete server query.
+
+One gold circular-checkbox dropdown added to existing collapsible Filters panel,
+shared by both booking sections. Current catalogue included in existing list
+response. Historical options requested once on first open via existing authorised
+bookings GET(addonOptionsOnly);no extra normal paging query/request,polling or
+dependency. Existing service-only SQL function extended by guarded migration
+20261207100000;no columns,tables,new financial rules or data changes. Malformed
+metadata excluded safely. Historical options use only authorised venues.
+
+30 targeted catalogue/filter/list tests pass. Temporary SQL fixtures in a rollback
+transaction verify positive,zero,negative,invalid,missing quantity,malformed JSON,
+ANY selections,unknown/historical custom names,Standard/Corporate and empty venue
+scope. Existing actual Production unfiltered result/ID equality verified before
+and after function change. Snapshot restricted-dietary matches including all
+archive/status states:CTStandard5/CTCorporate0/JHBStandard24/JHBCorporate3=32.
+No real booking edited for verification. Initial always-on historical lookup
+measured389.75ms vs143.12ms and was rejected before deployment. Revised normal
+unfiltered five-run mean147.07ms vs147.12ms;on-demand/filter processing only when
+requested. TypeScript/scoped lint pass;two pre-existing unused private helper
+warnings in supabase/bookings.ts retained. Performance budgets/live UI pending.
+Migration applied only after rollback checks with exact original-definition hash
+guard and recorded ledger entry;anon/authenticated executefalse,service_roletrue.
+Original function checkpoint:private addon-filter-before.json. No migration-ledger
+repair,unrelated function changes or booking writes. App is backward-compatible.
+
+Fresh tests explicitly authorised7December,not historical retries. Existing
+notifyConfirmedDietaryOrderByBookingId and actual sendConfirmedDietaryOrderNotification
+helper render/send through Production SMTP with synthetic confirmed bookings at
+both venues. Isolated fixture adapter supplies synthetic booking/customer/show,
+adds TEST subject,expands intended staff recipients to Fatima/Kaden and persists
+null real associations through existing Communications and atomic staff registry.
+Two sends,one attempt each;no actual customer/supplier order/booking/payment write.
+Sender code/configuration untouched. Halaal Message-ID
+0bc623c8-1659-f5bc-4f36-a60788d2a309@zingara.co.za,received11:38:01SAST;
+Kosher3743a934-1abd-5805-5fb3-cbd1c0f4da7b@zingara.co.za,received11:38:05SAST.
+Actual owner mailbox metadata confirms From AND Sender Zingara Bookings
+<bookings@zingara.co.za>;SMTP acceptance and Communications records verified for
+both. Fatima inbox receipt remains separate/unverified,not inferred from SMTP.
+
+Private evidence:addon-filter-{before,db-tests,timings,installed}.json,
+addon-filter-db.mjs,dietary-fresh-tests-20261207{,-sends}.json. PayFast credentials,
+Frontend2/server,financial/dietary ordering rules and all unrelated dirty records
+untouched. Release and actual authenticated UI/export verification follows below.

@@ -36,6 +36,8 @@ import {
 import { getDietaryRequirementsProjection } from "@/lib/bookingMetadataDraft";
 import {
   calculateBookingAddonFinancialUpdate,
+  expandBookingAddonFilter,
+  getBookingAddonFilterOptions,
   getBookingAddonTotal,
   getOperationalAddonAgreement,
   hasPricedBookingAddons,
@@ -578,6 +580,7 @@ export async function GET(request: Request) {
     });
   }
   let pageMetadata: {
+    addonOptions: Array<{ value: string; label: string }>;
     archivedTotal: number;
     ids: string[];
     page: number;
@@ -625,7 +628,15 @@ export async function GET(request: Request) {
       return Response.json({ error: createdWindow.error }, { status: 400 });
     }
 
+    let addons: string[];
+    try {
+      addons = expandBookingAddonFilter(JSON.parse(url.searchParams.get("addons") ?? "[]"));
+    } catch {
+      return Response.json({ error: "Choose valid add-ons." }, { status: 400 });
+    }
     const rpcFilters = {
+      addons,
+      addonOptionsOnly: url.searchParams.get("addonOptionsOnly") === "1",
       archive: url.searchParams.get("archive") ?? "active",
       attendance: url.searchParams.get("attendance") ?? "all",
       bookingDate: url.searchParams.get("bookingDate") ?? "all",
@@ -676,10 +687,14 @@ export async function GET(request: Request) {
     }
 
     const result = (pageResult ?? {}) as {
+      addonOptions?: string[];
       archivedTotal?: number;
       ids?: string[];
       total?: number;
     };
+    if (rpcFilters.addonOptionsOnly) {
+      return Response.json({ addonOptions: getBookingAddonFilterOptions(result.addonOptions ?? []) });
+    }
     const { data: promoRows, error: promoError } = await serviceClient
       .from("promo_codes")
       .select("code")
@@ -689,6 +704,7 @@ export async function GET(request: Request) {
     }
 
     pageMetadata = {
+      addonOptions: getBookingAddonFilterOptions(result.addonOptions ?? []),
       archivedTotal: Number(result.archivedTotal ?? 0),
       ids: Array.isArray(result.ids) ? result.ids : [],
       page: listPage,
