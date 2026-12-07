@@ -385,5 +385,31 @@ cohorts,not missing reviews. Both primary/detail invitation and feedback counts
 match. Direct scoped loader latency1.69s cold/1.33s warm across the local network;
 not presented as a controlled pre/post Production latency comparison.
 
-Release/live evidence pending. Private generated PDFs/snapshots remain outside Git.
-No customer communication,financial data,migration,PayFast or Frontend2 changes.
+### Production Release And Authenticated Verification
+
+- Commit de4e5f0c5e9392fa2f475dabf7cf357428cf5dd5 pushed to Main;Vercel
+  dpl_6eYVC7ydgrtZ94PU33L8kT1fHDDC READY;book.zingara.co.za alias verified.
+  Normal Turbopack Production build and fixed budgets pass:raw1313076/1320000,
+  gzip319782/320000,largest169669/170000. No budget increase. Both JSON/PDF bases
+  return401 unauthenticated. Role/venue guards unchanged;fixture venue denial passes.
+- Actual existing Kaden session in Reports->Guest Reviews:default Performance Date;
+  November531 reviews,4.70 average,29.1%,531/1827. Selecting Review Submission Date
+  gives569,4.71,27.9%,547/1959. Both actual PDF buttons downloaded successful one-page
+  PDFs with those figures,basis,location and displayed asOf. Both downloaded files
+  rendered with Poppler and visually inspected:clean readable layout,no overlap or
+  clipped text. Production asOf7December12:43 SAST;earlier independent snapshot uses
+  its genuine timestamp. Identical cohort figures at both observations.
+- Second location:Reports->Sales & Performance->Guest Reviews & Experience has the
+  same new default and control. Live combined December performance/Cape Town/Food/
+  1+2stars selection gives4 reviews,Food1.25,4/227 response(1.8%);matching feedback
+  expands to precisely four reviews with Food scores1,1,1,2 and correct show dates.
+  Source types/moderation remain intact. No review was opened for editing or changed.
+- One bounded read-only Production count confirms33 reviews for November shows
+  submitted in December,zero submitted before November. Performance selection
+  includes those33;submission reporting remains separate. No historical data moved.
+- Exported actual downloads in output/pdf/Zingara_Guest_Reviews_November_2026_
+  Performance_Date.pdf and ...Submission_Date.pdf. Private proof in review-basis-
+  {production,independent,release}.json;not committed. No customer communications,
+  financial/booking/review changes,migrations,PayFast or Frontend2 activity. Unrelated
+  working records preserved. Post-release closeout committed locally for the next
+  authorised release per README,not pushed merely to trigger another deployment.

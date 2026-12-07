@@ -1,6 +1,6 @@
 # Guest Reviews Reporting Basis And Management PDF
 
-STATUS: IMPLEMENTED / TARGETED AND PRODUCTION-DATA VERIFICATION PASSED / RELEASE PENDING
+STATUS: RELEASED / READY / BOTH LIVE REPORT LOCATIONS AND PDF DOWNLOADS VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -28,10 +28,24 @@ DATE: 7 DECEMBER 2026
   API-backed secondary invitation/feedback counts also reconcile. Primary adds only
   the necessary parallel scoped sent-invitation cohort query; no upfront secondary
   histories,unrelated Reports queries,new dependencies,migration or data writes.
-- Release/budget/authenticated live filter/PDF evidence pending. Preserve existing
-  permissions,review data,unrelated records,PayFast and Frontend2. Details in existing
-  MONTHLY_GUEST_REVIEW_REPORT_2026-11-30.md archive,7December follow-up.
-
+- Application de4e5f0c5e9392fa2f475dabf7cf357428cf5dd5, READY deployment
+  dpl_6eYVC7ydgrtZ94PU33L8kT1fHDDC,book.zingara.co.za alias confirmed.
+  Budgets pass unchanged:raw1313076/1320000,gzip319782/320000,largest169669/170000.
+  Both bases/JSON/PDF deny unauthenticated access401. No permissions changed.
+- Actual authenticated Kaden session:Reports->Guest Reviews defaults performance;
+  November531/4.70/29.1% (531/1827);switching submission569/4.71/27.9% (547/1959).
+  Downloaded both actual Production PDFs;basis,figures and asOf match the live UI.
+  Rendered and visually inspected both downloaded one-page PDFs,no overlap/clipping.
+- Analytics->Sales & Performance->Guest Reviews & Experience also exposes same
+  Performance default. December/Cape Town/Food/1+2stars returns4 reviews,1.25 Food
+  average,4/227 response;expanded matching feedback contains the four correct Food
+  scores. Existing independent SQL confirms33 November-performance reviews arrived
+  in December;all included in performance-based November report.
+- No review/customer/booking/financial data changes,emails,migrations or new deps.
+  PayFast,Frontend2 and unrelated working records preserved. Final PDFs in output/
+  pdf;private query/release evidence in local-evidence/review-basis-*.json. Closeout
+  records retained locally for next authorised release per README,no extra deploy.
+  Detailed source/verification record in MONTHLY_GUEST_REVIEW_REPORT_2026-11-30.md.
 
 ---
 
