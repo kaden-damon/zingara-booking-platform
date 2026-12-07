@@ -595,7 +595,7 @@ export async function POST(request: Request) {
   }
 
   if (body.refundAmount !== undefined && body.refundAmount !== refundAmount) {
-    return Response.json({ error: "Payment details changed. Close this window and reopen the refund." }, { status: 409 });
+    return Response.json({ error: "Payment details changed. Refresh the page and reopen the refund." }, { status: 409 });
   }
 
   const config = getPayFastConfig();

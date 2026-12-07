@@ -1,10 +1,29 @@
 # Refund Permissions And Verified User Guide
 
-STATUS: REFUND AMOUNT CORRECTION VERIFIED / AUTHORISED RELEASE IN PROGRESS
+STATUS: CORRECTED AMOUNT LIVE / FINAL REFRESH GUIDANCE RELEASE IN PROGRESS
 
 DATE: 7 DECEMBER 2026
 
 ## Authorised Refund Amount Correction
+
+- Main e8765de478bd8c083e9a53073c9d057ec866fa8a READY,
+  dpl_14AQ9wo1vpvqMAXu6kR3hCqo91Q8,livebook.zingara.co.za checked17:50:50SAST.
+  Vercelbuild/typechecks/budgetsPASS:raw1313473/1320000,gzip319964/320000,
+  largest169711/170000. Only36gzipbytesheadroom remains;neverraisebudgets.
+- Actualnewreleaseowner-authenticatedUI(sameverifiedrefundauthorityasTristan):
+  BOOKINGS >STANDARD >Search bookings >matchingBookingDetails >PAYMENTS & FINANCIALS
+  >REFUND BOOKING. PaymentlineApplied5440/Fee10/TotalPaid5450;finalmodalnow
+  **Refund amount including booking fee R5,450**. Otherlabelsunchanged:Full PayFast
+  refund,REFUND REASON,FINANCE STAFF CONFIRMATION,Show Password,CANCEL,PROCESS REFUND.
+  No passwordentered,no submit. CANCEL/Close;readbacklocks0,confirmedpaid5440/due0.
+  Originalsingleproviderpayment5440/gross5450andzero-valueplatformlinkrow both
+  predateQA(16November). Initialall-paymentcountassertionexpected1incorrectly;
+  classifiedreadbackconfirmsonequalifyingproviderpayment,no duplicate/newreceipt.
+  Refundhistoryunchanged6failed/1unknown/0accepted;Communicationscount8unchanged.
+- Finalserver409guidanceclarifiedto**Refresh the page and reopen the refund**:
+  readinessisloadedonpageinitialisation;close/reopenalonewouldkeepoldpreview.
+  Thisiserrorguidanceonly,noUI/calculationchange.9POSTfixturespass;earlier11tests/
+  TypeScript/Vercel/liveUIevidencereused. Finalguidancedeploymentpending.
 
 - Confirmedrootcause:refundmodal usedgetBookingFinancials.amountPaid(booking-applied
   value5440),wherePOST alreadyusesprovider_gross_amount5450includingexisting10fee.

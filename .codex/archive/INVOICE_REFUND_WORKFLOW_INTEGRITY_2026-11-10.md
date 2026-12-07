@@ -74,6 +74,44 @@ Privateidentity/evidence/fixtures remainlocal-evidence/refund-* andarenotGit.
 
 ### Authorised Amount Accuracy Correction — 7 December 2026
 
+#### Corrected Production Guide And Evidence
+
+Supersedes the prior R10 warning. e8765de478bd8c083e9a53073c9d057ec866fa8a,
+READY dpl_14AQ9wo1vpvqMAXu6kR3hCqo91Q8,book.zingara.co.za17:50:50SAST.
+Build/typecheckingpasses;unchangedbudgetsraw1313473/1320000,gzip319964/320000,
+largest169711/170000.36gzipbytesheadroom;budgetsnotraised.20targetedchecksPASS.
+
+1. Open **BOOKINGS**, then **STANDARD** for a Standard booking.
+2. Enter the reference in **Search bookings** and open the matching **Booking Details**.
+3. Under **PAYMENTS & FINANCIALS**,review the **PayFast payment** and **Total Paid**.
+4. Click **REFUND BOOKING**. Check **Refund amount including booking fee** and
+   **Full PayFast refund**. The amount is supplied by the server,not editable.
+5. Enter the approved context in **REFUND REASON**.
+6. Enter your own Zingara password in **FINANCE STAFF CONFIRMATION**.
+7. Click **PROCESS REFUND** once only when ready to issue the real refund.
+   **CANCEL** exits without submitting. If payment details changed,refresh the
+   page and reopen the refund. Never blindly retry an unknown outcome.
+
+Physically repeated Productionpathusingowner-sessionwithverifiedTristan-equivalent
+refundaccess. NewmodalshowsR5,450,sameasoriginalPayFastgross5440+10bookingfee;
+oldincorrectOriginal/Available5440displayremoved. Fields/finalbuttonobserved;
+passwordnotentered andPROCESS REFUNDnotclicked. Cancelled/closed,releasedlock.
+Readbackbookingconfirmed,total/paid5440/due0;onequalifyingproviderpaymentgross5450
+andonepreexistingzeroplatformlinkrowbothfrom16November. No financialmutation.
+Refundhistory6failed/1unknown/0accepted,Communicationshistory8unchanged.
+
+Expectedpostsubmitbehaviourremainsaspreviousaudit:acceptanceatomicreconciliation/
+refundedstatus/due0/ticketsinvalid/table release/auditgross;originalappliedmoney
+retained. Providernotificationrequested,notinboxproof.No separateCommunications
+emailintroduced. No acceptedProductionrefundexistsforliveprovidercompletionproof;
+postsubmitacceptance/notifications/duplicate/staleguardsverifiedwithisolatedPOST
+fixturesonly. Rachelle/Tristanpermissionsunchanged,no realrefund executed.
+
+Finalserver409textrequirespage refresh before reopening because readinessis
+loadedoninitialisation;close/reopenalonewouldnotrefreshstaleamount.Onlyguidance
+changedaftertheaboveUIverification;9POSTfixturespass,remainingevidencereused.
+Finalguidancedeploymentpending. Privateevidence refund-amount-accuracy-*.
+
 SupersedesamountwarningintheguideaboveonceProductionverified. Existingmodalwas
 showingbookingamountPaid5440whilePOSTcorrectlysubmittedoriginalgross5450.
 ExistingreadinessGETalreadyloadsprovider_gross_amount;nowreturnsrefundAmount
