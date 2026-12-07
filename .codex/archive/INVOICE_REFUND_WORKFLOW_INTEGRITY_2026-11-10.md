@@ -63,6 +63,28 @@ existing invoice/PDF/customer communications workflow, not Xero synchronisation.
 
 ### Self-Service Release Verification
 
+**Final status: released and essential verification complete.** Final commit
+`9f0f4dea9baabbc64c242a9ccfb784aa1bc0fce7`, READY deployment
+`dpl_6gxfYJsdgtARnU8cG6vEzHYF9N19`; actual live alias `book.zingara.co.za`
+verified 7 December 2026, 18:48:51 SAST. Exact budgets remained
+raw 1,313,473/1,320,000, gzip 319,963/320,000, largest 169,711/170,000.
+Public/Admin shells returned 200. The final server-only response normalisation
+passed eleven extended scenarios and type/lint checks; UI, rendered PDFs and the
+two existing test emails are unchanged, so that evidence was reused without
+another browser session or resend. The real Production RPC signature was checked
+through its guaranteed invalid-kind early exit, with zero document/financial writes.
+Final evidence-only records are locally committed for the next authorised release,
+not pushed alone to trigger a redundant deployment.
+
+Staff use **Booking Details > Download Invoice / Download Receipt**, alongside
+**Email Invoice / Email Receipt**. For a new invoice, confirm the prepopulated
+billing name/email, supply required billing details and choose Download Invoice
+or Email Invoice. Existing issued billing/tax identity is retained rather than
+silently rewritten. Emails go to the verified booking purchaser, not an arbitrary
+new billing address. Customers use the same downloads from success/payment pages,
+verified Find My Booking and secure confirmation-email links. Expired links can
+be renewed through Find My Booking. No PDF work is added to payment processing.
+
 Initial release `769719bdb8feaf42ae0170352b2089db99c499cd` is READY,
 `dpl_ENecXtBsgmUx3wc8cXpiutpWcmdZ`, actual `book.zingara.co.za` checked
 7 December 2026, 18:41:20 SAST. Exact budgets passed without changes:

@@ -1,8 +1,26 @@
 # Self-Service Invoices And Receipts
 
-STATUS: LIVE / FINAL RESPONSE-COMPATIBILITY RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION VERIFIED / OWNER TEST EMAILS LOGGED
 
 DATE: 7 DECEMBER 2026
+
+- Final release `9f0f4dea9baabbc64c242a9ccfb784aa1bc0fce7`, READY deployment
+  `dpl_6gxfYJsdgtARnU8cG6vEzHYF9N19`, actual `book.zingara.co.za` alias verified
+  7 December 2026, 18:48:51 SAST. `/book` and `/admin` HTTP 200. Exact unchanged
+  budgets pass: raw 1,313,473/1,320,000, gzip 319,963/320,000, largest
+  169,711/170,000. No budget change; only 37 gzip bytes headroom remains.
+- Completion evidence: live owner-authenticated four buttons/billing modal,
+  customer/staff download/save/reopen/email in isolated fixtures, 39 targeted
+  regression tests, eleven extended scenarios, nine temporary-table SQL checks,
+  TypeScript/ESLint and desktop/mobile/PDF visual verification. Real Production
+  RPC signature verified by guaranteed invalid-kind early exit; no document write.
+  Two synthetic owner-only emails were accepted/logged, never resent; inbox
+  receipt is not assumed. No real customer invoice/receipt issued solely for QA.
+- All preceding pending release checkpoints below are superseded by this final
+  evidence. No financial/CRM/payment/ticket/seating changes, Xero sync or PayFast/
+  Frontend 2.0 changes. Original sample lock released and financial values intact.
+  Final evidence-only Markdown is locally committed for the next authorised
+  release; do not push it alone and trigger a redundant Production deployment.
 
 - Authority: attached self-service invoice/receipt request, including synthetic
   test emails to kaden@kaden.co.za only. No real payments/refunds or Xero sync.
