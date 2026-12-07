@@ -557,3 +557,37 @@ opens without repair and visually passes.390pxscope wrapping passes;existing glo
 mobileinput44pxminimum stretches selection circles. Local Customer checkbox
 min-h-0 restores20pxcircle while44pxlabels retain touch targets;no globalCSS change.
 Final sizing release pending;existing scope/data verification reused.
+
+### Completed Expanded Export Release — 7 December 2026
+
+FINAL Main/live408ce2bf6dc3c8cd0df841997a57c778592073ad,READY
+dpl_CKApM1sD6mzumkbnSqtFabq8Ru3i,book.zingara.co.za checked16:33:18SAST.
+Build/typechecking passes;24targetedtests PASS. Raw1313404/1320000,gzip319922/
+320000,largest169669/170000;budgets unchanged. Public/book andAdmin200.
+
+Owner authenticated All Contacts XLSX/CSV696rows(478companycontacts/218missing)
+andBookedCSV549(377/172) reconcile exact contact values to16:18bounded Production
+snapshot;booked values match original audit with zeroadded/removed.76unconverted
+request records consolidate58entries. Native Excel actual expanded download opens
+without repair and professionally displays metadata/filter/counts,tables/shading/
+textphones/blankcells/widths. CSV parity includes existing formula-safety escaping.
+Final narrowed CSV completes60seconds;no claim of instant exports or load benchmark.
+No extra normal-Customer requests. Query-only change reduces association roundtrips.
+
+Final390px live UI confirmsAll default/non-Allmulti-select,20x20goldcircles,
+44pxlabeltargets/naturalwrapping. Globalmobileinputminheight is unlayered;ordinary
+min-h-0 did not win;final scopedTailwindmin-h-0! generates!important andactual
+liveDOM dimensions verify20x20. No globalCSS change. Viewport reset.
+Live metadata-onlyaudit records confirmscopes/rows/formats/marketingfalse. No CRM,
+booking,financial,consent or permission mutation,no emails or external transfer.
+PayFast/Frontend2/unrelatedwork untouched. Private source/download evidence notGit.
+
+Staff:Customers >Customer statusAll >Export >Corporate >All Contacts,allpermitted
+venues,blankdates,allmatching,selectedcolumns. Existing explicitarchive/search/
+selected/date/venue filters stillintersect. Unknown venue contacts onlyglobal;
+CRM-only without performance cannotmatchperformanceperiod.218unknowncompany rows
+and unproven same-name identities remain honest blanks/separate,no invented data.
+Operational contact export never establishes marketing consent;verified-consent
+gate stillfailsclosed forMarketing. CustomerInformation is not a marketing workaround.
+Final evidence-only records localcommit perREADME,nextauthorisedrelease,no
+redundant documentation deployment.

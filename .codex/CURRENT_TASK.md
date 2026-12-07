@@ -1,8 +1,47 @@
 # Corporate Customer Export Audit
 
-STATUS: ACCURACY/FORMATTING LIVE; EXPANDED CUSTOMER SCOPE VERIFIED / RELEASE IN PROGRESS
+STATUS: COMPLETE / EXPANDED EXPORT LIVE AND PRODUCTION VERIFIED
 
 DATE: 7 DECEMBER 2026
+
+## Final Release And Verification
+
+- Main/live application408ce2bf6dc3c8cd0df841997a57c778592073ad,
+  VercelREADY dpl_CKApM1sD6mzumkbnSqtFabq8Ru3i,book.zingara.co.za;
+  checked16:33:18SAST. Public/book andAdmin return200. Build/type checking passes.
+  Unchanged budgets raw1313404/1320000,gzip319922/320000,
+  largest169669/170000.24targetedloader/route/workbook tests PASS.
+- Actual authenticated owner downloads:All Contacts XLSX+CSV696rows,478company
+  contact entries and218Missing company;Booked Customers Only CSV549,377/172.
+  Both match bounded Production snapshot contact values exactly;original audit
+  booked four-column values also zero added/removed. Scope counts overlap.
+  Source enquiries76records consolidate58contacts;no CRM merge. Final narrowed
+  All CSV completed in60seconds,696same rows. Large full exports remain an
+  on-demand operation;no general load/latency guarantee or extra normal-CRM query.
+- Native Excel opens actual downloaded expanded XLSX without repair. Inspected
+  metadata/filter/counts,goldtables,blankcells,textphones,spacing/widths andMissing
+  company sheet. XLSX/CSV exact parity after existing CSV formula-safety escaping.
+  Private files Downloads/Zingara_Customers_2026-12-07(3).xlsx,(1)/(2)/(3).csv;
+  downloaded files/source snapshots remain uncommitted. No customer-data Git files.
+- Final live UI defaultAll Contacts andnon-Allmulti-select verified;390px mobile
+  screenshot andread-onlyDOM show20x20goldcheckboxcircles,naturalwrapping,44pxlabel
+  targets;viewport reset. The mobile globalinput rule is unlayered,so ordinary
+  min-h-0 was insufficient;scoped Tailwindmin-h-0! wins withoutglobalCSS change.
+  ActualTailwindcompiler confirms generated!important;final live dimensions verified.
+- Existing audit_events records confirmactualAll XLSX/CSV696 andBookedCSV549,
+  customer_scopes storedcorrectly,marketingfalse. No booking/customer/financial/
+  consent changes. Only existing metadata-only export audit writes. PayFast and
+  Frontend2/localserver/unrelated work untouched. No emails or customer transfer.
+- Staff:Customers >Customer statusAll(includesarchived)>Export >Corporate >
+  Customer ScopeAll Contacts;All permitted venues,blankperformance dates,Allmatching.
+  Pick requestedcolumns andExcel/CSV. Booked Customers Only retains prior audit.
+  All Contacts still intersects explicitarchive/search/selected/date/venue filters.
+  Unknown-venue enquiry/CRM-only records cannot be attributed to a specificvenue;
+  no guessed attribution.218company blanks/ambiguoussame-name people remain review
+  items,not fabricated names or unsafe merges. Operational export is NOT marketing
+  consent;marketing remains blocked without verified evidence,including enquiries.
+- Final evidence-only Markdown closeout committed locally under README's
+  no-redundant-documentation-deployment rule;retain for next authorised release.
 
 ## Authorised Accuracy And Formatting Correction
 
