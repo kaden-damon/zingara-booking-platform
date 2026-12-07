@@ -251,7 +251,7 @@ STATUS: READ-ONLY COMPLETE / FATIMA TENANT TRACE REQUIRES AUTHORISED IT ACCESS
 
 ## 7 December 2026 - Fresh Tests And Universal Booking Add-ons Filter
 
-STATUS: VERIFIED LOCALLY / FUNCTION MIGRATION INSTALLED / RELEASE PENDING
+STATUS: RELEASED / READY / LIVE FILTERS,EXPORT AND MOBILE CONTROLS VERIFIED
 
 Existing paths:bookingAddons.ts catalogue and recorded booking metadata;
 shared Standard/Corporate Booking Management in admin/page.tsx;adminBookingList.ts
@@ -308,3 +308,39 @@ Private evidence:addon-filter-{before,db-tests,timings,installed}.json,
 addon-filter-db.mjs,dietary-fresh-tests-20261207{,-sends}.json. PayFast credentials,
 Frontend2/server,financial/dietary ordering rules and all unrelated dirty records
 untouched. Release and actual authenticated UI/export verification follows below.
+
+Completion7December:initial6000564cd1cf22a555f73fa543d1621ea34cf128 release READY
+dpl_E9J6JTSCq7vcrgVfPR4cT4uV6Tu5. Actual existing owner session opened Standard
+Filters -> Add-ons;current catalogue and historical options loaded. Strictly Halaal
+alone19active matches,with Kosher25. Page size10 shows1-10of25,page1of3. Clicking
+existing Excel export downloaded25matching rows,not10;ExcelJS checked all25 exact
+references against Production SQL IDs and actual saved positive quantities,zero
+duplicates. No customer/financial rows altered. Corporate workspace -> Bookings
+retains same selected values and shows3matches. Selection/filter reset,page totals,
+dynamic historical options,existing permissions and export path verified live.
+Private addon-filter-export-verified.json records the reconciliation without
+publishing customer names/emails. Workbook remains local,no customer communication.
+
+Desktop screenshot verified compact dropdown and existing pill styling. Actual
+390px mobile check found unlayered global input min-height44px stretched20px
+checkboxes. First utility-only correction2fd4e8b was overridden by that existing
+global cascade. Final397cc493a6c9bc7f36c6e4637084a4ef06912ee5 sets minimum height
+locally on these checkboxes only;global styles and44px label touch targets remain.
+Targeted4filter tests pass after local correction. Final live computed dimensions
+20x20,min-height20,checked gold rgb216,195,106;rounded-full retained. Browser
+viewport reset after verification. Do not repeat completed full workflow tests
+for this CSS-only follow-up or claim utility-only release fixed the mobile issue.
+
+Final Main/live app397cc493a6c9bc7f36c6e4637084a4ef06912ee5,Vercel
+dpl_6LDRDx4UH2H3F9UB7R9AY8KUH4Cq READY,exact build commit and book.zingara.co.za
+alias verified. Budgets pass without changed limits:raw1312208/1320000,
+gzip319538/320000,largest169637/170000. Admin/public200,unauthenticated protected
+mutation401. Remaining bundle headroom is tight;do not raise budgets in future.
+Reuse30targeted tests,rollback SQL fixtures,unfiltered equality and147ms timing
+evidence above. No sender configuration,PayFast,Frontend2,real booking/payment/
+seating/ticket/dietary-rule changes. Only approved narrow SQL function replacement
+and test delivery logs persisted. Existing dirty task records/checkpoints remain.
+Release evidence:addon-filter-{initial-release,release}.json and build.log.
+Final closeout documentation retained locally for next authorised release per
+README to avoid another documentation-only Production build. Fatima's inbox
+receipt remains unverified;SMTP acceptance plus owner receipt do not establish it.

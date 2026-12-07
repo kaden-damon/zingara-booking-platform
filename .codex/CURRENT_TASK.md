@@ -1,6 +1,6 @@
 # Add-ons Filter And Fresh Dietary Tests
 
-STATUS: CHECKS PASS / MIGRATION INSTALLED / RELEASE PENDING
+STATUS: RELEASED / READY / AUTHENTICATED FILTERS AND FULL EXPORT VERIFIED
 
 DATE: 7 DECEMBER 2026
 
@@ -25,7 +25,16 @@ DATE: 7 DECEMBER 2026
   configuration/authentication changes,historical resend or new summary.
 - Details:archive/PHASE_64_DIETARY_ADDONS_TABLE_PLAN_CORRECTIONS.md,7December.
   Private:addon-filter-{before,db-tests,timings,installed}.json and
-  dietary-fresh-tests-20261207*.json. Live UI/export/release evidence pending.
+  dietary-fresh-tests-20261207*.json. Authenticated live Standard mixed filter25,
+  Corporate3;10 visible rows and downloaded25-row Excel exactly reconcile to
+  Production IDs/current positive quantities,no duplicates. Historical choices
+  visible;desktop/mobile checked. Final mobile checkbox20x20,gold selected.
+  Application397cc493a6c9bc7f36c6e4637084a4ef06912ee5 READY as
+  dpl_6LDRDx4UH2H3F9UB7R9AY8KUH4Cq on book.zingara.co.za. Budgets pass unchanged:
+  raw1312208/1320000,gzip319538/320000,largest169637/170000. No budget increase.
+  Initial6000564 filter release and2fd4e8b sizing follow-up superseded by final
+  local minimum-height correction after actual mobile checks;global styles intact.
+  Closeout docs retained locally for next authorised release per README.
   PayFast/Frontend2 and unrelated working records preserved.
 
 ---
