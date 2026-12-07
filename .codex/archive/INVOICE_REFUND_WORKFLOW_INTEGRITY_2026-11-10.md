@@ -32,10 +32,25 @@ references remain stable. Guest email and unauthenticated document requests deni
 effect-state lint errors/two warnings reproduced on HEAD; no new errors. TypeScript
 passes. Wallet links retained; device installation unverified. Push workflow reaches
 browser permission request; grant/delivery unverified. No real customer mutations,
-emails, new documents, payments or subscriptions for QA. Live release pending.
+emails, new documents, payments or subscriptions for QA.
 Both-venue isolated push API accepts/persists a valid ticket (200), rejects wrong
 ticket (401); hidden-contact save/reopen preserves original contacts and money.
 Final security follow-up supersedes initial layout-only commit 60e51ba.
+
+Final release `4c7abe9b9c81bf4a1af37fb30884042dc0a9b6d4`, READY deployment
+`dpl_Gd2CePap4y7tqUPpDz8iDGnVq49d`, actual `book.zingara.co.za` alias verified
+7 December 2026, 20:34:18 SAST; public/Admin HTTP 200. Unchanged exact budgets pass:
+raw 1,313,379/1,320,000, gzip 319,938/320,000, largest 169,711/170,000.
+Both live venue layouts, correct owner verification reference/location, individual
+Johannesburg ticket 2/QR and actual ticket-PDF downloads visually verified. Both
+live Apple Wallet downloads returned 200/application/vnd.apple.pkpass with ZIP
+signature (30,018 / 29,745 bytes). Device installation still not verified.
+Read-only comparison of ZNG-SRWC99 (6 tickets) and ZNG-48D6PQ (2) confirms original
+counts, total/paid/outstanding, ticket IDs/codes/QR/statuses unchanged. No live
+financial document issued, guest customisation or subscription solely for QA.
+Final Markdown evidence retained in local commit for the next authorised release,
+not pushed alone to trigger another deployment. Pending device permission/delivery
+checks are evidence limits, not claims of a completed on-device push installation.
 
 ### Invoice And Receipt PDF Presentation
 

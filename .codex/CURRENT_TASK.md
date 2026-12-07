@@ -1,6 +1,6 @@
 # Digital Ticket UI And Document Access
 
-STATUS: VERIFIED FIXTURES / PRODUCTION RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION VERIFIED / DEVICE LIMITATIONS RECORDED
 
 DATE: 7 DECEMBER 2026
 
@@ -35,17 +35,31 @@ DATE: 7 DECEMBER 2026
 - Actual Find My Booking rejects guest-ticket email, accepts purchaser email,
   opens shared billing modal, downloads invoice and receipt; repeat references
   stable. Unauthenticated financial API rejected, fixture money unchanged.
-- Apple Wallet links retained; actual device installation not verified. Get Booking
+- Apple Wallet live pass downloads verified at both venues (200, correct MIME and
+  ZIP signature); actual device installation not verified. Get Booking
   Updates reaches existing browser permission request; permission grant and push
   delivery not completed in the automated browser. No real email or customer edit.
   Isolated push API persisted valid-ticket subscriptions (200) and rejected wrong
   tickets (401) at both venues. Hidden-contact UI save/reopen preserved original
   purchaser/guest contacts and payment/ticket evidence.
-- Pending READY/live alias/budget and two-venue Production render/readback. Live
-  samples selected from existing complete ticket populations; no legacy ticket
-  initialisation or production customisation needed solely for QA.
+- Release `4c7abe9b9c81bf4a1af37fb30884042dc0a9b6d4`, READY deployment
+  `dpl_Gd2CePap4y7tqUPpDz8iDGnVq49d`, actual `book.zingara.co.za` alias
+  verified 7 December 2026, 20:34:18 SAST; `/book` and `/admin` HTTP 200.
+  Exact unchanged budgets pass: raw 1,313,379/1,320,000; gzip 319,938/320,000;
+  largest 169,711/170,000. Gzip is 26 bytes below the preceding baseline.
+- Actual Production desktop/mobile tickets inspected at both venues. Owner
+  verification opens with correct reference/location and no purchaser contact
+  prefilled. Individual Johannesburg ticket 2 resolves the correct identity/QR.
+  Both live ticket PDFs downloaded/opened and visually inspected. Live wallet
+  pass downloads returned 200 (30,018 / 29,745 bytes) without pass installation.
+- Final read-only comparison: ZNG-SRWC99 (6 tickets) and ZNG-48D6PQ (2 tickets)
+  retain original guest counts, booking/paid/outstanding amounts, ticket IDs,
+  codes, QR payloads and statuses. No legacy ticket initialisation, Production
+  customisation, financial document issuance or real subscription needed for QA.
   Existing routes reused; no new endpoints, generation logic, schema, Xero,
   PayFast or Frontend 2.0 changes. Follow-up supersedes initial layout-only 60e51ba.
+- Final evidence-only records locally committed for the next authorised release;
+  do not push alone and trigger a redundant deployment. Unrelated dirty work kept.
 
 ---
 
