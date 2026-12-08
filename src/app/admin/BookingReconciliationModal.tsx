@@ -21,6 +21,7 @@ import { confirmGuestReductionComponents, previewGuestReduction, type GuestReduc
 
 export type BookingReconciliationDetails = {
   operationalAuthority?: boolean;
+  financialAuthority?: boolean;
   financialComponents?: OperationalFinancialComponents;
   booking: {
     amountPaid: number;
@@ -357,9 +358,10 @@ export function FinancialReconciliationModal(
   },
 ) {
   const { booking } = props.details;
+  const financialAuthority = props.details.financialAuthority ?? props.details.operationalAuthority;
   const [draft, setDraft] = useState({
     amountPaid: props.amountPaid,
-    reason: props.reason || (props.details.operationalAuthority ? "Authorised Box Office financial adjustment." : ""),
+    reason: props.reason || (financialAuthority ? "Authorised financial adjustment." : ""),
     totalAmount: props.totalAmount,
     sourceDocument: "",
     sourceGratuityAmount: 0,
@@ -367,12 +369,12 @@ export function FinancialReconciliationModal(
     discountAmount: 0,
   });
   const requiresImportedEvidence =
-    !props.details.operationalAuthority &&
+    !financialAuthority &&
     booking.bookingOrigin === "data_import" &&
     booking.paymentStatus === "comp_vip" &&
     !props.details.retainedValueBasis;
   const [financialComponents, setFinancialComponents] = useState(props.details.financialComponents);
-  const operational = props.details.operationalAuthority && !requiresImportedEvidence && financialComponents;
+  const operational = financialAuthority && !requiresImportedEvidence && financialComponents;
   const importedPaymentCorrection = props.details.operationalAuthority && booking.bookingOrigin === "data_import";
   const componentsValid = !operational || validateOperationalFinancialComponents(financialComponents, draft.totalAmount);
   const paymentIncrease = Boolean(operational) && booking.bookingOrigin !== "data_import" && draft.amountPaid > booking.amountPaid;
@@ -418,7 +420,9 @@ export function FinancialReconciliationModal(
         <p className="mt-2 text-xs text-zinc-400">Correct manual entry errors here. Verified provider payments stay protected.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {operationalFinancialFields.map((key) => <MoneyInput key={key} label={{ ticketAmount: "Tickets", gratuityAmount: "Show gratuity", barTabAmount: "Prepaid bar", otherAmount: "Other charges", discountAmount: "Agreed deduction (not a payment)", forfeitedAmount: "Ticket forfeiture", gratuityForfeitedAmount: "Gratuity forfeiture", refundReviewAmount: "Refund reserved (not issued)", gratuityReviewAmount: "Gratuity reserved" }[key]}
-            value={financialComponents[key]} onChange={(amount) => setFinancialComponents((current) => current ? { ...current, [key]: amount } : current)} />)}
+            value={key === "otherAmount" ? toMoney(financialComponents.otherAmount - (financialComponents.barGratuityAmount ?? 0)) : financialComponents[key]} onChange={(amount) => setFinancialComponents((current) => current ? { ...current, [key]: key === "otherAmount" ? toMoney(amount + (current.barGratuityAmount ?? 0)) : amount } : current)} />)}
+          <MoneyInput label="Drinks gratuity" value={financialComponents.barGratuityAmount ?? 0} onChange={(amount) => setFinancialComponents((current) => current ? { ...current, barGratuityAmount: amount,
+            otherAmount: toMoney(current.otherAmount - (current.barGratuityAmount ?? 0) + amount) } : current)} />
         </div>
         {!componentsValid && <p role="alert" className="mt-3 text-sm text-red-200">The breakdown must match the total.</p>}
       </details>}
@@ -444,7 +448,7 @@ export function FinancialReconciliationModal(
           <p key={item.label}>{item.label}: R{item.amount.toFixed(2)}</p>
         )) : <p>No legacy payment evidence recorded.</p>}
       </div>
-      {!props.details.operationalAuthority && <label className="mt-4 block">
+      {!financialAuthority && <label className="mt-4 block">
         <span className="mb-2 block text-xs font-semibold uppercase text-zinc-400">Reason for adjustment *</span>
         <textarea rows={3} value={draft.reason} onChange={(event) => setDraft((current) => ({ ...current, reason: event.target.value }))} className="w-full rounded-xl border border-white/15 bg-black px-3 py-3 text-white outline-none focus:border-[#D8C36A]" />
       </label>}

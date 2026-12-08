@@ -1501,3 +1501,33 @@ andpass. Fortyfinancial/exporttests and3capacityguards pass;earlierevidence reus
 Both requested amendments complete,no furtherapprovalneeded. Private final/live-
 export/release evidence retained. Finaldocs localcommit fornextauthorisedrelease;
 no redundant deployment. PayFast/Frontend2/customercommunications untouched.
+
+## 8 December 2026 - RECTRON Explicit Drinks Gratuity
+
+- Authority: Kaden's ZNG-TUVARA instruction and Vanessa's supporting quote
+  VRJHB263 (23 October). 43 guests; tickets R61,920, show gratuity R7,740,
+  prepaid drinks R21,500, agreed drinks gratuity R2,500; total/paid R93,660,
+  due R0. Retain the quoted amount rather than recomputing the printed 12.5%.
+- Existing aggregate paid already correct, supported by the prior financial
+  reconciliation audit. Quote establishes pricing, not additional cash receipt.
+  No payment/refund rows to add or alter. Existing seating/ticket rows absent;
+  do not initialise tickets or invent assignments as part of financial QA.
+- Confirmed implementation gap: financial components omit explicit bar gratuity,
+  although shared Table Plan/Function Brief readers already support it. Existing
+  reconciliation permission exposed only the old total-only form. Extend the
+  existing modal/API/atomic function, not the permissions roster or refund rules.
+- Drinks gratuity is an optional validated subset of otherAmount, not another
+  amount added to the total. UI separates it from remaining other charges.
+  Existing function preserves it in valueAllocation; reports reuse that value.
+  Existing reconciliation permission receives the same component editor; named
+  Box Office authority remains unchanged. No guest-count authority broadened.
+- Migration 20261208160000 replaces only the existing atomic function's entry
+  permission check and validates explicit drinks gratuity. Existing actor,
+  booking revision, lock, receipt floors, refund and transaction guards retained.
+  Function-only change with its own ledger entry; no unrelated ledger repair.
+- Essential checks: 58 focused tests plus TypeScript passed. Original-state
+  isolated Vanessa-equivalent browser/component/API/atomic SQL amendment saves
+  and reopens; existing reconciliation permission API also verified. Unauthorized
+  actor and invalid gratuity rejected; no payment/ticket/seating changes.
+- Completion/release and actual saved report evidence follow below. Private
+  rectron-* evidence is not committed. Floor Studio/Frontend 2.0/PayFast untouched.

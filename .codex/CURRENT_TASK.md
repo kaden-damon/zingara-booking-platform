@@ -1,3 +1,39 @@
+# RECTRON Agreed Financial Breakdown
+
+STATUS: TARGETED VERIFICATION / AUTHORISED PRODUCTION AMENDMENT PENDING
+
+DATE: 8 DECEMBER 2026
+
+- ZNG-TUVARA / RECTRON / Lerato Jiyane / Johannesburg, 8 December. Kaden
+  authorises 43 Private Booth guests; tickets R61,920, show gratuity R7,740,
+  drinks R21,500, drinks gratuity R2,500; total/paid R93,660, outstanding R0.
+  Supporting quote VRJHB263 dated 23 October verified visually and by extraction.
+  Its gratuity amount is intentionally R2,500 despite the printed percentage.
+  Quote is pricing evidence, not a new bank receipt.
+- Before: guests/total/paid/due already correct; service_fee R10,013 and a
+  R22,500 custom drinks add-on wrongly itemise the same total. No payment,
+  refund, legacy/manual evidence, persisted ticket or table-claim rows. Preserve
+  the existing audited paid aggregate; do not invent transactions or seating.
+- Existing paths: Edit Add-ons, Edit Agreed Price / reconciliation API and
+  reconcile_booking_financials_and_links_atomic; existing corporate operations
+  save and shared Table Plan / Function Brief readers. Confirmed gap: component
+  editor cannot separately itemise agreed drinks gratuity; owner/reconcile
+  permission sees only the older total-only form. Vanessa's existing active
+  all-location identity has named operational authority; no account change needed.
+- Surgical correction: optional explicit drinks gratuity within existing other
+  amount, counted once; expose component editing to existing reconciliation
+  permission, retaining named staff access and all receipt/refund guards. Reuse
+  the existing atomic add-on reclassification path and revision/lock auditing.
+  No new role, endpoint, payment workflow, table or public-capacity change.
+- Evidence: 58 targeted unit checks and TypeScript passed; isolated authenticated
+  API save/reopen passed for Vanessa-equivalent and reconciliation permissions,
+  forbidden account rejected, mismatched gratuity rejected, receipts unchanged.
+  Original-state add-on transition/browser verification and live release pending.
+- Private evidence local-evidence/rectron-*. No source/customer exports/secrets
+  committed. Floor Studio (4178), Frontend 2.0 and PayFast untouched.
+
+---
+
 # Charlie Admin Login Investigation
 
 STATUS: INVESTIGATION COMPLETE / NO ACCOUNT DEFECT FOUND / PERSONAL LOGIN UNVERIFIED

@@ -17,12 +17,16 @@ export function hasBookingOperationalAuthority(staff: { id?: string | null; acti
 }
 
 export const operationalFinancialFields = ["ticketAmount", "gratuityAmount", "barTabAmount", "otherAmount", "forfeitedAmount", "gratuityForfeitedAmount", "refundReviewAmount", "gratuityReviewAmount", "discountAmount"] as const;
-export type OperationalFinancialComponents = Record<(typeof operationalFinancialFields)[number], number>;
+export type OperationalFinancialComponents = Record<(typeof operationalFinancialFields)[number], number> & { barGratuityAmount?: number };
 
 export function validateOperationalFinancialComponents(value: unknown, total: number): value is OperationalFinancialComponents {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).some(key => !(operationalFinancialFields as readonly string[]).includes(key))) return false;
+  if (Object.keys(record).some(key => key !== "barGratuityAmount" && !(operationalFinancialFields as readonly string[]).includes(key))) return false;
+  if (record.barGratuityAmount !== undefined && (typeof record.barGratuityAmount !== "number" ||
+    !Number.isFinite(record.barGratuityAmount) || record.barGratuityAmount < 0 ||
+    Math.abs(record.barGratuityAmount * 100 - Math.round(record.barGratuityAmount * 100)) >= 0.000001 ||
+    record.barGratuityAmount > Number(record.otherAmount))) return false;
   return operationalFinancialFields.every((key) => typeof record[key] === "number" && Number.isFinite(record[key]) &&
     Number(record[key]) >= 0 && Math.abs(Number(record[key]) * 100 - Math.round(Number(record[key]) * 100)) < 0.000001) &&
     Math.round(operationalFinancialFields.reduce((sum, key) => sum + Number(record[key]) * (key === "discountAmount" ? -1 : 1), 0) * 100) === Math.round(total * 100);

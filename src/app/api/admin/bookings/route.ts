@@ -3547,7 +3547,7 @@ async function persistBookingMetadataUpdate(
   });
   const financialChanged = nextAddonsTotal !== previousAddonsTotal;
 
-  if (financialChanged && hasBookingOperationalAuthority(auth.staffProfile)) {
+  if (financialChanged && (hasBookingOperationalAuthority(auth.staffProfile) || rolePermissions[role].includes("bookings:reconcile"))) {
     const current = beforeBooking as Record<string, unknown>;
     const basis = await loadGuestReductionBasis(auth.serviceClient, String(current.id), auth.staffProfile);
     const components = getOperationalAddonAgreement({

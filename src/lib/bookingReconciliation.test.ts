@@ -114,8 +114,8 @@ test("financial mutation is atomic, stale-safe, and audited", async () => {
 test("approved imported corrections retain the agreed-total editor without mandatory staff reasons", async () => {
   const modal = await source("../app/admin/BookingReconciliationModal.tsx");
   assert.doesNotMatch(modal, /MoneyInput disabled=\{Boolean\(importedPaymentCorrection && !operational\)\}/);
-  assert.match(modal, /!props\.details\.operationalAuthority && <label[\s\S]*Reason for adjustment/);
-  assert.match(modal, /props\.details\.operationalAuthority \? "Authorised Box Office financial adjustment\."/);
+  assert.match(modal, /!financialAuthority && <label[\s\S]*Reason for adjustment/);
+  assert.match(modal, /financialAuthority \? "Authorised financial adjustment\."/);
 });
 
 test("unknown imported itemisation uses the existing audited correction without weakening receipt guards", async () => {

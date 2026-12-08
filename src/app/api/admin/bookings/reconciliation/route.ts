@@ -176,6 +176,7 @@ export async function GET(request: Request) {
       (row) => row.source_system === "manual_invoice",
     );
     const operationalAuthority = hasBookingOperationalAuthority(auth.staffProfile);
+    const financialAuthority = canReconcile(auth.staffProfile);
     const reductionBasis = await loadGuestReductionBasis(auth.serviceClient, booking.id, auth.staffProfile);
     const allocation = bookingMetadata?.valueAllocation as Record<string, number> | undefined;
     const discount = Number(booking.discount_amount ?? bookingMetadata?.discountAmount ?? 0);
@@ -191,7 +192,9 @@ export async function GET(request: Request) {
 
     return Response.json({
       operationalAuthority,
-      financialComponents: operationalAuthority && !reductionBasis.preserveFinancials ? { ...financialComponents, ticketAmount:
+      financialAuthority,
+      financialComponents: financialAuthority && !reductionBasis.preserveFinancials ? { ...financialComponents,
+        barGratuityAmount: Number(allocation?.barGratuityAmount ?? allocationEvidence?.bar_gratuity_amount ?? 0), ticketAmount:
         Number(booking.total_amount) + discount - Object.entries(financialComponents).reduce((sum, [key, value]) => key === "discountAmount" ? sum : sum + value, 0) } : undefined,
       booking: {
         amountPaid: Number(booking.amount_paid),
@@ -290,7 +293,7 @@ export async function POST(request: Request) {
       twoSeaterOverrideReason?: string;
     };
     const bookingReference = body.bookingReference?.trim().toUpperCase();
-    const reason = body.reason?.trim() || (hasBookingOperationalAuthority(auth.staffProfile)
+    const reason = body.reason?.trim() || (hasBookingOperationalAuthority(auth.staffProfile) || (body.action === "financial" && canReconcile(auth.staffProfile))
       ? "Authorised Box Office booking adjustment." : "");
 
     if (!bookingReference || !body.expectedUpdatedAt) {
@@ -322,7 +325,8 @@ export async function POST(request: Request) {
         error: "This booking changed. Close this window and reopen Edit Guest Count before saving." }, { status: 409 });
     }
     const existingAllocation = parseBookingMetadata(bookingContext?.notes ?? null)?.valueAllocation as { policyApplied?: boolean } | undefined;
-    const operationalAuthority = hasBookingOperationalAuthority(auth.staffProfile);
+    const operationalAuthority = hasBookingOperationalAuthority(auth.staffProfile) ||
+      (body.action === "financial" && canReconcile(auth.staffProfile));
     const importedPaymentCorrection = operationalAuthority && body.action === "financial" &&
       bookingContext?.booking_origin === "data_import";
     if (body.financialComponents && (!operationalAuthority || body.action !== "financial")) {

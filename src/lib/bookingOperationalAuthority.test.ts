@@ -33,6 +33,16 @@ test("agreed financial components reconcile without inventing receipts", () => {
   assert.equal(validateOperationalFinancialComponents({ ...components, _bookingMetadata: {} }, 5760), false);
 });
 
+test("agreed drinks gratuity is itemised within other charges, not charged twice", () => {
+  const rectron = { ...components, ticketAmount: 61920, gratuityAmount: 7740,
+    barTabAmount: 21500, otherAmount: 2500, barGratuityAmount: 2500 };
+  assert.equal(validateOperationalFinancialComponents(rectron, 93660), true);
+  assert.equal(validateOperationalFinancialComponents(rectron, 96160), false);
+  for (const amount of [-1, 2500.001, 2687.5, NaN, Infinity]) {
+    assert.equal(validateOperationalFinancialComponents({ ...rectron, barGratuityAmount: amount }, 93660), false);
+  }
+});
+
 test("paid add-on reductions reserve released funds without issuing a refund", () => {
   const result = getOperationalAddonAgreement({ basis: { ...basis, ticketAmount: 1000, gratuityAmount: 125, otherAmount: 500 },
     addonDelta: -500, gratuityDelta: -62.5, complimentary: false, amountPaid: 1625, discountAmount: 0 })!;
