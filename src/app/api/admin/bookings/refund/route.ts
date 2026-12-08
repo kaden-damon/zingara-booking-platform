@@ -193,6 +193,16 @@ function getSafeProviderResponse(payload: Record<string, unknown>) {
   return safePayload;
 }
 
+function getAvailabilityFailure(error: unknown) {
+  const config = getPayFastConfig();
+  let message = error instanceof Error ? error.message : "PayFast refund availability could not be confirmed.";
+  for (const value of [config.merchantId, config.merchantKey, config.passphrase]) {
+    if (value) message = message.replaceAll(value, "[redacted]");
+  }
+  const status = error instanceof PayFastRefundRequestError ? error.httpStatus : undefined;
+  return { message: message.slice(0, 500), ...(status ? { httpStatus: status } : {}) };
+}
+
 function getRefundReason(reason?: string) {
   const value = reason?.trim() ?? "";
 
@@ -426,6 +436,24 @@ export async function GET(request: Request) {
   }
   const bookings = Array.from(bookingsById.values());
   const refunds = Array.from(refundsByBookingAndStatus.values());
+  const rows = buildRefundEligibilityRows({ bookings, payments, readinessReason, ready, refunds });
+  if (new URL(request.url).searchParams.get("checkAvailability") === "true") {
+    const row = rows.find(row => row.bookingReference === bookingReference);
+    if (!bookingReference || !row?.eligible || row.refundAmount == null) {
+      return Response.json({ error: row?.reason || "This booking is not eligible for an automatic refund." }, { status: 409 });
+    }
+    const payment = payments.find(payment => payment.provider_transaction_id);
+    if (!payment?.provider_transaction_id) return Response.json({ error: "PayFast transaction is unavailable." }, { status: 409 });
+    try {
+      const availability = await queryPayFastRefundAvailability(payment.provider_transaction_id, getPayFastConfig());
+      if (!availability.refundable || row.refundAmount > availability.amountAvailable || availability.fullRefundMethod !== "payment_source") {
+        return Response.json({ error: availability.reason || getUnsupportedRefundMethodReason(availability.fullRefundMethod) }, { status: 409 });
+      }
+    } catch (error) {
+      const failure = getAvailabilityFailure(error);
+      return Response.json({ error: `PayFast availability check failed${failure.httpStatus ? ` (HTTP ${failure.httpStatus})` : ""}: ${failure.message}`, provider: failure }, { status: 502 });
+    }
+  }
 
   return Response.json({
     readiness: {
@@ -435,13 +463,7 @@ export async function GET(request: Request) {
       ready,
       reason: readinessReason || null,
     },
-    rows: buildRefundEligibilityRows({
-      bookings,
-      payments,
-      readinessReason,
-      ready,
-      refunds,
-    }),
+    rows,
   });
 }
 
@@ -716,18 +738,14 @@ export async function POST(request: Request) {
       config,
     );
   } catch (error) {
+    const failure = getAvailabilityFailure(error);
     await updateRefundAttempt(auth.serviceClient, refundId, {
-      provider_response: {
-        message:
-          error instanceof Error
-            ? error.message
-            : "PayFast refund availability could not be confirmed.",
-      },
+      provider_response: failure,
       refund_status: "failed",
     });
 
     return Response.json(
-      { error: "PayFast refund availability could not be confirmed." },
+      { error: `PayFast availability check failed${failure.httpStatus ? ` (HTTP ${failure.httpStatus})` : ""}: ${failure.message}` },
       { status: 502 },
     );
   }

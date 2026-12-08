@@ -33,11 +33,13 @@ export type PayFastRefundResult = {
 
 export class PayFastRefundRequestError extends Error {
   definiteRejection: boolean;
+  httpStatus?: number;
 
-  constructor(message: string, definiteRejection: boolean) {
+  constructor(message: string, definiteRejection: boolean, httpStatus?: number) {
     super(message);
     this.name = "PayFastRefundRequestError";
     this.definiteRejection = definiteRejection;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -150,6 +152,8 @@ async function parsePayFastJson(response: Response) {
 
   if (!response.ok) {
     const responseData = getPayFastApiResponse(payload);
+    const envelope = payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+      ? payload.data as Record<string, unknown> : {};
     const message =
       typeof payload.message === "string"
         ? payload.message
@@ -157,16 +161,18 @@ async function parsePayFastJson(response: Response) {
           ? payload.error
           : typeof responseData.message === "string"
             ? responseData.message
+            : typeof envelope.message === "string"
+              ? envelope.message
             : Array.isArray(responseData.errors) && typeof responseData.errors[0] === "string"
               ? responseData.errors[0]
-          : "PayFast refund request failed.";
+          : `PayFast returned HTTP ${response.status}.`;
 
     const definiteRejection =
       response.status >= 400 &&
       response.status < 500 &&
       ![408, 409, 425, 429].includes(response.status);
 
-    throw new PayFastRefundRequestError(message, definiteRejection);
+    throw new PayFastRefundRequestError(message, definiteRejection, response.status);
   }
 
   return payload;

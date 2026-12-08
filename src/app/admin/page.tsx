@@ -5319,6 +5319,7 @@ export default function AdminDashboardPage({
     useState(false);
   const [isWorkflowSending, setIsWorkflowSending] = useState(false);
   const [workflowToast, setWorkflowToast] = useState("");
+  const [workflowToastTone, setWorkflowToastTone] = useState<"success" | "error">("success");
   const [staffActionGuidance, setStaffActionGuidance] =
     useState<StaffActionGuidance | null>(null);
   const [ticketEmailSendState, setTicketEmailSendState] = useState<
@@ -14026,10 +14027,11 @@ export default function AdminDashboardPage({
     }
   }
 
-  function openRefundBookingConfirmation(booking: DemoBooking) {
+  async function openRefundBookingConfirmation(booking: DemoBooking) {
+    if (isRefundBookingProcessing) return;
     if (!canManageBookings || isBookingReadOnly(booking.reference)) {
       if (isBookingReadOnly(booking.reference)) {
-        showWorkflowToast("This booking is currently being edited.");
+        showWorkflowToast("This booking is currently being edited.", "error");
       }
       return;
     }
@@ -14037,13 +14039,19 @@ export default function AdminDashboardPage({
     const unavailableReason = getRefundUnavailableReason(booking);
 
     if (unavailableReason) {
-      showWorkflowToast(unavailableReason);
+      showWorkflowToast(unavailableReason, "error");
       return;
     }
 
-    setRefundBookingReference(booking.reference);
-    setRefundAdminPassword("");
-    setRefundBookingReason(booking.refundNotes ?? "");
+    setIsRefundBookingProcessing(true);
+    try {
+      await fetchSupabaseApi(`/api/admin/bookings/refund?bookingReference=${encodeURIComponent(booking.reference)}&checkAvailability=true`);
+      setRefundBookingReference(booking.reference);
+      setRefundAdminPassword("");
+      setRefundBookingReason(booking.refundNotes ?? "");
+    } catch (error) {
+      showWorkflowToast(error instanceof Error ? error.message : "PayFast refund availability could not be confirmed.", "error");
+    } finally { setIsRefundBookingProcessing(false); }
   }
 
   function closeRefundBookingConfirmation() {
@@ -14125,6 +14133,7 @@ export default function AdminDashboardPage({
         error instanceof Error
           ? error.message
           : "Refund could not be processed. No changes were made to the booking.",
+        "error",
       );
     } finally {
       setIsRefundBookingProcessing(false);
@@ -19473,9 +19482,10 @@ export default function AdminDashboardPage({
     }
   }
 
-  function showWorkflowToast(message: string) {
+  function showWorkflowToast(message: string, tone: "success" | "error" = "success") {
     setStaffActionGuidance(null);
     setWorkflowToast(message);
+    setWorkflowToastTone(tone);
     if (workflowToastTimerRef.current) {
       window.clearTimeout(workflowToastTimerRef.current);
     }
@@ -23954,7 +23964,8 @@ export default function AdminDashboardPage({
       )}
       {workflowToast && (
         <div
-          className="fixed bottom-6 right-6 z-[160] rounded-full border border-emerald-300/35 bg-emerald-950/90 px-5 py-3 text-sm font-semibold text-emerald-100 shadow-2xl shadow-emerald-950/30 backdrop-blur"
+          role={workflowToastTone === "error" ? "alert" : "status"}
+          className={`fixed bottom-6 right-6 z-[160] max-w-[calc(100vw-3rem)] rounded-full border px-5 py-3 text-sm font-semibold shadow-2xl backdrop-blur ${workflowToastTone === "error" ? "border-red-300/35 bg-red-950/95 text-red-100 shadow-red-950/30" : "border-emerald-300/35 bg-emerald-950/90 text-emerald-100 shadow-emerald-950/30"}`}
           style={{ animation: "zingara-toast 2.8s ease both" }}
         >
           {workflowToast}

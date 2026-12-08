@@ -1,3 +1,40 @@
+# BUG-000047 Refund Availability Failure
+
+STATUS: INVESTIGATING / NO REFUND AUTHORISED
+
+DATE: 8 DECEMBER 2026
+
+- Existing refund route/PayFast client, shared workflow toast and existing issue
+  workflow only. ZNG-P9ZY6E, Tristan; issue df10b05e-a32e-41f9-86b9-2f3e6a74e25f.
+  Failed attempt12:55:17UTC (14:55SAST), reported14:58:31SAST. Provider query
+  failed before submission; gross4090, applied4080, transaction346982667. Stored
+  provider message generic; no provider refund ID, no accepted refund evidence.
+-0ba6933 changed only refund GET filtering/loading, POST and signing unchanged.
+  Original exact request ID has no retained matching Vercel request/runtime logs.
+  Do not invent historical provider status. Tristan active/SuperAdmin/all venues;
+  existing refund authority intact. No credentials changed or password collected.
+- Confirmed shared toast always green; refund failures must explicitly use error
+  style. Provider parser loses data.message/status when response is not nested
+  object. Reuse signed GET availability query on intentional refund-modal open,
+  not booking/page load. POST retains independent authoritative recheck, password,
+  permissions, gross amount, duplicate/unknown outcome and reconciliation guards.
+  Targeted fixtures use fake auth/provider/database only; no real POST refund.
+- Credential env-run CLI unexpectedly created separate diagnostic deployment;
+  exact unintended deployment removed immediately. Empty bug47-provider-query
+  project deletion requires human confirmation; not bypassed. Production Zingara
+  project/domain/configuration unchanged by that command; no credentials pulled
+  or exposed. No further environment-run attempts. Final disclosure required.
+- Implemented: provider HTTP status/data.message retained and credentials scrubbed;
+  intentional refund-open GET preflight checks same signed availability endpoint,
+  no new refund attempt or submission. Initial eligibility load still makes zero
+  PayFast calls. Final POST independent check, amount/password/permissions and
+  unknown-outcome/duplicate guards retained. Refund errors red role=alert; success
+  remains green. No database migration or historical attempt rewrite.
+-5 focused provider/UI regressions,9 existing isolated POST scenarios and new
+  Tristan-profile GET fixture pass; TypeScript/lint pass. No real refund/network
+  call from fixtures. Release then actual authenticated read-only preflight needed;
+  do not close BUG-000047 while a provider block remains.
+
 # Julie Payne Financial Allocation Correction And Prevention
 
 STATUS: VERIFIED CORRECTIONS COMPLETE / PRODUCTION READY / 54 EVIDENCE EXCEPTIONS RECORDED

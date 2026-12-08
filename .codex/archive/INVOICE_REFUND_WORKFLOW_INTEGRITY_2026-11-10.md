@@ -5,6 +5,46 @@
 
 ## Scope
 
+## 8 December 2026 - BUG-000047 Availability Failure
+
+Reporter Tristan Chetty, active SuperAdmin/all-location and existing refund binding
+1c9779e7-0e7e-4c58-9fa8-a58c9b16ea0d unchanged. BookingZNG-P9ZY6E:
+one PayFast complete payment346982667,4080 applied/4090gross. Existing failed
+attempt9403ee65-ad4d-4e8c-a054-12e77bc4b430 at14:55:17SAST; issue submitted
+14:58:31SAST,request cpt1::iad1::xt4p9-1796734515654-71632832b883.
+Failure occurred in GET provider availability before submitPayFastRefund; no
+provider refund ID, accepted refund or reconciliation. Booking already cancelled;
+do not assume cancellation resulted from this failed refund. No test refund.
+
+Exact historical provider status was discarded; stored message only says PayFast
+refund request failed. No matching retained Vercel runtime/CDN log found in the
+bounded request/time search. Do not invent original provider error or inbox delivery.
+0ba6933 diff proves only readiness GET filtering/client loading changed, not POST,
+provider signing/query/submission. Five local provider regressions and nine existing
+isolated POST scenarios retain password, amount, permission, multiple-payment,
+bank-payout, duplicate and unknown-outcome guards. Actual Tristan-profile GET
+fixture checks normal eligibility causes zero provider calls; intentional preflight
+success200/failure502, duplicate409, forbidden403, zero financial writes.
+
+Confirmed platform gaps: provider parser lost data.message when data.response was
+boolean; generic error omitted HTTP status. Existing workflow toast always green.
+Reused existing signed availability query in existing GET only on deliberate
+refund-modal open, not initial booking/readiness. Server requires same finance
+authority and eligibility; query cannot create an attempt or issue a refund.
+POST still repeats provider validation immediately before submission. Preserve
+safe HTTP/message evidence; redact credentials. Refund failures/validation red
+role=alert; success green. No credentials, financial rules or permissions changed.
+Official endpoint/envelope reference:https://developers.payfast.co.za/api.
+Release/live provider result pending; do not resolve entire issue prematurely.
+
+Tooling incident: Vercel env-run attempted secure in-memory read but CLI unexpectedly
+created separate bug47-provider-query project/deployment dpl_BgFSE4agC9wbDjzUcKFpbjsKSY8x.
+Exact unintended deployment removed immediately; no diagnostic deployment remains.
+Production credentials could not be pulled and were not exposed. Main Zingara
+project/domain/configuration unchanged. Empty-project deletion requires explicit
+human confirmation; requested asynchronously, no bypass or retry. Keep isolated
+FloorStudio/Frontend2 running and invoices/receipts disabled.
+
 ## Self-Service Documents - 7 December 2026
 
 ### Live Ticket Access And Compact Presentation
