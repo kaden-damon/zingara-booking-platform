@@ -1,3 +1,34 @@
+# Self-Service Invoice And Receipt Approval Hold
+
+STATUS: IMPLEMENTED / PRODUCTION RELEASE IN PROGRESS
+
+DATE: 8 DECEMBER 2026
+
+- Kaden ordered immediate temporary suspension of new self-service invoices and
+  receipts pending departmental approval. RECTRON is closed below; no more tests.
+- Shared fail-closed switch: src/lib/bookingFinancialDocumentFeature.ts,
+  bookingFinancialDocumentsEnabled=false. No feature-specific switch previously
+  existed; reuse the shared UI/API/email-action infrastructure, without queries
+  for new settings, credential changes or database amendments.
+- Shared component hides new Admin/customer actions on booking/payment success
+  and Find My Booking. Ticket links hidden; document actions omitted from future
+  emails; Find My Booking/payment-link APIs stop issuing access tokens. Existing
+  /documents links show an unavailable notice. API returns 503 before any client,
+  authentication, billing lookup, generation or email; helpers also fail closed.
+  Old cached clients cannot bypass it. Database document/RPC privileges already
+  exclude public/authenticated roles and remain unchanged.
+- Retain issued documents, numbering, immutable snapshots, financial/audit records.
+  Existing Quotes & Invoices, invoice drafts, credit notes and their View/Download
+  PDF controls, Xero APIs/sync and other communications are untouched. Previously
+  downloaded PDFs/email attachments cannot be recalled; platform retrieval blocked.
+- Three focused checks and all six actual handler action/kind combinations pass.
+  TypeScript passes. Only essential live release/UI/API/link verification remains.
+- Reactivation requires explicit Kaden/departmental approval, changing the shared
+  switch to true and a normal verified release; no data recreation or migration.
+  Floor Studio, its local server, Frontend 2.0 and PayFast untouched.
+
+---
+
 # RECTRON Agreed Financial Breakdown
 
 STATUS: COMPLETE / AUTHORISED AMENDMENT SAVED / PRODUCTION VERIFIED

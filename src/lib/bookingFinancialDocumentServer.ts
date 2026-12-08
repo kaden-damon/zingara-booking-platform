@@ -6,9 +6,11 @@ import { createBookingFinancialDocumentPdf } from "./bookingFinancialDocumentPdf
 import { createBrandedCustomerEmail } from "./email/customerEmail";
 import { sendOperationalCustomerEmail } from "./email/smtp";
 import { createBookingDocumentToken } from "./bookingDocumentAccess";
+import { requireBookingFinancialDocumentsEnabled } from "./bookingFinancialDocumentFeature";
 
 let emblemPromise: Promise<{ base64: string; width: number; height: number }> | undefined;
 export async function renderCustomerFinancialDocument(snapshot: FinancialDocumentSnapshot) {
+  requireBookingFinancialDocumentsEnabled();
   emblemPromise ??= (async () => {
     const { createCanvas, loadImage } = await import("@napi-rs/canvas");
     const image = await loadImage(`${process.cwd()}/public/brand/wax-seal.png`);
@@ -20,6 +22,7 @@ export async function renderCustomerFinancialDocument(snapshot: FinancialDocumen
 }
 
 export async function loadBookingDocumentContext(client: SupabaseClient, lookup: { id: string } | { reference: string }) {
+  requireBookingFinancialDocumentsEnabled();
   let query = client.from("bookings").select("id,customer_id,booking_reference,show_id,booking_source,booking_origin,corporate_request_id,guest_count,booking_status,payment_status,subtotal_amount,addons_total,discount_amount,service_fee,total_amount,amount_paid,balance_outstanding,notes,updated_at,archived_at");
   query = "id" in lookup ? query.eq("id", lookup.id) : query.eq("booking_reference", lookup.reference);
   const { data: booking, error } = await query.maybeSingle();
@@ -41,6 +44,7 @@ export async function loadBookingDocumentContext(client: SupabaseClient, lookup:
 export type BookingDocumentContext = Awaited<ReturnType<typeof loadBookingDocumentContext>>;
 
 export async function bookingDocumentDefaults(client: SupabaseClient, context: BookingDocumentContext) {
+  requireBookingFinancialDocumentsEnabled();
   const { data, error } = await client.from("customer_financial_documents").select("snapshot").eq("booking_id", context.booking.id).eq("kind", "invoice").maybeSingle();
   if (error) throw error;
   if (data) return { billing: (data.snapshot as FinancialDocumentSnapshot).billing, issued: true };
@@ -62,6 +66,7 @@ async function existingInvoice(client: SupabaseClient, context: BookingDocumentC
 }
 
 export async function getBookingFinancialDocument(client: SupabaseClient, context: BookingDocumentContext, kind: "invoice" | "receipt", input?: Partial<DocumentBilling>) {
+  requireBookingFinancialDocumentsEnabled();
   const { booking, show } = context;
   const [{ data: paymentRows, error: paymentError }, { data: reversals, error: reversalError },
     { data: legacy, error: legacyError }, { data: refunds, error: refundError }, { data: manualEvidence, error: evidenceError }] = await Promise.all([
@@ -131,6 +136,7 @@ export async function getBookingFinancialDocument(client: SupabaseClient, contex
 }
 
 export async function emailBookingFinancialDocument(client: SupabaseClient, context: BookingDocumentContext, snapshot: FinancialDocumentSnapshot, requestId: string) {
+  requireBookingFinancialDocumentsEnabled();
   const recipient = context.billing.email;
   if (!recipient) throw new Error("The booking has no verified customer email address.");
   const subject = `Zingara ${snapshot.kind} - ${snapshot.reference}`;

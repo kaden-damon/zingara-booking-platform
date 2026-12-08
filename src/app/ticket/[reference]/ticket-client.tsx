@@ -1,4 +1,5 @@
 "use client";
+import { bookingFinancialDocumentsEnabled } from "@/lib/bookingFinancialDocumentFeature";
 
 import { useEffect, useState } from "react";
 
@@ -954,13 +955,13 @@ export default function LiveTicketClient({
                   {ticketActionStatus[activeTicket.ticketCode]}
                 </p>
               )}
-              <div aria-label="Booking financial documents" className="mt-4 flex w-full flex-wrap justify-center gap-2 border-t border-white/10 pt-4">
+              {bookingFinancialDocumentsEnabled && <div aria-label="Booking financial documents" className="mt-4 flex w-full flex-wrap justify-center gap-2 border-t border-white/10 pt-4">
                 {(["Invoice", "Receipt"] as const).map(kind => (
                   <a key={kind} href={`/find-booking?reference=${encodeURIComponent(booking.reference)}${showLocation ? `&location=${encodeURIComponent(showLocation)}` : ""}`} className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#D8C36A]/40 px-4 py-2 text-xs font-semibold text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#D8C36A]">
                     Download {kind}
                   </a>
                 ))}
-              </div>
+              </div>}
             </div>
           </div>
         )}

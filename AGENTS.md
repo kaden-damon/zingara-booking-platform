@@ -192,3 +192,12 @@ Keep recording additional receipts distinct from correcting a recorded paid tota
 Imported corrections replace the authoritative aggregate; never add the corrected
 total to the old import. Retain original source evidence and receipts with an audit
 of the replacement, and preserve provider/legacy payment floors and refund controls.
+
+## Self-Service Financial Document Approval Hold (8 December 2026)
+
+The new self-service invoice/receipt feature is temporarily disabled pending
+departmental approval. Keep bookingFinancialDocumentsEnabled false in
+src/lib/bookingFinancialDocumentFeature.ts until explicit reactivation authority
+from Kaden. The hold covers customer/Admin actions, generation, email, direct
+API access and historical retrieval links. Preserve issued documents, numbering,
+financial records, existing Quotes & Invoices and all Xero functionality.

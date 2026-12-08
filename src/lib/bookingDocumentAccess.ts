@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { bookingFinancialDocumentsEnabled } from "./bookingFinancialDocumentFeature.ts";
 
 function signature(payload: string) {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -24,7 +25,7 @@ export function readBookingDocumentToken(token: string, now = Date.now()): { ref
 }
 export function bookingDocumentEmailActions(reference: string, email: string) {
   // Document access must never make a booking confirmation fail during setup.
-  if (!reference || !email || !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  if (!bookingFinancialDocumentsEnabled || !reference || !email || !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
   const token = createBookingDocumentToken(reference, email);
   return (["invoice", "receipt"] as const).map(kind => ({ label: kind === "invoice" ? "Download Invoice" : "Download Receipt", url: `/documents?token=${encodeURIComponent(token)}&kind=${kind}`, variant: "secondary" as const }));
 }

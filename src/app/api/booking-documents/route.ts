@@ -6,11 +6,13 @@ import { emailBookingFinancialDocument, getBookingFinancialDocument, loadBooking
 import { readBookingDocumentToken, documentCustomerFingerprint } from "@/lib/bookingDocumentAccess";
 import type { DocumentBilling } from "@/lib/bookingFinancialDocument";
 import { recordAuditEvent } from "@/lib/supabase/serverAudit";
+import { bookingFinancialDocumentsEnabled, bookingFinancialDocumentsUnavailable } from "@/lib/bookingFinancialDocumentFeature";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
 export async function POST(request: Request) {
+  if (!bookingFinancialDocumentsEnabled) return Response.json({ code: "BOOKING_FINANCIAL_DOCUMENTS_DISABLED", error: bookingFinancialDocumentsUnavailable }, { status: 503, headers });
   const client = getServiceClient();
   if (!client) return Response.json({ error: "Documents are temporarily unavailable." }, { status: 503, headers });
   try {
