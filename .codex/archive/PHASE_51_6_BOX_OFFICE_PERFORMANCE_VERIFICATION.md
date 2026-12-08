@@ -1,5 +1,39 @@
 PHASE 51.6 - BOX OFFICE PERFORMANCE VERIFICATION
 
+## 8 December 2026 — Targeted Admin Performance Remediation
+
+STATUS: IMPLEMENTED / RELEASE AND LIVE AFTER-CHECK PENDING
+
+Recovered Phase51.6 and9November DB baseline; measured actual authenticated
+Production request timings, not only build sizes. Warm-cache reload DCL479ms/
+load498ms; session496ms, undertaking622ms, waitlist4361ms/146221bytes,
+refund readiness2680ms/519782bytes, Corporate search1497ms, details833ms,
+financial editor985ms. No claim these represent Lisa's own device or p95.
+
+Confirmed waitlist N+1:404 entries reread all305 shows404 times. Existing loader
+now shares one show map per load, two queries instead405; metadata/status/history/
+fallback preserved. Independent dashboard results no longer wait for slowest or
+fail collectively. Refund GET retains existing full-list interface and protections,
+adds optional booking filter; Admin only loads it for an open booking and approved
+finance identity, not every Super Admin login. No refund calculation/POST changes.
+Financial editor click receives immediate busy feedback/deduplication/finally reset.
+
+Existing XLSX/PDF report writer algorithms moved to an on-demand module, not
+duplicated. Shared currency classifier remains small; current format callbacks
+and generated timestamp passed unchanged. Byte-equivalent XLSX and both PDF
+orientations verified with synthetic fixture. No dependency/budget increase.
+23 targeted tests/TypeScript/changed helper lint pass; two older unchanged source
+pattern tests do not match HEAD's current payment grouping/CRM guard. Local CSS
+worker build blocked OS port binding; supported Vercel build required, no bypass.
+
+Read-only DB snapshot zero competing active queries/lock waiters; booking RPC
+cumulative mean134.26ms, reduction basis5.50ms. No infrastructure upgrade justified.
+Lisa's approved actual permissions and safe original-state financial save/reopen
+evidence reused; no credential/scope/account failure found. Actual Lisa browser/
+device/network remains unmeasured, so no local-environment blame asserted.
+Release/after evidence to follow. Detailed handoff in CURRENT_TASK.md.
+Invoice/receipt hold, Floor Studio/Frontend2/PayFast and business records preserved.
+
 STATUS: COMPLETE - NO APPLICATION RELEASE REQUIRED
 
 DATE: 23 OCTOBER 2026

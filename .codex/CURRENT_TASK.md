@@ -1,3 +1,56 @@
+# Urgent Admin Performance Remediation
+
+STATUS: IMPLEMENTED / TARGETED VERIFICATION PASS / RELEASE PENDING
+
+DATE: 8 DECEMBER 2026
+
+- Existing authenticated Production Chrome Network baseline, sanitized HAR only:
+  warm-cache DOMContentLoaded479ms/load498ms; session496ms, undertaking622ms;
+  Standard search1249ms, Corporate search1497ms, Booking Details core833ms,
+  financial reconciliation985ms. These are actual HTTP durations, not fabricated
+  interaction timings; full visual/render/device timings not inferred from them.
+- Root cause: loadWaitlistEntries mapped404 entries through getLegacyShowId,
+  rereading all305 show records404 times per load. Measured waitlist4361ms,
+  146221bytes. Replace with one shared show map (two total read queries, not405),
+  preserving stored metadata, customer/history data, status and ID fallbacks.
+- Dashboard Promise.all held all five data sets behind the slowest waitlist;
+  apply each successful result independently with existing mounted/revision guard.
+  All existing requests/data remain; one failed data set no longer drops others.
+- Initial owner-session refund readiness2680ms/519782decodedbytes. Existing
+  finance allowlist now checked client-side with actual staffProfileId; no initial
+  request without an open booking. Existing server GET accepts optional booking
+  reference to filter payment query; full-list caller retained. POST/calculations/
+  eligibility/refund permissions unchanged. Lisa is not granted refund access.
+- Existing financial editor entry now immediately shows Loading/aria-busy,
+  deduplicates clicks and clears state in finally; existing price controls/API,
+  receipt evidence and direct-save authority unchanged. No financial amendment.
+- Bundle headroom: mechanically move existing report XLSX/PDF writers to lazy
+  adminReportDocuments.ts, shared lightweight currency classifier retained for
+  preview. Existing export actions await the same writers; no new generator,
+  dependency, financial rule or invoice/receipt reactivation. Synthetic XLSX and
+  portrait/landscape PDFs byte-identical to pre-change generator.
+-23 focused tests PASS, TypeScript PASS, changed helper/API/test lint PASS.
+  Two older Admin-data source-pattern tests already fail against HEAD (payment
+  query now uses grouped references; old Customer hydration guard shape changed),
+  not regressions introduced here. No unrelated test rewrites or budget changes.
+  Local Turbopack CSS worker again fails OS port binding; no retry/budget bypass.
+  Vercel supported Production build/gate and live after-check remain required.
+- DB statistics: booking-page RPC32376calls/134.26ms mean/1332.45max (historical
+  cumulative, not present-time p95); reduction basis5.50ms mean. Live snapshot
+  zero active competing queries/lock waiters. No evidence justifies DB upgrade.
+- Lisa identity/permissions and original-state safe save/reopen evidence from
+  immediately preceding task reused. No incorrect-credential/inactive/scope
+  failure established. Lisa's device/network not directly measured; cannot claim
+  it is healthy or responsible. Production UI opened/closed with no business save.
+- During this read-only check another staff amendment changed Julie's live total
+  to24480; no QA financial write was made. Preserve that current customer record.
+- Private evidence Downloads/zingara-admin-before.har (sanitized), local-evidence/
+  admin-export-equivalence*, new targeted tests; release/live timing evidence to
+  follow. Self-service invoices/receipts disabled; Floor Studio4178, Frontend2,
+  PayFast, financial/customer/booking records and schedules untouched.
+
+---
+
 # Function Brief PDF Redesign
 
 STATUS: COMPLETE / PRODUCTION PDF DOWNLOADED AND VISUALLY VERIFIED

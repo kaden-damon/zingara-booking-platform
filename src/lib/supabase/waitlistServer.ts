@@ -254,16 +254,6 @@ async function getSupabaseShowId(
   return matchedShow?.id;
 }
 
-async function getLegacyShowId(
-  serviceClient: ServiceClient,
-  supabaseShowId: string,
-) {
-  const showRows = await getShowRows(serviceClient);
-  const matchedShow = showRows.find((show) => show.id === supabaseShowId);
-
-  return parseShowNotes(matchedShow?.notes ?? null) || supabaseShowId;
-}
-
 async function getOrCreateCustomerId(
   serviceClient: ServiceClient,
   customer: CustomerInfo,
@@ -400,17 +390,17 @@ async function toSupabaseWaitlistEntry(
   };
 }
 
-async function toDemoWaitlistEntry(
-  serviceClient: ServiceClient,
+function toDemoWaitlistEntry(
+  showIds: ReadonlyMap<string, string>,
   row: SupabaseWaitlistRow,
-): Promise<DemoWaitlistEntry> {
+): DemoWaitlistEntry {
   const metadataEntry = parseWaitlistNotes(row.notes);
 
   if (metadataEntry) {
     return {
       ...metadataEntry,
       partySize: row.guest_count,
-      showId: await getLegacyShowId(serviceClient, row.show_id),
+      showId: showIds.get(row.show_id) || row.show_id,
       status: toDemoWaitlistStatus(row.status),
       desiredZoneTitle: getDisplayZoneTitle(
         metadataEntry.desiredZoneId,
@@ -431,15 +421,17 @@ async function toDemoWaitlistEntry(
     id: row.id,
     notes: row.notes ?? "",
     partySize: row.guest_count,
-    showId: await getLegacyShowId(serviceClient, row.show_id),
+    showId: showIds.get(row.show_id) || row.show_id,
     status: toDemoWaitlistStatus(row.status),
   };
 }
 
 export async function loadWaitlistEntries(serviceClient: ServiceClient) {
   const rows = await getWaitlistRows(serviceClient);
-
-  return Promise.all(rows.map((row) => toDemoWaitlistEntry(serviceClient, row)));
+  if (!rows.length) return [];
+  const shows = await getShowRows(serviceClient);
+  const showIds = new Map(shows.map((show) => [show.id, parseShowNotes(show.notes)]));
+  return rows.map((row) => toDemoWaitlistEntry(showIds, row));
 }
 
 export async function persistWaitlistEntries(

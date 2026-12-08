@@ -113,9 +113,9 @@ function getRefundsEnabled() {
   return process.env.PAYFAST_REFUNDS_ENABLED?.trim().toLowerCase() === "true";
 }
 
-async function loadRefundReadinessPayments(serviceClient: SupabaseClient) {
-  const loadPage = (from: number, to: number, withCount = false) =>
-    serviceClient
+async function loadRefundReadinessPayments(serviceClient: SupabaseClient, bookingReference?: string) {
+  const loadPage = (from: number, to: number, withCount = false) => {
+    const query = serviceClient
       .from("payments")
       .select(
         "id,booking_id,amount,method,payment_status,provider_gross_amount,provider_transaction_id,bookings!inner(id,booking_reference,booking_status,payment_status,amount_paid,payment_refunds(booking_id,refund_status))",
@@ -126,6 +126,8 @@ async function loadRefundReadinessPayments(serviceClient: SupabaseClient) {
       .gt("amount", 0)
       .order("id")
       .range(from, to);
+    return bookingReference ? query.eq("bookings.booking_reference", bookingReference) : query;
+  };
   const first = await loadPage(0, readinessPageSize - 1, true);
   if (first.error) throw first.error;
 
@@ -398,7 +400,8 @@ export async function GET(request: Request) {
         ? "PayFast refund history is not configured."
         : "";
 
-  const payments = await loadRefundReadinessPayments(auth.serviceClient);
+  const bookingReference = new URL(request.url).searchParams.get("bookingReference")?.trim().toUpperCase();
+  const payments = await loadRefundReadinessPayments(auth.serviceClient, bookingReference);
 
   const bookingsById = new Map<string, RefundReadinessBookingRow>();
   const refundsByBookingAndStatus = new Map<string, RefundReadinessHistoryRow>();
