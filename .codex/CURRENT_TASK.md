@@ -1,6 +1,6 @@
 # RECTRON Agreed Financial Breakdown
 
-STATUS: TARGETED VERIFICATION / AUTHORISED PRODUCTION AMENDMENT PENDING
+STATUS: COMPLETE / AUTHORISED AMENDMENT SAVED / PRODUCTION VERIFIED
 
 DATE: 8 DECEMBER 2026
 
@@ -28,7 +28,36 @@ DATE: 8 DECEMBER 2026
 - Evidence: 58 targeted unit checks and TypeScript passed; isolated authenticated
   API save/reopen passed for Vanessa-equivalent and reconciliation permissions,
   forbidden account rejected, mismatched gratuity rejected, receipts unchanged.
-  Original-state add-on transition/browser verification and live release pending.
+  Original-state add-on removal followed by component edit passed through actual
+  APIs and browser form with Vanessa-equivalent Box Office permissions. Save and
+  reopen retain the exact allocation; no mandatory reason or extra approval.
+- Actual Production saved atomically at 13:49 SAST via existing financial/add-on
+  reconciliation and corporate operations RPCs; request authorised-rectron-20261208.
+  Removed the misclassified R22,500 add-on from the current projection, retaining
+  its original evidence in the audit, and recorded explicit bar R21,500 and bar
+  gratuity R2,500. Nothing added to the paid aggregate. Operations revision 24->25
+  corrects only existing financial references to R2,500; dietary, bar thresholds,
+  all other operations, table claims and tickets unchanged. Lifecycle remains the
+  pre-existing pending_payment, separate from fully_paid; not silently confirmed.
+- Live reopen exposed the old detailed display folding bar funds into tickets
+  and inferring a fee. That display now reads the reconciled saved allocation;
+  non-allocation presentation remains intact. Helper stays in the existing lazy
+  reconciliation bundle, reducing initial Admin payload. Rendered exact-copy
+  financial assertions and fallback display checks passed.
+- Production Booking Details reopen shows tickets R61,920, show gratuity R7,740,
+  drinks R21,500, drinks gratuity R2,500, total/paid R93,660, due R0, guests 43.
+  Actual editor reopens with these fields and no required reason. No second save
+  needed. Timeline shows automatic financial and operations events at 13:49 SAST.
+- Actual downloaded Function Brief and Johannesburg 8 December Table Plan XLSX
+  reconcile to these values (Table Plan row 29, one RECTRON row). Brief gratuity
+  total R10,240 = R7,740 + R2,500. Existing UNASSIGNED seating retained. No new
+  receipt, refund, ticket, table, notification or customer communication created.
+- Release faf01bec136e53fb1282ed0137d13253832c8688, READY
+  dpl_6KXBXLvErA8Jytyw8UHLgwJCQNMx, live book.zingara.co.za verified
+  8 December 13:58:33 SAST. Budgets PASS: raw 1,313,025/1,320,000;
+  gzip 319,866/320,000; largest 169,639/170,000. Migration applied and ledger
+  recorded; no unrelated ledger changes. Final evidence-only documentation is
+  retained locally for the next authorised release, not another deployment.
 - Private evidence local-evidence/rectron-*. No source/customer exports/secrets
   committed. Floor Studio (4178), Frontend 2.0 and PayFast untouched.
 

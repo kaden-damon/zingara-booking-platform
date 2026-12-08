@@ -1531,3 +1531,49 @@ no redundant deployment. PayFast/Frontend2/customercommunications untouched.
   actor and invalid gratuity rejected; no payment/ticket/seating changes.
 - Completion/release and actual saved report evidence follow below. Private
   rectron-* evidence is not committed. Floor Studio/Frontend 2.0/PayFast untouched.
+
+### RECTRON Completion And Release Evidence
+
+- Saved 8 December 13:49 SAST in one transaction through the existing financial
+  component/add-on and corporate operations RPCs, revision and lock guarded.
+  Exact current allocation: tickets 61920, show gratuity 7740, bar 21500,
+  bar gratuity 2500 (within otherAmount 2500, not added twice), total/paid
+  93660, due 0, guests 43. Original custom add-on 22500 retained in before audit;
+  removed from current projection to avoid duplicate drinks. No new receipts.
+- Operations revision 24->25 updates only erroneous 2687.50 references in
+  bar_requests/function_notes/gratuity_allocation to agreed 2500. Same bar limit
+  21500, alert thresholds 10000/18000 and all dietary/other instructions retained.
+  Old pending_payment lifecycle and existing fully_paid payment state retained;
+  no unsolicited lifecycle, seating or ticket issuance. No table or ticket rows
+  existed before; still none, with table_id null and entitlements unchanged.
+- Source-paired before/after assertions preserve every payment/refund/legacy/manual
+  evidence/table/ticket row. Shared Function Brief and Table Plan readers match.
+  Actual authenticated Production Booking Details, editor and Timeline checked.
+  Live Function Brief PDF downloaded: exact tickets 61920, show gratuity 7740,
+  bar gratuity notes 2500, total/paid 93660, due 0, gratuity total 10240. Actual
+  Table Plan JHB 2026-12-08 XLSX row29: one UNASSIGNED RECTRON row, 43 guests,
+  ticket obligation 61920, show gratuity 7740, bar 21500, bar gratuity 2500, due0.
+- Final live reopen found the old Full price breakdown projecting bar funds as
+  ticket value and inferring a fee. Existing lazy reconciliation module now
+  renders validated saved components, retaining original fallback presentation
+  for non-allocation bookings. Actual Production shows all four authorised
+  components and exact total/paid/due; direct editor exposes Drinks gratuity2500,
+  Other charges0, no extra reason. No second Production amendment for QA.
+- Original-state Vanessa-equivalent browser/component/API/SQL flow passed after
+  removing the old add-on using Edit Add-ons, then Edit Agreed Price -> Agreed
+  financial breakdown. Enter Tickets61920, Show gratuity7740, Prepaid bar21500,
+  Drinks gratuity2500, Other charges0, total93660 and retain paid93660; save/reopen.
+  Current saved booking already has this allocation, so no removal is needed now.
+  All ten named staff retain existing access; accounts/permissions unchanged.
+- 58 targeted tests, TypeScript, actual isolated original-state save/reopen and
+  rendered allocation/fallback checks pass. Final release faf01bec136e53fb1282ed0137d13253832c8688,
+  Vercel dpl_6KXBXLvErA8Jytyw8UHLgwJCQNMx READY, actual book.zingara.co.za
+  alias verified 13:58:33 SAST. Raw1313025/1320000, gzip319866/320000,
+  largest169639/170000 pass without budget changes. Prior dc0e084 also built
+  successfully; its release-verifier metadata-parser failure was not a build
+  failure. Migration definition hash 3fc95ba49f44fa79c1149e2f4cdc8c58 recorded.
+- Remaining pre-existing operational flags disclosed: no physical table claims
+  or persisted tickets; booking lifecycle still Awaiting Payment despite paid
+  status. No authority inferred to assign tables, initialise tickets or confirm
+  lifecycle. Financial amendment and report verification complete. Final records
+  local commit only for next authorised release; unrelated dirty work preserved.
