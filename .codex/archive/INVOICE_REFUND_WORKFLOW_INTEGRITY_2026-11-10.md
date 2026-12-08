@@ -37,6 +37,24 @@ role=alert; success green. No credentials, financial rules or permissions change
 Official endpoint/envelope reference:https://developers.payfast.co.za/api.
 Release/live provider result pending; do not resolve entire issue prematurely.
 
+Releasedbe5b54a10596aa15c325bafa2dbe74cd4d3b9ede; Vercel
+dpl_CBsAMnuuSkbaRUPEEDZfMHnzyMTP READY and actual book.zingara.co.za alias
+verified15:36:24SAST. Budget unchanged/pass raw1307722/1320000,gzip317832/320000,
+largest167228/170000. Actual refreshed authenticated Admin shows cancelled booking,
+4080paid/due0,3 guests and released table. Tristan active edit lock started14:52,
+last activity15:36; payment controls not accessible until he closes. No takeover,
+password entry or real refund. Closure requested asynchronously. Exact current
+provider response and live red toast remain unverified; do not misrepresent fixtures
+as successful Production provider eligibility. Historical failure known to occur
+before provider submission, but exact upstream status/network cause not retained.
+Issue remains open, no resolution email or CC triggered pending actual outcome.
+Next: existing REFUND BOOKING button runs GET-only check. Capture actual safe
+provider status/message and colour; never press PROCESS REFUND as a test. If
+provider refusal remains, escalate transaction346982667/gross4090 with actual
+status/time/message; do not claim a complete operational fix or close prematurely.
+Self-service financial-document API still503; credentials, FloorStudio/Frontend2
+and permissions unchanged. Final evidence records retained locally for next release.
+
 Tooling incident: Vercel env-run attempted secure in-memory read but CLI unexpectedly
 created separate bug47-provider-query project/deployment dpl_BgFSE4agC9wbDjzUcKFpbjsKSY8x.
 Exact unintended deployment removed immediately; no diagnostic deployment remains.

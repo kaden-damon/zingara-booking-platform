@@ -1,6 +1,6 @@
 # BUG-000047 Refund Availability Failure
 
-STATUS: INVESTIGATING / NO REFUND AUTHORISED
+STATUS: PLATFORM ERROR-HANDLING FIX RELEASED / LIVE PROVIDER CHECK BLOCKED BY ACTIVE STAFF EDIT
 
 DATE: 8 DECEMBER 2026
 
@@ -34,6 +34,23 @@ DATE: 8 DECEMBER 2026
   Tristan-profile GET fixture pass; TypeScript/lint pass. No real refund/network
   call from fixtures. Release then actual authenticated read-only preflight needed;
   do not close BUG-000047 while a provider block remains.
+- Releasedbe5b54a10596aa15c325bafa2dbe74cd4d3b9ede, Vercel
+  dpl_CBsAMnuuSkbaRUPEEDZfMHnzyMTP READY and actual book.zingara.co.za alias
+  verified15:36:24SAST. Budgets unchanged/pass: raw1307722/1320000,
+  gzip317832/320000,largest167228/170000. Existing document API remains503.
+- Actual owner-authenticated Production opened ZNG-P9ZY6E after refresh onto
+  release: cancelled Luke van Aardt,3 guests,4080total/paid,due0,table released.
+  Tristan has active lock from14:52 with last activity15:36; no takeover or
+  mutation performed. Lock hides payment controls. Requested closure asynchronously
+  to verify intentional read-only PayFast query and red live error. Current exact
+  provider response remains UNVERIFIED; original historical response unrecoverable
+  from available logs. Do not claim signing/configuration/provider defect fixed.
+- BUG-000047 remains open; no resolution timestamp, reporter email or CC send
+  triggered before operational verification. Resume at existing booking after
+  Tristan closes; click REFUND BOOKING performs GET-only availability check,
+  do not enter password or press PROCESS REFUND. Capture safe provider status/
+  message, verify colour and investigate/escalate based on evidence. If provider
+  refusal persists, keep bug open and provide exact escalation; no blind retry.
 
 # Julie Payne Financial Allocation Correction And Prevention
 
