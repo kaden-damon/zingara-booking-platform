@@ -106,6 +106,7 @@ const FinancialReconciliationModal = dynamic(() =>
     (module) => module.FinancialReconciliationModal,
   ),
 );
+const BookingPriceBreakdown = dynamic(() => import("./BookingReconciliationModal").then(module => module.BookingPriceBreakdown));
 const ManualEftPaymentModal = dynamic(() =>
   import("./BookingReconciliationModal").then((module) => module.ManualEftPaymentModal),
 );
@@ -39769,34 +39770,7 @@ export default function AdminDashboardPage({
                       )}
                       <details className="mt-4 text-sm text-zinc-400">
                         <summary className="cursor-pointer font-semibold text-zinc-300">Full price breakdown</summary>
-                        <p className="mt-3 leading-6">
-                        {hasPayFastTransactionDetails ? "Booking Subtotal " : "Ticket "}
-                        {formatCurrency(
-                          hasPayFastTransactionDetails
-                            ? financials.subtotalPrice
-                            : financials.ticketAmount,
-                        )}
-                        {!hasPayFastTransactionDetails && (
-                          <>
-                            {" · "}Booking Fee{" "}
-                            {formatCurrency(financials.bookingFeeAmount)}
-                          </>
-                        )}
-                        {" · "}Subtotal{" "}
-                        {formatCurrency(financials.subtotalPrice)}
-                        {" · "}Add-ons{" "}
-                        {formatCurrency(financials.addonsTotal)}
-                        {" · "}Discounts{" "}
-                        {formatCurrency(financials.discountAmount)}
-                        {financials.serviceFeeAmount > 0 &&
-                          ` · Service Fee ${formatCurrency(financials.serviceFeeAmount)}`}
-                        {" · "}Deposit requested{" "}
-                        {formatCurrency(financials.depositAmount)}
-                        {" · "}Paid{" "}
-                        {formatCurrency(financials.amountPaid)}
-                        {" · "}Outstanding{" "}
-                        {formatCurrency(financials.balanceDue)}
-                        </p>
+                        <BookingPriceBreakdown allocation={booking.valueAllocation} financials={financials} providerDetails={hasPayFastTransactionDetails} />
                       </details>
                     {(booking.addons ?? []).length > 0 && (
                         <p className="mt-2 text-[#D8C36A]">

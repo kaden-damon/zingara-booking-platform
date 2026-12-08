@@ -146,6 +146,33 @@ function formatMoney(value: number) {
   }).format(toMoney(value))}`;
 }
 
+export function BookingPriceBreakdown({ allocation, financials: f, providerDetails }: {
+  allocation?: Record<string, unknown>;
+  financials: Record<"totalPrice" | "subtotalPrice" | "ticketAmount" | "bookingFeeAmount" | "addonsTotal" | "discountAmount" | "serviceFeeAmount" | "depositAmount" | "amountPaid" | "balanceDue", number>;
+  providerDetails: boolean;
+}) {
+  const fields = ["ticketAmount", "ticketGratuityAmount", "barTabAmount", "otherAmount", "forfeitedAmount", "gratuityForfeitedAmount", "refundReviewAmount", "gratuityReviewAmount"];
+  const barGratuity = Number(allocation?.barGratuityAmount ?? 0);
+  const reconciled = allocation && fields.every(key => typeof allocation[key] === "number" && Number.isFinite(allocation[key]) && Number(allocation[key]) >= 0) &&
+    Number.isFinite(barGratuity) && barGratuity >= 0 && barGratuity <= Number(allocation.otherAmount) &&
+    toMoney(fields.reduce((sum, key) => sum + Number(allocation[key]), 0)) === toMoney(f.totalPrice);
+  const lines: [string, number][] = reconciled ? [
+    ["Tickets", Number(allocation.ticketAmount)], ["Show gratuity", Number(allocation.ticketGratuityAmount)],
+    ["Prepaid drinks", Number(allocation.barTabAmount)], ["Drinks gratuity", barGratuity],
+    ["Other charges", Math.max(0, Number(allocation.otherAmount) - barGratuity)],
+    ["Ticket forfeiture", Number(allocation.forfeitedAmount)], ["Gratuity forfeiture", Number(allocation.gratuityForfeitedAmount)],
+    ["Refund reserved", Number(allocation.refundReviewAmount) + Number(allocation.gratuityReviewAmount)],
+    ["Total", f.totalPrice],
+  ].filter(([, value]) => Number(value) > 0) as [string, number][] : [
+    [providerDetails ? "Booking Subtotal" : "Ticket", providerDetails ? f.subtotalPrice : f.ticketAmount],
+    ...(!providerDetails ? [["Booking Fee", f.bookingFeeAmount] as [string, number]] : []),
+    ["Subtotal", f.subtotalPrice], ["Add-ons", f.addonsTotal], ["Discounts", f.discountAmount],
+    ...(f.serviceFeeAmount > 0 ? [["Service Fee", f.serviceFeeAmount] as [string, number]] : []),
+    ["Deposit requested", f.depositAmount],
+  ];
+  return <p className="mt-3 leading-6">{[...lines, ["Paid", f.amountPaid], ["Outstanding", f.balanceDue]].map(([label, amount]) => `${label} ${formatMoney(Number(amount))}`).join(" · ")}</p>;
+}
+
 export type ManualEftPaymentDraft = {
   amountReceived: string; bankReference: string; confirmed: boolean;
   evidenceNote: string; idempotencyKey: string; receivedOn: string; reference: string;
