@@ -145,3 +145,34 @@ P0 COMPLETE - CORPORATE FINANCIALS AND FUNCTION BRIEFS RECONCILED.
   visually reviewed after final rendering; page bounds/A4/count assertions pass.
   No financial, dietary, booking, seating, ticket or audit data written. Release
   and live acceptance evidence follow below; private PDF/context data not committed.
+
+### Redesign Production Acceptance
+
+- Application dc38ea0dfb720fbe787f94d9c22a1c3731ff70f1 pushed to Main;
+  Vercel dpl_F7fh2iQRhhYUfAWnPZZCXkWYDCZ2 READY, actual book.zingara.co.za
+  alias verified8 December14:20:40SAST. Budgets unchanged: raw1313025/1320000,
+  gzip319865/320000, largest169639/170000. No schema/configuration change.
+- Actual authenticated Admin -> ZNG-TUVARA -> Function Brief -> Download PDF
+  succeeds. Fresh Production PDF copied to output/pdf/RECTRON-Function-Brief.pdf;
+  all3 actual pages rendered and visually reviewed, in addition to all15 pages
+  across five actual-renderer cases (both venues, short/lengthy plus RECTRON).
+  All A4/text-bounds/page-count checks pass. Synthetic fixtures never persisted.
+- Production PDF retains tickets61920/show gratuity7740/bar21500/bar gratuity2500,
+  total/paid93660/due0 and gratuity worksheet10240. Original43 guests, floor
+  assignment required, meal choices, Halaal names, vegetarian/no pork/seafood
+  instructions, bar alerts10000/18000 and original contextual notes preserved.
+  No payment/calculation, pricing, VAT, booking status or operational data rewrite.
+- Header/logo reduced, aligned amount rows, flowing operational content and
+  correctly labelled section continuations replace fixed boxes/highlighting.
+  Worksheet remains a separate writing page, not squeezed into operational text.
+  Original9/6/10 staff slots and four allocation fields all remain. Unknown VAT
+  stays explicitly unrecorded; no inferred tax amount. Only exact repeated long
+  instruction lines removed, retaining differing wording and all unique details.
+- Essential compatibility: 46 tests and TypeScript passed. Existing on-demand
+  API/auth/venue permissions, no-store response and renderer dependency unchanged.
+  No extra query/polling/package; loader projects existing numeric allocation
+  metadata for presentation only. Bar Brief, Checklist and Xero exports unchanged.
+- Invoice/receipt approval hold confirmed live (503 disabled response; no new
+  Admin actions). No email, financial document issuance or customer write for QA.
+  Floor Studio/local server, Frontend2 and PayFast untouched. Final records local
+  commit retained for next authorised release; no documentation-only deployment.

@@ -1,6 +1,6 @@
 # Function Brief PDF Redesign
 
-STATUS: IMPLEMENTED / VISUAL CHECKS PASSED / PRODUCTION RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION PDF DOWNLOADED AND VISUALLY VERIFIED
 
 DATE: 8 DECEMBER 2026
 
@@ -31,9 +31,27 @@ DATE: 8 DECEMBER 2026
   Includes long unbroken identifiers, continuation tails, duplicate instruction,
   unpaid Buyout VAT/gratuity, immutable renderer input and original worksheet.
 - Private evidence local-evidence/function-brief-*; PDFs output/pdf/function-brief-redesign.
-  Remaining: release/performance budgets, actual authenticated Production RECTRON
-  download and visual inspection of every resulting page, then final closeout.
-  No booking/data changes, emails, migrations, Floor Studio/Frontend 2.0/PayFast work.
+  Actual owner-authenticated Production Function Brief download completed through
+  Booking Details -> Function Brief -> Download PDF, no save or customer message.
+  Actual exported file retained as output/pdf/RECTRON-Function-Brief.pdf; all3
+  resulting pages rendered and visually checked, with A4/text-bound assertions.
+- Production PDF matches tickets61920, show gratuity7740, drinks21500, drinks
+  gratuity2500, total/paid93660, due0 and worksheet10240. Dietary meal choices,
+  names/restrictions, bar alerts10000/18000, original operational notes and all
+  writing fields preserved. No financial reconciliation prose or yellow/red
+  highlighting in the brief. Existing unassigned seating truth remains visible.
+- Release dc38ea0dfb720fbe787f94d9c22a1c3731ff70f1, READY
+  dpl_F7fh2iQRhhYUfAWnPZZCXkWYDCZ2, actual book.zingara.co.za verified
+  8 December 14:20:40 SAST. Existing budgets unchanged and PASS: raw1313025/
+  1320000, gzip319865/320000, largest169639/170000. Invoice/receipt Production
+  API still returns503 BOOKING_FINANCIAL_DOCUMENTS_DISABLED; Admin actions absent.
+- Both-venue short/lengthy examples exercised the actual renderer with synthetic
+  inputs, not live customer writes; Production authenticated export verified for
+  RECTRON. No claim of consequential booking amendment or newly issued invoice.
+  Bar Brief/Checklist compatibility covered by existing focused tests.
+- No booking/data changes, emails, migrations, Floor Studio/Frontend 2.0/PayFast
+  work. Booking Details closed to release edit lock. Final evidence-only records
+  locally committed for the next authorised release, no redundant deployment.
 
 ---
 
