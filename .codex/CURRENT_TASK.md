@@ -1,6 +1,6 @@
 # Self-Service Invoice And Receipt Approval Hold
 
-STATUS: IMPLEMENTED / PRODUCTION RELEASE IN PROGRESS
+STATUS: COMPLETE / TEMPORARILY DISABLED / PRODUCTION VERIFIED
 
 DATE: 8 DECEMBER 2026
 
@@ -22,7 +22,23 @@ DATE: 8 DECEMBER 2026
   PDF controls, Xero APIs/sync and other communications are untouched. Previously
   downloaded PDFs/email attachments cannot be recalled; platform retrieval blocked.
 - Three focused checks and all six actual handler action/kind combinations pass.
-  TypeScript passes. Only essential live release/UI/API/link verification remains.
+  TypeScript passes. Production checks complete: context/download/email for both
+  invoice and receipt return 503 with the disabled code and private,no-store;
+  GET is 405. Retrieval route with a representative historical-link token shows
+  the unavailable notice and no download actions. The guard is unconditional,
+  before token parsing, so existing valid tokens cannot bypass the hold.
+- Refreshed authenticated Production Admin: all four new actions absent; existing
+  Quotes & Invoices Open still loads its normal list successfully. No document
+  issued, email sent, database amendment or financial write for verification.
+- Release d5b6c682c22e33679cf3393e90f7a791105937b3, READY
+  dpl_A5rr4AA1TwmSHZjpqmQSZHomeBM3, actual book.zingara.co.za alias verified
+  8 December 14:09:31 SAST; live endpoint checks at 14:10:05 SAST. Budgets PASS:
+  raw 1,313,025/1,320,000, gzip 319,865/320,000, largest169,639/170,000.
+  Private evidence: local-evidence/document-approval-hold-*.
+- RECTRON closeout records committed in 43e54a2 and included in this release;
+  no further RECTRON test or booking amendment after Kaden's wrap-up instruction.
+  Final evidence-only records locally committed for the next authorised release,
+  without another push/deployment. Earlier unrelated dirty records preserved.
 - Reactivation requires explicit Kaden/departmental approval, changing the shared
   switch to true and a normal verified release; no data recreation or migration.
   Floor Studio, its local server, Frontend 2.0 and PayFast untouched.
