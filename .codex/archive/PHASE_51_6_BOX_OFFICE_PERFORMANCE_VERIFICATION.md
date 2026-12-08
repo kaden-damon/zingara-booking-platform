@@ -2,7 +2,7 @@ PHASE 51.6 - BOX OFFICE PERFORMANCE VERIFICATION
 
 ## 8 December 2026 — Targeted Admin Performance Remediation
 
-STATUS: IMPLEMENTED / RELEASE AND LIVE AFTER-CHECK PENDING
+STATUS: COMPLETE / PRODUCTION READY / LIVE TARGETED VERIFICATION COMPLETE
 
 Recovered Phase51.6 and9November DB baseline; measured actual authenticated
 Production request timings, not only build sizes. Warm-cache reload DCL479ms/
@@ -22,7 +22,7 @@ Existing XLSX/PDF report writer algorithms moved to an on-demand module, not
 duplicated. Shared currency classifier remains small; current format callbacks
 and generated timestamp passed unchanged. Byte-equivalent XLSX and both PDF
 orientations verified with synthetic fixture. No dependency/budget increase.
-23 targeted tests/TypeScript/changed helper lint pass; two older unchanged source
+24 targeted tests/TypeScript/changed helper lint pass; two older unchanged source
 pattern tests do not match HEAD's current payment grouping/CRM guard. Local CSS
 worker build blocked OS port binding; supported Vercel build required, no bypass.
 
@@ -31,7 +31,34 @@ cumulative mean134.26ms, reduction basis5.50ms. No infrastructure upgrade justif
 Lisa's approved actual permissions and safe original-state financial save/reopen
 evidence reused; no credential/scope/account failure found. Actual Lisa browser/
 device/network remains unmeasured, so no local-environment blame asserted.
-Release/after evidence to follow. Detailed handoff in CURRENT_TASK.md.
+Released0ba6933a830c6432d32db6b2dc3da895956a387a, READY
+dpl_E3LaZ5grYgPV27G7RW3wVYKwpjLe, actual book.zingara.co.za alias checked
+8December14:55:02SAST. Budgets pass unchanged: raw1306733/1320000,
+gzip317522/320000, largest167103/170000. Raw down6292/gzip down2343bytes;
+gzip headroom135->2478bytes,18.36x, still limited rather than a major redesign.
+
+Actual released owner-authenticated Network/UI check: waitlist4361->1250ms,
+71.34% lower, approximately146KB retained. Source plus404-entry runtime test
+establish show-query count404->1 (two total queries instead405). No lost fields
+in runtime metadata/history/fallback tests; no after-HAR byte-equivalence claim.
+Corporate search1497->about1330ms; details833->923ms; financial editor985->about1270ms.
+Do not claim those unchanged paths became consistently faster. Financial editor
+opens with editable values and enabled confirmation. No customer save/refund.
+Scoped refund readiness approximately938ms/~100bytes for this EFT booking versus
+519782-byte global payload on startup. Full-list endpoint remains for existing
+finance callers; permissions/calculations unchanged.
+
+Warm DCL/load baseline479/498ms, released410/427ms and497/512ms; around0.5s,
+single-run observations not p95 or a device certification. No matching database
+blocking/account defect identified; Lisa's physical browser/device/network not
+measured. Lisa-equivalent authenticated save/reopen evidence from preceding task
+reused; not impersonation or a new consequential Production amendment.
+Invoice/receipt API remains503 BOOKING_FINANCIAL_DOCUMENTS_DISABLED.
+Sanitized before HAR/normalized metrics and release/build/equivalence evidence
+retained privately. After timings read from actual Network accessibility rows;
+native after-HAR save yielded no retained file. User ordered immediate wrap-up:
+no further traces/exports/tests. Final documentation local commit only, avoiding
+another deployment. Detailed handoff and remaining limitations in CURRENT_TASK.md.
 Invoice/receipt hold, Floor Studio/Frontend2/PayFast and business records preserved.
 
 STATUS: COMPLETE - NO APPLICATION RELEASE REQUIRED

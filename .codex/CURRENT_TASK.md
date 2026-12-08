@@ -1,6 +1,6 @@
 # Urgent Admin Performance Remediation
 
-STATUS: IMPLEMENTED / TARGETED VERIFICATION PASS / RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION READY / TARGETED LIVE VERIFICATION COMPLETE
 
 DATE: 8 DECEMBER 2026
 
@@ -29,12 +29,12 @@ DATE: 8 DECEMBER 2026
   preview. Existing export actions await the same writers; no new generator,
   dependency, financial rule or invoice/receipt reactivation. Synthetic XLSX and
   portrait/landscape PDFs byte-identical to pre-change generator.
--23 focused tests PASS, TypeScript PASS, changed helper/API/test lint PASS.
+-24 focused tests PASS, TypeScript PASS, changed helper/API/test lint PASS.
   Two older Admin-data source-pattern tests already fail against HEAD (payment
   query now uses grouped references; old Customer hydration guard shape changed),
   not regressions introduced here. No unrelated test rewrites or budget changes.
   Local Turbopack CSS worker again fails OS port binding; no retry/budget bypass.
-  Vercel supported Production build/gate and live after-check remain required.
+  Vercel supported Production build/gate and live after-check completed below.
 - DB statistics: booking-page RPC32376calls/134.26ms mean/1332.45max (historical
   cumulative, not present-time p95); reduction basis5.50ms mean. Live snapshot
   zero active competing queries/lock waiters. No evidence justifies DB upgrade.
@@ -45,9 +45,40 @@ DATE: 8 DECEMBER 2026
 - During this read-only check another staff amendment changed Julie's live total
   to24480; no QA financial write was made. Preserve that current customer record.
 - Private evidence Downloads/zingara-admin-before.har (sanitized), local-evidence/
-  admin-export-equivalence*, new targeted tests; release/live timing evidence to
-  follow. Self-service invoices/receipts disabled; Floor Studio4178, Frontend2,
+  admin-performance-before.json, admin-performance-release.json and build log,
+  admin-export-equivalence*, new targeted tests. Self-service invoices/receipts
+  disabled; Floor Studio4178, Frontend2,
   PayFast, financial/customer/booking records and schedules untouched.
+- Released0ba6933a830c6432d32db6b2dc3da895956a387a to main; Vercel
+  dpl_E3LaZ5grYgPV27G7RW3wVYKwpjLe READY and actual book.zingara.co.za alias
+  verified8December14:55:02SAST. Budgets unchanged/pass: raw1306733/1320000,
+  gzip317522/320000, largest167103/170000. Against prior dc38ea0: raw down6292,
+  gzip down2343, largest down2536. Gzip headroom135->2478bytes (18.36x), still
+  finite; no claim of a large architectural bundle reduction.
+- Actual released authenticated Production Network/UI verification: waitlist
+  4361->1250ms (71.34% lower), response remains approximately146KB; show lookups
+  per load404->1 by actual loader and404-row regression. Corporate search1497->
+  approximately1330ms, details833->923ms, financial editor985->approximately1270ms.
+  These single observations show the targeted waitlist gain, not universal API
+  latency improvement. Financial editor opens with editable fields/enabled confirm;
+  no financial save. Refund readiness now only on open booking, approximately938ms/
+  100decodedbytes for this EFT booking, versus whole-population519782bytes on boot.
+- Warm page timings: baseline DCL479/load498ms; released samples410/427ms and
+  497/512ms. Page render remains around0.5s here; no statistically established
+  broad page-speed percentage or Lisa-device result. Residual authenticated API
+  requests roughly0.55-1.67s, one roles request2.36s; not falsely declared removed.
+- Released booking search/details/financial editor checked and closed without
+  business changes; refund control retains existing eligibility reason. Invoice/
+  receipt API still503 BOOKING_FINANCIAL_DOCUMENTS_DISABLED. Existing Lisa-equivalent
+  authenticated fixture save/reopen evidence reused, not represented as logging
+  into Lisa's actual browser. Her local device/network remains unmeasured.
+- After timings came from actual Chrome Network accessibility rows. Native after-
+  HAR save did not produce a retained file; no after-HAR/payload-hash equality is
+  claimed. User explicitly instructed immediate wrap-up: no further traces,
+  exports or testing. Verification limitations and existing two baseline source-
+  pattern test failures retained. Final evidence-only docs local commit, no new
+  push/deploy. Next requested financial correction lacks a unique queued booking/
+  approved amendment instruction in current records; do not infer or alter money.
 
 ---
 
