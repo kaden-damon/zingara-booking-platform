@@ -1,6 +1,6 @@
 # Julie Payne Financial Allocation Correction And Prevention
 
-STATUS: AUTHORISED CORRECTIONS SAVED / RELEASE VERIFICATION IN PROGRESS
+STATUS: VERIFIED CORRECTIONS COMPLETE / PRODUCTION READY / 54 EVIDENCE EXCEPTIONS RECORDED
 
 DATE: 8 DECEMBER 2026
 
@@ -47,8 +47,26 @@ DATE: 8 DECEMBER 2026
   physical component-editor evidence reused; actual Julie Production save/reopen
   performed with owner session, not represented as Lisa's actual login.
 - Self-service invoices/receipts remain disabled. Floor Studio4178, Frontend2,
-  PayFast, Xero integration and unrelated dirty records untouched. Release pending
-  existing Git/Vercel workflow and unchanged performance-budget gate.
+  PayFast, Xero integration and unrelated dirty records untouched.
+- Released6f9b476b9504ba04fba547aaf769a8c8c7c0ceae to main, Vercel
+  dpl_BivkbppnBX5UcQ993SrzJJu9ZKMf READY; actual book.zingara.co.za alias
+  verified8December15:21:21SAST. Unchanged budgets PASS: raw1307201/1320000,
+  gzip317713/320000,largest167109/170000. No budget increase.
+- Fresh authenticated Production reopen confirms correct allocation, zero due,
+  15 guests and existing tables; Edit Agreed Price shows Booking Fee R0.00 and
+  enabled confirm. No further save. Function Brief actually downloaded through
+  Production UI; PDF contains20400/2550/1360/170,total/paid24480,due0 and worksheet
+  gratuity2550. Existing operational instructions retained. Booking closed/unlocked.
+- All11 persisted Production records reconciled through actual Table Plan,
+  Function Brief and report calculators; receipts/manual evidence/refunds/tickets/
+  tables deep-equal snapshots. Julie original guestTickets/payment/evidence also
+  compared directly to pre-correction originals. Not claiming11 authenticated
+  export downloads or a physical login to Lisa's account. Additional Table Plan
+  and Xero compatibility suites pass; no integration action performed.
+- Released document API verified503 BOOKING_FINANCIAL_DOCUMENTS_DISABLED; live
+  Booking Details retains Quotes & Invoices without self-service document actions.
+  Final verification records committed locally for next authorised release, not
+  pushed again solely to trigger a documentation-only deployment.
 
 # Urgent Admin Performance Remediation
 

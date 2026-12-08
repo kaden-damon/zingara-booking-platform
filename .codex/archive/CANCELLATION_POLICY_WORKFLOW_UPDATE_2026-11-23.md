@@ -972,5 +972,24 @@ Private evidence:julie-allocation-before.json,julie-cohort-audit.json,
 julie-correction-plan.json,allocation-fixture-result.json,allocation-apply-results.json,
 allocation-protected-before.json,allocation-production-after.json,
 allocation-audit-outcome.json. No private customer evidence staged to Git.
-Release/live verification pending below. Invoices/receipts disabled; Floor Studio,
-Frontend2,PayFast and unrelated operational changes untouched.
+Release6f9b476b9504ba04fba547aaf769a8c8c7c0ceae pushed to main; Vercel
+dpl_BivkbppnBX5UcQ993SrzJJu9ZKMf READY and actual book.zingara.co.za alias
+verified8December15:21:21SAST. Build/budget PASS unchanged limits: raw1307201/
+1320000,gzip317713/320000,largest167109/170000. Release evidence
+allocation-correction-release.json and build log; no local known-failing build retry.
+Fresh owner-authenticated Production reopen shows corrected components and fee0,
+enabled Edit Agreed Price confirmation; no post-release business save. Function
+Brief actually downloaded through Production UI to Downloads/ZNG-YHKK2C_function_brief.pdf:
+tickets20400,show gratuity2550,ticket forfeiture1360,gratuity forfeiture170,
+obligation/received24480,due0; allocation worksheet2550. Operational notes preserved.
+All11 actual saved records separately reconcile through actual Table Plan/Function
+Brief/report calculators (allocation-output-check.json); not claimed as11 browser
+export downloads. Julie original guestTickets/payment/manual evidence compared
+directly to originals and unchanged. Existing role and reduced Box Office fixture
+results retained; not a physical Lisa login. Additional Table Plan and Xero-helper
+compatibility tests pass, without Xero calls or invoice issue.
+Actual document POST still503 BOOKING_FINANCIAL_DOCUMENTS_DISABLED; Booking Details
+shows existing Quotes & Invoices only, no held document actions. Booking closed to
+release edit lock. Invoices/receipts disabled; Floor Studio,Frontend2,PayFast and
+unrelated operational changes untouched. Final evidence documentation retained in
+scoped local commit for next authorised release, avoiding a redundant deployment.
