@@ -1,3 +1,45 @@
+# Charlie Admin Login Investigation
+
+STATUS: INVESTIGATION COMPLETE / NO ACCOUNT DEFECT FOUND / PERSONAL LOGIN UNVERIFIED
+
+DATE: 8 DECEMBER 2026
+
+- Read-only recovery of the 4 December migration and current authentication,
+  identity, staff/role configuration, Auth service logs and Admin activity.
+  Same staff 9c73e500-4fbd-42b3-9ad7-f7e11a663dda and auth user
+  8dc7457e-8ecb-4785-b5a9-e388118f0275; charlie@zingara.co.za in auth,
+  email identity and active staff profile. Email confirmed; no ban, deletion,
+  pending email change or recorded recovery request. Super Admin/all venues and
+  all nine original permissions remain. No credentials or permissions changed.
+- Migration completed 4 December 10:17:17 SAST; genuine successful new-email
+  password sign-in recorded 10:29:42 SAST, after migration. Successful review
+  moderation continued through 7 December 18:22:05 SAST. Thus the migration did
+  not permanently prevent authentication or remove Admin access.
+- 8 December 07:40:28 SAST: Charlie's existing session successfully refreshed.
+  08:02:45 SAST: explicit logout succeeded (204), not an email-verification or
+  permission rejection. Token revocation alongside successful refresh is not
+  by itself evidence of a session defect.
+- Auth service logs from the same SHARED office address contain 14 password-grant
+  failures, 07:47:27-08:08:02 SAST, all 400 Invalid login credentials (eight after
+  the logout). Failed events contain no account/email identity or entered values.
+  Another staff account also used that address. Do NOT attribute all failures to
+  Charlie, claim a wrong password specifically, or infer the old email was used.
+- Confirmed: account/migration/role configuration healthy; no platform fix justified.
+  Unknown: Charlie's exact submitted email/password or browser error. No password
+  read/test/reset, recovery email, invitation, new account, Production change,
+  application change or deployment performed. Auth service/SQL checks read-only.
+- Staff next steps: open https://book.zingara.co.za/admin, enter
+  charlie@zingara.co.za (not the retired address) and her existing password.
+  Check saved username/autofill. If still rejected, Charlie may use Forgot Password?
+  -> same new address -> Send Reset Link -> /set-password, then sign in normally.
+  We have NOT triggered that action. If failure persists, obtain exact on-screen
+  error, attempted email and SAST time (never the password) for request correlation.
+- Detailed evidence is appended to STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md.
+  Documentation-only closeout is locally committed for the next authorised release;
+  no push alone, because Main auto-deploys. Unrelated work remains untouched.
+
+---
+
 # Digital Ticket UI And Document Access
 
 STATUS: COMPLETE / PRODUCTION VERIFIED / DEVICE LIMITATIONS RECORDED

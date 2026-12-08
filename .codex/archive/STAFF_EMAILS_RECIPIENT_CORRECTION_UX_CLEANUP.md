@@ -78,6 +78,54 @@ and retained Fatima in TO. That no longer matched the approved routing.
   subscription preferences, communication history, bookings, payments, seating
   or financial records changed.
 
+## 8 December 2026 - Charlie Login Investigation
+
+Read-only follow-up to the completed 4 December migration. Current Auth user
+8dc7457e-8ecb-4785-b5a9-e388118f0275, email identity
+681df16e-a24e-4aaa-949f-cbe38b1d0e19 and staff profile
+9c73e500-4fbd-42b3-9ad7-f7e11a663dda remain linked to charlie@zingara.co.za.
+Staff active, email confirmed, banned_until/deleted_at null, pending email empty,
+recovery_sent_at null. Super Admin/all scope and original nine permissions intact:
+analytics:read, bookings:manage, bookings:reconcile, communications:manage,
+crm:read, settings:manage, tables:manage, tickets:validate, waitlist:manage.
+No password fields read, guessed or tested. No account/configuration writes.
+
+Confirmed genuine post-migration password login: 4 December 10:29:42 SAST
+(auth.audit_log_entries action login, new email), after 10:17 migration. Latest
+checked successful Admin review.publish: 7 December 18:22:05 SAST. On 8 December,
+07:40:28 successful refresh (200, actor matches), 08:02:45 explicit logout (204,
+request 01a2543f-4f87-7e1c-8de9-57e34801fe4b). No evidence that normal refresh
+token revocation represents a platform failure. No account-verification blocker.
+
+Bounded Auth Management logs query for 8 December and the session address shows
+14 password-grant 400 Invalid login credentials errors, 07:47:27-08:08:02 SAST,
+including eight after logout. Latest request 01a25444-27ce-7930-b5f0-b8e23726ca96;
+first after logout 01a2543f-b893-7c2e-819b-918503301149 at 08:03:11 SAST.
+Failed entries have no actor/email or submitted credentials. The same address
+also has another staff identity, so shared address/time does NOT prove every
+failure was Charlie's. Exact attempted email versus password cannot be determined.
+No basis to claim she used the retired address or that her password is wrong.
+
+Existing paths reviewed: supabase/auth.ts signInAdmin (Auth password grant),
+Admin login -> getSupabaseAdminSession, serverAdmin active-staff checks, existing
+password-reset route. No confirmed platform/account defect to correct. User should
+enter charlie@zingara.co.za and existing password at /admin, replacing any old
+saved username. If still rejected, she can select Forgot Password?, enter the new
+address and Send Reset Link; existing route redirects to /set-password. No reset
+or email was initiated by this audit. If unresolved, require the exact visible
+error, attempted email and SAST time, never her password. Actual personal sign-in
+and restored access remain unverified, not marked resolved.
+
+Evidence sources: targeted read-only Auth/staff/identity/role SQL, successful Auth
+audit events and existing Admin audit events; official Management logs endpoint
+with narrow time/source/user/address filters. Existing CLI credential reused only
+in memory against the known Supabase project; never printed or stored. Provider
+docs: https://supabase.com/docs/reference/api/v1-get-project-logs and
+https://supabase.com/docs/guides/observability/advanced-log-filtering.
+No code, Production data/configuration, permission, password or email changes;
+no tests requiring a real login and no deployment. Documentation retained as a
+local-only commit for the next authorised release. Preserve all unrelated work.
+
 ## 4 December 2026 - Charlie Existing Account Email Migration
 
 STATUS: MIGRATED / RELEASE READY / ACTUAL PASSWORD SIGN-IN REQUIRES CHARLIE
