@@ -11,6 +11,21 @@ import {
 
 const periodStart = "2026-09-05T08:00:00+02:00";
 
+test("retained forfeitures are not reported as attending ticket revenue", () => {
+  const report = buildBoxOfficeFinancialReport({
+    audits: [], bookings: [booking(1, { amountPaid: 24480, totalAmount: 24480, subtotalAmount: 21930,
+      serviceFee: 2550, bookingFeeAmount: 0, allocatedTicketAmount: 20400, guestCount: 15 })],
+    filters: { bookingType: "all", location: "all", from: "2026-09-05", to: "2026-09-06" },
+    payments: [{ id: "eft", bookingId: "booking-1", amount: 24480, method: "manual_eft", paymentStatus: "fully_paid", paymentType: "full_payment",
+      createdAt: periodStart, processedAt: periodStart, providerTransactionId: null, providerGrossAmount: 0, transactionFeeAmount: 0 }], refunds: [],
+  });
+  assert.equal(report.revenue.ticketSubtotal, 20400);
+  assert.equal(report.revenue.serviceCharge, 2550);
+  assert.equal(report.sales.bookingValue, 24480);
+  assert.equal(report.cash.grossCashReceived, 24480);
+  assert.equal(report.successfulPayments.rows[0].ticketSaleAmount, 20400);
+});
+
 function booking(
   index: number,
   overrides: Partial<BoxOfficeBookingRow> = {},

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { includedBookingFeeAmount } from "./bookingFees";
+import { getPersistedBookingFeeAmount } from "./bookingFees";
 import {
   getBookingManagementStateFingerprint,
   isGuestManageableStandardBooking,
@@ -172,9 +172,7 @@ export async function loadBookingManagementContext(
   const show = showResult.data as ShowRow;
   const depositAmount = getDepositAmount(metadata, booking);
   const policy = resolveBookingCancellationPolicy({
-    bookingFeeAmount:
-      metadata?.pricingProvenance?.bookingFeeAmount ??
-      (booking.total_amount > 0 ? includedBookingFeeAmount : 0),
+    bookingFeeAmount: getPersistedBookingFeeAmount(booking.notes, booking.total_amount),
     bookingKind,
     depositAmount,
     manualReceiptAmount,

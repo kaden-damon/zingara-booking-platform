@@ -39,6 +39,7 @@ export type BoxOfficeBookingRow = {
   showId: string;
   subtotalAmount: number;
   totalAmount: number;
+  allocatedTicketAmount?: number;
 };
 
 export type BoxOfficePaymentRow = {
@@ -492,14 +493,14 @@ export function buildBoxOfficeFinancialReport(input: {
     const embeddedBookingFee =
       booking.bookingOrigin !== "data_import" ? bookingFee(booking) : 0;
     const ticketSaleAmount = money(
-      evidence && evidence.sourceTicketAmount > 0
+      booking.allocatedTicketAmount ?? (evidence && evidence.sourceTicketAmount > 0
         ? evidence.sourceTicketAmount
         : Math.max(
             booking.bookingOrigin === "data_import"
               ? booking.totalAmount - showGratuity - booking.addonsTotal
               : booking.subtotalAmount - booking.addonsTotal - booking.discountAmount - embeddedBookingFee,
             0,
-          ),
+          )),
     );
     return [{
       amountPaid: receipt.grossCash,
@@ -593,12 +594,12 @@ export function buildBoxOfficeFinancialReport(input: {
       discounts: money(periodBookings.reduce((sum, booking) => sum + booking.discountAmount, 0)),
       serviceCharge: money(periodBookings.reduce((sum, booking) => sum + booking.serviceFee, 0)),
       ticketSubtotal: money(periodBookings.reduce(
-        (sum, booking) => sum + Math.max(
+        (sum, booking) => sum + (booking.allocatedTicketAmount ?? Math.max(
           booking.subtotalAmount - booking.addonsTotal - (
             bookingFee(booking)
           ),
           0,
-        ),
+        )),
         0,
       )),
     },

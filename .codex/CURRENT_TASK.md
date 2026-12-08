@@ -1,3 +1,55 @@
+# Julie Payne Financial Allocation Correction And Prevention
+
+STATUS: AUTHORISED CORRECTIONS SAVED / RELEASE VERIFICATION IN PROGRESS
+
+DATE: 8 DECEMBER 2026
+
+- Scope: ZNG-YHKK2C and the same guest-reduction/fee defects at both venues.
+  Existing paths: reconciliation API/component and audited atomic financial
+  amendment; booking_guest_reduction_basis; shared bookingFees; Function Brief,
+  Table Plan allocation readers and Box Office financial report. No replacement
+  workflow, payment invention, refund, capacity change or document reactivation.
+- Julie corrected through authenticated Production Edit Agreed Price > Agreed
+  financial breakdown, saved and reopened: 15 guests; tickets20400, gratuity2550,
+  ticket forfeiture1360, gratuity forfeiture170, other/fee0; total/paid24480, due0.
+  Existing manual EFT24480, INV-1760, receipt evidence and ticket/seating preserved.
+- Root cause: 14October fixed-total attendance function left the original
+  20-person27200+3400 basis after reductions20->17->16. 8December14:23:54SAST
+  cancellation divided that stale basis by16 and inferred10 fee: ticket basis
+  27190/16 produces1699.37; gratuity3400*15/16=3187.50. Outstanding6120 meant
+  cancelled gratuity212.50 was treated unpaid, not forfeited. Lisa's14:42:42
+  total correction to24480 retained those components. No Codex financial write
+  occurred during preceding performance QA. Current correction15:08:56SAST.
+- Audit:10327 bookings (Cape Town4526/Johannesburg5801),57 saved policy
+  allocations,88 bookings with earlier fixed-total attendance reductions.
+  Eleven bookings corrected including Julie; ten other exactly replayable EFT
+  fee allocations used existing atomic workflow with revision/lock/duplicate
+  guards and transactional checks on receipts, payment evidence, tickets/tables.
+  No total/paid/balance change, payment creation or refund in any correction.
+-54 distinct bookings flagged for commercial/evidence review, NOT54 confirmed
+  defects:47 earlier fixed-total/rate mismatches,5 conflicting fee histories,
+  plus2 corrected fee cases whose underlying commercial unit rate remains unclear.
+  Do not infer that all fixed totals are wrong. Full references and classifications
+  in existing cancellation archive; private evidence allocation-audit-outcome.json.
+- Prevention: evidence-based fee resolver used by Admin, reconciliation,
+  cancellation, Function Brief, ticket display and financial reports; explicit
+  historical fees retained. SQL migration20261208180000 applied, verified hash
+  dc8303ccab9511d746b10654d0ba7658. Stale attendance-only rate mismatch directs
+  staff to existing Edit Agreed Price component editor, not Accounts approval;
+  explicit commercial agreements remain authoritative. No guessed reallocation.
+- Report correction: use saved attending ticket/gratuity allocation instead of
+  classifying retained forfeitures as attending ticket sales; cash/gross totals,
+  refund calculations and historical receipt evidence unchanged.
+-35 focused regression tests PASS; TypeScript/lint PASS. Lisa's actual role/
+  permission fixture and reduced Box Office Staff fixture both authenticated
+  save/reopen exact allocation; SQL changes confined to temporary fixtures and
+  rolled back. Denied staff rejected; receipts/tickets/tables unchanged. Prior
+  physical component-editor evidence reused; actual Julie Production save/reopen
+  performed with owner session, not represented as Lisa's actual login.
+- Self-service invoices/receipts remain disabled. Floor Studio4178, Frontend2,
+  PayFast, Xero integration and unrelated dirty records untouched. Release pending
+  existing Git/Vercel workflow and unchanged performance-budget gate.
+
 # Urgent Admin Performance Remediation
 
 STATUS: COMPLETE / PRODUCTION READY / TARGETED LIVE VERIFICATION COMPLETE

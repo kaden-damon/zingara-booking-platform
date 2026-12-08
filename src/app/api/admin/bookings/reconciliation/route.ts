@@ -6,7 +6,7 @@ import {
   validateFinancialReconciliation,
   validateGuestCountReconciliation,
 } from "@/lib/bookingReconciliation";
-import { getIncludedBookingFeeBreakdown } from "@/lib/zingaraDemo";
+import { getPersistedBookingFeeAmount } from "@/lib/bookingFees";
 import { resolveAddedGuestPricingBasis, calculateAddedGuestFinancials, matchesAddedGuestPreview } from "@/lib/addedGuestFinancials";
 import { mapBookingAmendmentError } from "@/lib/bookingAmendmentErrors";
 import {
@@ -155,7 +155,7 @@ export async function GET(request: Request) {
     const depositEvidence = legacyEvidence
       .filter((item) => item.label.startsWith("Prepaid"))
       .reduce((sum, item) => sum + item.amount, 0);
-    const breakdown = getIncludedBookingFeeBreakdown(
+    const bookingFee = getPersistedBookingFeeAmount(booking.notes,
       Math.max(Number(booking.subtotal_amount) - Number(booking.addons_total), 0),
     );
     const table = Array.isArray(booking.show_tables)
@@ -199,7 +199,7 @@ export async function GET(request: Request) {
       booking: {
         amountPaid: Number(booking.amount_paid),
         balanceOutstanding: Number(booking.balance_outstanding),
-        bookingFee: breakdown.bookingFee,
+        bookingFee,
         bookingReference: booking.booking_reference,
         complimentaryCategory:
           bookingMetadata?.complimentaryCategory === "standard" ||

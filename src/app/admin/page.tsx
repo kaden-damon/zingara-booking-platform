@@ -1,4 +1,5 @@
 "use client";
+import { getBookingFeeAmount } from "@/lib/bookingFees";
 import { canEditFloorCapacitySession, getSeatingBookingLimit } from "@/lib/seatingBookingLimits";
 
 import { createCsvFromSheet, escapeCsvValue } from "@/lib/exports/csv";
@@ -630,7 +631,6 @@ import {
   getBetterFitTableSuggestion,
   getBookingTicketState,
   getCommunicationTemplate,
-  getIncludedBookingFeeBreakdown,
   getConfiguredZoneDepositAmount,
   getConfiguredZoneDepositMode,
   getConfiguredZoneDepositPercentage,
@@ -4413,11 +4413,7 @@ function getBookingFinancials(booking: DemoBooking) {
   const totalPrice = booking.totalPrice;
   const addonsTotal = booking.addonsTotal ?? 0;
   const subtotalPrice = booking.subtotalPrice ?? booking.totalPrice;
-  const ticketBreakdown = getIncludedBookingFeeBreakdown(
-    Math.max(subtotalPrice - addonsTotal, 0),
-  );
-  const bookingFeeAmount = booking.pricingProvenance?.bookingFeeAmount ??
-    ticketBreakdown.bookingFee;
+  const bookingFeeAmount = getBookingFeeAmount(booking, Math.max(subtotalPrice - addonsTotal, 0));
   const depositPercentage = booking.depositPercentage ?? 100;
   const savedDeposit = booking.paymentOption === "deposit" ? booking.pricingProvenance?.depositPerPerson : undefined;
   const depositAmount = savedDeposit != null && Number.isFinite(savedDeposit) && savedDeposit >= 0

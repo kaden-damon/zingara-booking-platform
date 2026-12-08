@@ -142,6 +142,7 @@ export default function LiveTicketClient({
             (booking.addonsTotal ?? 0),
           0,
         ),
+        booking,
       )
     : null;
   const hasPayFastTransactionSummary =

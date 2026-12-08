@@ -862,3 +862,115 @@ duplicatefinancialsummary. Original formulas/formatting untouched. Download:
 Private rollback/apply evidence and originalsnapshot:local-evidence/urccf4-*.
 No application changes,deployment or Frontend2 interaction. Scoped records only;
 unrelated existing financial investigations and changes preserved.
+
+## 8 December 2026 - Julie Payne Allocation Correction And Prevention
+
+Authority: Kaden's exact ZNG-YHKK2C allocation and platform-wide same-defect
+correction instruction. Reused existing component editor, reconciliation API,
+atomic financial amendment, Timeline and saved-allocation readers. All ten named
+Box Office identities retain existing direct-save authority; no new role grants,
+refund permissions, mandatory reasons, commercial acknowledgements or approvals.
+
+### Confirmed Chronology
+
+-26October19:08:35SAST: Lisa created20 tickets at1360, ticket27200,
+ gratuity3400,total30600, invoice/EFT, no recorded booking fee.
+-5November12:35:31 and17November12:02:23SAST: attendance20->17->16
+ through fixed-total Corporate workflow, total/components unchanged.
+ This function originates in6b1627e (14October12:16:28SAST). Fixed total itself
+ is not evidence of an error; preserve legitimate agreed commercial arrangements.
+-8December14:01:15SAST: genuine24480 manual EFT, INV-1760, payment
+ b596ac22-4e03-458a-b968-3a45a5b8ca7f/evidence
+ 0a9977bd-bd7d-47c9-90e8-c7247c0d7caf, recorded by Lisa.
+-14:17-14:23SAST operational notes already say16 paid/15 attending,
+ remaining gratuity2550 and cancelled ticket1360/gratuity170.
+-14:23:54SAST: reduction16->15 reused stale27200/3400 components and
+ subtracted inferred10. Prorating27190 over16 produced1699.37 forfeiture;
+3400*15/16=3187.50 remaining gratuity. Outstanding6120 caused cancelled
+ gratuity212.50 to be released as unpaid, not forfeited. The blanket SQL fee
+ fallback originated in a347b1f (23November16:31:10SAST). Calculation followed
+ wrong inputs; cancellation eligibility/rules are not changed by this correction.
+-14:42:42SAST: Lisa set total24480; existing total-only edit changed ticket
+ component by the total delta while retaining incorrect gratuity/forfeiture/fee.
+ No evidence this was an unauthorised staff action; recurring defect is inherited
+ component provenance, not loss of Lisa's already-verified operational authority.
+-15:08:56SAST: authorised owner-session UI component amendment saved/reopened:
+15 guests,tickets20400,gratuity2550,ticket forfeiture1360,gratuity forfeiture170,
+ other/fee0,total/paid24480,due0. Payment row/evidence unchanged; ticket and table
+ identities retained. No refund, credit, bar transfer or new payment.
+
+### Both-Venue Audit And Corrections
+
+Read-only signature screening covered10327 bookings:4526CapeTown/5801Johannesburg.
+Detailed existing audit evidence reviewed for57 saved policy allocations and88
+bookings with earlier fixed-total attendance reductions (overlapping cohorts).
+Ten additional exact-replay EFT fee corrections saved through the existing atomic
+workflow; original commercial totals, paid aggregates and balances unchanged:
+ZNG-8PDRLW, ZNG-PDZD9P, ZNG-E7N6CQ, ZNG-JWK73W, ZNG-HFHVBA,
+ZNG-F46W82, ZNG-GGRB2K, ZNG-15EFF0, ZNG-58D2YZ, ZNG-K3HE9R.
+Original audit before-values/disposition reproduced the old allocation exactly;
+only removal/reallocation of the fictitious embedded fee was replayed. Original
+cancellation exceptions retained, no revised policy applied retrospectively.
+Revision, active-lock and request duplicate guards applied; each transaction
+asserted complete payments, manual evidence, refunds, tickets and seating rows
+unchanged. All ten committed and reread successfully; original allocations retained
+in valueAllocationHistory plus before/after Timeline. Julie makes11 corrections.
+
+Aggregate allocation delta across11: attending tickets+903.26, remaining show
+gratuity-637.50,bar+8.64,inferred other fees-110.00,ticket forfeiture-335.54,
+gratuity forfeiture+170.00,refund reserve+1.14 (NOT issued),gratuity reserve0.
+Net component delta0; booking totals/paid/outstanding delta0; receipts/refunds0.
+
+54 distinct records flagged, not declared incorrect or silently repriced:
+-5 conflicting fee/allocation histories: ZNG-QZDE4A (partial payment/changed
+ obligation),ZNG-BE4CYH (explicit later agreement),ZNG-CXL4N3 (mixed provider
+ and manual payment evidence),ZNG-JLDCP6 (later attendance),ZNG-AHWAZ6 (explicit
+ authorised agreement). Need original component/commercial confirmation.
+-2 fee-corrected records still have an unresolved historical unit-rate mismatch:
+ ZNG-PDZD9P andZNG-F46W82. Their commercial totals remain untouched.
+-47 older fixed-total/rate mismatches need confirmation whether total was
+ contractually retained or per-person repricing intended. No guessed penalty,
+ refund, gratuity or bar transfer:
+ ZNG-25KYDX,ZNG-2SF9JY,ZNG-4XXDBE,ZNG-5DZBDR,ZNG-5HFJLW,ZNG-5L7DZ9,
+ ZNG-7AYUWZ,ZNG-7EDC4C,ZNG-7KDQKJ,ZNG-7UKPBW,ZNG-8DGYMW,ZNG-8MCAAX,
+ ZNG-964D2N,ZNG-ABJAZ4,ZNG-BEC48G,ZNG-CBJB59,ZNG-CY6SKZ,ZNG-DGR95P,
+ ZNG-EAXXQ9,ZNG-ET7AWT,ZNG-EWHZFE,ZNG-FB5645,ZNG-FGAYJ5,ZNG-FMR8WJ,
+ ZNG-GB36VW,ZNG-GQEC53,ZNG-GSU2SY,ZNG-GUQ9G8,ZNG-LB6DRY,ZNG-M4XQ2R,
+ ZNG-MLZJ6E,ZNG-NS3EEP,ZNG-Q3YKVJ,ZNG-QZJDFQ,ZNG-RKHKZ4,ZNG-RN8CVZ,
+ ZNG-S69YVE,ZNG-SDRCB8,ZNG-SH64LM,ZNG-SPWHVU,ZNG-TERY6Y,ZNG-TZH85V,
+ ZNG-UVYBGH,ZNG-UWDLJN,ZNG-WE9S3K,ZNG-YEUE6V,ZNG-YHY2NP.
+Owner: Box Office/Accounts confirm original commercial components, not developers
+inventing them. These exceptions do not prevent verified corrections above.
+
+### Prevention And Verification
+
+Shared bookingFees resolves explicit saved fee first, then known invoice/EFT,
+v2 fee-excluded pricing and fixed Buyout zero. Unidentified legacy pricing retains
+historical compatibility; genuine explicit fees/provider charges never removed.
+Used by Admin financial summary, reconciliation, cancellation context, ticket
+display, Function Brief and Box Office report. Existing Xero callers reuse helper
+but no Xero action, setting, invoice issue or integration change performed.
+SQL20261208180000 applied: dc8303ccab9511d746b10654d0ba7658. It removes the
+same inferred EFT fee in atomic reduction basis and detects earlier attendance-only
+history inconsistent with recorded unit rate. Safe path is existing Edit Agreed
+Price component correction; no Accounts-only approval. Explicit agreed components,
+imported evidence, unknown-component preservation and genuine integrity guards
+remain. Never assume all old fixed totals must become current unit-rate totals.
+
+Report uses saved attending ticket/gratuity amounts instead of classifying retained
+forfeitures as attending sales. Booking gross/cash/receipt and refund calculations
+unchanged. Table Plan and Function Brief already read valueAllocation; corrected
+canonical service_fee now also matches remaining gratuity for corrected records.
+35 focused tests/TypeScript/lint pass. Original-state authenticated Lisa actual
+permission configuration plus Box Office Staff/no bookings:reconcile fixture both
+save/reopen exact components through API and temporary SQL with rollback; denied
+staff403, protected receipts/tickets/seating unchanged. Stale original20->16 basis
+identifies safe editor path. Production Julie owner-session actual save/reopen
+verified, not claimed as impersonating Lisa. Previous component UI evidence reused.
+
+Private evidence:julie-allocation-before.json,julie-cohort-audit.json,
+julie-correction-plan.json,allocation-fixture-result.json,allocation-apply-results.json,
+allocation-protected-before.json,allocation-production-after.json,
+allocation-audit-outcome.json. No private customer evidence staged to Git.
+Release/live verification pending below. Invoices/receipts disabled; Floor Studio,
+Frontend2,PayFast and unrelated operational changes untouched.

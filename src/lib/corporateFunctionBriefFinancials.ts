@@ -1,5 +1,5 @@
 import { serviceFeeRate } from "./bookingAddons.ts";
-import { includedBookingFeeAmount } from "./bookingFees.ts";
+import { getPersistedBookingFeeAmount } from "./bookingFees.ts";
 import { readCorporateBuyoutAgreement } from "./corporateBuyoutAgreement.ts";
 import { reductionAllocationSummary } from "./guestReductionPolicy.ts";
 import {
@@ -244,10 +244,7 @@ export function resolveCorporateFunctionBriefFinancials(
     input.bookingOrigin !== "data_import" &&
     metadata?.commercialModel !== "fixed-buyout-package";
   const bookingFeeAmount = usesEmbeddedBookingFee
-    ? money(
-        metadata?.pricingProvenance?.bookingFeeAmount ??
-          (ticketGross > 0 ? includedBookingFeeAmount : 0),
-      )
+    ? money(getPersistedBookingFeeAmount(input.notes, ticketGross))
     : 0;
   const ticketValue = explicitTicketValue > 0
     ? explicitTicketValue

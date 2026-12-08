@@ -7,7 +7,7 @@ import {
 import type { CustomerExperienceTimes } from "@/lib/experienceTimes";
 import { normalizeGuestCountGrammar } from "@/lib/guestCountPresentation";
 import { bookingClaimsTable } from "./bookingTableClaims";
-import { includedBookingFeeAmount } from "./bookingFees";
+import { getBookingFeeAmount } from "./bookingFees";
 import {
   filterEnabledSeatingZones,
   isConfiguredSeatingZoneEnabled,
@@ -35,8 +35,8 @@ export const defaultZingaraFaviconUrl = "/brand/wax-seal.png";
 export { includedBookingFeeAmount } from "./bookingFees";
 export const defaultStandardDepositPerPerson = 550;
 
-export function getIncludedBookingFeeBreakdown(ticketGrossAmount = 0) {
-  const bookingFee = ticketGrossAmount > 0 ? includedBookingFeeAmount : 0;
+export function getIncludedBookingFeeBreakdown(ticketGrossAmount = 0, metadata?: Parameters<typeof getBookingFeeAmount>[0]) {
+  const bookingFee = getBookingFeeAmount(metadata, ticketGrossAmount);
 
   return {
     bookingFee,
