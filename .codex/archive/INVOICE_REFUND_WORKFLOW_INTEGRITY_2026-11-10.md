@@ -7,6 +7,41 @@
 
 ## 8 December 2026 - BUG-000047 Availability Failure
 
+### Final Follow-up - Live PayFast Failure Confirmed
+
+Supersedes the pending-lock/provider-check status below. After Tristan confirmed
+closure, authenticated Admin opened ZNG-P9ZY6E without his lock. No forced release
+or discarded unsaved work. Existing REFUND BOOKING read-only preflight on live
+be5b54a returned exactly "PayFast availability check failed (HTTP 502): PayFast
+returned HTTP 502." approximately16:07SAST on8December2026. No password or refund
+submission. Direct unauthenticated URL navigation returned Unauthorized and is not
+provider evidence. The quoted failure was captured from the authenticated action.
+
+Escalation required to PayFast API support: signed GET
+https://api.payfast.co.za/refunds/query/346982667, transaction346982667,
+bookingZNG-P9ZY6E, grossR4090.00 (appliedR4080.00 plusR10.00 fee), HTTP502,
+safe message above and observation window16:07-16:09SAST. Request gateway/API
+investigation and confirmation of full payment-source refund availability for the
+transaction. No secret headers/signature/passphrase should be supplied. Current
+evidence proves upstream502, not its internal cause; original14:55SAST upstream
+status remains unrecoverable. Do not claim historical identity of causes.
+
+BUG-000047 remains logged with completed_at null; no misleading resolution email
+sent. No further confirmed platform change or deployment needed. Existing red
+error-style regressions reused; transient live message captured, but no retained
+live colour proof in this follow-up. Final existing read-only safety verifier
+reports booking/payments/refund attempts/tickets/seating all unchanged. Own booking
+view closed without save. Invoices/receipts hold, credentials, FloorStudio and
+Frontend2 preserved. PayFast escalation remains owner action; complete issue and
+notify Tristan with Kaden CC only after actual availability is verified.
+
+Owner-approved diagnostic project cleanup completed: zero deployments before
+deletion; diagnosticprj_vSVwj8LeACjgmPmbpyLtvWXL6Rbe distinct from Production
+prj_Lgc8tDgTlEfhsTG102T35lMKiucp. Explicit confirm-name deletion succeeded,
+subsequent inspect returned project_not_found. No Production configuration change.
+Documentation retained locally for next authorised release, no documentation-only
+push/deployment.
+
 Reporter Tristan Chetty, active SuperAdmin/all-location and existing refund binding
 1c9779e7-0e7e-4c58-9fa8-a58c9b16ea0d unchanged. BookingZNG-P9ZY6E:
 one PayFast complete payment346982667,4080 applied/4090gross. Existing failed

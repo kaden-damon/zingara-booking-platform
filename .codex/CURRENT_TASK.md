@@ -1,8 +1,40 @@
 # BUG-000047 Refund Availability Failure
 
-STATUS: PLATFORM ERROR-HANDLING FIX RELEASED / LIVE PROVIDER CHECK BLOCKED BY ACTIVE STAFF EDIT
+STATUS: PLATFORM FIX LIVE / PAYFAST HTTP 502 CONFIRMED / PROVIDER ESCALATION REQUIRED
 
 DATE: 8 DECEMBER 2026
+
+- Final follow-up supersedes the lock/provider-pending notes below. Tristan
+  confirmed closure; authenticated Production booking opened without his lock.
+  No forced lock release or unsaved changes discarded. REFUND BOOKING performed
+  the existing read-only provider preflight and returned exactly:
+  "PayFast availability check failed (HTTP 502): PayFast returned HTTP 502."
+  Observed approximately16:07SAST,8December, on existing releasebe5b54a.
+  Direct URL navigation without the Admin bearer token returned Unauthorized,
+  not provider evidence; the quoted response came from authenticated Admin.
+- Current upstream signed GET /refunds/query/346982667 returns502. Refund
+  availability is NOT established and no submission/password entry occurred.
+  Escalate to PayFast API support: transaction346982667, bookingZNG-P9ZY6E,
+  grossR4090.00 (R4080.00 applied plusR10.00 fee), endpoint above, current
+  HTTP502 and safe response above. Ask them to investigate their gateway/API
+  failure and confirm transaction refundability and full payment-source
+  availability. Historical14:55SAST failure had no retained upstream status;
+  do not assert the same exact historical cause or share signing credentials.
+- No further confirmed platform defect; no code changes/deployment. Existing
+  parser/error-style and safety fixture evidence reused. Live transient toast
+  text captured; live colour not independently retained in this follow-up.
+  BUG-000047 stays logged,completed_at null; no false resolution email or CC.
+- Existing read-only safety verifier passes after check: full booking, payments,
+  refund attempts, tickets and seating deep-equal original snapshots. Own booking
+  view closed; no save. Self-service invoices/receipts remain disabled; Floor
+  Studio,Frontend2,PayFast credentials and permissions untouched.
+- Approved diagnostic cleanup complete: deployments list empty; diagnostic ID
+  prj_vSVwj8LeACjgmPmbpyLtvWXL6Rbe differs from Production
+  prj_Lgc8tDgTlEfhsTG102T35lMKiucp. Explicit project rm with confirm-name
+  succeeded; subsequent inspect returns project_not_found. No Production project
+  deletion/configuration change. Final records retained locally, not pushed solely
+  to trigger documentation deployment. Next owner action: PayFast escalation;
+  resolve and notify Tristan/CC Kaden only after availability is verified.
 
 - Existing refund route/PayFast client, shared workflow toast and existing issue
   workflow only. ZNG-P9ZY6E, Tristan; issue df10b05e-a32e-41f9-86b9-2f3e6a74e25f.
