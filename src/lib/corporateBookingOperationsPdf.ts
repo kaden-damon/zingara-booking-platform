@@ -135,39 +135,6 @@ function operationalHeader(canvas: ZingaraDocumentCanvas, title: string, snapsho
   footerReference(canvas, snapshot);
 }
 
-function financialSummaryLines(snapshot: CorporateOperationsBookingSnapshot) {
-  const values: string[] = [];
-  if (snapshot.packageName) values.push(`Buyout package: ${snapshot.packageName}`);
-  if (snapshot.packageBaseAmount != null && snapshot.vatAmount != null) {
-    values.push(`Package base: ${money(snapshot.packageBaseAmount)} | VAT: ${money(snapshot.vatAmount)}`);
-  } else {
-    values.push("VAT: not separately recorded for the current agreement");
-  }
-  values.push(`Tickets${snapshot.vatAmount != null ? " (including VAT)" : ""}: ${money(snapshot.ticketValue)}`);
-  values.push(snapshot.reductionSummary ? `Remaining allocated gratuity: ${money(snapshot.ticketGratuityAmount)}` : snapshot.chargedGratuityAmount !== undefined
-    ? `Gratuity charged: ${money(snapshot.chargedGratuityAmount)} | Paid: ${money(snapshot.ticketGratuityAmount + snapshot.barGratuityAmount)}`
-    : `Gratuity Paid: ${money(snapshot.ticketGratuityAmount + snapshot.barGratuityAmount)}`);
-  if (snapshot.reductionSummary) values.push(snapshot.reductionSummary);
-  values.push(`Total booking obligation: ${money(snapshot.totalAmount)}`,
-    `Payments received: ${money(snapshot.amountPaid)}`,
-    `Outstanding balance: ${money(snapshot.outstandingAmount)}`);
-  if ((snapshot.discountAmount ?? 0) > 0) values.push(`Recorded discount: ${money(snapshot.discountAmount!)}`);
-  if (snapshot.bookingFeeAmount > 0) {
-    values.push(`Booking Fee: ${money(snapshot.bookingFeeAmount)}`);
-  }
-  for (const addon of snapshot.addOns) {
-    const detail = [
-      addon.quantity > 1 ? `${addon.quantity}` : "",
-      clean(addon.description),
-    ].filter(Boolean).join(" · ");
-    values.push(`${addon.name}${detail ? ` (${detail})` : ""}: ${money(addon.amount)}`);
-    if (addon.gratuityPaid > 0) {
-      values.push(`Gratuity Paid: ${money(addon.gratuityPaid)}`);
-    }
-  }
-  return values;
-}
-
 function settlementInstruction(value: string) {
   const contact = clean(value);
   if (!contact) return "";
@@ -234,101 +201,165 @@ function createBarBrief(context: CorporateOperationsPdfContext) {
   return buildZingaraDocumentPdf([page(canvas), ...continuations.map(page)]);
 }
 
-type FunctionBlock = { title: string; values: string[] };
-
-function functionBlocks(context: CorporateOperationsPdfContext): FunctionBlock[] {
-  const { operations, snapshot } = context;
-  return [
-    {
-      title: "Running Order",
-      values: [
-        clean(operations.eventRequirements),
-        clean(operations.runningOrder),
-        clean(operations.wristbandDetails),
-        ...barInstructions(operations),
-        clean(operations.functionNotes),
-      ].filter(Boolean),
-    },
-    { title: "Special Requests", values: [clean(operations.specialRequests)].filter(Boolean) },
-    {
-      title: "Dietaries and Allergies",
-      values: [
-        ...snapshot.dietaryRequirements.map(clean),
-        clean(operations.dietaryNotes),
-        clean(operations.accessibilityNotes),
-      ].filter(Boolean),
-    },
-  ];
-}
-
-function createGratuityPage(context: CorporateOperationsPdfContext) {
-  const { snapshot } = context;
-  const canvas = new ZingaraDocumentCanvas(A4_WIDTH, A4_HEIGHT);
-  const bottom = 414;
-  const gridTop = 575;
-  strokeRect(canvas, CONTENT_LEFT, bottom, CONTENT_WIDTH, 304, 0.8);
-  underline(canvas, "Gratuity Breakdown", 80, 700, 10, "left");
-  const gratuity = snapshot.ticketGratuityAmount + snapshot.barGratuityAmount;
-  canvas.text("GRATUITY:", 80, 677, { bold: true, size: 9 });
-  canvas.text(gratuity > 0 ? money(gratuity) : "", 164, 677, { size: 9 });
-  canvas.text("WAITERS: ................................................................", 80, 656, { size: 8.5 });
-  canvas.text("RUNNERS: ...............................................................", 80, 639, { size: 8.5 });
-  canvas.text("BAR: ........................................................................", 80, 622, { size: 8.5 });
-  canvas.text("TIP PER STAFF MEMBER: ................................................", 80, 599, { bold: true, size: 8.5 });
-  canvas.line(CONTENT_LEFT, gridTop, CONTENT_RIGHT, gridTop, 0.7);
-  canvas.line(222, bottom, 222, gridTop, 0.7);
-  canvas.line(373, bottom, 373, gridTop, 0.7);
-  const columns = [
-    { count: 9, label: "WAITERS", left: 82, center: 147 },
-    { count: 6, label: "RUNNERS", left: 233, center: 297.5 },
-    { count: 10, label: "BAR", left: 384, center: 448 },
-  ];
-  for (const column of columns) {
-    canvas.text(column.label, column.center, 558, { align: "center", bold: true, size: 8.8 });
-    for (let index = 0; index < column.count; index += 1) canvas.text(`${index + 1}.`, column.left, 538 - index * 12, { size: 8.2 });
-  }
-  footerReference(canvas, snapshot);
-  return canvas;
-}
-
 function createFunctionBrief(context: CorporateOperationsPdfContext) {
-  const { snapshot } = context;
-  const canvas = new ZingaraDocumentCanvas(A4_WIDTH, A4_HEIGHT);
-  operationalHeader(canvas, "FUNCTION BRIEF:", snapshot);
-  strokeRect(canvas, CONTENT_LEFT, 70, CONTENT_WIDTH, 375, 0.7);
-  canvas.line(CONTENT_LEFT, 318, CONTENT_RIGHT, 318, 0.7);
-  canvas.line(CONTENT_LEFT, 202, CONTENT_RIGHT, 202, 0.7);
-  canvas.line(CONTENT_LEFT, 148, CONTENT_RIGHT, 148, 0.7);
-  const summaryLines = financialSummaryLines(snapshot).flatMap((value) =>
-    wrapOperationalText(value, 425, 8.2, true)
-  );
-  highlightedLines(canvas, summaryLines.slice(0, 7), 423, { maxWidth: 425, size: 8.2 });
-
-  const [running, special, dietary] = functionBlocks(context);
-  const runningLines = running.values.flatMap((value) => wrapOperationalText(value, 425, 8.7, true));
-  underline(canvas, running.title, A4_WIDTH / 2, 299, 9.5);
-  highlightedLines(canvas, runningLines.slice(0, 6), 277, { maxWidth: 425, size: 8.7 });
-  const specialLines = special.values.flatMap((value) => wrapOperationalText(value, 425, 8.5));
-  underline(canvas, special.title, A4_WIDTH / 2, 185, 9.5);
-  canvas.textLines(specialLines.slice(0, 2), A4_WIDTH / 2, 166, { align: "center", leading: 10, size: 8.5 });
-  const dietaryLines = dietary.values.flatMap((value) => wrapOperationalText(value, 425, 8.5, true));
-  underline(canvas, dietary.title, A4_WIDTH / 2, 130, 9.5);
-  highlightedLines(canvas, dietaryLines.slice(0, 4), 109, { maxWidth: 425, size: 8.5 });
-
-  const overflowGroups = [
-    { lines: summaryLines.slice(7), title: "Financial Summary" },
-    { lines: runningLines.slice(6), title: running.title },
-    { lines: specialLines.slice(2), title: special.title },
-    { lines: dietaryLines.slice(4), title: dietary.title },
-  ];
-  const continuations: ZingaraDocumentCanvas[] = [];
-  const overflow = overflowGroups.flatMap((group) => group.lines.length > 0
-    ? [`${group.title.toUpperCase()}:`, ...group.lines]
-    : []);
-  for (let index = 0; index < overflow.length; index += 43) {
-    continuations.push(drawContinuation(snapshot, "FUNCTION BRIEF - CONTINUED", "Operational Notes", overflow.slice(index, index + 43)));
+  const { snapshot: s, operations: o } = context;
+  const left = 44, right = A4_WIDTH - 44, width = right - left;
+  const gold = "0.56 0.46 0.22", grey = "0.38 0.38 0.38", rule = "0.82 0.82 0.82";
+  const pages: ZingaraDocumentCanvas[] = [];
+  let canvas!: ZingaraDocumentCanvas;
+  let y = 720;
+  // Conservative wrapping also breaks long identifiers; no fixed line limits.
+  const lines = (value: string, available = width, size = 10) => {
+    const measure = (text: string) => [...text.normalize("NFKD")].reduce((sum, character) => sum +
+      (/[MWmw@%]/.test(character) ? 1.02 : /[A-Z]/.test(character) ? 0.76 : 0.62) * size, 0);
+    const result: string[] = [];
+    let line = "";
+    for (const word of value.trim().split(/\s+/).filter(Boolean)) {
+      if (line && measure(`${line} ${word}`) > available) { result.push(line); line = ""; }
+      for (const character of word) {
+        if (measure(line + character) > available) { result.push(line); line = ""; }
+        line += character;
+      }
+      line += " ";
+    }
+    if (line.trim()) result.push(line.trim());
+    return result.length ? result : ["Not recorded"];
+  };
+  function newPage(worksheet = false) {
+    canvas = new ZingaraDocumentCanvas(A4_WIDTH, A4_HEIGHT); pages.push(canvas);
+    canvas.logo(left, 752, 88, 52);
+    canvas.text(worksheet ? "GRATUITY DISTRIBUTION" : "FUNCTION BRIEF", 151, 784, { bold: true, size: 17 });
+    canvas.text(`${s.venue === "johannesburg" || s.venue === "Johannesburg" ? "Johannesburg" : s.venue === "cape-town" || s.venue === "Cape Town" ? "Cape Town" : s.venue} | ${dateLabel(s.showDate)} | ${s.showTime}`, 151, 765, { size: 9, color: grey });
+    canvas.line(left, 740, right, 740, 0.8, gold);
+    y = 720;
   }
-  return buildZingaraDocumentPdf([page(canvas), ...continuations.map(page), page(createGratuityPage(context))]);
+  function heading(title: string, continued = false) {
+    canvas.text(`${title}${continued ? " - continued" : ""}`, left, y, { bold: true, size: 11, color: gold });
+    y -= 9; canvas.line(left, y, right, y, 0.45, rule); y -= 14;
+  }
+  function ensure(height: number, title: string, continued = true) {
+    if (y - height < 54) { newPage(); heading(title, continued); return true; }
+    return false;
+  }
+  function row(label: string, value: string, title: string, bold = false) {
+    const wrapped = lines(value, width - 145, 10);
+    ensure(Math.min(wrapped.length, 2) * 14 + 5, title);
+    canvas.text(label, left, y, { size: 9.3, bold, color: grey });
+    for (const line of wrapped) {
+      ensure(14, title); canvas.text(line, left + 145, y, { size: 10, bold }); y -= 14;
+    }
+    y -= 2;
+  }
+  const seen = new Set<string>();
+  function section(title: string, values: string[]) {
+    const paragraphs = values.flatMap(value => value.split(/\r?\n/)).map(value => value.trim()).filter(Boolean).filter(value => {
+      const key = value.toLowerCase().replace(/^[\s•*-]+/, "").replace(/\s+/g, " ");
+      if (key.length < 24) return true;
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+    if (!paragraphs.length) return;
+    if (!ensure(52, title, false)) heading(title);
+    for (const paragraph of paragraphs) {
+      const wrapped = lines(paragraph);
+      ensure(Math.min(2, wrapped.length) * 14, title);
+      for (const line of wrapped) { ensure(14, title); canvas.text(line, left, y, { size: 10 }); y -= 14; }
+      y -= 3;
+    }
+    y -= 6;
+  }
+  newPage();
+  row("Company", s.companyName, "Booking details", true);
+  row("Booking reference", s.bookingReference, "Booking details");
+  row("Organiser", [s.organiserName, s.organiserEmail, s.organiserPhone].filter(Boolean).join(" | "), "Booking details");
+  row("Booked through", s.bookedThrough, "Booking details");
+  row("Guests / seating", `${s.guestCount} guests | ${s.seating}`, "Booking details", true);
+  row("Tables", s.tableSummary, "Booking details"); y -= 9;
+
+  if (!ensure(75, "Financial summary", false)) heading("Financial summary");
+  const financial: Array<[string, number]> = [];
+  if (s.packageName) row("Buyout package", s.packageName, "Financial summary");
+  if (s.packageBaseAmount != null) financial.push(["Package base", s.packageBaseAmount]);
+  if (s.vatAmount != null) financial.push(["VAT", s.vatAmount]);
+  financial.push([s.vatAmount != null ? "Tickets (including VAT)" : "Tickets", s.ticketValue]);
+  if (s.chargedGratuityAmount !== undefined && s.chargedGratuityAmount !== s.ticketGratuityAmount &&
+    s.chargedGratuityAmount !== s.ticketGratuityAmount + s.barGratuityAmount) financial.push(["Gratuity charged", s.chargedGratuityAmount]);
+  financial.push(["Show gratuity paid", s.ticketGratuityAmount]);
+  if (s.barTabAmount > 0) financial.push(["Prepaid drinks / Bar Tab", s.barTabAmount]);
+  if (s.barGratuityAmount > 0) financial.push(["Drinks gratuity paid", s.barGratuityAmount]);
+  const barAddons = s.addOns.filter(addon => /^bar\s*tab\b/i.test(addon.name.trim()));
+  const barAlreadyShown = barAddons.reduce((sum, addon) => sum + addon.amount, 0) === s.barTabAmount;
+  for (const addon of s.addOns) {
+    if (!barAlreadyShown || !barAddons.includes(addon)) {
+      financial.push([`${addon.name}${addon.quantity > 1 ? ` (x${addon.quantity})` : ""}`, addon.amount]);
+      if (addon.gratuityPaid > 0) financial.push([`${addon.name} gratuity paid`, addon.gratuityPaid]);
+    }
+  }
+  if (s.bookingFeeAmount > 0) financial.push(["Booking Fee", s.bookingFeeAmount]);
+  if ((s.discountAmount ?? 0) > 0) financial.push(["Recorded discount", s.discountAmount!]);
+  const allocation = s.financialAllocation;
+  if (allocation) {
+    const adjustments: Array<[string, number | undefined]> = [
+      ["Ticket forfeiture", allocation.forfeitedAmount], ["Gratuity forfeiture", allocation.gratuityForfeitedAmount],
+      ["Refund reserved (not issued)", allocation.refundReviewAmount], ["Gratuity reserved", allocation.gratuityReviewAmount],
+      ["Unpaid ticket balance released", allocation.releasedUnpaidAmount], ["Allocated towards balance", allocation.outstandingBalanceAllocationAmount],
+    ];
+    for (const [label, amount] of adjustments) if (amount && amount > 0) financial.push([label, amount]);
+    const other = (allocation.otherAmount ?? 0) - s.barGratuityAmount - s.bookingFeeAmount - s.addOns.reduce((sum, addon) => sum + addon.amount, 0);
+    if (other > 0) financial.push(["Other retained charges", other]);
+  }
+  financial.push(["Total booking obligation", s.totalAmount], ["Payments received", s.amountPaid], ["Outstanding balance", s.outstandingAmount]);
+  for (const [label, amount] of financial) {
+    const wrapped = lines(label, width - 130, 9.5);
+    ensure(wrapped.length * 14 + 15, "Financial summary");
+    const bold = ["Total booking obligation", "Outstanding balance"].includes(label);
+    if (label === "Total booking obligation") { canvas.line(left, y + 9, right, y + 9, 0.5, rule); y -= 5; }
+    canvas.textLines(wrapped, left, y, { size: 9.5, leading: 14, bold });
+    const formatted = money(amount);
+    const amountWidth = [...formatted].reduce((sum, character) => sum + (/[0-9]/.test(character) ? 0.556 : character === "R" ? 0.722 : character === "-" ? 0.333 : 0.278) * 10, 0);
+    canvas.text(formatted, right - amountWidth, y, { size: 10, bold }); y -= wrapped.length * 14 + 2;
+  }
+  if (s.vatAmount == null) { ensure(25, "Financial summary"); canvas.text("VAT: not separately recorded for the current agreement", left, y, { size: 8.5, color: grey }); y -= 14; }
+  y -= 10;
+  section("Event requirements", [o.eventRequirements]);
+  section("Running Order", [o.runningOrder]);
+  section("Special Requests", [o.specialRequests]);
+  section("Dietaries and Allergies", [...s.dietaryRequirements, o.dietaryNotes]);
+  section("Accessibility", [o.accessibilityNotes]);
+  section("Bar service and instructions", [o.wristbandDetails ? `Wristbands: ${o.wristbandDetails}` : "", ...barInstructions(o)]);
+  section("Operational Notes", [o.functionNotes]);
+  section("Gratuity allocation instructions", [o.gratuityAllocation]);
+  section("Add-on details", s.addOns.map(addon => [addon.name, `Quantity: ${addon.quantity}`, addon.description].filter(Boolean).join(" | ")));
+  section("Staff details", [o.employeeName ? `Employee: ${o.employeeName}` : "", o.managerName ? `Manager: ${o.managerName}` : ""]);
+  // Preserve an unstructured historical summary only when structured allocation is unavailable.
+  if (!allocation && s.reductionSummary) section("Financial allocation notes", [s.reductionSummary]);
+
+  newPage(true);
+  row("Company", s.companyName, "Gratuity distribution", true);
+  row("Booking reference", s.bookingReference, "Gratuity distribution");
+  row("Gratuity paid", money(s.ticketGratuityAmount + s.barGratuityAmount), "Gratuity distribution", true);
+  y -= 12;
+  if (y - 465 < 54) newPage(true);
+  heading("Gratuity Breakdown");
+  for (const label of ["WAITERS", "RUNNERS", "BAR", "TIP PER STAFF MEMBER"]) {
+    canvas.text(label, left, y, { bold: true, size: 9 }); canvas.line(left + 150, y - 3, right, y - 3, 0.5, rule); y -= 30;
+  }
+  y -= 14;
+  const columnWidth = (width - 32) / 3;
+  for (const [column, group] of [{ label: "WAITERS", count: 9 }, { label: "RUNNERS", count: 6 }, { label: "BAR", count: 10 }].entries()) {
+    const x = left + column * (columnWidth + 16);
+    canvas.text(group.label, x, y, { size: 10, bold: true, color: gold });
+    for (let index = 0; index < group.count; index++) {
+      const baseline = y - 30 - index * 25;
+      canvas.text(`${index + 1}.`, x, baseline, { size: 9 }); canvas.line(x + 19, baseline - 3, x + columnWidth, baseline - 3, 0.4, rule);
+    }
+  }
+  pages.forEach((current, index) => {
+    current.line(left, 37, right, 37, 0.5, rule);
+    current.text(s.bookingReference, left, 23, { size: 8, color: grey });
+    current.text(`Page ${index + 1} of ${pages.length}`, right, 23, { size: 8, align: "right", color: grey });
+  });
+  return buildZingaraDocumentPdf(pages.map(page));
 }
 
 function checklistAnswer(

@@ -1,3 +1,42 @@
+# Function Brief PDF Redesign
+
+STATUS: IMPLEMENTED / VISUAL CHECKS PASSED / PRODUCTION RELEASE PENDING
+
+DATE: 8 DECEMBER 2026
+
+- Authority: Kaden's presentation-only redesign request, primary reference the
+  supplied ZNG-TUVARA_function_brief.pdf. Preserve all saved finances, dietaries,
+  instructions, business rules and handwritten gratuity distribution fields.
+- Existing path: CorporateBookingOperationsPanel -> corporate-booking-operations
+  GET -> existing context loader -> corporateBookingOperationsPdf.ts and shared
+  selectable-text PDF canvas / original official logo. Root cause: oversized
+  header, fixed boxes, slice-based overflow and centred yellow/red text; running
+  order mixed financial/bar/dietary notes, continuation headings lost context.
+- Replace only Function Brief layout with compact branded A4 header, measured
+  flowing sections, left-aligned 10pt body/14pt leading, itemised amount rows,
+  repeated section continuation headings and reference/page footers. No fixed
+  body boxes, line truncation, arbitrary text caps or new PDF dependencies.
+- Existing context loader exposes numeric saved valueAllocation from its already
+  parsed metadata, no additional query/calculation. Financial summary uses existing
+  snapshot amounts, showing retained allocations/reserves separately and avoiding
+  the machine reconciliation paragraph when structured evidence exists. No money
+  or VAT repricing. Only exact repeated long instruction lines are deduplicated;
+  differing wording/amounts, explicit None and all unique instructions retained.
+- Preserve separate gratuity worksheet with original 9 waiter/6 runner/10 bar
+  slots and four handwritten allocation lines; more writing space. Bar Brief,
+  Checklist, shared Xero renderer and invoice/receipt approval hold untouched.
+- 46 focused existing/new checks and TypeScript pass. Five actual-generator
+  cases: RECTRON3 pages, both-venue short2 pages each, both-venue lengthy4 pages
+  each. All15 pages rendered and visually inspected, A4/text bounds checked.
+  Includes long unbroken identifiers, continuation tails, duplicate instruction,
+  unpaid Buyout VAT/gratuity, immutable renderer input and original worksheet.
+- Private evidence local-evidence/function-brief-*; PDFs output/pdf/function-brief-redesign.
+  Remaining: release/performance budgets, actual authenticated Production RECTRON
+  download and visual inspection of every resulting page, then final closeout.
+  No booking/data changes, emails, migrations, Floor Studio/Frontend 2.0/PayFast work.
+
+---
+
 # Self-Service Invoice And Receipt Approval Hold
 
 STATUS: COMPLETE / TEMPORARILY DISABLED / PRODUCTION VERIFIED

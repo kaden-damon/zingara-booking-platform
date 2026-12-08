@@ -64,6 +64,7 @@ export type CorporateOperationsBookingSnapshot = {
   vatAmount?: number | null;
   chargedGratuityAmount?: number;
   reductionSummary?: string;
+  financialAllocation?: Record<string, number>;
   discountAmount?: number;
   dietaryRequirements: string[];
   eventName: string;

@@ -114,3 +114,34 @@ rewritten.
 ## Final Status
 
 P0 COMPLETE - CORPORATE FINANCIALS AND FUNCTION BRIEFS RECONCILED.
+
+## 8 December 2026 - Function Brief Print Layout Redesign
+
+- Kaden authorised presentation-only correction using the RECTRON PDF reference.
+  Existing on-demand API/context loader, original logo and shared PDF canvas
+  retained; no document workflow duplication or new dependencies.
+- Confirmed fixed-coordinate body boxes and slice limits cause overflow and mix
+  unrelated sections. Function Brief alone now has a compact header, flowing
+  sections, readable left-aligned typography, aligned itemised finances, sensible
+  page breaks, labelled continuations, page counts and booking-reference footers.
+  Long individual identifiers wrap too; no content-height clipping or truncation.
+- Add optional financialAllocation snapshot from existing parsed booking metadata;
+  same query and authoritative calculations. Display saved forfeitures, reserved
+  funds and released unpaid balances as rows, not long reconciliation prose.
+  Keep genuine unknown historical notes rather than invent components. Avoid
+  listing a Bar Tab add-on twice when its saved aggregate already appears.
+- Unique operational lines remain under Event requirements, Running Order,
+  Special Requests, Dietaries and Allergies, Accessibility, Bar instructions,
+  Operational Notes, gratuity instructions and add-on/staff details as applicable.
+  Only exact long repeated lines are suppressed; no semantic guess, number
+  correction or rewriting of operational instructions. Original financial and
+  operational input objects remain unchanged by rendering.
+- Separate gratuity page retains actual paid gratuity total and all handwritten
+  WAITERS/RUNNERS/BAR/TIP PER STAFF MEMBER fields, with original9/6/10 staff slots.
+  Bar Brief/Checklist and the shared Xero PDF renderer are unchanged. Invoices and
+  receipts stay disabled through the approval-hold switch.
+- 46 focused checks and TypeScript passed; generated RECTRON3 pages, short Cape
+  Town/Johannesburg2 pages each and lengthy examples4 pages each. All15 pages
+  visually reviewed after final rendering; page bounds/A4/count assertions pass.
+  No financial, dietary, booking, seating, ticket or audit data written. Release
+  and live acceptance evidence follow below; private PDF/context data not committed.

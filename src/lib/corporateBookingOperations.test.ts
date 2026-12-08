@@ -166,7 +166,7 @@ test("function PDF uses booking-derived identity and financial values", () => {
   assert.match(pdf, /Total booking obligation/);
   assert.match(pdf, /Outstanding balance/);
   assert.match(pdf, /Tickets/);
-  assert.match(pdf, /Gratuity Paid/);
+  assert.match(pdf, /Show gratuity paid/);
 });
 
 test("function PDF separates Bar Tab and its collected gratuity", () => {
@@ -200,11 +200,7 @@ test("unpaid Buyout Function Brief exposes package, VAT, charged gratuity and ex
   const pdf = new TextDecoder("latin1").decode(buildCorporateOperationsPdf("function-brief", booking));
   assert.match(pdf, /The Grand Society/);
   assert.match(pdf, /R742,500.00/);
-  assert.match(pdf, /VAT: R111,375.00/);
-  assert.match(pdf, /Gratuity charged: R92,812.50/);
-  assert.match(pdf, /Paid: R0.00/);
-  assert.match(pdf, /Total booking obligation: R946,687.50/);
-  assert.match(pdf, /Outstanding balance: R946,687.50/);
+  for (const value of ["VAT", "R111,375.00", "Gratuity charged", "R92,812.50", "Payments received", "R0.00", "Total booking obligation", "Outstanding balance", "R946,687.50"]) assert.ok(pdf.includes(value), value);
   assert.match(pdf, /\/Count 2/);
 });
 
@@ -217,7 +213,7 @@ test("unknown VAT is explicit and financial/add-on overflow is preserved on exis
   const pdf = new TextDecoder("latin1").decode(buildCorporateOperationsPdf("function-brief", booking));
   assert.match(pdf, /VAT: not separately recorded/);
   assert.match(pdf, /Additional service 12/);
-  assert.match(pdf, /FINANCIAL SUMMARY/);
+  assert.match(pdf, /Financial summary/);
 });
 
 test("bar PDF distinguishes operational limit from accounting Bar Tab", () => {
@@ -254,6 +250,33 @@ test("long operational notes continue without clipping or dropping later section
   assert.ok(Number(count[1]) > 2);
   assert.match(pdf, /Special Requests/);
   assert.match(pdf, /Dietaries and Allergies/);
+});
+
+test("Function Brief itemises saved allocations without duplicating reconciliation prose", () => {
+  const booking = context();
+  Object.assign(booking.snapshot, { ticketValue: 61920, ticketGratuityAmount: 7740,
+    barTabAmount: 21500, barGratuityAmount: 2500, totalAmount: 93660, amountPaid: 93660,
+    bookingFeeAmount: 0, outstandingAmount: 0,
+    reductionSummary: "Guest reduction: redundant financial reconciliation paragraph.",
+    financialAllocation: { otherAmount: 2500, forfeitedAmount: 0, gratuityForfeitedAmount: 0,
+      refundReviewAmount: 0, gratuityReviewAmount: 0 } });
+  const before = JSON.stringify(booking);
+  const pdf = new TextDecoder("latin1").decode(buildCorporateOperationsPdf("function-brief", booking));
+  for (const value of ["R61,920.00", "R7,740.00", "R21,500.00", "R2,500.00", "R93,660.00", "R10,240.00"]) assert.ok(pdf.includes(value), value);
+  assert.doesNotMatch(pdf, /Guest reduction:|1 1 0 rg/);
+  assert.equal(JSON.stringify(booking), before);
+});
+
+test("Function Brief exact repeated instructions appear once and long tokens fit", () => {
+  const booking = context();
+  const instruction = "Keep the accessible route clear throughout the evening.";
+  booking.operations.runningOrder = instruction;
+  booking.operations.functionNotes = instruction + "\n" + "W".repeat(600) + "\nFINAL-OPERATIONAL-INSTRUCTION";
+  const pdf = new TextDecoder("latin1").decode(buildCorporateOperationsPdf("function-brief", booking));
+  assert.equal(pdf.split(instruction).length - 1, 1);
+  assert.match(pdf, /FINAL-OPERATIONAL-INSTRUCTION/);
+  assert.doesNotMatch(pdf, /W{100}/);
+  assert.match(pdf, /Page 1 of/);
 });
 
 test("missing operational details stay blank rather than inventing placeholders", () => {

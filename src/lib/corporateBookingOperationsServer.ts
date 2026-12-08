@@ -140,10 +140,16 @@ export async function loadCorporateOperationsContext(
   const bookingDietary = text(booking.dietary_requirements);
   const agreement = readCorporateBuyoutAgreement(booking.notes, money(booking.total_amount));
   let structuredDietary = "";
+  let financialAllocation: Record<string, number> | undefined;
   const prefix = "__zingara_booking_meta__:";
   if (booking.notes?.startsWith(prefix)) {
     try {
       const metadata = JSON.parse(booking.notes.slice(prefix.length));
+      if (metadata.valueAllocation && typeof metadata.valueAllocation === "object") {
+        financialAllocation = Object.fromEntries(Object.entries(metadata.valueAllocation).filter(
+          (entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]),
+        ));
+      }
       if (Array.isArray(metadata?.addons)) {
         structuredDietary = getDietaryAddonSummary(metadata.addons.filter(
           (addon: BookingAddon) => addon && typeof addon.id === "string" && typeof addon.name === "string",
@@ -210,6 +216,7 @@ export async function loadCorporateOperationsContext(
       companyName: text(companyResult.data?.trading_name) || text(companyResult.data?.legal_name) || text(booking.company_name) || text(request?.company_name) || "Company not linked",
       chargedGratuityAmount: money(booking.service_fee),
       reductionSummary: financials.reductionSummary,
+      financialAllocation,
       discountAmount: money(booking.discount_amount),
       dietaryRequirements: Array.from(new Set(dietaryRequirements)),
       eventName: text(request?.occasion) || text(request?.other_description) || "Corporate function",
