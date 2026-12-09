@@ -1582,6 +1582,30 @@ no redundant deployment. PayFast/Frontend2/customercommunications untouched.
 
 ### Superseding Implementation Authority
 
+COMPLETE:finala116053319657d637c86433aaae624e6fc0df9e6 pushedmain,READY
+dpl_DuhoR8WQiGSmprGsY6uwwbXBM7Qs,actualbook.zingara.co.za alias verified
+9December12:30:49SAST. Budgets unchanged/pass1307722/1320000,317832/320000,
+167228/170000. No additional database mutation for the reporting correction.
+Actual saved8/Booth1/11520tickets/1440gratuity/12960paid/due0,fee0 verified.
+One new3240manual EFT25November/Inv1816;9720historical aggregate/audit preserved.
+Automatic guest/financial/payment Timeline12:22:38SAST,capacity12:22:06SAST.
+Eight valid tickets,original six identities retained. Public138/operational142.
+
+Final deployed Table Plan exporter on fresh captured Production rows outputs row4
+Booth1,baseline6/PAX8,paid12960/due0. Unchanged Function Brief Production context
+loader/renderer over same live-row capture outputs exact financials,8guests/Booth1,
+1vegetarian/open bar and gratuity worksheet;all3pages viewed. Local verification
+outputs, not authenticated API download evidence. Existing17TablePlan tests,
+13operational-report tests,3scope tests and TypeScript/lint pass; prior8capacity
+recovery guards reused. No repeat financial write, invoice/receipt reactivation,
+customer email,PayFast/FloorStudio/Frontend2 change. Own booking view closed safely.
+
+Integrity qualification: all other bookings/tables/operations unchanged WITHIN the
+actual amendment transaction. A separate MiddleRing merged-table release at12:14:38
+occurred between initial12:11 snapshot and12:22 amendment; do not falsely attribute
+it to this task or revert it. OwnBooth1 and original ticket identities compare
+directly unchanged. Final docs local-only for next authorised release.
+
 Actual amendment committed12:22SAST via unchanged audited corporate guest-count,
 component financial reconciliation and manual EFT RPCs.8 in existingBooth1;
 tickets11520,gratuity1440,total/paid12960,due0. Existing9720 aggregate preserved;

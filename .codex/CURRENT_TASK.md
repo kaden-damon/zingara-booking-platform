@@ -1,8 +1,35 @@
 # Discovery Eight-Guest Amendment - ZNG-X6LKCK
 
-STATUS: AMENDMENT SAVED AND REOPENED / TABLE PLAN COUNT FOLLOW-UP RELEASE IN PROGRESS
+STATUS: COMPLETE / AUTHORISED AMENDMENT SAVED / FINAL PRODUCTION RELEASE READY
 
 DATE: 9 DECEMBER 2026
+
+- Final releasea116053319657d637c86433aaae624e6fc0df9e6 pushedmain; Vercel
+  dpl_DuhoR8WQiGSmprGsY6uwwbXBM7Qs READY,actualbook.zingara.co.za alias
+  verified12:30:49SAST. Budgets unchanged/pass raw1307722/1320000,
+  gzip317832/320000,largest167228/170000. No further migration/financial save.
+- Final saved result:8valid tickets,all8 in originalBooth1,11520tickets,
+ 1440gratuity,total/paid12960,due0,fee0. Exactly one new3240manual EFT,
+ 25November/Inv1816. Preserved9720aggregate/5November audit and supplied3November
+  POP evidence; no duplicate9720receipt. Timeline automatic guest/financial/
+  commercial/payment events12:22:38SAST; scoped capacity approval12:22:06SAST.
+- Table Plan generated with the exact deployed exporter over captured fresh
+  Production records:row4 Booth1,baselinecapacity6,actualPAX8,paid12960,due0;
+  no automatic split or extra public seats. Function Brief generated through
+  unchanged Production context loader/renderer over same live-row capture;
+  all3pages visually inspected,8guests/Booth1/11520/1440/12960/due0 and retained
+  dietary/open-bar/gratuity worksheet verified. These are local verification
+  copies, not claimed as authenticated API downloads. PDFoutput/pdf/
+  ZNG-X6LKCK-Function-Brief.pdf; workbookoutput/table-plan/Discovery-JHB-2026-12-10.xlsx.
+- Within the committed amendment transaction, all other bookings/tables and
+  corporate operations remained unchanged (asserted beforecommit). Broader
+ 12:11->12:23 snapshots show an independent pre-amendment12:14:38 release of
+  MiddleRing309+310+311+312+313; not caused by this12:22 amendment, not reverted.
+  OwnBooth1 deep-equals original; six original ticket IDs/codes/QRs unchanged.
+  Authenticated verified booking view closed12:31 without save or lost edits.
+- Final records retained locally for next authorised release; no extra docs-only
+  deployment. Self-service invoices/receipts staydisabled. No FloorStudio,
+  Frontend2,PayFast credential,customer communication or unrelated code changes.
 
 - Actual committed amendment complete at12:22SAST through existing audited RPCs:
   guests8,Booth1 retained,tickets11520,gratuity1440,total/paid12960,due0. Existing
