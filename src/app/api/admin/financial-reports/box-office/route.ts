@@ -214,7 +214,7 @@ export async function GET(request: Request) {
         balanceOutstanding: number(row.balance_outstanding), bookingOrigin: row.booking_origin ? String(row.booking_origin) : null,
         bookingFeeAmount: agreed?.bookingFeeAmount ?? getPersistedBookingFeeAmount(row.notes, Math.max(number(row.subtotal_amount) - number(row.addons_total), 0)),
         allocatedTicketAmount: allocation?.ticketAmount ?? agreed?.ticketAmount,
-        allocatedShowGratuityAmount: allocation?.ticketGratuityAmount ?? (agreed && (agreed.barGratuitySpecified || agreed.barTabAmount === 0) ? agreed.gratuityAmount : undefined),
+        allocatedShowGratuityAmount: allocation?.ticketGratuityAmount ?? (agreed?.hasSeparateGratuity ? agreed.gratuityAmount : undefined),
         bookingReference: String(row.booking_reference), bookingSource: String(row.booking_source ?? ""), bookingStatus: String(row.booking_status ?? ""),
         paymentStatus: String(row.payment_status ?? ""),
         corporateRequestId: row.corporate_request_id ? String(row.corporate_request_id) : null, createdAt: String(row.created_at), customerId: String(row.customer_id),

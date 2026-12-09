@@ -4451,7 +4451,7 @@ function getBookingFinancials(booking: DemoBooking) {
     serviceFeeAmount: agreed?.gratuityAmount ?? booking.serviceFeeAmount ?? 0,
     subtotalPrice,
     ticketAmount: agreed?.ticketAmount ?? Math.max(subtotalPrice - addonsTotal - bookingFeeAmount, 0),
-    agreedAllocation: agreed && (agreed.barGratuitySpecified || agreed.barTabAmount === 0) ? { ...agreed.components, ticketAmount: agreed.ticketAmount,
+    agreedAllocation: agreed?.hasSeparateGratuity ? { ...agreed.components, ticketAmount: agreed.ticketAmount,
       ticketGratuityAmount: agreed.gratuityAmount, barTabAmount: agreed.barTabAmount,
       otherAmount: agreed.otherAmount + agreed.barGratuityAmount } : undefined,
     totalPrice,

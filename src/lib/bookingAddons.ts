@@ -205,7 +205,7 @@ export function getOperationalFinancialProjection(
   return { components, ticketAmount: currency(components.ticketAmount - components.discountAmount),
     gratuityAmount: components.gratuityAmount, barGratuityAmount, addonsAmount,
     barTabAmount, otherAmount: currency(addonsAmount - barTabAmount), catalogueMatches, bookingFeeAmount,
-    barGratuitySpecified: saved.barGratuityAmount !== undefined };
+    hasSeparateGratuity: saved.barGratuityAmount !== undefined || barTabAmount === 0 };
 }
 
 export function normalizeInternalBookingAddons(

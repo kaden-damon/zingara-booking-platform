@@ -195,7 +195,7 @@ export function resolveCorporateFunctionBriefFinancials(
   }
   const addonsTotal = money(input.addonsTotal);
   const agreed = getOperationalFinancialProjection(metadata as Parameters<typeof getOperationalFinancialProjection>[0], input.totalAmount);
-  if (agreed && (agreed.barGratuitySpecified || (agreed.barTabAmount === 0 && !input.evidence?.bar_tab_paid_amount))) {
+  if (agreed && (agreed.components.barGratuityAmount !== undefined || (agreed.barTabAmount === 0 && !input.evidence?.bar_tab_paid_amount))) {
     const addOns = agreed.catalogueMatches
       ? getAddOns(metadata?.addons ?? [], money(agreed.addonsAmount - agreed.bookingFeeAmount), agreed.barTabAmount)
       : [
