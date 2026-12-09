@@ -1,3 +1,77 @@
+# Discovery Eight-Guest Amendment - ZNG-X6LKCK
+
+STATUS: SCOPED EXCEPTION VERIFIED IN ROLLBACK / AUTHORISED RELEASE AND AMENDMENT IN PROGRESS
+
+DATE: 9 DECEMBER 2026
+
+- Superseding authority: Kaden explicitly authorises the narrow capacity fix,
+  migration/release and actual amendment.140->142 operational for this performance
+  only; public/permanent138. Existing request/evidence retained below, not restarted.
+- Migration20261209130000 extends existing capacity-state recognition for exactly
+  this show/booking/two seats, backed by existing adjustment plus owner-authenticated
+  Timeline evidence. Active owner/tables:manage,venue,show,date,booth fit,lock,
+  initial financial/capacity and duplicate guards retained. No new override API,
+  public change, fictitious table, permission expansion or unrelated rule rewrite.
+-11 targeted regression tests pass. Exact actual-state workflow in a rollback-only
+  transaction passes: capacity142/public138; corporate guest count8 retainsBooth1;
+  component editor11520/1440,total12960; existing9720 plus one3240 EFT25November
+  Inv1816; paid12960/due0 and8valid tickets. Denied actor fails; repeated payment
+  key idempotent with one receipt. Original ticket identities, all show tables,
+  other bookings and corporate operations preserved; all other show/zone capacity
+  states unchanged in rollback. No business changes persisted from verification.
+- Existing live baselinebe5b54a,dpl_CBsAMnuuSkbaRUPEEDZfMHnzyMTP READY confirmed;
+  main remainsbe5b54a. Release pending; application payload unchanged (SQL/test only).
+
+- Kaden authorises Vanessa's6->8 guests in the same Private Booth; tickets11520,
+  gratuity1440,total/paid12960,due0,fee0. No public-capacity increase, split,
+  displacement, unrelated code change or deployment. Actual performance is
+  Johannesburg10December17:00,c5939c46-4b17-410e-a06d-40bcf65a4e5f.
+- Original snapshot12:11:24SAST: bookingb247e9e4-5026-45fb-b1f8-0935327d5335,
+  guests6,tickets8640,gratuity1080,total/paid9720,due0. Existing Booth1 physical
+  show-table3f00f3b2-053a-44f1-9443-25c765d4210f still exclusively claimed.
+  Six valid persisted tickets. Existing lifecyclepending_payment separate from
+  fully_paid. No active edit lock at snapshot. Operations edited by Vanessa today;
+  retain1vegetarian,open bar/no prepaid limit and existing operational instructions.
+- Both supplied POPs visually inspected and text extracted: FNB3November17:14,
+  FLOOID INV-1612,9720,tracePRZ1JJ6Q; Discovery25November11:43,Inv1816,3240,
+  traceDSCBNK20261125000545518478. Matching Zingara payee; Vanessa's supplied
+  receipt confirmation supports12960. Bank notices themselves are instructions,
+  not independent recipient bank-statement access. No fabricated banking details.
+- Existing9720 paid aggregate proven by Vanessa's5November financial Timeline
+  event; her24November temporary3240 edit was reversed to9720 the same day, before
+  the25November additional POP. No payments/manual_eft_payment_evidence/legacy
+  evidence rows for this booking, and neither bank reference occurs in manual EFT
+  evidence. Therefore preserve9720; only3240 is an additional missing receipt.
+  Do not record9720 again. No receipt yet added because final pricing/attendance
+  cannot currently save together under retained zone guard.
+- Actual read-only resolve_booking_table_assignment_compatibility(id,8) returns
+  compatible:true. Booth fit is NOT the blocker. Zone demand140/effective140,
+  baseline/public138 plus existing temporaryTable25(2),operational_remaining0.
+  Eight guests would make142 demand. Empty other booths do not cancel other
+  queued entitlements. No release/displacement or fictitious extra table allowed.
+- Existing corporate guest-count RPC checks v_existing_pax+p_guest_count against
+  booking_capacity_zone_effective_limit before save; trigger independently retains
+  the same guard. Existing capacity adjustment evidence is grandfathered/ratcheted
+  to current demand; the only retained forward physical-booth exception is the
+  explicitly scoped11December Novatec/Avio approval, not this show. Merely adding
+  an adjustment row does not safely authorise142 before amendment. Do not bypass
+  triggers, repurpose temporaryTable25, fabricate chairs or modify another booking.
+- No safe existing data-only path identified to persist this performance-specific
+  exception. Completing it requires a narrowly scoped capacity-function correction
+  and its authorised release, outside the no-deployment boundary; request that
+  implementation authority, not another commercial approval or payment evidence.
+  No application code/schema/function, payment, booking, seating or ticket changed.
+  No final export verification claimed before an actual amendment. Authenticated
+  Admin Kaden session reachable; existing Corporate controls located, no save.
+- Private evidence: local-evidence/discovery-eight-before.json,
+  discovery-eight-functions.json and source POP files. Existing audited workflows
+  located: reconciliation API/guest-count RPC, component editor, mark-paid API/
+  record_manual_eft_payment_fee_aware_atomic. Future operation must be atomic,
+  revision/lock checked, audit all before/after, preserve9720 evidence and ticket
+  identities, add only3240 with25November/Inv1816, verify8valid tickets plus actual
+  Table Plan/Function Brief. Self-service documents remain disabled; FloorStudio,
+  Frontend2,PayFast and unrelated dirty records untouched. No deployment/commit/push.
+
 # BUG-000047 Refund Availability Failure
 
 STATUS: PLATFORM FIX LIVE / PAYFAST HTTP 502 CONFIRMED / PROVIDER ESCALATION REQUIRED

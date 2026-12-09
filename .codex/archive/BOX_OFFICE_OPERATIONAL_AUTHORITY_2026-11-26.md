@@ -1577,3 +1577,56 @@ no redundant deployment. PayFast/Frontend2/customercommunications untouched.
   status. No authority inferred to assign tables, initialise tickets or confirm
   lifecycle. Financial amendment and report verification complete. Final records
   local commit only for next authorised release; unrelated dirty work preserved.
+
+## 9 December 2026 - Discovery ZNG-X6LKCK Eight Guests
+
+### Superseding Implementation Authority
+
+Kaden now explicitly authorises a narrowly scoped capacity-function migration and
+release:140->142 operational for10December Johannesburg only;public138. Migration
+20261209130000 recognises only this booking/show/two-seat approval, with existing
+adjustment and owner-authenticated audit evidence. Owner binding,tables:manage,
+venue,date,booth compatibility,revision-state,edit-lock and duplicate checks retained.
+No generic override surface, changed grants, public seats or fabricated table.
+11 source/retained-capacity regressions pass; targeted migration and exact real-state
+amendment transaction rolled back successfully. Verified8guests onBooth1,11520ticket,
+1440gratuity,total/paid12960,due0,8valid tickets,one3240receipt and idempotent retry.
+Unknown actor denied. Original ticket identities, operations, all tables and other
+bookings unchanged; all unrelated show/zone capacity calculations identical.
+Release, actual amendment and final Production outputs remain pending at checkpoint.
+The original no-deployment blocker below is superseded, retained as history.
+
+Authorised commercial target:8 guests together in existing Johannesburg Booth1,
+10December17:00, tickets11520/gratuity1440,total/paid12960,due0,fee0. POPs
+visually/text verified:3November9720 FLOOID INV-1612 and25November3240 Inv1816.
+Existing9720 aggregate is proven by5November Timeline;24November3240 temporary
+price/paid edit was reversed before the second POP. No payment/manual EFT/legacy
+receipt rows and neither reference in manual EFT evidence. Only3240 is missing
+from paid aggregate; never add9720 again. Vanessa confirms receipts in task and
+current operational notes. Preserve1vegetarian/open bar and all customer history.
+
+Booth fit is explicitly compatible:true for8 via the actual read-only SQL
+compatibility function. Existing six valid tickets and claimed physical Booth1
+remain intact. The separate zone guard is binding:140 active guests/effective140,
+public138,existing operational temporaryTable25(2); proposed demand142. Corporate
+guest-count RPC checks capacity before update; unchanged capacity trigger also
+checks it. Existing legacy adjustment ratchet does not create forward headroom;
+the11December scoped Novatec/Avio exception must not be reused for10December.
+
+No safe existing data-only exception path identified. No fake temporary table,
+trigger bypass, repurposedTable25 or displacement performed. Requires narrowly
+scoped capacity-function implementation/release authority to honour the already
+approved two-person booth exception while public138 stays unchanged. This is NOT
+a request for extra commercial approval or a mandatory reason. Because requested
+task excludes deployment, all booking/payment/seat/ticket values remain unchanged;
+do not falsely mark amendment completed or claim post-amendment exports verified.
+
+Existing reconciliation/component/mark-paid atomic workflows inspected, Kaden's
+authenticated Admin session reachable, no business save. Before snapshot12:11SAST
+in local-evidence/discovery-eight-before.json; functions/duplicate checks retained
+in discovery-eight-functions.json. Six guests,total/paid9720,due0 remain. Resume
+by authorising only the scoped capacity exception implementation, then complete
+guest count/pricing/additional3240 receipt with revision/lock checks and automatic
+Timeline; verify8valid tickets and Table Plan/Function Brief. No application code,
+SQL functions, financial records, public capacity or isolated worktrees changed.
+
