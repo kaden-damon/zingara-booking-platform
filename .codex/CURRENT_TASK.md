@@ -1,6 +1,39 @@
 # Urgent Corporate Financial Editing - 9 December 2026
 
-STATUS: IN PROGRESS / NO REAL FINANCIAL AMOUNTS CHANGED
+STATUS: FIX DEPLOYED / PRODUCTION VERIFIED / INTENDED LISA SAVE NOT OBSERVED
+
+Final close-out,9December2026:
+
+-012e19c4151b09ab1f11c1e9b4fe095d94d9c639 committed/pushedmain; Production
+  dpl_APF9ptjN6ahNroPEU5bb3gbhh6rP READY and actualbook.zingara.co.za alias
+  verified17:10:28SAST. Raw1308040,gzip318044,largest167432: exactly unchanged
+  from Communications release, within original1320000/320000/170000 budgets.
+- Scoped migration20261209170000 applied and ledger recorded; installed function
+  hash0b86710d2fd193e87f51b0964e70c4ca. Original service-role-only grants retained.
+  Both affected booking rows (including notes/revision) and payments unchanged.
+- Original-state actual-Lisa and named manage-only BoxOffice fixture saves/reopens
+  pass for Corporate,Standard,imported and Buyout through the existing component/
+  API/atomic SQL. Both venues covered. Actual modal charge reduction and bar
+  reclassification saved/reloaded/reopened; invalid sum disables confirmation.
+  Eight final safeguard cases pass: stale409,denied403,marker injection400,
+  sum400,unmarked/add-on floor retained,provider409,pending-refund409.
+ 22targeted tests,TypeScript,scopedlint,webpackbuild and cloudTurbopack pass.
+- Actual authenticated Production17:10-17:11SAST: Tashreeqah/VirginBet booking
+  found in Corporate > Bookings; Edit Agreed Price opens, amount/component inputs
+  and Confirm agreed price enabled. Saved77951.25total/paid,8871.50gratuity,
+  10500Other charges remain visible. No real input changes/save. Closed editor,
+  booking and newly created verification tab. Invoice/receipt actions absent.
+- Lisa may reload Admin/reopen Edit Agreed Price and use her confirmed figures.
+  Exact historic payload/SQL subcondition cannot be reconstructed from old logs;
+  do not claim her intended amendment was applied or an actual new Lisa save
+  observed. Confirmed reproducible charge-floor defect corrected; remaining
+  individual intended-save evidence belongs to Lisa, not invented amounts.
+- No emails,financial row corrections,permission changes,FloorStudio,FE2,
+  PayFast or self-service document activation. All prior dirty records preserved.
+  Final Markdown kept in local documentation commit under README next-release
+  exception; no extra documentation-only Production deployment.
+
+The release-pending contract below is superseded by this close-out.
 
 - Preserve the completed Communications release and unrelated dirty records below.
 - Existing path: FinancialReconciliationModal -> bookings/reconciliation -> atomic

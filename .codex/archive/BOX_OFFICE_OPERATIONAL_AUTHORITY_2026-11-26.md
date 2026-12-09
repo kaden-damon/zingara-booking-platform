@@ -2,7 +2,24 @@
 
 ## 9 December 2026 - Lisa / Corporate Agreed Component Saves
 
-STATUS: FIX VERIFIED IN ISOLATED FIXTURES / PRODUCTION RELEASE PENDING
+STATUS: DEPLOYED / LIVE READ-ONLY VERIFIED / LISA INTENDED SAVE NOT OBSERVED
+
+Release close-out:012e19c4151b09ab1f11c1e9b4fe095d94d9c639 pushedmain;
+dpl_APF9ptjN6ahNroPEU5bb3gbhh6rP READY/livealias17:10:28SAST. Migration
+20261209170000 installed hash0b86710d2fd193e87f51b0964e70c4ca; original ACL
+unchanged, both affected booking rows/notes/revisions and payments unchanged.
+Actual authenticated Production17:10-17:11: Tashreeqah booking and agreed-price
+component editor opened, controls enabled, exact current amounts retained;
+closed without typing/saving, and closed the extra verification tab. Lisa must
+reload/reopen and enter her confirmed figures; no claim her intended save occurred.
+Budgets exactly unchanged raw1308040/gzip318044/largest167432.22targeted tests,
+TypeScript/lint/webpack/cloudTurbopack pass. Six save/reopen scenarios and8final
+safeguards pass; actual manage-only UI charge reduction/reclassification also
+saved/reloaded/reopened. Private harness required fresh API bootstrap and empty
+temporary reversal/reallocation tables, not application changes. No real emails,
+payment/permission changes or unrelated work included. Final docs local only.
+
+The release-pending evidence notes below are superseded by this close-out.
 
 - Owner confirmed Tashreeqah Khan: Virgin Bet ZNG-93Q2G8, Corporate-direct,
   Cape Town9December18:00,42guests. Saved total/paid77951.25, gratuity8871.50,
@@ -62,8 +79,6 @@ STATUS: FIX VERIFIED IN ISOLATED FIXTURES / PRODUCTION RELEASE PENDING
 -22targeted tests, TypeScript, scoped lint and webpack build pass; authoritative
   Turbopack performance budgets/live alias verification pending. Self-service
   documents remain disabled; Communications, FloorStudio,FE2,PayFast untouched.
-
-STATUS: RELEASED / READY; OUTSTANDING BUYOUT AND MULTI-ZONE WORKFLOWS VERIFIED
 
 ## Superseding Authority
 
