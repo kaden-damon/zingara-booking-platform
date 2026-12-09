@@ -1,5 +1,68 @@
 # Box Office Operational Authority
 
+## 9 December 2026 - Lisa / Corporate Agreed Component Saves
+
+STATUS: FIX VERIFIED IN ISOLATED FIXTURES / PRODUCTION RELEASE PENDING
+
+- Owner confirmed Tashreeqah Khan: Virgin Bet ZNG-93Q2G8, Corporate-direct,
+  Cape Town9December18:00,42guests. Saved total/paid77951.25, gratuity8871.50,
+  Other charges10500, original ticket component58579.75. No actual money edited.
+  Second correlated booking ZNG-KW456Q/The Vineyard/Lee-Ann Winterbach,
+  Corporate Cape Town10December,40guests,total/paid79875,Other charges21000.
+- Production eaa21fa/dpl_6bqPUtrT1ywQYXFrGkxyDNi3nd5k runtime shows exactly5
+  reconciliation POST failures:16:38:53,16:39:03,16:40:20,16:41:05,16:51:02SAST.
+  All P0001 FINANCIAL_RECONCILIATION_INVALID, surfaced as500/retry. First4 align
+  with Lisa's Tashreeqah editor locks; fifth aligns with Vineyard. ZNG-PQ4DT9 was
+  opened between these but has no matching save failure; do not call it affected.
+  Runtime messages omit actor/reference/payload. Correlation plus owner identity
+  confirms the primary booking, not the exact rejected amounts/SQL subcondition.
+  No attempted prices recoverable; do not fabricate or apply them.
+- Lisa's existing active profile fe8dff17-a040-4296-afa1-49c058d070f4 and auth
+  b487ea36-bbe3-42d6-a08d-81408cbef2c5 remain SuperAdmin/all scope with approved
+  named authority. No permission, account or session change warranted. Tashreeqah
+  editor closed16:47:22; Vineyard still had a recent heartbeat at16:57. Do not
+  force-release another editor based on an earlier owner's closed-tab statement.
+- Reproduced deterministic defect using original saved financial metadata and
+  actual Lisa component/API/copied installed SQL on temporary tables/ROLLBACK:
+  changing only total succeeds; moving10500 Other charges to prepaidbar or
+  reducing Other charges to10000 returns the exact Production P0001/500. The
+  atomic JSON wrapper wrongly requires Other charges >= original addons_total.
+  This is not a receipt floor or permission failure. Exact Lisa payload unavailable;
+  the reproduced branch explains an affected financial-edit class, not proof of
+  every amount she entered. Financial validation errors were unmapped, misleadingly
+  presented as temporary errors rather than actionable4xx.
+- Introduced26November b996512 (Restore direct Box Office operational authority),
+  migration20261126180000. No separate commercial rule authorising that minimum
+  found; it conflicts with approved direct component amendment authority. Earlier
+ 0a2ea4e preserved overpaid receipts; ccacff1 fixed role gates;8December Julie
+  original-state fixtures had zero add-ons and did not exercise this charge floor.
+  They addressed different defects, so did not prevent this one.
+- Existing path only: FinancialReconciliationModal -> bookings/reconciliation ->
+  reconcile_booking_financials_and_links_atomic JSON overload. New server-only
+  _agreedFinancialEdit marker follows financial-action/component validation;
+  caller-supplied markers rejected. Atomic SQL independently checks active named
+  authority or existing bookings:reconcile, requires no add-on amendment metadata,
+  and retains the old floor for unmarked/add-on calls. Auto-review rejected an
+  initially broader predicate; that version was never applied. Retain current
+  allocation when agreed Other charges differ from catalogue prices, original
+  add-on quantities/prices as historical evidence, and strip the internal marker
+  before persistence. No new permission, workflow, financial backfill or emails.
+- Preserve totals/cents, receipts/immutable floors, refunds, stale revisions,
+  locks, Buyout VAT proportions, originals and automatic before/after Timeline.
+  Explicit refund-in-progress409; invalid financial components400; secure logs
+  now include actor/reference/action/RPC/request ID without attempted amounts.
+- Private evidence: local-evidence/lisa-price-dec9-source.json, fixture.cjs,
+  checks-actual.json, checks-boxoffice.json and browser-result.json. Actual Lisa
+  and named manage-only BoxOffice paths exercised Corporate/native Standard/
+  imported/Buyout, both venues. Actual modal editing/saving/API reopening plus
+  reload under manage-only permissions proves charge reduction/reclassification,
+  and invalid sums disable confirmation. Payments/tickets/seating unchanged;
+  original add-ons retained and excess genuine receipts shown unallocated.
+  No real Lisa save or exact intended amended price claimed.
+-22targeted tests, TypeScript, scoped lint and webpack build pass; authoritative
+  Turbopack performance budgets/live alias verification pending. Self-service
+  documents remain disabled; Communications, FloorStudio,FE2,PayFast untouched.
+
 STATUS: RELEASED / READY; OUTSTANDING BUYOUT AND MULTI-ZONE WORKFLOWS VERIFIED
 
 ## Superseding Authority

@@ -1,3 +1,29 @@
+# Urgent Corporate Financial Editing - 9 December 2026
+
+STATUS: IN PROGRESS / NO REAL FINANCIAL AMOUNTS CHANGED
+
+- Preserve the completed Communications release and unrelated dirty records below.
+- Existing path: FinancialReconciliationModal -> bookings/reconciliation -> atomic
+  reconciliation JSON overload. Original-state rollback fixture proves saved
+  addons_total incorrectly blocks explicit agreed Other charges reductions and
+  prepaid-bar reclassification. Total-only reduction succeeds. Five runtime
+  FINANCIAL_RECONCILIATION_INVALID errors16:38-16:51SAST; editor sessions correlate
+  four with Tashreeqah Khan/Virgin Bet ZNG-93Q2G8, one with Vineyard ZNG-KW456Q.
+  Lisa active SuperAdmin/all locations. Attempted payloads not logged/recoverable.
+- Contract: authorise the exception ONLY through the existing financial action,
+  server-validated components and an internal action marker, independently checked
+  by atomic SQL for a named active operational identity. Retain the old minimum
+  for every unmarked call/add-on amendment and preserve catalogue quantities and
+  original evidence. Retain exact sums/cents, receipt floors, refunds, locks,
+  revisions, permissions and Timeline. Auto-review rejected a broader predicate;
+  do not apply it. No real financial backfill, emails or unrelated changes.
+- Essential verification: actual Lisa component/API save/reopen with original-state
+  synthetic rollback fixtures, permission-equivalent BoxOffice, native/imported/
+  Corporate/COMP/Buyout affected shared paths, preserved financial safeguards and
+  unchanged performance budgets. Scoped release/migration/READY alias verification.
+
+---
+
 # Communications Audit, Delivery Controls And Compact Workspace
 
 STATUS: COMPLETE / PRODUCTION READY / NEW EMAIL DELIVERY SIMULATED ONLY

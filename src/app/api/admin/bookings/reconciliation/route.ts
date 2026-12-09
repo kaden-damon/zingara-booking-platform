@@ -634,7 +634,8 @@ export async function POST(request: Request) {
             p_amount_paid: toMoney(Number(body.amountPaid)),
             p_total_amount: toMoney(Number(body.totalAmount)),
             ...(body.buyoutComponents ? { p_components: body.buyoutComponents } : {}),
-            ...(body.financialComponents || importedPaymentCorrection ? { p_operational_components: body.financialComponents ?? null } : {}),
+            ...(body.financialComponents || importedPaymentCorrection ? { p_operational_components: body.financialComponents
+              ? { ...body.financialComponents, _agreedFinancialEdit: true } : null } : {}),
           }
         : preserveFinancials
           ? { ...requestMetadata, p_guest_count: Number(body.guestCount), p_preserve_unitemised_financials: true }
@@ -666,6 +667,12 @@ export async function POST(request: Request) {
     const { data, error } = await auth.serviceClient.rpc(rpcName, parameters);
 
     if (error) {
+      console.warn("[Zingara Reconciliation] Atomic save rejected", {
+        bookingReference, action: body.action, rpcName,
+        staffProfileId: auth.staffProfile.id,
+        requestId: requestMetadata.p_request_id,
+        code: error.code, message: error.message,
+      });
       if (error.message.includes("GUEST_REDUCTION_COMPONENTS_INVALID")) {
         return Response.json({ code: "GUEST_REDUCTION_COMPONENTS_INVALID", error: "The invoice breakdown no longer matches this booking. Reload and check the amounts before saving." }, { status: 409 });
       }

@@ -43,6 +43,8 @@ const ERROR_RESPONSES: Array<{
   { code: "BOOKING_RECONCILIATION_NOT_ALLOWED", message: "This booking cannot be amended in its current status.", status: 409 },
   { code: "AMOUNT_PAID_BELOW_IMMUTABLE_EVIDENCE", message: "The paid amount cannot be reduced below verified provider or legacy payment evidence.", status: 409 },
   { code: "MANUAL_PAYMENT_CORRECTION_NOT_ALLOWED", message: "The manual receipt could not be safely matched to this correction. No payment has been changed.", status: 409 },
+  { code: "FINANCIAL_REFUND_IN_PROGRESS", message: "A refund is still processing or needs reconciliation. Complete that refund review before changing the financial breakdown. No change has been saved.", status: 409 },
+  { code: "FINANCIAL_RECONCILIATION_INVALID", message: "Check that the financial amounts are non-negative, use two decimal places and add up to the booking total. No change has been saved.", status: 400 },
   { code: "FINANCIAL_RECONCILIATION_UNCHANGED", message: "Enter a financial change before confirming.", status: 400 },
   { code: "RECONCILIATION_PERMISSION_REQUIRED", message: "Your account does not have permission to amend this booking.", status: 403 },
   { code: "TICKET_POPULATION_TERMINAL_IDENTITY_REVIEW_REQUIRED", message: "This booking has a cancelled or replaced ticket that needs review before guests can be added.", status: 409 },
