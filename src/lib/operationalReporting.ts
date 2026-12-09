@@ -4,6 +4,7 @@ import type {
   SeatingZoneId,
 } from "./zingaraDemo.ts";
 import { classifyCapacityTable } from "./capacityModel.ts";
+import { getTableBookingMaximum } from "./physicalTables.ts";
 
 const hiddenOperationalMetadata = [
   /^booking import from dineplan\b/i,
@@ -181,13 +182,16 @@ export function buildOperationalTableReportRows(
     }
 
     const remainingByZone = new Map<SeatingZoneId, number>();
-    for (const table of getExpandedClaimTables(booking, tablesById)) {
+    const claimedTables = getExpandedClaimTables(booking, tablesById);
+    for (const table of claimedTables) {
       const remaining = remainingByZone.has(table.zoneId)
         ? remainingByZone.get(table.zoneId) ?? 0
         : getZonePax(booking, table.zoneId);
       const allocatedPax = Math.min(
         remaining,
-        Math.max(table.seatCapacity, 0),
+        claimedTables.length === 1 && remaining <= getTableBookingMaximum(table)
+          ? Math.max(getTableBookingMaximum(table), 0)
+          : Math.max(table.seatCapacity, 0),
       );
 
       allocatedPaxByBookingAndTable.set(

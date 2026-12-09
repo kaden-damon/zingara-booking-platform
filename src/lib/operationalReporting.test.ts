@@ -77,6 +77,29 @@ test("keeps one-table bookings at booking grain and table grain", () => {
   );
 });
 
+test("reports all eight guests in an approved single physical booth without changing its baseline", () => {
+  const guests = booking("EIGHT", 8, [{ id: "1", capacity: 6, section: "royal-booths" }], {
+    zoneId: "royal-booths", zoneTitle: "Private Booths",
+  });
+  const booth = table("1", 6, { zoneId: "royal-booths" });
+  const [row] = buildOperationalTableReportRows([guests], [booth]);
+  assert.equal(row.allocatedPax, 8);
+  assert.equal(row.capacity, 6);
+  assert.equal(booth.seatCapacity, 6);
+});
+
+test("does not inflate temporary booths, invalid parties or multi-table allocations", () => {
+  const guests = booking("EIGHT", 8, [{ id: "1", capacity: 6 }], { zoneId: "royal-booths" });
+  for (const overrides of [{ physicalTable: false, availabilityScope: "operational" as const }, { capacityConfigured: false }]) {
+    const [row] = buildOperationalTableReportRows([guests], [table("1", 6, { zoneId: "royal-booths", ...overrides })]);
+    assert.equal(row.allocatedPax, 6);
+  }
+  const [invalid] = buildOperationalTableReportRows([{ ...guests, partySize: 9 }], [table("1", 6, { zoneId: "royal-booths" })]);
+  assert.equal(invalid.allocatedPax, 6);
+  const multi = booking("MULTI-BOOTH", 10, [{ id: "1", capacity: 6 }, { id: "2", capacity: 6 }], { zoneId: "royal-booths" });
+  assert.deepEqual(buildOperationalTableReportRows([multi], [table("1", 6, { zoneId: "royal-booths" }), table("2", 6, { zoneId: "royal-booths" })]).map(row => row.allocatedPax), [6, 4]);
+});
+
 test("expands two-table and five-table merged claims without duplicating pax", () => {
   const two = booking("TWO", 12, [{ id: "merged-two", capacity: 12 }]);
   const five = booking("FIVE", 30, [{ id: "merged-five", capacity: 30 }], {

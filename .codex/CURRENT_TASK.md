@@ -1,8 +1,32 @@
 # Discovery Eight-Guest Amendment - ZNG-X6LKCK
 
-STATUS: SCOPED EXCEPTION VERIFIED IN ROLLBACK / AUTHORISED RELEASE AND AMENDMENT IN PROGRESS
+STATUS: AMENDMENT SAVED AND REOPENED / TABLE PLAN COUNT FOLLOW-UP RELEASE IN PROGRESS
 
 DATE: 9 DECEMBER 2026
+
+- Actual committed amendment complete at12:22SAST through existing audited RPCs:
+  guests8,Booth1 retained,tickets11520,gratuity1440,total/paid12960,due0. Existing
+  receipt aggregate9720 preserved; exactly one new3240 manual EFT with25November,
+  Inv1816 and supplied trace/POP evidence. Retry idempotent; no duplicated9720.
+  Normal EFT workflow confirms booking; eight valid tickets with original six
+  identities/QRs retained. All show tables,other bookings and operations unchanged.
+- Migration20261209130000 applied/hash ed8455c6a9b113756b21789710831506. Released
+  6b7f86afb17879cc20811b9b673ccbad9e460d54,READY
+  dpl_3aKFdafsaSadd23o84VVcCjXi6HA,actual book.zingara.co.za alias verified
+ 12:22:28SAST. Budgets raw1307722/1320000,gzip317832/320000,largest167228/170000.
+- Actual authenticated Admin reopened confirmed/Paid8guests,Table1,12960paid,due0;
+  expanded breakdown11520ticket/1440service/0booking fee. Function Brief context
+  loader and renderer run against captured fresh Production rows: exact8/Booth1,
+  financials and retained1vegetarian/open bar instructions; all3PDFpages inspected.
+  Local verification copy, NOT claimed as a successful authenticated PDF download
+  (concurrent browser focus changes interrupted download clicks).
+- Actual Table Plan generator caught related report defect: clamped authorised
+  single-booth8 to physical baseline6. Shared operational report now reuses existing
+  getTableBookingMaximum only for compatible single claims; baseline stays6,
+  multi/merged/temporary/invalid parties unchanged.17TablePlan tests,13operational
+  report tests,3exception tests pass; TypeScript/lint pass. Captured Production
+  workbook row4 now Booth1,baseline6,actualPAX8,paid12960,due0. Follow-up release
+  pending; no further financial save or migration needed.
 
 - Superseding authority: Kaden explicitly authorises the narrow capacity fix,
   migration/release and actual amendment.140->142 operational for this performance

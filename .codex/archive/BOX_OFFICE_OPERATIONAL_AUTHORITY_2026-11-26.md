@@ -1582,6 +1582,28 @@ no redundant deployment. PayFast/Frontend2/customercommunications untouched.
 
 ### Superseding Implementation Authority
 
+Actual amendment committed12:22SAST via unchanged audited corporate guest-count,
+component financial reconciliation and manual EFT RPCs.8 in existingBooth1;
+tickets11520,gratuity1440,total/paid12960,due0. Existing9720 aggregate preserved;
+one3240receipt25November/Inv1816,duplicate retry idempotent. Normal EFT lifecycle
+becomesconfirmed;8valid tickets retain original six IDs/codes/QRs. Other bookings,
+all tables and operations unchanged. Migration20261209130000 applied with hash
+ed8455c6a9b113756b21789710831506.6b7f86a READY/live alias verified12:22:28SAST,
+dpl_3aKFdafsaSadd23o84VVcCjXi6HA; unchanged budgets pass1307722/317832/167228.
+Authenticated Admin reopened correct8/Booth1/12960paid,due0,11520tickets,1440gratuity,
+fee0. Actual report context/source captures reconcile, Function Brief3pages viewed;
+concurrent browser-focus changes interrupted download clicks, so copies generated
+with unchanged Production loader/renderers over captured live rows, not claimed
+as authenticated API downloads.
+
+Final Table Plan check exposed a related reporting clamp: single physical booth
+baseline6 truncated actual authorised8 to6. Surgical shared report fix reuses
+getTableBookingMaximum for compatible single claims only; public/baseline capacity,
+multi-table distribution, merged/temp units and invalid9-person claims unchanged.
+17existingTablePlan tests plus13operational tests and3exception tests pass;
+TypeScript/lint pass. Generated real-data workbook row4 now baseline6/PAX8 and
+paid12960/due0. Follow-up app release pending; no repeated financial amendment.
+
 Kaden now explicitly authorises a narrowly scoped capacity-function migration and
 release:140->142 operational for10December Johannesburg only;public138. Migration
 20261209130000 recognises only this booking/show/two-seat approval, with existing
@@ -1629,4 +1651,3 @@ by authorising only the scoped capacity exception implementation, then complete
 guest count/pricing/additional3240 receipt with revision/lock checks and automatic
 Timeline; verify8valid tickets and Table Plan/Function Brief. No application code,
 SQL functions, financial records, public capacity or isolated worktrees changed.
-
