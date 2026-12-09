@@ -1756,7 +1756,34 @@ SQL functions, financial records, public capacity or isolated worktrees changed.
 
 ## 9 December 2026 - Cross-Layer Failure And Authority Remediation
 
-STATUS: VERIFIED LOCALLY / RELEASE AND SUPPORTED PROJECTION REPAIR PENDING
+STATUS: RELEASED / ONE VERIFIED PROJECTION REPAIRED / HISTORICAL UNKNOWNS RETAINED
+
+Release close-out:0dc73d40f328664fd1988ce074b322f5a5181351, Production
+dpl_9ijPR4oYpFECeZN4GEDLNoY4JeAt READY and livebook.zingara.co.za alias verified
+9December18:01:16SAST. Migration20261209180000 applied;7function hashes changed,
+ACLs retained and global booking/payment/ticket hashes unchanged by the migration.
+Budgets1308065raw/318049gzip/167432largest versus1308040/318044/167432 baseline;
+only25raw/5gzip bytes added, original limits unchanged.56pure/source tests,
+TypeScript,scopedlint,webpackbuild and cloudTurbopack pass. No new latency benchmark
+or blanket proof of every historical type/state combination claimed.
+
+ZNG-29FRP9 repaired through existing audited atomic component workflow with exact
+source-audit and revision guards; first preflight-key mismatch rolled back before
+any mutation. Other710,retained4885,due2685; genuine receipts2200,tickets3075,
+refund reserve1100,guests2,all actual ticket/payment/table rows and dietary add-ons
+preserved. Function Brief and Table Plan financial resolvers verified on saved
+Production data. Table Plan ticket-allocated paid390 excludes710other and1100
+reserved refund; it is not the genuine2200receipt total. Latest authenticated live
+reopen showed Tickets3075/Other710/Refund reserved1100/Total4885/Paid2200/Due2685.
+Closed without editing; self-service invoice/receipt actions absent. Jane Grobler
+DP-J7SPNC remains unmodified pending source evidence. Lisa's two bookings retain
+their original values; she must reload and retry her intended figures.
+
+Additional six HTTP409requests09December10:08-13:09SAST are included individually
+in the register without guessing their actor, booking or cause. New SQL sequence
+also exercises current reduction call chain,COMP retention and actual deferred
+assignment constraints, not obsolete copies of helper routines. No emails, issue
+status transitions,refunds,capacity changes or unrelated development performed.
 
 ### Evidence And Counts
 
@@ -1821,7 +1848,8 @@ STATUS: VERIFIED LOCALLY / RELEASE AND SUPPORTED PROJECTION REPAIR PENDING
   Corporate enquiry replacement is409. Actual constraints are not weakened.
 - Failure-only append-only diagnostics now retain actor, booking, attempted action,
   correlation ID and safe code for financial, receipt, add-on and principal seating/
-  transfer RPC failures. No successful-path requests/queries added; no amounts or
+  transfer RPC failures. No extra hot GET, client background or authentication
+  queries; atomic add-on mutations revalidate their financial basis. No amounts or
   credentials in the new diagnostic payload. Existing broader legacy audit remains.
 
 ### Stored Values
