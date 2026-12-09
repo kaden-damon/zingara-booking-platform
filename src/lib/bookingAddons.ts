@@ -189,15 +189,14 @@ export function getOperationalFinancialProjection(
 ) {
   if (metadata?.valueAllocation || !metadata?.operationalFinancialAgreement) return null;
   const saved = metadata.operationalFinancialAgreement;
-  const components = Object.fromEntries([
-    ...operationalFinancialFields.map(key => [key, saved[key]]),
-    ...(saved.barGratuityAmount !== undefined ? [["barGratuityAmount", saved.barGratuityAmount]] : []),
-  ]);
+  const components = Object.fromEntries(
+    [...operationalFinancialFields, "barGratuityAmount" as const].map(key => [key, saved[key]]),
+  );
   if (!validateOperationalFinancialComponents(components, totalAmount)) return null;
   const barGratuityAmount = components.barGratuityAmount ?? 0;
   const addonsAmount = currency(components.barTabAmount + components.otherAmount - barGratuityAmount);
   const savedFee = metadata.pricingProvenance?.bookingFeeAmount;
-  const bookingFeeAmount = typeof savedFee === "number" && Number.isFinite(savedFee) && savedFee >= 0 &&
+  const bookingFeeAmount = typeof savedFee === "number" && savedFee >= 0 &&
     currency(savedFee) === savedFee && savedFee <= components.otherAmount - barGratuityAmount ? savedFee : 0;
   const catalogueMatches = getBookingAddonTotal(metadata.addons) === currency(addonsAmount - bookingFeeAmount);
   const barTabAmount = components.barTabAmount > 0 ? components.barTabAmount
