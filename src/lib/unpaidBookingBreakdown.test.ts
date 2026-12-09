@@ -5,6 +5,8 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { resolveBookingOutstandingBalance } from "./paymentControls.ts";
 import { getIncludedBookingFeeBreakdown } from "./zingaraDemo.ts";
+import { getBookingFeeAmount } from "./bookingFees.ts";
+import { getOperationalFinancialProjection } from "./bookingAddons.ts";
 import { resolveTablePlanPaymentSummary, calculateTablePlanFinancialBreakdown } from "./exports/tablePlanFinance.ts";
 
 const input = { bookingOrigin: "admin_staff", bookingSource: "admin", bookingStatus: "pending_payment", paymentStatus: "pending_payment", totalAmount: 21600, confirmedPaidAmount: 0, recordedOutstanding: 13350 };
@@ -28,7 +30,7 @@ test("historical contracts, imports, paid/refunded/COMP and cancelled states ret
 });
 test("actual Booking Details calculation shows paid zero, deposit requested and full outstanding", () => {
   const fn = extract("src/app/admin/page.tsx", "getBookingFinancials", {
-    getIncludedBookingFeeBreakdown, resolveBookingOutstandingBalance,
+    getIncludedBookingFeeBreakdown, getBookingFeeAmount, getOperationalFinancialProjection, resolveBookingOutstandingBalance,
     getBookingPaymentStatus: (b: { paymentStatus: string }) => b.paymentStatus,
   });
   const booking = { bookingOrigin: "admin_staff", source: "admin", status: "pending-payment", paymentStatus: "pending-payment", totalPrice: 21600, subtotalPrice: 21600, amountPaid: 0, balanceDue: 13350, depositPercentage: 38.19444444444444 };

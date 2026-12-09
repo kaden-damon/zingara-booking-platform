@@ -201,6 +201,11 @@ Temporary CREATE TABLE AS fixtures do not copy these guards: restore them explic
 and list any omissions. Test the ten verified bindings with booking-management-only
 permissions as well as current roles; Super Admin access can mask a role-only gate.
 Use original saved components, add-ons and payment policy without normalising them.
+Financial reporting must cover both current operationalFinancialAgreement and
+valueAllocation branches. Explicit drinks gratuity (including zero) must never
+be inferred again, deducted from separately saved show gratuity or added to ticket
+revenue. Validate current components against the total; retain later cancellation
+allocations and legacy combined-gratuity semantics when separate evidence is absent.
 Verify follow-on sequences after an agreed edit: guest changes, add-ons, genuine
 receipt recording, reopening and operational summaries. Preserve excess receipts
 as unallocated; never silently reserve that excess as a refund or bar credit.

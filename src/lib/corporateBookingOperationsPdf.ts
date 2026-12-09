@@ -337,7 +337,11 @@ function createFunctionBrief(context: CorporateOperationsPdfContext) {
   newPage(true);
   row("Company", s.companyName, "Gratuity distribution", true);
   row("Booking reference", s.bookingReference, "Gratuity distribution");
-  row("Gratuity paid", money(s.ticketGratuityAmount + s.barGratuityAmount), "Gratuity distribution", true);
+  if (s.barGratuityAmount > 0) {
+    row("Show gratuity paid", money(s.ticketGratuityAmount), "Gratuity distribution", true);
+    row("Drinks gratuity paid", money(s.barGratuityAmount), "Gratuity distribution", true);
+    row("Total gratuity paid", money(s.ticketGratuityAmount + s.barGratuityAmount), "Gratuity distribution", true);
+  } else row("Gratuity paid", money(s.ticketGratuityAmount), "Gratuity distribution", true);
   y -= 12;
   if (y - 465 < 54) newPage(true);
   heading("Gratuity Breakdown");

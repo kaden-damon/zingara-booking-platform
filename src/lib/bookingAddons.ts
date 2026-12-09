@@ -1,7 +1,7 @@
-import type { BookingAddon, EntryLocationKey } from "./zingaraDemo";
+import type { BookingAddon, DemoBooking, EntryLocationKey } from "./zingaraDemo";
 import type { GuestReductionBasis } from "./guestReductionPolicy";
 import type { OperationalFinancialComponents } from "./bookingOperationalAuthority";
-import { operationalFinancialFields } from "./bookingOperationalAuthority";
+import { operationalFinancialFields, validateOperationalFinancialComponents } from "./bookingOperationalAuthority";
 
 const unavailableBookingAddonCatalogue: BookingAddon[] = [
   { id: "arrival-drinks", kind: "catalogue", name: "Arrival Drinks", price: 0, pricingType: "operational", quantity: 1, unitPrice: 0 },
@@ -179,6 +179,33 @@ export function getBookingAddonTotal(addons: BookingAddon[] | null | undefined) 
 export function getBookingBarAddonTotal(addons: BookingAddon[]) {
   return getBookingAddonTotal(addons.filter(addon =>
     addon.id === corporateBarTabAddon.id || /^bar\s*tab\b/i.test(addon.name.trim())));
+}
+
+// Current component agreements supersede inferred catalogue/legacy allocations.
+// A later cancellation allocation remains authoritative over an older agreement.
+export function getOperationalFinancialProjection(
+  metadata: Pick<Partial<DemoBooking>, "operationalFinancialAgreement" | "addons" | "valueAllocation" | "pricingProvenance"> | null | undefined,
+  totalAmount: number,
+) {
+  if (metadata?.valueAllocation || !metadata?.operationalFinancialAgreement) return null;
+  const saved = metadata.operationalFinancialAgreement;
+  const components = Object.fromEntries([
+    ...operationalFinancialFields.map(key => [key, saved[key]]),
+    ...(saved.barGratuityAmount !== undefined ? [["barGratuityAmount", saved.barGratuityAmount]] : []),
+  ]);
+  if (!validateOperationalFinancialComponents(components, totalAmount)) return null;
+  const barGratuityAmount = components.barGratuityAmount ?? 0;
+  const addonsAmount = currency(components.barTabAmount + components.otherAmount - barGratuityAmount);
+  const savedFee = metadata.pricingProvenance?.bookingFeeAmount;
+  const bookingFeeAmount = typeof savedFee === "number" && Number.isFinite(savedFee) && savedFee >= 0 &&
+    currency(savedFee) === savedFee && savedFee <= components.otherAmount - barGratuityAmount ? savedFee : 0;
+  const catalogueMatches = getBookingAddonTotal(metadata.addons) === currency(addonsAmount - bookingFeeAmount);
+  const barTabAmount = components.barTabAmount > 0 ? components.barTabAmount
+    : catalogueMatches ? getBookingBarAddonTotal(metadata.addons ?? []) : 0;
+  return { components, ticketAmount: currency(components.ticketAmount - components.discountAmount),
+    gratuityAmount: components.gratuityAmount, barGratuityAmount, addonsAmount,
+    barTabAmount, otherAmount: currency(addonsAmount - barTabAmount), catalogueMatches, bookingFeeAmount,
+    barGratuitySpecified: saved.barGratuityAmount !== undefined };
 }
 
 export function normalizeInternalBookingAddons(

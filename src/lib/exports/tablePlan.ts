@@ -9,7 +9,7 @@ import {
 import { isLegacyPlaceholderTableCode } from "@/lib/physicalTables";
 import { getRestrictedDietaryQuantities } from "@/lib/dietaryAddonOrdering";
 import { readCorporateBuyoutAgreement } from "@/lib/corporateBuyoutAgreement";
-import { getDietaryAddonSummary } from "@/lib/bookingAddons";
+import { getDietaryAddonSummary, getOperationalFinancialProjection } from "@/lib/bookingAddons";
 import {
   resolveBookingCompanyName,
   type BookingCompanyIdentity,
@@ -925,6 +925,7 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
   gratuityPolicy: DemoBooking["gratuityPolicy"] | null;
   paymentOption: string | null;
   valueAllocation: TablePlanValueAllocation | null;
+  operationalProjection?: ReturnType<typeof getOperationalFinancialProjection>;
 } {
   if (!booking.notes?.startsWith(bookingMetadataPrefix)) {
     return { complimentaryCategory: null, depositPercentage: null, dietaryQuantities: getRestrictedDietaryQuantities([]), gratuityPolicy: null, guestAllocations: [], paymentOption: null, valueAllocation: null };
@@ -942,6 +943,7 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
       gratuityPolicy?: DemoBooking["gratuityPolicy"];
       guestAllocations?: BookingGuestAllocation[];
       valueAllocation?: TablePlanValueAllocation;
+      operationalFinancialAgreement?: DemoBooking["operationalFinancialAgreement"];
     };
 
     const allocation = metadata.valueAllocation;
@@ -1001,6 +1003,7 @@ function getBookingPaymentMetadata(booking: TablePlanBooking): {
         : [],
       paymentOption: metadata.paymentOption?.trim().toLowerCase() || null,
       valueAllocation,
+      operationalProjection: getOperationalFinancialProjection(metadata as Parameters<typeof getOperationalFinancialProjection>[0], Number(booking.total_amount)),
     };
   } catch {
     return { complimentaryCategory: null, depositPercentage: null, dietaryQuantities: getRestrictedDietaryQuantities([]), gratuityPolicy: null, guestAllocations: [], paymentOption: null, valueAllocation: null };
@@ -1330,6 +1333,7 @@ function populateBookingDataRow(
       paymentStatus: booking.payment_status,
       totalAmount,
       valueAllocation: paymentMetadata.valueAllocation,
+      operationalProjection: paymentMetadata.operationalProjection,
     },
     payments,
     legacyPaymentEvidence,

@@ -18,6 +18,8 @@ import { getRolePermissions, requireActiveStaff } from "@/lib/supabase/serverAdm
 import { normalizeShowLocation } from "@/lib/zingaraDemo";
 import { getPersistedBookingFeeAmount } from "@/lib/bookingFees";
 import { readReductionAllocation } from "@/lib/guestReductionPolicy";
+import { getOperationalFinancialProjection } from "@/lib/bookingAddons";
+import { parseBookingMetadata } from "@/lib/payment-links/customerPaymentLinks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -204,18 +206,20 @@ export async function GET(request: Request) {
       if (!location || !permittedLocations.has(location)) return [];
       const customer = customerById.get(String(row.customer_id));
       const allocation = readReductionAllocation(typeof row.notes === "string" ? row.notes : null);
+      const agreed = getOperationalFinancialProjection(parseBookingMetadata(typeof row.notes === "string" ? row.notes : null), number(row.total_amount));
       const customerName = String(row.company_name ?? "").trim() ||
         [customer?.first_name, customer?.surname].filter(Boolean).join(" ").trim() || "Not recorded";
       return [{
-        addonsTotal: number(row.addons_total), amountPaid: number(row.amount_paid), archivedAt: row.archived_at ? String(row.archived_at) : null,
+        addonsTotal: agreed ? agreed.addonsAmount + agreed.barGratuityAmount - agreed.bookingFeeAmount : number(row.addons_total), amountPaid: number(row.amount_paid), archivedAt: row.archived_at ? String(row.archived_at) : null,
         balanceOutstanding: number(row.balance_outstanding), bookingOrigin: row.booking_origin ? String(row.booking_origin) : null,
-        bookingFeeAmount: getPersistedBookingFeeAmount(row.notes, Math.max(number(row.subtotal_amount) - number(row.addons_total), 0)),
-        allocatedTicketAmount: allocation?.ticketAmount,
+        bookingFeeAmount: agreed?.bookingFeeAmount ?? getPersistedBookingFeeAmount(row.notes, Math.max(number(row.subtotal_amount) - number(row.addons_total), 0)),
+        allocatedTicketAmount: allocation?.ticketAmount ?? agreed?.ticketAmount,
+        allocatedShowGratuityAmount: allocation?.ticketGratuityAmount ?? (agreed && (agreed.barGratuitySpecified || agreed.barTabAmount === 0) ? agreed.gratuityAmount : undefined),
         bookingReference: String(row.booking_reference), bookingSource: String(row.booking_source ?? ""), bookingStatus: String(row.booking_status ?? ""),
         paymentStatus: String(row.payment_status ?? ""),
         corporateRequestId: row.corporate_request_id ? String(row.corporate_request_id) : null, createdAt: String(row.created_at), customerId: String(row.customer_id),
         customerName, discountAmount: number(row.discount_amount), guestCount: number(row.guest_count), id: String(row.id), location,
-        section: String(row.section ?? ""), serviceFee: allocation?.ticketGratuityAmount ?? number(row.service_fee), showId: String(row.show_id), subtotalAmount: number(row.subtotal_amount), totalAmount: number(row.total_amount),
+        section: String(row.section ?? ""), serviceFee: allocation?.ticketGratuityAmount ?? agreed?.gratuityAmount ?? number(row.service_fee), showId: String(row.show_id), subtotalAmount: number(row.subtotal_amount), totalAmount: number(row.total_amount),
       }];
     });
     const report = buildBoxOfficeFinancialReport({

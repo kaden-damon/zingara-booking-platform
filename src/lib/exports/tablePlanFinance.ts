@@ -101,6 +101,7 @@ export function getTablePlanToPayTotalFormula(
 }
 
 type TablePlanFinancialInput = {
+  operationalProjection?: ReturnType<typeof import("../bookingAddons").getOperationalFinancialProjection>;
   bookingOrigin?: string | null;
   complimentaryCategory?: "standard" | "media" | "tradex" | null;
   complimentaryGuestCounts?: {
@@ -416,6 +417,22 @@ export function calculateTablePlanFinancialBreakdown(
     breakdown.fullCard = breakdown.prePaidCard = breakdown.prePaidEft = breakdown.fullEft = 0;
     breakdown.methodUnknownPaid = toMoney(Math.max(0, authoritativePaid - breakdown.ticketGratuityAmount - breakdown.barTabPaidAmount - breakdown.barGratuityAmount - breakdown.halaalMealsAmount - breakdown.kosherMealsAmount));
     breakdown.totalPaid = toMoney(valueAllocation.ticketPaidAmount ?? valueAllocation.ticketAmount);
+  }
+  const projection = input.operationalProjection;
+  const agreed = !valueAllocation && projection && (projection.barGratuitySpecified || projection.barTabAmount === 0) ? projection : null;
+  if (agreed && !isComplimentary && input.paymentStatus === "fully_paid" && authoritativePaid >= input.totalAmount) {
+    breakdown.ticketObligation = agreed.ticketAmount;
+    breakdown.ticketGratuityAmount = agreed.gratuityAmount;
+    breakdown.barTabPaidAmount = agreed.barTabAmount;
+    breakdown.barGratuityAmount = agreed.barGratuityAmount;
+    breakdown.totalPaid = toMoney(Math.min(agreed.ticketAmount,
+      Math.max(0, authoritativePaid - agreed.gratuityAmount - agreed.addonsAmount - agreed.barGratuityAmount)));
+    let remaining = breakdown.totalPaid;
+    for (const key of ["fullCard", "prePaidCard", "prePaidEft", "fullEft"] as const) {
+      breakdown[key] = Math.min(breakdown[key], remaining);
+      remaining = toMoney(remaining - breakdown[key]);
+    }
+    breakdown.methodUnknownPaid = remaining;
   }
   breakdown.toPay = isComplimentary
     ? 0

@@ -1,5 +1,6 @@
 "use client";
 import { getBookingFeeAmount } from "@/lib/bookingFees";
+import { getOperationalFinancialProjection } from "@/lib/bookingAddons";
 import { canEditFloorCapacitySession, getSeatingBookingLimit } from "@/lib/seatingBookingLimits";
 
 import { createCsvFromSheet, escapeCsvValue } from "@/lib/exports/csv";
@@ -4411,9 +4412,10 @@ function getPlatformTicketUrl(reference: string) {
 
 function getBookingFinancials(booking: DemoBooking) {
   const totalPrice = booking.totalPrice;
+  const agreed = getOperationalFinancialProjection(booking, totalPrice);
   const addonsTotal = booking.addonsTotal ?? 0;
   const subtotalPrice = booking.subtotalPrice ?? booking.totalPrice;
-  const bookingFeeAmount = getBookingFeeAmount(booking, Math.max(subtotalPrice - addonsTotal, 0));
+  const bookingFeeAmount = agreed?.bookingFeeAmount ?? getBookingFeeAmount(booking, Math.max(subtotalPrice - addonsTotal, 0));
   const depositPercentage = booking.depositPercentage ?? 100;
   const savedDeposit = booking.paymentOption === "deposit" ? booking.pricingProvenance?.depositPerPerson : undefined;
   const depositAmount = savedDeposit != null && Number.isFinite(savedDeposit) && savedDeposit >= 0
@@ -4446,9 +4448,12 @@ function getBookingFinancials(booking: DemoBooking) {
     lastBookingAppliedAmount: booking.lastBookingAppliedAmount,
     lastProviderGrossAmount: booking.lastProviderGrossAmount,
     lastTransactionFeeAmount: booking.lastTransactionFeeAmount,
-    serviceFeeAmount: booking.serviceFeeAmount ?? 0,
+    serviceFeeAmount: agreed?.gratuityAmount ?? booking.serviceFeeAmount ?? 0,
     subtotalPrice,
-    ticketAmount: Math.max(subtotalPrice - addonsTotal - bookingFeeAmount, 0),
+    ticketAmount: agreed?.ticketAmount ?? Math.max(subtotalPrice - addonsTotal - bookingFeeAmount, 0),
+    agreedAllocation: agreed && (agreed.barGratuitySpecified || agreed.barTabAmount === 0) ? { ...agreed.components, ticketAmount: agreed.ticketAmount,
+      ticketGratuityAmount: agreed.gratuityAmount, barTabAmount: agreed.barTabAmount,
+      otherAmount: agreed.otherAmount + agreed.barGratuityAmount } : undefined,
     totalPrice,
   };
 }
@@ -39400,7 +39405,7 @@ export default function AdminDashboardPage({
                       )}
                       <details className="mt-4 text-sm text-zinc-400">
                         <summary className="cursor-pointer font-semibold text-zinc-300">Full price breakdown</summary>
-                        <BookingPriceBreakdown allocation={booking.valueAllocation} financials={financials} providerDetails={hasPayFastTransactionDetails} />
+                        <BookingPriceBreakdown allocation={booking.valueAllocation ?? financials.agreedAllocation} financials={financials} providerDetails={hasPayFastTransactionDetails} />
                       </details>
                     {(booking.addons ?? []).length > 0 && (
                         <p className="mt-2 text-[#D8C36A]">

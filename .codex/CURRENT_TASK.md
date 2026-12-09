@@ -1,3 +1,28 @@
+# Vineyard And Authoritative Financial Reporting - 9 December 2026
+
+STATUS: IN PROGRESS / SAVED VALUES CORRECT / REPORTING PROJECTION DEFECT CONFIRMED
+
+- ZNG-KW456Q/The Vineyard, Lisa's saved21:13:01SAST agreement: tickets50000,
+  show gratuity6250,bar0,other23625 including explicit drinks gratuity2625.
+  Recorded Bar Tab add-on21000; total/paid79875,due0. No valueAllocation field.
+- Function Brief legacy fallback ignores operationalFinancialAgreement, derives
+  ticket79875-6250-21000=52625 and subtracts inferred2625 from show gratuity,
+  yielding3625. The gratuity worksheet reads correct service_fee6250 separately.
+  Booking Details,Table Plan and Box Office revenue also miss the no-allocation
+  saved agreement. No database/payment correction justified for correct saved data.
+- Extend existing bookingAddons financial helpers with validated current-agreement
+  projection; retain cancellation/valueAllocation precedence and old evidence where
+  no current reconciling agreement exists. Reuse report/PDF/editor infrastructure.
+- Sources: attached three-page PDF, latest live readonly source capture151potential
+  financial rows across both venues, today's target audit events, previous release
+ 0dc73d4 and final authority records. No emails,financial writes,capacity changes,
+  migrations,Floor Studio,Frontend2 or Communications changes authorised/required.
+- Verify exact target financials through actual loaders and all three PDF pages,
+  report affected references separately from stored-value errors,add targeted
+  branch regressions,commit/push/deploy/READY alias/budgets. Keep self-service hold.
+
+---
+
 # Platform-Wide Booking Authority And Failure Remediation - 9 December 2026
 
 STATUS: RELEASED / SUPPORTED PROJECTION REPAIRED / HISTORICAL FOLLOW-UPS DOCUMENTED

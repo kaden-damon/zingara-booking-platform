@@ -1,5 +1,110 @@
 # P0 Corporate Financial & Function Brief Integrity
 
+## 9 December 2026 - Vineyard / Current Agreement Projection Correction
+
+STATUS: IMPLEMENTED / VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+
+### Confirmed Source And Root Cause
+
+ZNG-KW456Q/The Vineyard/Lee-Ann Winterbach, Cape Town10December,40guests.
+Lisa's21:13:01SAST save is correct in Production: ticket50000,show gratuity6250,
+bar component0,other23625 with explicit drinks gratuity2625; recorded Bar Tab
+add-on21000. Total/paid79875,due0. No valueAllocation field. Screenshot input
+state is not substituted for the authoritative successful save. No data repair.
+
+The6November9b4c9ca Function Brief fallback assumed service_fee contained combined
+show/drinks gratuity, inferred12.5%of the Bar Tab and derived ticket revenue as
+total-service_fee-addons_total. It therefore rendered52625tickets and3625show
+gratuity for this newer separately itemised agreement. Current saved metadata was
+ignored. The worksheet's old combined sum3625+2625 happened to equal6250: that did
+not prove the first-page breakdown was right. Current genuine paid gratuity is
+6250show+2625drinks=8875,now explicitly separated on the worksheet; handwritten
+allocation fields and existing operational instructions remain unchanged.
+
+November26b996512 introduced operationalFinancialAgreement;dc0e084 added separately
+itemised drinks gratuity,while0dc73d4 preserved it on reopening. These subsequent
+agreed component edits did not update every reader. Today's
+audit exercised editor/API/SQL saves,then report checks on Leigh's valueAllocation
+branch only. Charge-bearing no-allocation agreements with separate drinks gratuity
+were missing from the cross-surface report matrix. Superficially matching totals
+and a valid worksheet sum were insufficient. This is a reporting omission,not a
+new SQL permission or financial-save defect; no migration or record amendment needed.
+
+### Scoped Correction
+
+- Existing bookingAddons/bookingOperationalAuthority helpers now validate and project
+  current saved components; later valueAllocation keeps precedence. Stale/non-cent/
+  non-reconciling components fail closed to existing evidence rather than inventing
+  values. Explicit drinks gratuity0 is authoritative,not an invitation to infer12.5%.
+- Function Brief uses current net tickets,show gratuity,bar and separately recorded
+  drinks gratuity. Unknown older combined-gratuity conventions retain existing
+  source/fallback splits; current ticket agreements supersede old ticket inference.
+  Unsettled charges are not labelled paid. Negotiated add-on totals do not acquire
+  fabricated catalogue unit prices. No financial calculation or VAT rule changed.
+- Booking Details and Edit Agreed Price read the same validated saved components.
+  Table Plan's settled ticket/fee/gratuity breakdown and actual workbook export now
+  match these components; partial receipts retain existing classification without
+  inventing a component allocation. Box Office reports and Successful Payments
+  exports prefer saved ticket/show components over older evidence. Ancillary
+  revenue includes separately charged drinks gratuity,not ticket revenue.
+- Aggregate payment/balance exports and Show Calendar totals already use unchanged
+  saved totals/receipts. No unrelated communications,permissions,capacity,ticket,
+  payment,customer,operational instruction or self-service document changes.
+
+### All Potentially Affected Records
+
+Read-only global query includes every current explicit agreement/value allocation
+and any booking with both add-ons and service fee:151records,both venues,including
+imports. Compared old0dc73d4 and new renderers using the same current captured
+rows and legacy evidence,ignoring object-key ordering and normalised unchanged
+charge fields.15display projections differ,136unchanged,0non-reconciling current
+no-allocation agreements,0stored corrections. All15 stored gratuity/total component
+sets reconcile; true payments and financial history remain authoritative.
+
+| Reference | Customer | Venue / Date | Report correction |
+| --- | --- | --- | --- |
+| ZNG-KW456Q | Lee-Ann Winterbach / The Vineyard | CPT10Dec | Tickets52625->50000;show gratuity3625->6250;drinks2625 kept separate |
+| ZNG-93Q2G8 | Tashreeqah Khan / Virgin Bet | CPT9Dec | Show gratuity7559->8871.50;explicit drinks gratuity0,not inferred1312.50 |
+| ZNG-GSBYVL | Jaco Cilliers | CPT18Dec | Saved5750tickets/10other,not a newly inferred fee |
+| ZNG-YMTM92 | Valerie Seeve | CPT31Dec | Ticket7750->7760;remove inferred fee not in current agreement |
+| ZNG-977T4D | Andy | JHB19Dec | Ticket28930->28920;separately saved10other retained |
+| ZNG-LT85XY | Paige McElligott | CPT9Dec | Ticket1430->1440 |
+| ZNG-QXBWCD | Shirnae Londt Jacobs | CPT15Dec | Ticket41390->36000;5175gratuity charged,5400other,not invented as paid |
+| ZNG-SXZXU6 | Jonathan Lowman | CPT31Dec | Ticket3510->3520 |
+| ZNG-S9PS8K | Matt Rudd | CPT9Dec | Ticket11240->11250 |
+| ZNG-RA2UHK | Leandra Naidoo | JHB3Dec | Ticket23040->23050;older combined-gratuity split retained |
+| ZNG-373JZB | JP Blignaut | JHB4Dec | Ticket18927.75->18937.75 |
+| ZNG-9EXVKZ | Charline Chemane | JHB3Dec | Ticket37190->37200 |
+| ZNG-4T8W7J | Karen Poole | CPT17Dec | Saved9520tickets/10other;no invented reclassification |
+| ZNG-UXPZKR | Jarred Simpson | CPT16Dec | Ticket4590->4600 |
+| ZNG-RP3E7V | Nicole Balie | CPT10Dec | Ticket76402.50->75652.50;current750additional charges preserved |
+
+Staff follow-up: Kaden/Lisa should discard/re-download previously circulated
+Vineyard and Virgin Bet reports. The complete15-reference list is supplied in
+output/Vineyard-Financial-Reporting-Affected-Bookings.csv for any circulated
+copies. No staff member needs to re-enter valid amounts. No automatic emails.
+All performance dates are preserved as recorded,not silently rescheduled.
+
+### Verification
+
+- Actual Production data through unchanged Function Brief context loader/PDF
+  generator and Table Plan workbook generator: target50000/6250/21000/2625,
+  total/paid79875,due0. All three corrected PDF pages visually inspected; no clipping,
+  altered instructions,missing dietary notes or lost handwritten allocation fields.
+- Regression coverage includes exact Vineyard,explicit zero drinks gratuity,
+  older combined conventions,unsettled charges,current cancellation precedence,
+  stale agreements,negotiated additional charges,actual Booking Details function,
+  actual financial-report API row mapping and receipt/revenue export projections.
+  Existing gratuity/refund/allocation/payment/report and document-hold tests reused.
+- No additional API/background requests or query changes. Pure projection over
+  already-loaded metadata only. TypeScript/build pass; scoped lint excluding the
+  large Admin page passes. Admin page has two pre-existing set-state-in-effect
+  errors at unchanged lines2923/2936 (new line offset+1); no unrelated refactor.
+- Corrected local PDF:output/pdf/ZNG-KW456Q-Corrected-Function-Brief.pdf. Production
+  commit/push/READY alias and original performance budgets still required below.
+
+---
+
 STATUS: COMPLETE - DEPLOYED AND VERIFIED IN PRODUCTION
 
 DATE: 6 NOVEMBER 2026

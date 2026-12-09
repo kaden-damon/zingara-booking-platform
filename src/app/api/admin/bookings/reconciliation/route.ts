@@ -9,6 +9,7 @@ import {
 import { getPersistedBookingFeeAmount } from "@/lib/bookingFees";
 import { resolveAddedGuestPricingBasis, calculateAddedGuestFinancials, matchesAddedGuestPreview } from "@/lib/addedGuestFinancials";
 import { mapBookingAmendmentError } from "@/lib/bookingAmendmentErrors";
+import { getOperationalFinancialProjection } from "@/lib/bookingAddons";
 import { recordBookingAmendmentFailure } from "@/lib/supabase/bookingAmendmentDiagnostic";
 import {
   getAdminRoleFromName,
@@ -155,13 +156,14 @@ export async function GET(request: Request) {
     const depositEvidence = legacyEvidence
       .filter((item) => item.label.startsWith("Prepaid"))
       .reduce((sum, item) => sum + item.amount, 0);
-    const bookingFee = getPersistedBookingFeeAmount(booking.notes,
+    const bookingMetadata = parseBookingMetadata(booking.notes);
+    const agreed = getOperationalFinancialProjection(bookingMetadata, Number(booking.total_amount));
+    const bookingFee = agreed?.bookingFeeAmount ?? getPersistedBookingFeeAmount(booking.notes,
       Math.max(Number(booking.subtotal_amount) - Number(booking.addons_total), 0),
     );
     const table = Array.isArray(booking.show_tables)
       ? booking.show_tables[0]
       : booking.show_tables;
-    const bookingMetadata = parseBookingMetadata(booking.notes);
     const addedGuestPricingBasis = resolveAddedGuestPricingBasis({
       amountPaid: Number(booking.amount_paid),
       balanceOutstanding: Number(booking.balance_outstanding),
@@ -193,7 +195,7 @@ export async function GET(request: Request) {
     return Response.json({
       operationalAuthority,
       financialAuthority,
-      financialComponents: financialAuthority && !reductionBasis.preserveFinancials ? { ...financialComponents,
+      financialComponents: financialAuthority && !reductionBasis.preserveFinancials ? agreed?.components ?? { ...financialComponents,
         barGratuityAmount: Number(allocation?.barGratuityAmount ??
           (bookingMetadata?.operationalFinancialAgreement as Record<string, unknown> | undefined)?.barGratuityAmount ?? allocationEvidence?.bar_gratuity_amount ?? 0), ticketAmount:
         toMoney(Number(booking.total_amount) + discount - Object.entries(financialComponents).reduce((sum, [key, value]) => key === "discountAmount" ? sum : sum + value, 0)) } : undefined,

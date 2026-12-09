@@ -1,4 +1,5 @@
-import { serviceFeeRate } from "./bookingAddons.ts";
+import { getOperationalFinancialProjection, serviceFeeRate } from "./bookingAddons.ts";
+import type { OperationalFinancialComponents } from "./bookingOperationalAuthority";
 import { getPersistedBookingFeeAmount } from "./bookingFees.ts";
 import { readCorporateBuyoutAgreement } from "./corporateBuyoutAgreement.ts";
 import { reductionAllocationSummary } from "./guestReductionPolicy.ts";
@@ -31,6 +32,7 @@ export type FunctionBriefAddon = {
 };
 
 export type CorporateFunctionBriefFinancials = {
+  chargedGratuityAmount?: number;
   reductionSummary?: string;
   addOns: FunctionBriefAddon[];
   barGratuityPaid: number;
@@ -125,6 +127,7 @@ function parseMetadata(notes: string | null | undefined) {
       commercialModel?: string;
       gratuityPolicy?: GratuityPolicy;
       valueAllocation?: { ticketAmount: number; ticketGratuityAmount: number; ticketGratuityPaidAmount?: number; barTabAmount: number; barGratuityAmount?: number };
+      operationalFinancialAgreement?: OperationalFinancialComponents;
     pricingProvenance?: { bookingFeeAmount?: number };
     };
   } catch {
@@ -191,6 +194,22 @@ export function resolveCorporateFunctionBriefFinancials(
     };
   }
   const addonsTotal = money(input.addonsTotal);
+  const agreed = getOperationalFinancialProjection(metadata as Parameters<typeof getOperationalFinancialProjection>[0], input.totalAmount);
+  if (agreed && (agreed.barGratuitySpecified || (agreed.barTabAmount === 0 && !input.evidence?.bar_tab_paid_amount))) {
+    const addOns = agreed.catalogueMatches
+      ? getAddOns(metadata?.addons ?? [], money(agreed.addonsAmount - agreed.bookingFeeAmount), agreed.barTabAmount)
+      : [
+          ...(agreed.barTabAmount > 0 ? [{ name: "Bar Tab", amount: agreed.barTabAmount, quantity: 1, description: "", gratuityPaid: 0 }] : []),
+          ...(agreed.otherAmount > agreed.bookingFeeAmount ? [{ name: "Agreed additional charges", amount: money(agreed.otherAmount - agreed.bookingFeeAmount), quantity: 1, description: "", gratuityPaid: 0 }] : []),
+        ];
+    const barLine = addOns.find(line => /^bar\s*tab\b/i.test(line.name));
+    const settled = ["fully_paid", "fully-paid"].includes(input.paymentStatus ?? "") && input.amountPaid >= input.totalAmount;
+    if (barLine) barLine.gratuityPaid = settled ? agreed.barGratuityAmount : 0;
+    return { addOns, ticketValue: agreed.ticketAmount, ticketGratuityPaid: settled ? agreed.gratuityAmount : 0,
+      chargedGratuityAmount: money(agreed.gratuityAmount + agreed.barGratuityAmount),
+      barTabAmount: agreed.barTabAmount, barGratuityPaid: settled ? agreed.barGratuityAmount : 0,
+      bookingFeeAmount: agreed.bookingFeeAmount, fullPaymentAmount: money(input.amountPaid) };
+  }
   const metadataAddons = metadata?.addons ?? [];
   const evidenceBarTabAmount = money(input.evidence?.bar_tab_paid_amount);
   const metadataBarTabAmount = money(
@@ -254,9 +273,9 @@ export function resolveCorporateFunctionBriefFinancials(
     addOns,
     barGratuityPaid,
     barTabAmount,
-    bookingFeeAmount,
+    bookingFeeAmount: agreed?.bookingFeeAmount ?? bookingFeeAmount,
     fullPaymentAmount: money(input.amountPaid),
     ticketGratuityPaid,
-    ticketValue,
+    ticketValue: agreed?.ticketAmount ?? ticketValue,
   };
 }

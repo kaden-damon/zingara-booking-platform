@@ -40,6 +40,7 @@ export type BoxOfficeBookingRow = {
   subtotalAmount: number;
   totalAmount: number;
   allocatedTicketAmount?: number;
+  allocatedShowGratuityAmount?: number;
 };
 
 export type BoxOfficePaymentRow = {
@@ -486,9 +487,9 @@ export function buildBoxOfficeFinancialReport(input: {
     if (!booking) return [];
     const evidence = evidenceByBooking.get(booking.id);
     const showGratuity = money(
-      evidence && evidence.ticketGratuityAmount > 0
+      booking.allocatedShowGratuityAmount ?? (evidence && evidence.ticketGratuityAmount > 0
         ? evidence.ticketGratuityAmount
-        : booking.serviceFee,
+        : booking.serviceFee),
     );
     const embeddedBookingFee =
       booking.bookingOrigin !== "data_import" ? bookingFee(booking) : 0;
