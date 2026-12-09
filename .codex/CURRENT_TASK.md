@@ -1,13 +1,45 @@
 # Vineyard And Authoritative Financial Reporting - 9 December 2026
 
-STATUS: IN PROGRESS / SAVED VALUES CORRECT / REPORTING PROJECTION DEFECT CONFIRMED
+STATUS: RELEASED / PRODUCTION PDF AND FINANCIAL DISPLAYS VERIFIED / NO DATA REPAIR
+
+- Final release47689ef7c468bb51d1334ee2d1676e0598d87ccc pushedmain; deployment
+  dpl_XyW5aiDXDF7ds7k8zKXSsYayutw1 READY,book.zingara.co.za alias verified
+  9December21:51:02SAST; /book and /admin200. Cloud budgets raw1311908/1320000,
+  gzip319995/320000,largest167545/170000. No budget raised or added query/request.
+  Versus0dc73d4:+3843raw,+1946gzip,+113largest; no new latency benchmark claimed.
+- Authenticated live Booking Details displays50000tickets/6250show gratuity/
+  21000prepaid drinks/2625drinks gratuity,total/paid79875,due0. Edit Agreed Price
+  reopens exact saved values,with21000other and separate2625drinks gratuity.
+  Closed without saving; genuine payment and booking records unchanged.
+- Downloaded actual Production Function Brief through existing Admin Download PDF;
+  all3pages visually inspected and text matches actual-loader source-data PDF.
+  Deliverable:output/pdf/ZNG-KW456Q-Corrected-Function-Brief.pdf. Worksheet separately
+  identifies6250show+2625drinks=8875paid gratuity; operational notes/fields retained.
+-151potential records audited globally,15reporting projections corrected,136unchanged,
+  0stored-value repairs. Full references and corrections in existing P0 Corporate
+  Financial archive and output/Vineyard-Financial-Reporting-Affected-Bookings.csv.
+  Kaden/Lisa should replace circulated Vineyard/Virgin Bet reports and any affected
+  copies; no re-entry of correct amounts. Existing floor assignment requirement
+  and awaiting-payment lifecycle label are retained,not silently changed by this fix.
+-74targeted regressions pass,TypeScript and Production build pass,scoped lint passes
+  apart from2verified pre-existing Admin-page hook errors. Added current-agreement,
+  explicit-zero/legacy gratuity,fee,partial-receipt and cross-surface regression coverage.
+  Initial7929e4e,b778d4b,43095ce,8ae17d7cloud builds were blocked by unchanged gzip
+  budget; failed builds never replaced live alias. Reduced new projection repetition
+  and identical amount-validation checks; same guards/rules,final cloud pass above.
+- Read-only before/after target revision,notes SHA256,total/paid/due and payment IDs
+  match. No financial writes,migrations,emails,capacity/permission changes or unrelated
+  work. Self-service invoices/receipts remain disabled. Final documentation retained
+  locally under README exception; no redundant documentation-only deployment.
+
+Initial contract and confirmed findings,completed by the release above:
 
 - ZNG-KW456Q/The Vineyard, Lisa's saved21:13:01SAST agreement: tickets50000,
   show gratuity6250,bar0,other23625 including explicit drinks gratuity2625.
   Recorded Bar Tab add-on21000; total/paid79875,due0. No valueAllocation field.
 - Function Brief legacy fallback ignores operationalFinancialAgreement, derives
   ticket79875-6250-21000=52625 and subtracts inferred2625 from show gratuity,
-  yielding3625. The gratuity worksheet reads correct service_fee6250 separately.
+  yielding3625. The old worksheet sums3625+2625=6250,masking the incorrect split.
   Booking Details,Table Plan and Box Office revenue also miss the no-allocation
   saved agreement. No database/payment correction justified for correct saved data.
 - Extend existing bookingAddons financial helpers with validated current-agreement

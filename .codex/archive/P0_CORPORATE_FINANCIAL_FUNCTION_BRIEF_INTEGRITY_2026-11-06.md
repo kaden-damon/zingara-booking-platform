@@ -2,7 +2,46 @@
 
 ## 9 December 2026 - Vineyard / Current Agreement Projection Correction
 
-STATUS: IMPLEMENTED / VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+STATUS: RELEASED / AUTHENTICATED PRODUCTION AND DOWNLOADED PDF VERIFIED
+
+Final release:47689ef7c468bb51d1334ee2d1676e0598d87ccc,main; READY deployment
+dpl_XyW5aiDXDF7ds7k8zKXSsYayutw1;book.zingara.co.za exact alias verified
+9December2026,21:51:02SAST. /book and /admin200. No migrations or data writes.
+
+Cloud budgets:raw1311908/1320000,gzip319995/320000,largest167545/170000.
+Compared with0dc73d4:+3843raw/+1946gzip/+113largest. All limits unchanged;
+no new network/background/database work. No new runtime latency benchmark claimed.
+Initial7929e4e,b778d4b,43095ce,8ae17d7builds exceeded gzip budget by42/38/17/13bytes;
+they never replaced the healthy alias. Consolidated new projection branches and
+identical amount-validation checks without changing validation/business rules.
+Local and cloud Production builds now pass;74targeted tests pass including the
+existing operational authority/financial guards. Local initial Turbopack cache
+port-binding failure resolved with fresh generated cache; not an app defect.
+
+Authenticated Production verification: reopened Vineyard Booking Details and
+expanded actual Full price breakdown:50000tickets,6250show,21000prepaid drinks,
+2625drinks gratuity,total/paid79875,due0. Edit Agreed Price opens same saved values;
+the editor presents21000other separately from2625drinks gratuity,while metadata
+stores23625inclusive other. Closed both editors without a save or financial mutation.
+Self-service financial buttons absent; existing Quotes & Invoices retained.
+
+Actual Admin Function Brief Download PDF succeeded,with current-live-record
+feedback. Download:/Users/kadendamon/Downloads/ZNG-KW456Q_function_brief.pdf,
+9December21:51:42SAST. All3downloaded pages visually inspected; complete extracted
+text matches the locally verified existing-loader/generator PDF. Final deliverable
+output/pdf/ZNG-KW456Q-Corrected-Function-Brief.pdf is the actual Production download.
+Table Plan actual workbook generated from captured Production data and target
+columns checked; financial-report actual API mapping/export regression passes.
+These two additional exports were not separately downloaded through the live UI.
+
+Read-only before/after target updated_at,notes SHA256,total/paid/due,payment IDs and
+show ID match.151potential records,15reporting differences,136unchanged,0stored
+repairs; references below. No historical payments,financial values,operational
+instructions,tickets,seating,capacity or permission changes. Existing40-guest Royal
+Balcony floor-assignment requirement and awaiting-payment lifecycle label retained;
+operational staff still own seating,not silently amended under a reporting task.
+No email sent. Floor Studio,Frontend2,PayFast and Communications untouched.
+Final verification documentation is local-only per README,next authorised release.
 
 ### Confirmed Source And Root Cause
 
@@ -100,8 +139,8 @@ All performance dates are preserved as recorded,not silently rescheduled.
   already-loaded metadata only. TypeScript/build pass; scoped lint excluding the
   large Admin page passes. Admin page has two pre-existing set-state-in-effect
   errors at unchanged lines2923/2936 (new line offset+1); no unrelated refactor.
-- Corrected local PDF:output/pdf/ZNG-KW456Q-Corrected-Function-Brief.pdf. Production
-  commit/push/READY alias and original performance budgets still required below.
+- Corrected PDF:output/pdf/ZNG-KW456Q-Corrected-Function-Brief.pdf. Final actual
+  Production download,READY alias and original performance budgets verified above.
 
 ---
 
