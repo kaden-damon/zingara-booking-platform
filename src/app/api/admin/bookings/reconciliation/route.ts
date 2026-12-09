@@ -1,5 +1,5 @@
 import { notifyAppleWalletBooking } from "@/lib/appleWalletSync";
-import { hasBookingOperationalAuthority, validateOperationalFinancialComponents, type OperationalFinancialComponents } from "@/lib/bookingOperationalAuthority";
+import { canAmendBookingFinancials, canonicalOperationalFinancialComponents, hasBookingOperationalAuthority, validateOperationalFinancialComponents, type OperationalFinancialComponents } from "@/lib/bookingOperationalAuthority";
 import { validateCorporateBuyoutAgreement, type CorporateBuyoutAgreement } from "@/lib/corporateBuyoutAgreement";
 import {
   toMoney,
@@ -9,6 +9,7 @@ import {
 import { getPersistedBookingFeeAmount } from "@/lib/bookingFees";
 import { resolveAddedGuestPricingBasis, calculateAddedGuestFinancials, matchesAddedGuestPreview } from "@/lib/addedGuestFinancials";
 import { mapBookingAmendmentError } from "@/lib/bookingAmendmentErrors";
+import { recordBookingAmendmentFailure } from "@/lib/supabase/bookingAmendmentDiagnostic";
 import {
   getAdminRoleFromName,
   getRolePermissions,
@@ -38,8 +39,7 @@ function canReconcile(
 ) {
   const role = Array.isArray(profile.roles) ? profile.roles[0] : profile.roles;
   const permissions = getRolePermissions(role);
-  return permissions.includes("bookings:reconcile") ||
-    (permissions.includes("bookings:manage") && hasBookingOperationalAuthority(profile));
+  return canAmendBookingFinancials(profile, permissions);
 }
 
 async function checkBookingLock(
@@ -194,8 +194,9 @@ export async function GET(request: Request) {
       operationalAuthority,
       financialAuthority,
       financialComponents: financialAuthority && !reductionBasis.preserveFinancials ? { ...financialComponents,
-        barGratuityAmount: Number(allocation?.barGratuityAmount ?? allocationEvidence?.bar_gratuity_amount ?? 0), ticketAmount:
-        Number(booking.total_amount) + discount - Object.entries(financialComponents).reduce((sum, [key, value]) => key === "discountAmount" ? sum : sum + value, 0) } : undefined,
+        barGratuityAmount: Number(allocation?.barGratuityAmount ??
+          (bookingMetadata?.operationalFinancialAgreement as Record<string, unknown> | undefined)?.barGratuityAmount ?? allocationEvidence?.bar_gratuity_amount ?? 0), ticketAmount:
+        toMoney(Number(booking.total_amount) + discount - Object.entries(financialComponents).reduce((sum, [key, value]) => key === "discountAmount" ? sum : sum + value, 0)) } : undefined,
       booking: {
         amountPaid: Number(booking.amount_paid),
         balanceOutstanding: Number(booking.balance_outstanding),
@@ -446,6 +447,7 @@ export async function POST(request: Request) {
         const preview = calculateAddedGuestFinancials({ basis,
           currentGuestCount: Number(bookingContext.guest_count), newGuestCount: Number(body.guestCount),
           currentOutstanding: Number(bookingContext.balance_outstanding),
+          unallocatedPaymentAmount: Math.max(Number(bookingContext.amount_paid) - Number(bookingContext.total_amount), 0),
         });
         if (!matchesAddedGuestPreview(body.expectedAdditionalAmount, preview.additionalAmount)) {
           return Response.json({ code: "ADDED_GUEST_PRICE_REVIEW_REQUIRED",
@@ -635,7 +637,7 @@ export async function POST(request: Request) {
             p_total_amount: toMoney(Number(body.totalAmount)),
             ...(body.buyoutComponents ? { p_components: body.buyoutComponents } : {}),
             ...(body.financialComponents || importedPaymentCorrection ? { p_operational_components: body.financialComponents
-              ? { ...body.financialComponents, _agreedFinancialEdit: true } : null } : {}),
+              ? { ...canonicalOperationalFinancialComponents(body.financialComponents), _agreedFinancialEdit: true } : null } : {}),
           }
         : preserveFinancials
           ? { ...requestMetadata, p_guest_count: Number(body.guestCount), p_preserve_unitemised_financials: true }
@@ -667,6 +669,7 @@ export async function POST(request: Request) {
     const { data, error } = await auth.serviceClient.rpc(rpcName, parameters);
 
     if (error) {
+      await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, body.action ?? "guest-count", error, requestMetadata.p_request_id);
       console.warn("[Zingara Reconciliation] Atomic save rejected", {
         bookingReference, action: body.action, rpcName,
         staffProfileId: auth.staffProfile.id,

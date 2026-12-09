@@ -98,6 +98,9 @@ async function saveRequests(request: Request) {
     return Response.json({ requests: persistedRequests });
   } catch (error) {
     console.error("[Zingara API] Failed to save admin corporate requests", error);
+    if (error && typeof error === "object" && "code" in error && error.code === "23503") {
+      return Response.json({ error: "This enquiry is linked to existing booking or accounting records and cannot be replaced or deleted. Keep the linked enquiry and edit its details instead." }, { status: 409 });
+    }
 
     return Response.json(
       { error: "Corporate requests could not be saved." },

@@ -1,6 +1,7 @@
 import type { BookingAddon, EntryLocationKey } from "./zingaraDemo";
 import type { GuestReductionBasis } from "./guestReductionPolicy";
 import type { OperationalFinancialComponents } from "./bookingOperationalAuthority";
+import { operationalFinancialFields } from "./bookingOperationalAuthority";
 
 const unavailableBookingAddonCatalogue: BookingAddon[] = [
   { id: "arrival-drinks", kind: "catalogue", name: "Arrival Drinks", price: 0, pricingType: "operational", quantity: 1, unitPrice: 0 },
@@ -173,6 +174,11 @@ export function getBookingAddonTotal(addons: BookingAddon[] | null | undefined) 
   return currency(
     (addons ?? []).reduce((total, addon) => total + Number(addon.price || 0), 0),
   );
+}
+
+export function getBookingBarAddonTotal(addons: BookingAddon[]) {
+  return getBookingAddonTotal(addons.filter(addon =>
+    addon.id === corporateBarTabAddon.id || /^bar\s*tab\b/i.test(addon.name.trim())));
 }
 
 export function normalizeInternalBookingAddons(
@@ -380,6 +386,7 @@ export function calculateBookingAddonFinancialUpdate(input: {
 // Reuse known components and reserve released paid money; never issue a refund.
 export function getOperationalAddonAgreement(input: {
   basis: GuestReductionBasis; addonDelta: number; gratuityDelta: number;
+  barTabDelta?: number;
   complimentary: boolean; amountPaid: number; discountAmount: number;
 }): OperationalFinancialComponents | null {
   const { basis } = input;
@@ -387,19 +394,23 @@ export function getOperationalAddonAgreement(input: {
     currency(basis.ticketAmount + basis.gratuityAmount + basis.barTabAmount + basis.otherAmount) === currency(basis.totalAmount);
   if (basis.blockedReason && !basis.contractComponentsKnown && !knownAggregate && !input.complimentary) return null;
   const free = input.complimentary;
+  const barDelta = !free && basis.barTabAmount > 0 ? input.barTabDelta ?? 0 : 0;
   const components: OperationalFinancialComponents = {
     ticketAmount: (free ? 0 : basis.ticketAmount) + input.discountAmount,
     gratuityAmount: currency((free ? 0 : basis.gratuityAmount) + input.gratuityDelta),
-    barTabAmount: free ? 0 : basis.barTabAmount,
-    otherAmount: currency((free ? 0 : basis.otherAmount) + input.addonDelta),
+    barTabAmount: currency((free ? 0 : basis.barTabAmount) + barDelta),
+    otherAmount: currency((free ? 0 : basis.otherAmount) + input.addonDelta - barDelta),
     discountAmount: input.discountAmount,
     forfeitedAmount: basis.retainedAmounts?.forfeitedAmount ?? 0,
     gratuityForfeitedAmount: basis.retainedAmounts?.gratuityForfeitedAmount ?? 0,
     refundReviewAmount: basis.retainedAmounts?.refundReviewAmount ?? 0,
     gratuityReviewAmount: basis.retainedAmounts?.gratuityReviewAmount ?? 0,
+    ...(basis.barGratuityAmount !== undefined ? { barGratuityAmount: basis.barGratuityAmount } : {}),
   };
-  if (Object.values(components).some(value => !Number.isFinite(value) || value < 0)) return null;
-  const retained = Object.entries(components).reduce((sum, [key, value]) => sum + (key === "discountAmount" ? -value : value), 0);
-  components.refundReviewAmount = currency(components.refundReviewAmount + Math.max(input.amountPaid - retained, 0));
+  if (Object.values(components).some(value => !Number.isFinite(value) || value < 0) ||
+    (components.barGratuityAmount ?? 0) > components.otherAmount) return null;
+  const retained = operationalFinancialFields.reduce((sum, key) => sum + (key === "discountAmount" ? -components[key] : components[key]), 0);
+  const allocatedPaid = Math.min(input.amountPaid, basis.totalAmount);
+  components.refundReviewAmount = currency(components.refundReviewAmount + Math.max(allocatedPaid - retained, 0));
   return components;
 }

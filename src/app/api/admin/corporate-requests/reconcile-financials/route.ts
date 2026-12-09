@@ -5,6 +5,7 @@ import {
 import { normalizeShowLocation } from "@/lib/zingaraDemo";
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import { rolePermissions } from "@/lib/zingaraAccess";
+import { canAmendBookingFinancials } from "@/lib/bookingOperationalAuthority";
 import {
   loadCorporateRequestRecord,
 } from "@/lib/supabase/corporateRequestsServer";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     : auth.staffProfile.roles;
   const role = getAdminRoleFromName(roleRow?.name);
 
-  if (!role || !rolePermissions[role].includes("bookings:reconcile")) {
+  if (!role || !canAmendBookingFinancials(auth.staffProfile, rolePermissions[role])) {
     return Response.json(
       { error: "Booking financial reconciliation access is required." },
       { status: 403 },

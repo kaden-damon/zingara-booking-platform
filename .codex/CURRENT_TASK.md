@@ -1,3 +1,36 @@
+# Platform-Wide Booking Authority And Failure Remediation - 9 December 2026
+
+STATUS: IN PROGRESS / HISTORICAL EVIDENCE CAPTURED / NO REAL MONEY CHANGES
+
+- Reconcile012e19c/d4c6ee8 and the existing authority/financial coverage matrix,
+  retaining the completed Communications work and all pre-existing dirty records.
+- Sources:7928retained Vercel warning/error records7Nov18:00UTC-9Dec15:25UTC,
+  6409non-success audit events since6August,2959platform errors,47issue records,
+  182installed booking routines,75constraints,35triggers,5477editor sessions,
+  1566current incident/reference contexts and105explicit financial-allocation rows.
+  Raw records are not unique human amendment attempts. Preserve test/automated,
+  genuine guards,confirmed failures,suspected correlations and unknowns separately.
+- Historical Runtime API cannot query beyond32days. Historical request queries
+  timed out even for one route; bounded recent fallback and database/archived
+  evidence used. No invented actor,request payload,SQL cause or successful retry.
+- Confirmed source gaps:role-only manualEFT API/atomic SQL and custom add-on
+  pricing gates conflict with named authority; restricted-show UI already bypasses
+  approval for named staff but API does not. Other role-only booking reconciliation
+  gates must use the same existing authority,not grant accounting/refund powers.
+  Known database validation errors are still returned as generic500 by some paths.
+- Contract:extend existing helpers/components/APIs/functions only; no new booking
+  workflow or role grant. Keep public/physical capacity,72-hour dietaries,receipt
+  evidence,refunds,locks,revisions,identity and audit integrity. Correct only
+  authoritative supported stored projections; flag ambiguous commercial history.
+  Preserve previous audit evidence rather than claiming all prior tests sufficient.
+- Verification must cover original-state guard boundaries and sequences (price
+  edit -> add-ons/guest/payment -> reopen -> reports), active named manage-only
+  profiles at both venues,negative guards and rollback. Synthetic data/mocked
+  delivery only. No issue-completion transition that could send notifications.
+  Commit/push/scoped migrations/READY alias and unchanged performance budgets.
+
+---
+
 # Urgent Corporate Financial Editing - 9 December 2026
 
 STATUS: FIX DEPLOYED / PRODUCTION VERIFIED / INTENDED LISA SAVE NOT OBSERVED

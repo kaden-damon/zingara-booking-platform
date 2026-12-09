@@ -9,6 +9,7 @@ export type GuestReductionBasis = {
   gratuityAmount: number;
   barTabAmount: number;
   otherAmount: number;
+  barGratuityAmount?: number;
   totalAmount: number;
   blockedReason: string | null;
   depositOnly?: boolean;
@@ -62,7 +63,7 @@ export function previewGuestReduction(
   now = new Date(),
 ) {
   if (basis.preserveFinancials || basis.blockedReason || !Number.isFinite(basis.amountPaid) || basis.amountPaid < 0 ||
-    basis.amountPaid > basis.totalAmount || !Number.isInteger(newGuestCount) || newGuestCount < 1 ||
+    (basis.amountPaid > basis.totalAmount && !basis.operationalAuthority) || !Number.isInteger(newGuestCount) || newGuestCount < 1 ||
     newGuestCount >= basis.guestCount) return null;
   const removed = basis.guestCount - newGuestCount;
   const released = cents(basis.ticketAmount) - Math.round(cents(basis.ticketAmount) * newGuestCount / basis.guestCount);

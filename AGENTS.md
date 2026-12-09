@@ -193,6 +193,22 @@ Imported corrections replace the authoritative aggregate; never add the correcte
 total to the old import. Retain original source evidence and receipts with an audit
 of the replacement, and preserve provider/legacy payment floors and refund controls.
 
+## Booking Authority Regression Coverage (9 December 2026)
+
+Authority verification must inspect the installed SQL definitions, grants, CHECK
+constraints, deferred seating guards and relevant triggers, not migrations alone.
+Temporary CREATE TABLE AS fixtures do not copy these guards: restore them explicitly
+and list any omissions. Test the ten verified bindings with booking-management-only
+permissions as well as current roles; Super Admin access can mask a role-only gate.
+Use original saved components, add-ons and payment policy without normalising them.
+Verify follow-on sequences after an agreed edit: guest changes, add-ons, genuine
+receipt recording, reopening and operational summaries. Preserve excess receipts
+as unallocated; never silently reserve that excess as a refund or bar credit.
+Failure diagnostics must identify actor, booking, action, correlation ID and safe
+error code through existing append-only audit infrastructure. Do not record entire
+financial payloads or credentials. A later save or editor lock is not proof that
+the same failed amendment succeeded; disclose missing payloads and retention gaps.
+
 ## Self-Service Financial Document Approval Hold (8 December 2026)
 
 The new self-service invoice/receipt feature is temporarily disabled pending

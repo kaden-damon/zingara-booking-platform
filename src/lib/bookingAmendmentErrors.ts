@@ -9,6 +9,14 @@ const ERROR_RESPONSES: Array<{
   message: string;
   status: number;
 }> = [
+  { code: "Custom price per person must be a positive Rand amount.", message: "Enter a positive Rand amount for this table's per-person price.", status: 400 },
+  { code: "ADDON_FINANCIAL_DELTA_MISMATCH", message: "The add-on changes no longer match the saved financial breakdown. Reload the booking and review its current amounts before saving.", status: 409 },
+  { code: "TABLE_CAPACITY_NOT_CONFIGURED", message: "This table has no approved capacity configured. Select a configured table or ask the seating manager to configure it.", status: 400 },
+  { code: "BOOKING_CHANGED", message: "This booking changed while you were editing. Reload and review the latest values before saving.", status: 409 },
+  { code: "BOOKING_LOCKED", message: "Another staff member is editing this booking. Wait for them to close it, then reopen and try again.", status: 409 },
+  { code: "SHOW_OUTSIDE_STAFF_SCOPE", message: "Your account does not have access to this performance location.", status: 403 },
+  { code: "MANUAL_EFT_PERMISSION_REQUIRED", message: "Your account does not have permission to record this payment.", status: 403 },
+  { code: "FULL_PAYMENT_REQUIRED_BEFORE_TICKET_ISSUANCE", message: "This performance requires verified full payment before valid tickets can be issued. Review the booking payment status.", status: 409 },
   { code: "GUEST_REDUCTION_POLICY_REVIEW_REQUIRED", message: "The cancellation allocation changed or needs confirmation. Reload and review it before saving. No change has been saved.", status: 409 },
   { code: "GUEST_REDUCTION_MANUAL_REVIEW", message: "This booking's existing financial or contractual arrangement requires authorised Accounts review before reducing guests.", status: 409 },
   { code: "BOOKING_REVISION_CHANGED", message: "This booking was changed by another staff member. Reload and review the latest values.", status: 409 },

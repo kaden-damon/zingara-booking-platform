@@ -12,6 +12,7 @@ import {
 import { getPhysicalTableDefinition } from "@/lib/physicalTables";
 import { tryRecordAuditEvent } from "@/lib/supabase/serverAudit";
 import { normalizeTemporaryTableCustomPrice } from "@/lib/temporaryTablePricing";
+import { mapBookingAmendmentError } from "@/lib/bookingAmendmentErrors";
 import { canEditSeatingBookingLimits, floorCapacityAccessMessage } from "@/lib/seatingBookingLimits";
 
 export const dynamic = "force-dynamic";
@@ -747,6 +748,8 @@ export async function POST(request: Request) {
 
     return Response.json({ error: "Unknown table operation." }, { status: 400 });
   } catch (error) {
+    const mapped = mapBookingAmendmentError(error);
+    if (mapped) return Response.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
     const message =
       typeof error === "object" && error && "message" in error
         ? String((error as { message?: unknown }).message ?? "")

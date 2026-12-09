@@ -1,5 +1,7 @@
 import { normalizeAttendingGuestName } from "@/lib/bookingGuestName";
-import { hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
+import { canAmendBookingFinancials, hasBookingOperationalAuthority, operationalFinancialFields } from "@/lib/bookingOperationalAuthority";
+import { mapBookingAmendmentError } from "@/lib/bookingAmendmentErrors";
+import { recordBookingAmendmentFailure } from "@/lib/supabase/bookingAmendmentDiagnostic";
 import { loadGuestReductionBasis } from "@/lib/guestReductionServer";
 import { getTableBookingMaximum } from "@/lib/physicalTables";
 import {
@@ -39,6 +41,7 @@ import {
   expandBookingAddonFilter,
   getBookingAddonFilterOptions,
   getBookingAddonTotal,
+  getBookingBarAddonTotal,
   getOperationalAddonAgreement,
   hasPricedBookingAddons,
   normalizeInternalBookingAddons,
@@ -1333,6 +1336,7 @@ async function persistBookingTableAssignment(
     });
 
   if (assignmentError) {
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, booking.reference, "assign-table", assignmentError);
     const occupancyConflict = getTableOccupancyConflict(
       assignmentError.message,
     );
@@ -1649,6 +1653,7 @@ async function persistPhysicalTableMapping(
   );
 
   if (mappingError) {
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "map-physical-table", mappingError);
     throw mappingError;
   }
 
@@ -1819,7 +1824,10 @@ async function persistCorporateZoneTransfer(
     },
   );
 
-  if (error) throw error;
+  if (error) {
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "transfer-corporate-zone", error);
+    throw error;
+  }
   try {
     await notifyAppleWalletBooking(auth.serviceClient, booking.id);
   } catch (walletError) {
@@ -1900,7 +1908,10 @@ async function persistBookingZoneTableSet(
     },
   );
 
-  if (error) throw error;
+  if (error) {
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "reallocate-zone-tables", error);
+    throw error;
+  }
 
   return Response.json({ ok: true, result: data });
 }
@@ -1996,7 +2007,10 @@ async function persistCorporateZoneEntitlementUpdate(
       p_zone_entitlements: entitlements,
     },
   );
-  if (error) throw error;
+  if (error) {
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "update-zone-entitlements", error);
+    throw error;
+  }
 
   return Response.json({ ok: true, result: data });
 }
@@ -2114,7 +2128,7 @@ async function persistBookingShowTransfer(
       { status: 409 },
     );
   }
-  if (internalDecision.requiresManagementApproval) {
+  if (internalDecision.requiresManagementApproval && !hasBookingOperationalAuthority(auth.staffProfile)) {
     if (!rolePermissions[role].includes("bookings:reconcile")) {
       return Response.json(
         { error: "Authorised management approval is required for this performance." },
@@ -2235,6 +2249,7 @@ async function persistBookingShowTransfer(
 
   if (error) {
     const message = error.message ?? "";
+    await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "transfer-show", error);
 
     if (
       message.includes("BOOKING_SHOW_CHANGED") ||
@@ -2448,13 +2463,14 @@ async function runBookingTransaction(request: Request, body?: unknown) {
     }
 
     if (internalDecision.requiresManagementApproval) {
-      if (!rolePermissions[role].includes("bookings:reconcile")) {
+      const operationalAuthority = hasBookingOperationalAuthority(auth.staffProfile);
+      if (!operationalAuthority && !rolePermissions[role].includes("bookings:reconcile")) {
         return Response.json(
           { error: "Authorised management approval is required for this performance." },
           { status: 403 },
         );
       }
-      if (!isInternalShowApprovalReasonValid(restrictedShowApprovalReason)) {
+      if (!operationalAuthority && !isInternalShowApprovalReasonValid(restrictedShowApprovalReason)) {
         return Response.json(
           { error: "Enter the management approval reason before continuing." },
           { status: 400 },
@@ -3513,7 +3529,7 @@ async function persistBookingMetadataUpdate(
       allowCorporateBarTabPricing:
         (beforeBooking as { booking_origin?: string }).booking_origin === "corporate" ||
         (beforeBooking as { booking_source?: string }).booking_source === "corporate-direct",
-      allowCustomPricing: rolePermissions[role].includes("bookings:reconcile"),
+      allowCustomPricing: canAmendBookingFinancials(auth.staffProfile, rolePermissions[role]),
       existingAddons: previousMetadata?.addons ?? [],
       location,
     });
@@ -3552,12 +3568,13 @@ async function persistBookingMetadataUpdate(
     const basis = await loadGuestReductionBasis(auth.serviceClient, String(current.id), auth.staffProfile);
     const components = getOperationalAddonAgreement({
       basis, addonDelta: nextAddonsTotal - previousAddonsTotal,
+      barTabDelta: getBookingBarAddonTotal(addons) - getBookingBarAddonTotal(previousAddons),
       gratuityDelta: financials.serviceFee - Number(current.service_fee ?? 0),
       complimentary: current.payment_status === "comp_vip" && Number(current.total_amount) === 0 && Number(current.amount_paid) === 0,
       amountPaid: Number(current.amount_paid ?? 0), discountAmount: Number(current.discount_amount ?? 0),
     });
-    const retainedTotal = components ? Math.round(Object.entries(components).reduce(
-      (sum, [key, value]) => sum + (key === "discountAmount" ? -value : value), 0) * 100) / 100 : Number(current.total_amount);
+    const retainedTotal = components ? Math.round(operationalFinancialFields.reduce(
+      (sum, key) => sum + components[key] * (key === "discountAmount" ? -1 : 1), 0) * 100) / 100 : Number(current.total_amount);
     const { data, error } = await auth.serviceClient.rpc("reconcile_booking_financials_and_links_atomic", {
       p_booking_reference: bookingReference, p_expected_updated_at: previousUpdatedAt,
       p_total_amount: retainedTotal, p_amount_paid: Number(current.amount_paid ?? 0),
@@ -3568,7 +3585,10 @@ async function persistBookingMetadataUpdate(
         _bookingMetadata: { addons, operationalNotes, attendingGuestName: attendingGuestName ?? null,
           dietaryRequirements: getDietaryRequirementsProjection(operationalNotes) } },
     });
-    if (error) throw error;
+    if (error) {
+      await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "update-addons", error);
+      throw error;
+    }
     const result = data as { updated_at: string; total_amount: number; balance_outstanding: number;
       service_fee?: number; subtotal_amount?: number; addons_total?: number; payment_links_revoked?: number; financials_preserved?: boolean };
     if (addonsChanged && ["confirmed", "checked_in"].includes(String(current.booking_status))) {
@@ -4070,6 +4090,8 @@ export async function PATCH(request: Request) {
       return await persistBookingTableAssignment(request, body.booking);
     } catch (error) {
       console.error("[Zingara API] Failed to assign booking table", error);
+      const mapped = mapBookingAmendmentError(error);
+      if (mapped) return Response.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
 
       return Response.json(
         { error: "The booking table assignment could not be saved." },
@@ -4305,6 +4327,8 @@ export async function PATCH(request: Request) {
       return await persistBookingShowTransfer(request, body);
     } catch (error) {
       console.error("[Zingara API] Failed to transfer booking show", error);
+      const mapped = mapBookingAmendmentError(error);
+      if (mapped) return Response.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
 
       return Response.json(
         { error: "The booking could not be moved to the selected show." },
@@ -4332,6 +4356,8 @@ export async function PATCH(request: Request) {
       return await persistBookingMetadataUpdate(request, body);
     } catch (error) {
       console.error("[Zingara API] Failed to persist booking metadata", error);
+      const mapped = mapBookingAmendmentError(error);
+      if (mapped) return Response.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
 
       return Response.json(
         { error: "Booking notes could not be saved." },

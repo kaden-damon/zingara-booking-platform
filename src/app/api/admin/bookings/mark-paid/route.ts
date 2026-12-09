@@ -1,5 +1,6 @@
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
-import { hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
+import { canAmendBookingFinancials, hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
+import { recordBookingAmendmentFailure } from "@/lib/supabase/bookingAmendmentDiagnostic";
 import { after } from "next/server";
 import { notifyConfirmedDietaryOrderByBookingId } from "@/lib/email/dietaryOrderNotification";
 import {
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
   const role = Array.isArray(auth.staffProfile.roles)
     ? auth.staffProfile.roles[0]
     : auth.staffProfile.roles;
-  if (!getRolePermissions(role).includes("bookings:reconcile")) {
+  if (!canAmendBookingFinancials(auth.staffProfile, getRolePermissions(role))) {
     return Response.json({ error: "Booking reconciliation access is required." }, { status: 403 });
   }
 
@@ -204,6 +205,7 @@ export async function POST(request: Request) {
     );
 
     if (error) {
+      await recordBookingAmendmentFailure({ ...auth, serviceClient: auth.serviceClient }, request, bookingReference, "record-manual-eft", error);
       const response = rpcErrorResponse(error);
       if (response) return response;
       throw error;

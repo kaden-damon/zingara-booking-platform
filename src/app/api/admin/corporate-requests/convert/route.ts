@@ -439,7 +439,7 @@ export async function POST(request: Request) {
   if (!internalDecision.allowed) {
     return Response.json({ error: internalDecision.reason }, { status: 409 });
   }
-  if (internalDecision.requiresManagementApproval) {
+  if (internalDecision.requiresManagementApproval && !hasBookingOperationalAuthority(auth.staffProfile)) {
     if (!rolePermissions[role].includes("bookings:reconcile")) {
       return Response.json(
         { error: "Authorised management approval is required for this performance." },

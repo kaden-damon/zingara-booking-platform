@@ -1,4 +1,5 @@
 import { getBookingAddonCatalogue } from "@/lib/bookingAddons";
+import { canAmendBookingFinancials } from "@/lib/bookingOperationalAuthority";
 import {
   getAdminRoleFromName,
   requireActiveStaff,
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
   return Response.json(
     {
       canSetCorporateBarTab: permissions.includes("bookings:manage"),
-      canCustomPrice: permissions.includes("bookings:reconcile"),
+      canCustomPrice: canAmendBookingFinancials(auth.staffProfile, permissions),
       catalogue: getBookingAddonCatalogue(location, { includeCorporateBarTab }),
       dietaryOrdering: performance
         ? {

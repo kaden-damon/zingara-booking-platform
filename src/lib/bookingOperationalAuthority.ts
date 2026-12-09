@@ -16,8 +16,22 @@ export function hasBookingOperationalAuthority(staff: { id?: string | null; acti
   return Boolean(staff?.active && staff.id && (bookingOperationalStaffIds as readonly string[]).includes(staff.id));
 }
 
+export function canAmendBookingFinancials(
+  staff: { id?: string | null; active?: boolean } | null | undefined,
+  permissions: readonly string[],
+) {
+  return Boolean(staff?.active && (permissions.includes("bookings:reconcile") ||
+    (permissions.includes("bookings:manage") && hasBookingOperationalAuthority(staff))));
+}
+
 export const operationalFinancialFields = ["ticketAmount", "gratuityAmount", "barTabAmount", "otherAmount", "forfeitedAmount", "gratuityForfeitedAmount", "refundReviewAmount", "gratuityReviewAmount", "discountAmount"] as const;
 export type OperationalFinancialComponents = Record<(typeof operationalFinancialFields)[number], number> & { barGratuityAmount?: number };
+
+// Call only after validation: remove binary arithmetic tails, not extra decimals.
+export function canonicalOperationalFinancialComponents(value: OperationalFinancialComponents): OperationalFinancialComponents {
+  return Object.fromEntries(Object.entries(value).map(([key, amount]) =>
+    [key, Math.round(amount * 100) / 100])) as OperationalFinancialComponents;
+}
 
 export function validateOperationalFinancialComponents(value: unknown, total: number): value is OperationalFinancialComponents {
   if (!value || typeof value !== "object") return false;

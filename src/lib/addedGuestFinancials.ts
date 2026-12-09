@@ -80,8 +80,8 @@ export function resolveAddedGuestPricingBasis(input: {
       return { paymentBasis: "full", source: "complimentary", unitAmount: 0 };
     }
     if (tickets === 0 && gratuity === 0 && Number.isFinite(input.totalAmount) &&
-      Number(input.amountPaid) >= 0 && Number(input.amountPaid) <= Number(input.totalAmount) &&
-      Number(input.balanceOutstanding) === Number(input.totalAmount) - Number(input.amountPaid)) {
+      Number(input.amountPaid) >= 0 &&
+      Number(input.balanceOutstanding) === Math.max(Number(input.totalAmount) - Number(input.amountPaid), 0)) {
       return { paymentBasis: "full", source: "staff-agreed", unitAmount: 0 };
     }
     if (Number.isFinite(tickets) && tickets > 0 && Number.isFinite(gratuity) && gratuity >= 0) {
@@ -187,6 +187,7 @@ export function calculateAddedGuestFinancials(input: {
   basis: AddedGuestPricingBasis;
   currentGuestCount: number;
   currentOutstanding: number;
+  unallocatedPaymentAmount?: number;
   newGuestCount: number;
 }) {
   const addedGuests = Math.max(input.newGuestCount - input.currentGuestCount, 0);
@@ -206,6 +207,7 @@ export function calculateAddedGuestFinancials(input: {
     newOutstanding:
       additionalAmount === null
         ? null
-        : Math.round((input.currentOutstanding + additionalAmount) * 100) / 100,
+        : Math.max(Math.round((input.currentOutstanding + additionalAmount -
+          (input.unallocatedPaymentAmount ?? 0)) * 100) / 100, 0),
   };
 }

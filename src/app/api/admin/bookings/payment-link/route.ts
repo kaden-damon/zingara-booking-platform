@@ -1,5 +1,6 @@
 import { sendOperationalCustomerEmail } from "@/lib/email/smtp";
 import { includedBookingFeeAmount } from "@/lib/bookingFees";
+import { canAmendBookingFinancials, hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
 import {
   findDuplicateSentCommunication,
   insertCommunicationPayload,
@@ -55,7 +56,7 @@ function getPaymentLinkPermissions(
 
   return {
     canManage: permissions.includes("bookings:manage"),
-    canReconcile: permissions.includes("bookings:reconcile"),
+    canReconcile: canAmendBookingFinancials(staffProfile, permissions),
     canSend: permissions.includes("communications:manage"),
   };
 }
@@ -133,9 +134,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (isManualCheckoutAction && !isSuperAdminProfile(staffProfile)) {
+    if (isManualCheckoutAction && !isSuperAdminProfile(staffProfile) && !hasBookingOperationalAuthority(staffProfile)) {
       return Response.json(
-        { error: "Super Admin access is required to create a manual payment link." },
+        { error: "Authorised booking operations access is required to create this payment link." },
         { status: 403 },
       );
     }

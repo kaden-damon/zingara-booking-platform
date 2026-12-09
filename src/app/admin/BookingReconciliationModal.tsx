@@ -529,6 +529,7 @@ export function GuestCountReconciliationModal(
     basis: props.details.addedGuestPricingBasis,
     currentGuestCount: booking.guestCount,
     currentOutstanding: booking.balanceOutstanding,
+    unallocatedPaymentAmount: Math.max(booking.amountPaid - booking.totalAmount, 0),
     newGuestCount: draft.guestCount,
   });
   const financials = props.details.corporateFixedTotal && calculatedFinancials.addedGuests > 0

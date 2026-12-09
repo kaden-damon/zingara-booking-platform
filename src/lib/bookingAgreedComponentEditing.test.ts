@@ -36,6 +36,6 @@ test("only explicit server-authorised component edits bypass the historical add-
   assert.match(sql, /AGREED_COMPONENT_ALLOCATION_GUARD_NOT_FOUND/);
   const route = readFileSync("src/app/api/admin/bookings/reconciliation/route.ts", "utf8");
   assert.match(route, /validateOperationalFinancialComponents\(body.financialComponents/);
-  assert.match(route, /p_operational_components: body.financialComponents\s*\? \{ \.\.\.body.financialComponents, _agreedFinancialEdit: true \}/);
+  assert.match(route, /p_operational_components: body.financialComponents\s*\? \{ \.\.\.canonicalOperationalFinancialComponents\(body.financialComponents\), _agreedFinancialEdit: true \}/);
   assert.match(route, /requestId: requestMetadata.p_request_id/);
 });

@@ -1753,3 +1753,129 @@ by authorising only the scoped capacity exception implementation, then complete
 guest count/pricing/additional3240 receipt with revision/lock checks and automatic
 Timeline; verify8valid tickets and Table Plan/Function Brief. No application code,
 SQL functions, financial records, public capacity or isolated worktrees changed.
+
+## 9 December 2026 - Cross-Layer Failure And Authority Remediation
+
+STATUS: VERIFIED LOCALLY / RELEASE AND SUPPORTED PROJECTION REPAIR PENDING
+
+### Evidence And Counts
+
+- Baseline: Production012e19c, local records d4c6ee8. Preserve Communications and
+  all existing dirty task records; no issue-completion transition or email sends.
+- Captured all6409 retained non-success audit events,2959 error/warning platform
+  events,47 issue reports and7928 Vercel warning/error records. Audit history
+  starts6August; runtime window7November18:00UTC-9December15:25:49UTC. Vercel
+  rejects queries beyond32days; historical request queries also timed out. The
+  runtime query returned no excluded intervals or further page. This is not proof
+  of complete historical coverage: client-only failures and unlogged payloads are
+  unrecoverable. No claim to identify every historical human attempt is possible.
+-5857 booking/booking-lock audit records include4885 failed edit entries, of which
+ 4537 are the obsolete password-gate/autosave telemetry. Remaining348 entries:
+ 96 transaction failures,177 failed save responses and75 rate-limit rejections.
+  Actors: Kaden's old email identity,Aswin and Rethabile; old QA references and
+  repeats retained separately. They are not348 newly diagnosed commercial bugs.
+-183 booking-related runtime records reduce to79 distinct mutation request IDs:
+ 18 financial-validation errors,22 ticket-policy errors,7 append-only Buyout
+  errors,6 wrong-zone mapping errors,8 missing-capacity errors,2 invalid temporary
+  prices,1 protected Xero-reference rejection,1 authentication network failure,
+ 14 payment-link delivery failures. Delivery errors are not failed price saves.
+  Recent request telemetry confirms5 HTTP500 and6 HTTP409 reconciliation responses.
+- Individual retained audit/runtime evidence, dates in SAST, attribution confidence,
+  current customer/reference context and later activity are in private
+  local-evidence/authority-audit-dec9-incident-register.json and the owner export
+  output/booking-authority-incident-register-2026-12-09.csv. Later activity is NOT
+  evidence that the same attempted change succeeded. Overlapping editor sessions
+  are candidates, not proof of who submitted a request.
+
+### Confirmed Causes And Corrections
+
+-012e19c removed the historical add-on-floor restriction for explicit agreed-price
+  edits. Its source was b996512/20261126180000. Earlier permission and overpayment
+  fixes changed different predicates; zero-add-on fixtures never exercised this one.
+  Lisa's old requests expose FINANCIAL_RECONCILIATION_INVALID, not their payload or
+  precise SQL branch. The saved-state reproduction proves the floor defect but
+  does not recover Lisa's exact intended amounts.
+- Residual API gates for manual receipts, custom add-on pricing, payment links,
+  imported reconciliation and restricted-show operations now reuse verified named
+  authority plus booking-management access. SQL manual-EFT and unpaid-native
+  reduction gates receive the same parity. No role, refund, accounting or permanent
+  capacity permissions granted. Unused historical false-payment reversal remains
+  service-only; the approved component editor remains the operational correction path.
+- Valid deep gratuity reductions failed because the inner SQL retained the old
+  gratuity when deriving subtotal. Reproduced on installed SQL; validated component
+  subtotal now passes through the existing transaction-local booking context.
+  Negative totals/components, receipt floors and revision checks remain protected.
+- Canonical cents remove binary subtraction tails after validation; inputs with
+  genuine extra decimals remain rejected. Reopening preserves explicit drinks
+  gratuity from the saved agreement and legacy evidence.
+- Follow-on guest increases after an agreed reduction now derive due from actual
+  revised total minus preserved receipts, rather than adding charges to zero due.
+  Verified known agreements can be reduced with excess receipts still unallocated.
+  Zero-ticket agreed increases retain their existing receipt-backed arrangement.
+- Add-on follow-on edits use the existing explicit bar representation where known,
+  preserve drinks gratuity, and do not convert pre-existing excess receipts into
+  refund reserves. Atomic SQL validates the exact add-on delta instead of applying
+  the obsolete catalogue floor to an already negotiated charge.
+- Known assignment, revision, financial and missing-capacity rejections are mapped
+  to actionable4xx responses; invalid temporary prices are400 and protected linked
+  Corporate enquiry replacement is409. Actual constraints are not weakened.
+- Failure-only append-only diagnostics now retain actor, booking, attempted action,
+  correlation ID and safe code for financial, receipt, add-on and principal seating/
+  transfer RPC failures. No successful-path requests/queries added; no amounts or
+  credentials in the new diagnostic payload. Existing broader legacy audit remains.
+
+### Stored Values
+
+- Inspected all105 current explicit agreement/allocation bookings and618 financial
+  audit events; reused prior124 corrections and117 historically ambiguous flags.
+  Only two allocation-sum discrepancies in this current explicit-allocation set.
+- ZNG-29FRP9,Leigh Adonis,Nomza:1December12:35:05UTC add-on audit
+ 7c029417-5a44-45b7-becc-c4c2d63ec728 proves700 dietary add-ons added after the
+  guest reduction, but retained allocation was not refreshed. Booking4885,paid2200,
+  due2685 are already correct. Supported projection repair: other10->710,
+  retained4185->4885,due1985->2685; preserve tickets3075,refund-review1100 and
+  all receipt/dietary/seating/ticket evidence. Do not issue a refund or supplier email.
+- DP-J7SPNC,Jane Grobler,Vanessa: legacy allocation103950 versus booking105310,
+  paid103950,due1360 after20November update. No definitive component evidence for
+  that1360 change retained. Do not guess a ticket/gratuity split or overwrite the
+  historical agreement; financial-source follow-up required. The old117 ambiguity
+  flags are not117 conclusively incorrect records and are not bulk-rewritten.
+
+### Staff Follow-Up - No Automatic Notifications
+
+| Staff | Confirmed incident or clearly labelled uncertainty | Current action |
+| --- | --- | --- |
+| Lisa Rodderick |9Dec16:38:53-16:41:05SAST,ZNG-93Q2G8,Tashreeqah Khan/Virgin Bet,4 financial failures;16:51:02,ZNG-KW456Q,Lee-Ann Winterbach/The Vineyard,1 failure. Owner confirmation plus request/editor evidence; old payload absent. | Reload and retry intended figures; no financial replay. Saved rows still unchanged at capture. Earlier BUG42/44 permissions fixes retained. |
+| Fatima MB | BUG38,ZNG-86Q76S,Desiree,25Nov14:07:52SAST exact ticket-policy request; current5 guests,9700paid/due0. BUG41 pricing query28Nov has no booking reference. | Prior ticket fix retained; no repeat change needed for the verified5-guest outcome. Identify BUG41 reference if still unresolved. |
+| Nosi/Sharon/Michael |24Nov ticket-policy failures correlate to their sessions on ZNG-86Q76S, but no exact submitted actor recorded for those requests. | Suspected attribution only; do not tell them they definitely submitted each failure. |
+| Michael Davis | BUG37,24Nov11:51SAST,missing Corporate components; BUG28 paid/cancelled booking28Sep without reference. Nov13/16 financial failures have concurrent Michael/Lisa/Tristan sessions. | Confirm affected reference/intended change if outstanding. Existing evidence-recovery and attendance-preserving paths retained; do not reinstate or redistribute money speculatively. |
+| Vanessa Robinson | BUG29,29Sep14:20SAST,Shaze Hopkins80-guest cancellation18Nov; old report lacks reference. DP-J7SPNC,Jane Grobler,legacy1360 discrepancy. | Confirm cancellation outcome and source of1360. No blind historical cancellation or financial correction. |
+| Nomveliso Ndandani | BUG43,ZNG-E9CRQU,Malika Eyssen,3Dec10:54SAST; now cancelled. ZNG-29FRP9,Leigh Adonis,stale1Dec add-on allocation projection. | No cancellation retry for Malika. Supported Leigh projection repair tracked above; no new payment/refund. |
+| Rasmus Bjerregaard | BUG27,ZNG-TS2P8F,Vidura Frank,25Sep16:45SAST transfer failed; now cancelled6Oct. BUG39 deposit reductions previously verified. | Do not replay the historical transfer. Confirm only if an unresolved commercial request remains. |
+| Sharon Ricketts | BUG26,25Sep14:45SAST,Buyout table assignment,booking reference absent. | Existing multi-zone Buyout allocation fix/evidence retained; identify booking if still outstanding. |
+| Kaden / Lisa | BUG32,ZNG-9Z6XMR,Elloise Coetzee,11Nov09:25SAST exact Kaden request;10Nov Lisa-correlated attempts. | Prior wrong-zone mapping fix retained; current21 guests/36382.50paid, no automatic reseating. |
+| Tristan Chetty | BUG47,ZNG-P9ZY6E,8Dec14:58SAST refund-availability GET502,not a submitted refund. | Existing provider escalation remains separate; no actual refund, credentials or issue-status changes in this phase. |
+| Unattributed |13Nov4,16Nov8,26Nov1 financial-validation requests; overlapping editors.7 Buyout append-only failures already fixed;8 missing-capacity/2 invalid-price requests lack table/staff payload. | Review register candidates, not fabricated attribution. Capacity needs approved configuration; Xero-linked enquiries must be retained. No historical email retries. |
+
+### Methodology And Verification
+
+- Inspected182 installed routines,75 constraints and35 triggers. Prior CREATE
+  TABLE AS fixtures omitted constraints; an invalid default payment-policy value
+  ('standard') and mismatched42-guest seating had masked the gap. New fixtures use
+  source null payment policy and actual unassigned seating, with current CHECK/
+  unique constraints; sequence fixture enforces actual deferred assignment guards
+  before rollback and the evidence-protection trigger. Unchanged capacity,creation,
+  cancellation,refund,temporary-table and report coverage is explicitly reused.
+- New actual component/API/SQL save/reopen cases: total reduction,bar reclassification,
+  charge reduction,Standard Johannesburg,imported and Buyout. Stale409,denied403,
+  marker injection400,invalid sum400,raw catalogue-floor guard,invalid add-on delta,
+  provider receipt and pending-refund guards pass; failure diagnostics captured.
+  Sequence tests cover deep gratuity edit,receipt preservation,guest increase,
+  add-on edit and named manage-only manual EFT with unchanged fee treatment.
+- Pure regressions cover all ten active/inactive/unrelated permission bindings,
+  exact cents,explicit bar gratuity and preserved excess receipts. Existing role,
+  dietary cutoff,seating/capacity,allocation and financial-summary tests reused.
+- Limitations: no live human amendment replay; missing historical payloads remain
+  unknown. Not every type/action/state combination has a newly exercised physical
+  browser save. No claim that current source review alone proves all historical
+  cases fixed. Function drift fails migration preflight; no broad migration replay.
