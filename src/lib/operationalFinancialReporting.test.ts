@@ -12,6 +12,8 @@ import { resolveBookingOutstandingBalance } from "./paymentControls.ts";
 import { readReductionAllocation } from "./guestReductionPolicy.ts";
 import { parseBookingMetadata } from "./payment-links/customerPaymentLinks.ts";
 import { getPersistedBookingFeeAmount } from "./bookingFees.ts";
+import { buildAuthoritativeBookingInvoiceDraft } from "./xero/bookingInvoice.ts";
+import { calculateXeroDocumentTotals } from "./xero/documentMath.ts";
 
 const components = { ticketAmount: 50000, gratuityAmount: 6250, otherAmount: 23625,
   barTabAmount: 0, barGratuityAmount: 2625, discountAmount: 0, forfeitedAmount: 0,
@@ -21,6 +23,18 @@ const metadata = { operationalFinancialAgreement: components, addons: [{ id: "co
 const notes = (m: unknown) => "__zingara_booking_meta__:" + JSON.stringify(m);
 const input = { addonsTotal: 21000, amountPaid: 79875, bookingOrigin: "corporate", bookingStatus: "confirmed",
   discountAmount: 0, notes: notes(metadata), paymentStatus: "fully_paid", serviceFee: 6250, subtotalAmount: 73625, totalAmount: 79875 };
+
+test("new invoice drafts share saved ticket and separate gratuity components without changing issued documents", () => {
+  for (const discount of [0, 100]) {
+    const m = { ...metadata, operationalFinancialAgreement: { ...components, discountAmount: discount } };
+    const draft = buildAuthoritativeBookingInvoiceDraft({ ...input, totalAmount: 79875 - discount,
+      bookingReference: "SYNTHETIC", bookingNotes: notes(m), bookingFeeAmount: 10, revenueCategory: "corporate" });
+    assert.equal(calculateXeroDocumentTotals(draft.lines, "inclusive").totalCents, (79875 - discount) * 100);
+    assert.deepEqual(draft.lines.filter(l => l.mappingCategory === "gratuity").map(l => l.unitPrice), ["6250.00", "2625.00"]);
+    assert.equal(draft.lines.find(l => l.mappingCategory === "corporate")?.unitPrice, "50000.00");
+    assert.equal(draft.lines.some(l => l.mappingCategory === "booking_fee"), false);
+  }
+});
 
 test("Vineyard: current saved show and drinks gratuities are separate, never inferred twice", () => {
   const f = resolveCorporateFunctionBriefFinancials(input);

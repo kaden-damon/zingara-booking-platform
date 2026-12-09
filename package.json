@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build && node scripts/check-admin-performance-budget.mjs",
+    "build": "npm run verify:financial && next build && node scripts/check-admin-performance-budget.mjs",
+    "verify:financial": "node scripts/check-financial-consistency.cjs",
     "start": "next start",
     "lint": "eslint",
     "performance:budget": "node scripts/check-admin-performance-budget.mjs"

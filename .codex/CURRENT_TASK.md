@@ -1,3 +1,26 @@
+# Financial Accuracy Impact And Prevention - 9 December 2026
+
+STATUS: AUDITED / FIX IMPLEMENTED / PRODUCTION RELEASE PENDING
+
+- Continue47689ef;full read-only10442booking capture across all dates,venues,
+  origins confirms15reporting differences and18new-invoice-draft differences,
+  19unique bookings. Four additional imports have unsupported inferred10fees.
+  Five past performances;0linked accounting documents among affected bookings,
+  0stored-value repairs. No loss/actual payout/VAT liability inferred from reports.
+- Fix existing xero/bookingInvoice draft reader using current saved projection,
+  preserving Buyout/cancellation guards and issued/external records.91isolated
+  financial regressions now mandatory in build. Lazy-load existing attachment
+  finalisation/banner and skip unneeded phone parsing when email key exists.
+- Evidence,chronology,matrix,staff and Finance follow-ups in existing P0 Corporate
+  Financial archive. CSV:output/Financial-Accuracy-Impact-Audit-2026-12-09.csv.
+  Source-review CSV separates23arithmetic flags from confirmed defects;19cancelled,
+  2pending Corporate balances and2known historical component exceptions.
+- No emails,live financial writes,migrations or external accounting changes.
+  Self-service hold,Floor Studio,Frontend2,PayFast and unrelated Communications kept.
+  Compare exact READY cloud release/budgets and HTTP timing baseline before closing.
+
+---
+
 # Vineyard And Authoritative Financial Reporting - 9 December 2026
 
 STATUS: RELEASED / PRODUCTION PDF AND FINANCIAL DISPLAYS VERIFIED / NO DATA REPAIR

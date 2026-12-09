@@ -1,6 +1,7 @@
 import type { XeroDocumentLineInput } from "./documentMath";
 import { readCorporateBuyoutAgreement } from "../corporateBuyoutAgreement.ts";
 import { readReductionAllocation } from "../guestReductionPolicy.ts";
+import { getOperationalFinancialProjection } from "../bookingAddons";
 
 export type BookingInvoiceRevenueCategory =
   | "buyouts"
@@ -77,6 +78,28 @@ export function buildAuthoritativeBookingInvoiceDraft(
       ...agreement.addons.filter(a => a.amount > 0).map(a => line(`${a.name} - ${a.description}`, "addons", cents(a.amount), "15")),
       line("Dinner-show gratuity - 12.5% of original package", "gratuity", gratuityCents, null),
     ];
+    return { lineAmountType: "inclusive" as const, lines, totalCents };
+  }
+  let metadata;
+  try {
+    metadata = input.bookingNotes?.startsWith("__zingara_booking_meta__:")
+      ? JSON.parse(input.bookingNotes.slice("__zingara_booking_meta__:".length)) : null;
+  } catch { /* Historical free-text notes retain the existing calculation. */ }
+  const saved = getOperationalFinancialProjection(metadata, input.totalAmount);
+  if (saved && input.revenueCategory !== "buyouts") {
+    const c = saved.components;
+    if (c.forfeitedAmount || c.gratuityForfeitedAmount || c.refundReviewAmount || c.gratuityReviewAmount) {
+      throw new Error("This booking has a cancellation allocation. Accounts must reconcile forfeiture, refund and gratuity components before preparing an accounting document.");
+    }
+    const lines = [
+      line(`Booking ${input.bookingReference} - ticket sales`, input.revenueCategory, cents(c.ticketAmount), "15"),
+      line(`Booking ${input.bookingReference} - discount`, "discounts", -cents(c.discountAmount), "15"),
+      line(`Booking ${input.bookingReference} - booking fee`, "booking_fee", cents(saved.bookingFeeAmount), "15"),
+      line(`Booking ${input.bookingReference} - add-ons`, "addons", cents(saved.addonsAmount - saved.bookingFeeAmount), "15"),
+      line(`Booking ${input.bookingReference} - ${saved.hasSeparateGratuity ? "show gratuity" : "combined historical gratuity"}`, "gratuity", cents(saved.gratuityAmount), null),
+      line(`Booking ${input.bookingReference} - drinks gratuity`, "gratuity", cents(saved.barGratuityAmount), null),
+    ].filter(row => Number(row.unitPrice) !== 0);
+    if (!lines.length) throw new Error("The booking has no invoiceable value.");
     return { lineAmountType: "inclusive" as const, lines, totalCents };
   }
   const ticketGrossCents = subtotalCents - addonsCents;

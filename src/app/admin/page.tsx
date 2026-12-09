@@ -30,7 +30,6 @@ import { canProcessRefund } from "@/lib/refundAuthorization";
 import { AdminCollapsibleSection } from "./AdminCollapsibleSection";
 import { AdminIpUndertakingGate } from "./AdminIpUndertakingGate";
 import { AdminSearchInput } from "./AdminSearchInput";
-import SecretPasswordOperationalBanner from "./SecretPasswordOperationalBanner";
 import { StaffActionGuidanceAlert } from "./StaffActionGuidanceAlert";
 import { QuickIssueReporter } from "./QuickIssueReporter";
 import type {
@@ -70,6 +69,7 @@ import {
   getGuestAllocationTotals,
 } from "@/lib/bookingGuestAllocations";
 
+const SecretPasswordOperationalBanner = dynamic(() => import("./SecretPasswordOperationalBanner"));
 const BookingReviewInvitations = dynamic(
   () => import("./BookingReviewInvitations"),
 );
@@ -274,10 +274,7 @@ import {
 } from "../../lib/floorPresentation";
 import { getAdminNavigation } from "../../lib/adminNavigation";
 import { staffTourOpenEvent } from "../../lib/staffOnboarding";
-import {
-  uploadAndFinalizeStaffIssueMedia,
-  type StaffIssueSelectedFile,
-} from "../../lib/staffIssueMediaClient";
+import type { StaffIssueSelectedFile } from "../../lib/staffIssueMediaClient";
 
 import {
   type AdminRole,
@@ -4220,6 +4217,7 @@ function getCustomerKey(customer: {
   phone?: string;
 }) {
   const email = customer.email?.trim().toLowerCase();
+  if (email) return email;
   const phone = normalizePhoneForComparison(customer.phone);
   const name = customer.name?.trim().toLowerCase();
 
@@ -10230,6 +10228,7 @@ export default function AdminDashboardPage({
       if (payload.attachmentUploads.length > 0) {
         try {
           setStaffIssueStatusMessage("Uploading and verifying media...");
+          const { uploadAndFinalizeStaffIssueMedia } = await import("../../lib/staffIssueMediaClient");
           const finalized = await uploadAndFinalizeStaffIssueMedia({
             files: staffIssueMediaFiles,
             issueId: issue.id,

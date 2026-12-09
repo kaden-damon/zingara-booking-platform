@@ -214,6 +214,25 @@ error code through existing append-only audit infrastructure. Do not record enti
 financial payloads or credentials. A later save or editor lock is not proof that
 the same failed amendment succeeded; disclose missing payloads and retention gaps.
 
+## Mandatory Financial Release Consistency (9 December 2026)
+
+Every financial release must pass `npm run verify:financial` locally and in the
+Production build. Extend this existing suite for each changed financial path:
+compare saved components with actual screen/API/report/export readers, including
+follow-on amendments, separate/zero drinks gratuity, legacy contracts, discounts,
+cancellations, excess receipts and manual corrections. Totals alone are not proof.
+Use validated current operational agreements and later cancellation allocations
+with established precedence; never substitute inferred components for explicit zero.
+Preserve genuine receipts and issued accounting snapshots. New draft preparation
+must share saved components without silently rewriting external or issued records.
+Record cohort coverage, before/after values, responsible evidence owner (not blame),
+unknown distribution/ledger evidence and runtime verification limitations. Do not
+declare loss, VAT liability or staff receipt of money from a reporting delta alone.
+No runtime audit queries or background checks are added by this release condition.
+Keep existing bundle limits; measure local and cloud output and record headroom.
+Local/cloud environment-dependent output can differ: a marginal local pass does
+not establish a cloud pass. Verify the exact READY deployment and live alias.
+
 ## Self-Service Financial Document Approval Hold (8 December 2026)
 
 The new self-service invoice/receipt feature is temporarily disabled pending

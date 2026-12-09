@@ -1,5 +1,119 @@
 # P0 Corporate Financial & Function Brief Integrity
 
+## 9 December 2026 - Expanded Financial Impact And Release Prevention
+
+STATUS: IMPLEMENTED / FULL CURRENT-DATA PROJECTION AUDIT COMPLETE / RELEASE PENDING
+
+### Management Findings
+
+Confirmed Git chronology (commit timestamps are not exact Production activation):
+9b4c9ca,6November11:31SAST,introduced the legacy Function Brief fallback assuming
+combined gratuity. b996512,26November16:24,introduced operational agreements.
+dc0e084,8December13:50,added separately recorded drinks gratuity without updating
+every reader.0dc73d4,9December17:58,preserved those components in amendments but
+did not complete the no-valueAllocation reporting matrix.47689ef fixed the known
+reporting readers. New component conventions exposed an old fallback; this is not
+evidence the original fallback was wrong for every historical contract. No precise
+original activation timestamp has been independently recovered in this phase.
+The earlier audit covered editor/API/SQL and Leigh's cancellation allocation but
+missed current-agreement readers,invoice preparation and explicit-zero cases.
+Recent exposure follows these new saved agreements; no proof every guest/staff
+member first encountered it recently or that old reports were never affected.
+
+Expanded read-only capture:10442bookings,all stored dates/archived states and both
+venues;6887public,1775imports,455Corporate,1321staff,4legacy-unknown origins.
+Existing model metadata also covers COMP and Buyout; no origin-only exclusion.
+Old/current Function Brief comparison confirms the original15report differences,
+no additional Function Brief differences. Invoice financial-category/VAT comparison
+finds18changed draft projections:19unique bookings in union. Cosmetic label/order
+changes are excluded. Four additional imports:DP-LX5LQC,DP-MRPQQC,DP-ML6LQC,
+DP-NF2LQC;unsupported inferred10fee becomes saved ticket revenue,not extra money.
+Per-booking before/after report values,draft revenue/fee/gratuity/VAT cents,staff
+evidence and required follow-up:output/Financial-Accuracy-Impact-Audit-2026-12-09.csv.
+Staff names mean recorded agreement actor or creator,NOT blame for software defects.
+
+Five past performances:DP-ML6LQC/Elske Pretorius,DP-NF2LQC/Pat Levitt,
+ZNG-RA2UHK/Leandra Naidoo,ZNG-9EXVKZ/Charline Chemane(3December),
+ZNG-373JZB/JP Blignaut(4December).9December shows require actual show-end evidence;
+they are not silently classified as completed by date alone.
+
+No confirmed financial loss or quantified outstanding liability is established.
+This compares classifications,not bank cash movement. Zero booking/payment/issued
+document/external ledger writes. Eight booking-linked accounting documents exist
+in the captured platform;none relates to the19affected bookings. This does not
+exclude manually issued external invoices,unlinked quotes,ledger journals or VAT
+returns. Vineyard's prospective draft VAT changes960326->926087cents under the
+existing gratuity tax mapping;342.39difference is NOT a confirmed submitted VAT
+error or cash loss. Other draft line-rounding differences of1cent are listed.
+Finance must reconcile source invoices/submitted VAT,bank/provider statements,
+signed gratuity distribution sheets and payroll;actual gratuity payouts are not
+recorded by the blank PDF worksheet. No entitlement or payout inferred from it.
+
+Replace the supplied incorrect Vineyard Function Brief and any circulated affected
+Function Brief/Table Plan/revenue extracts. Historical downloads are not an archive
+of issued reports:which other copies were generated/distributed is unverified.
+Do not claim all19had incorrect issued invoices or paid distributions.
+
+Kaden should notify Lisa(Rodderick),Michael Davis,Rasmus Bjerregaard,Sharon
+Ricketts,Hannah and Fatima MB,with the CSV filtered by recorded staff. Lisa owns
+Vineyard/Virgin Bet replacement;Finance owns distribution/VAT/ledger reconciliation.
+No staff needs to re-enter valid amounts;no automatic emails or notification sends.
+
+### Additional Source Exceptions
+
+Simple global arithmetic screening yields2historical component exceptions and
+21balance differences,not23new confirmed defects. Existing6November evidence
+already identifies ZNG-490E35's historical add-ons convention and ZNG-JVFMG6's
+cancelled unpaid test-source mismatch.19balance cases are cancelled lifecycle
+records. Two pending unpaid Corporate cases,ZNG-YY5W8V and ZNG-B3A7PH,record
+zero balance;Michael/Finance must confirm active contractual obligation/source
+before treating them as debt. No speculative financial repair. Review list:
+output/Financial-Accuracy-Source-Review-2026-12-09.csv. None is silently declared
+resolved or included in confirmed financial loss. No invalid current no-allocation
+operational agreement found in the expanded capture.
+
+### Reader And Safety Matrix
+
+- Booking Details/editor,Function Brief/worksheet,Table Plan and Box Office
+  revenue/exports:existing47689efvalidated agreement projection;later cancellation
+  allocation wins,explicit zero retained,legacy/Buyout rules preserved.
+- New single/bulk accounting invoice drafts and disabled self-service draft lines:
+  confirmed remaining gap in xero/bookingInvoice.ts;now reuse the same projection,
+  exact saved tickets/discount/fee/ancillary/show/drinks gratuity. Combined historical
+  gratuity stays combined where no split is known. Existing tax mapping,Buyout VAT,
+  cancellation Accounts reconciliation,permissions and issued snapshots retained.
+- Quotes/accepted quotes and issued receipts/invoices:historical document versions
+  remain immutable evidence,not regenerated from today's booking agreement.
+- Daily Booking Reviews contain lifecycle/paid/balance attention,not separate
+  ticket/gratuity reporting;daily analytics and Show Calendar use genuine receipt
+  and aggregate obligation concepts,not interchangeable ticket revenue.
+- Payment links/EFT/overpayment/refunds retain receipt-based amounts and existing
+  protected provider floors;no automatic refund,credit or payment invention.
+  Guest changes/cancellation use existing atomic SQL financial agreement/allocation
+  precedence and audited authority;reuse prior rollback-verified SQL evidence.
+  This phase did not repeat every consequential write or externally issued invoice.
+
+### Prevention And Performance
+
+`npm run verify:financial` is now a prerequisite inside every `npm run build`;
+91isolated tests cover current-agreement screen/report/API/invoice projections,
+separate/zero gratuity,discounts,partial receipts,cancellations,legacy/Buyout VAT,
+authority,fee integrity and the self-service hold. Reuses installed TypeScript;
+no dependency,live database,mail or production-runtime validation added.
+AGENTS.md makes affected-reader and follow-on-amendment coverage mandatory.
+
+47689efcloud had only5gzip bytes headroom. Incremental projection changes and
+environment-dependent build output explain marginal failures;local/cloud differed
+by18gzip bytes in the prior final build. No financial guards removed to fit.
+Existing attachment finalisation and performance-only banner now lazy-load at
+their existing use sites;email-keyed customer matching avoids unnecessary phone
+parsing. No permission,network query/polling or Communications behaviour changed.
+Local initial bundle before final tiny email fast-path:1308793raw/319148gzip/
+167317largest,all original limits retained. Final cloud/baseline timing evidence
+and verification limitations will be appended below;no unauthorised budget raise.
+
+---
+
 ## 9 December 2026 - Vineyard / Current Agreement Projection Correction
 
 STATUS: RELEASED / AUTHENTICATED PRODUCTION AND DOWNLOADED PDF VERIFIED
