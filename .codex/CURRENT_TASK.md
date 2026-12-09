@@ -1,8 +1,45 @@
 # Platform-Wide Booking Authority And Failure Remediation - 9 December 2026
 
-STATUS: IN PROGRESS / HISTORICAL EVIDENCE CAPTURED / NO REAL MONEY CHANGES
+STATUS: RELEASED / SUPPORTED PROJECTION REPAIRED / HISTORICAL FOLLOW-UPS DOCUMENTED
 
-- Reconcile012e19c/d4c6ee8 and the existing authority/financial coverage matrix,
+- Release0dc73d40f328664fd1988ce074b322f5a5181351 pushedmain; Production
+  dpl_9ijPR4oYpFECeZN4GEDLNoY4JeAt READY,book.zingara.co.za alias verified
+ 9December18:01:16SAST. Budgets raw1308065,gzip318049,largest167432 versus
+ 1308040/318044/167432 baseline: +25raw/+5gzip/unchanged largest, original limits
+ 1320000/320000/170000 retained. No new latency trace or benchmark claimed.
+- Scoped migration20261209180000 applied with strict installed-definition hashes;
+ 7functions updated, grants unchanged. Whole booking/payment/ticket row hashes
+  unchanged by migration. No broad replay of unrelated pending migrations.
+-56pure/source regressions pass, TypeScript,scopedlint and webpackbuild pass.
+ 14actual component/API/SQL fixture cases include both venues and named manage-only
+  access, original charge-bearing metadata, correct null payment policy and actual
+  CHECK/unique guards. Final SQL sequence also enforces deferred table assignment,
+  protects evidence, preserves excess receipts through guest reduction/increase,
+  verifies add-on delta, manual EFT and zero-value COMP status. All rolled back.
+- One supported correction:ZNG-29FRP9,Leigh Adonis,stale allocation after Nomza's
+  recorded700add-on amendment. Existing atomic audited financial workflow repaired
+  other710/retained4885/due2685; total4885/paid2200/guests2 unchanged. Receipts,
+  actual ticket rows,table allocations and dietary quantities unchanged. Function
+  Brief/Table Plan finance resolvers agree; Table Plan ticket-paid390 is distinct
+  from genuine receipts2200 (1100refund reserve,710other), with2685due.
+  Latest authenticated Production reopen shows exact corrected breakdown; closed
+  without further edits. Self-service documents absent, Quotes & Invoices retained.
+- Lisa's ZNG-93Q2G8/Tashreeqah Khan and ZNG-KW456Q/Lee-Ann Winterbach remain
+  financially unchanged; notify Lisa to reload/retry her confirmed intended values.
+  No attempted payload retained. DP-J7SPNC/Jane Grobler1360 difference remains
+  evidence-ambiguous: Vanessa must confirm source; no invented correction.
+- Owner staff follow-up/incident detail in the latest Cross-Layer section of
+  archive/BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26.md; individual retained
+  events exported to output/booking-authority-incident-register-2026-12-09.csv.
+ 79deduplicated runtime mutation failures plus6additional409requests; no honest
+  all-time unique human-failure count because4537old authentication/autosave rows,
+  QA,retries,missing payloads and32-day runtime retention cannot be reconstructed.
+- No emails/notifications,refunds,unconfirmed price changes,role grants,capacity
+  changes,PayFast credentials,Floor Studio,Frontend2 or Communications modifications.
+  Preserve all pre-existing dirty records. Final verification documentation only;
+  retain locally for the next authorised release rather than redeploying docs.
+
+- Reconciled012e19c/d4c6ee8 and the existing authority/financial coverage matrix,
   retaining the completed Communications work and all pre-existing dirty records.
 - Sources:7928retained Vercel warning/error records7Nov18:00UTC-9Dec15:25UTC,
   6409non-success audit events since6August,2959platform errors,47issue records,
