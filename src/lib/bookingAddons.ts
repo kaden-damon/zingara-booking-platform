@@ -187,8 +187,8 @@ export function getOperationalFinancialProjection(
   metadata: Pick<Partial<DemoBooking>, "operationalFinancialAgreement" | "addons" | "valueAllocation" | "pricingProvenance"> | null | undefined,
   totalAmount: number,
 ) {
-  if (metadata?.valueAllocation || !metadata?.operationalFinancialAgreement) return null;
-  const saved = metadata.operationalFinancialAgreement;
+  const saved = metadata?.operationalFinancialAgreement;
+  if (!saved || metadata?.valueAllocation) return null;
   const components = Object.fromEntries(
     [...operationalFinancialFields, "barGratuityAmount" as const].map(key => [key, saved[key]]),
   );
@@ -196,7 +196,7 @@ export function getOperationalFinancialProjection(
   const barGratuityAmount = components.barGratuityAmount ?? 0;
   const addonsAmount = currency(components.barTabAmount + components.otherAmount - barGratuityAmount);
   const savedFee = metadata.pricingProvenance?.bookingFeeAmount;
-  const bookingFeeAmount = typeof savedFee === "number" && savedFee >= 0 &&
+  const bookingFeeAmount = savedFee != null && savedFee >= 0 &&
     currency(savedFee) === savedFee && savedFee <= components.otherAmount - barGratuityAmount ? savedFee : 0;
   const catalogueMatches = getBookingAddonTotal(metadata.addons) === currency(addonsAmount - bookingFeeAmount);
   const barTabAmount = components.barTabAmount > 0 ? components.barTabAmount
@@ -204,7 +204,7 @@ export function getOperationalFinancialProjection(
   return { components, ticketAmount: currency(components.ticketAmount - components.discountAmount),
     gratuityAmount: components.gratuityAmount, barGratuityAmount, addonsAmount,
     barTabAmount, otherAmount: currency(addonsAmount - barTabAmount), catalogueMatches, bookingFeeAmount,
-    hasSeparateGratuity: saved.barGratuityAmount !== undefined || barTabAmount === 0 };
+    hasSeparateGratuity: components.barGratuityAmount !== undefined || barTabAmount === 0 };
 }
 
 export function normalizeInternalBookingAddons(
