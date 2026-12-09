@@ -2,7 +2,43 @@
 
 ## 9 December 2026 - Communications Integrity And Compact Workspace
 
-STATUS: IN PROGRESS / NO TEST OR HISTORICAL EMAIL SENDS AUTHORISED
+STATUS: COMPLETE / DEPLOYED AND VERIFIED / NO NEW REAL EMAILS SENT
+
+Final superseding release evidence,9December13:37SAST: application
+eaa21fac02c594063646d69112ae3414fd01e5bc pushedmain; deployment
+dpl_6bqPUtrT1ywQYXFrGkxyDNi3nd5k READY,actualbook.zingara.co.za alias verified
+13:34:44SAST. Budgetraw1308040/1320000,gzip318044/320000,largest167432/170000;
+no limits changed. Publicbook/AdminHTTP200. StandardVercelTurbopackbuildpasses;
+localwebpackbuild/TypeScript/scopedlintpasses (existing unusedhelper warnings
+retained).19newruntime,41existingtargeted,17issueresolution and5APIpermission
+checks pass. Syntheticdesktop/mobile save/reopen and screenshots verified.
+
+Migration20261209140000 applied13:33:27SAST,sourcehashdfaaf7ef869e9440ff1873d599ed91bb.
+Existing CLI dbpush dry-run detects unrelated missingold20261112100000 migration;
+neverinclude-all. Reuse established scoped atomic SQL+schema_migrations recording.
+Only3KadenpreferencesOFF; before/afterassertions preserveallotherroutes,preferences,
+workflowconfigurations,campaignapprovalsettings. No businessrecords orsendclaims
+altered;40historicalWaitlistprocessingclaims retained. No emailworkerrun invoked.
+
+Actual authenticated KadenProduction verification13:35-13:37SAST coveredallfive
+tabs. NewOverviewlabel/collapseddevice controls; GuestEmailstwoexistingjourneysON,
+originalactivationdates andcollapsededitors; StaffEmailsfourKadenreviewpreferences
+OFF,organisationdailyreportsON,DailyReviewSummaryToNickyAnneCCNone,NewReviewOFF,
+campaignOFF/awaitingapproval. AttendanceeditmodalactualRasmus/NosiTO,CCNone,
+YESON/NOON,circulargoldcheckboxes; closedwithoutsave. Broadcastretainedselectedshow,
+channel,messageanddisabledempty-sendcontrol. History960existingrecords,10rows,
+page1/96,search/status andmessageexpanders. No toggle/save/send/test/queue action
+performed onliveUI. LeftseparateverificationtabonStaffEmails; originaluser tab
+andunsavedworknotnavigated. No liveSMTP/inboxdeliverytest underexplicit prohibition.
+Mobile verificationusedactualcomponents/syntheticAPI,not authenticatedProduction.
+
+No further functional fixes outstanding in verifiedscope. Historicalunknown SMTP
+handoff (3showreminderclaims5December),40missedWaitlistnotifications andunverified
+inboxreceipt remainexplicit evidence limitations,not resolved/backfilled. Kaden's
+attendance/Waitlistconfiguration remainsunchanged; not authority toactivateOFF
+preferences. FutureWaitlist SMTP deliveryisnotclaimedfromsimulation. Finalrecords
+local-only underREADMEexception,nextauthorisedrelease; no docs-onlydeployment.
+The earlier pending-release statements below are superseded by this evidence.
 
 Contract: reuse staffEmailNotifications, dailyBookingReview, reviewManagement,
 automatedWorkflows and the existing Communications tabs/APIs. Preserve templates,

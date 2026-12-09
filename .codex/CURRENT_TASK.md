@@ -1,8 +1,43 @@
 # Communications Audit, Delivery Controls And Compact Workspace
 
-STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+STATUS: COMPLETE / PRODUCTION READY / NEW EMAIL DELIVERY SIMULATED ONLY
 
 DATE: 9 DECEMBER 2026
+
+Final superseding close-out,13:37SAST:
+
+- Applicationeaa21fac02c594063646d69112ae3414fd01e5bc pushedmain; deployment
+  dpl_6bqPUtrT1ywQYXFrGkxyDNi3nd5k READY and actualbook.zingara.co.za alias
+  verified13:34:44SAST. Existing budgets pass unchanged:raw1308040/1320000,
+  gzip318044/320000,largest167432/170000. Publicbook/AdminHTTP200.
+- Migration20261209140000 applied13:33:27SAST,hashdfaaf7ef869e9440ff1873d599ed91bb.
+  Exactly3Kaden copy preferencesOFF; all other subscriptions, routes, guest and
+  daily configuration/campaign settings unchanged (atomic before/after assertions).
+  Existing40Waitlistprocessingclaims retained; no retry/backfill. Unrelated old
+  migration-history mismatch bypassed only via existing scoped atomic migration
+  recording, neverinclude-all. No migration replay or financial writes.
+- Actual authenticated Production13:35-13:37SAST: allfiveCommunications tabs
+  inspected; Kaden personaldaily,Standardmanagement,Corporatemanagement and
+  guest-review-summaryOFF; organisationdailyreportsON; DailyReviewSummaryeffective
+  ToNickyAnne/CCNone; NewReviewAlertsOFF; approvalholdOFF/awaitingapproval.
+  Attendance modal loadedactualRasmus/NosiTO,CCnone,YESON/NOON; closedwithoutsave.
+  History960records,10shown,page1of96,existingfilters/messages retained. No sends,
+  tests,workflowruns or configuration saves invoked in Production browser.
+-19newruntime mockedSMTP tests,41targeted existing regressions,17issue-resolution
+  runtime regressions and5actualAPI permission checks pass. TypeScript/scopedlint
+  andwebpackProductionbuild pass; authoritativeVercelTurbopackbuild/budgets pass.
+  Desktop/mobileactualcomponents save/reopen validatedsynthetically; desktopactual
+  Production inspected. MobileProductionlogged-in interaction not independently
+  exercised; no new live SMTP/inbox delivery claimed. No repetitive tracing.
+- Outstanding evidence only:3oldshowreminderclaims have uncertain handoff; leave
+  untouched.40historicalWaitlistfailures not backfilled. Attendance routing and
+  personalWaitlistOFF deliberately retained, not silently activated. Future08:00
+  Waitlist SMTP delivery not exercised under no-real-email instruction.
+- Final documentation retained locally under README next-authorised-release
+  exception; no extra Markdown-only deployment. All unrelated dirty records
+  preserved. No FloorStudio,Frontend2,PayFast or self-service invoicehold changes.
+
+The earlier release-pending notes below are superseded by this close-out.
 
 - Existing paths and gap contract: archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,
   9 December section. Latest owner instruction supersedes older queued tasks.
