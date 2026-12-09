@@ -6,6 +6,7 @@ import {
   claimStaffEmailDelivery,
   completeStaffEmailDelivery,
   loadManagementEmailRoute,
+  staffEmailDispatch,
 } from "@/lib/email/staffEmailNotifications";
 
 const timeZone = "Africa/Johannesburg";
@@ -165,6 +166,7 @@ export async function runInvoiceRequestReminder(
     subject,
   });
   const result = await sendZingaraEmail({
+    dispatch: staffEmailDispatch(client, "invoice-request-reminders", { deliveryId }),
     attachments: branded.attachments,
     cc: route.cc.map((recipient) => recipient.email),
     html: branded.html,

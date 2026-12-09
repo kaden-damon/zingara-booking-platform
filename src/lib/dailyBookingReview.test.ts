@@ -4,6 +4,8 @@ import test from "node:test";
 
 const workflow = readFileSync(new URL("./workflows/dailyBookingReview.ts", import.meta.url), "utf8");
 const runner = readFileSync(new URL("../app/api/workflows/run/route.ts", import.meta.url), "utf8");
+const cronAuthorization = readFileSync(new URL("./workflows/cronAuthorization.ts", import.meta.url), "utf8");
+const academy = readFileSync(new URL("../app/admin/academyContent.ts", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/admin/workflows/daily-booking-review/route.ts", import.meta.url), "utf8");
 const card = readFileSync(new URL("../app/admin/DailyBookingReviewWorkflowCard.tsx", import.meta.url), "utf8");
 const admin = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
@@ -12,7 +14,8 @@ const migration = readFileSync(new URL("../../supabase/migrations/20261005074000
 
 test("the existing authenticated scheduler runs the separate daily workflow", () => {
   assert.match(runner, /runDailyBookingReview\(serviceClient\)/);
-  assert.match(runner, /process\.env\.CRON_SECRET/);
+  assert.match(cronAuthorization, /process\.env\.CRON_SECRET/);
+  assert.ok(runner.indexOf('if (mode !== "send")') < runner.indexOf("await runDailyBookingReview(serviceClient)"));
   assert.match(workflow, /daily_booking_review_configuration/);
 });
 
@@ -75,12 +78,13 @@ test("delivery is one staff report per SAST date and failed sends remain retryab
   assert.match(workflow, /complete_daily_booking_review_delivery/);
 });
 
-test("non-empty staff reports use the branded mailer and Kaden management copy", () => {
+test("non-empty staff reports use branded delivery and independent opt-in management copies", () => {
   assert.match(workflow, /createBrandedCustomerEmail/);
   assert.match(workflow, /sendZingaraEmail/);
-  assert.match(workflow, /resolveInternalOperationalRecipients/);
-  assert.match(workflow, /kadenManagementEmail/);
-  assert.match(card, /kaden@kaden\.co\.za/);
+  assert.doesNotMatch(workflow, /resolveInternalOperationalRecipients|kadenManagementEmail/);
+  assert.match(workflow, /management-standard-booking-reviews/);
+  assert.match(workflow, /management-corporate-booking-reviews/);
+  assert.match(card, /Management copies: personal opt-in/);
 });
 
 test("empty reports are recorded as skipped before the mailer is reached", () => {
@@ -110,7 +114,7 @@ test("staff links remain authenticated Admin links and sensitive ticket or revie
 
 test("the workflow is documented in Automated Workflows, Quick Start and Academy", () => {
   assert.match(admin, /DailyBookingReviewWorkflowCard/);
-  assert.match(admin, /id: "daily-booking-review"/);
+  assert.match(academy, /id: "daily-booking-review"/);
   assert.match(quickStart, /Daily Booking Review/);
   assert.match(quickStart, /Moved, cancelled or replaced bookings show their latest disposition/);
 });

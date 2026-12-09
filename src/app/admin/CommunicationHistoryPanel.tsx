@@ -98,11 +98,11 @@ export default function CommunicationHistoryPanel({
   const totalPages = Math.max(1, Math.ceil((payload?.total ?? 0) / 10));
 
   return (
-    <section className="rounded-lg border border-white/10 bg-black/30 p-4 sm:p-5">
+    <section className="border-t border-white/10 pt-3">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">Communication History</p>
-          <h3 className="mt-2 text-xl font-bold text-white">{showLabel}</h3>
+          <h3 className="mt-1 text-base font-bold text-white">{showLabel}</h3>
           <p className="mt-1 text-sm text-zinc-500">{payload?.total ?? 0} matching record{payload?.total === 1 ? "" : "s"}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_10rem]">
@@ -123,9 +123,9 @@ export default function CommunicationHistoryPanel({
       {loading && !payload && <p className="mt-4 text-sm text-zinc-500">Loading communication history...</p>}
       {!loading && payload?.rows.length === 0 && <p className="mt-4 rounded-lg border border-white/10 p-4 text-sm text-zinc-400">No communications match these filters.</p>}
 
-      <div className="mt-4 space-y-3" aria-busy={loading}>
+      <div className="mt-3 divide-y divide-white/10" aria-busy={loading}>
         {payload?.rows.map((row) => (
-          <article key={row.id} className="rounded-lg border border-white/10 bg-zinc-950/75 p-4">
+          <article key={row.id} className="py-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#D8C36A]">{formatLabel(row.type)} · {formatLabel(row.channel)}</p>
@@ -134,7 +134,7 @@ export default function CommunicationHistoryPanel({
               </div>
               <div className="shrink-0 text-left sm:text-right"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-300">{formatLabel(row.status)}</span><p className="mt-2 text-xs text-zinc-500">{formatDateTime(row.sent_at ?? row.created_at)}</p></div>
             </div>
-            <p className="mt-3 line-clamp-2 text-sm leading-6 text-zinc-400">{row.message}</p>
+            <details className="mt-2 text-sm text-zinc-400"><summary className="cursor-pointer text-xs text-[#D8C36A]">Message</summary><p className="mt-2 whitespace-pre-wrap break-words leading-5">{row.message}</p></details>
           </article>
         ))}
       </div>

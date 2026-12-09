@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { getAdminAuthSession } from "@/lib/supabase/auth";
+import CommunicationsSettingsDialog from "./CommunicationsSettingsDialog";
 
 type Configuration = {
   activatedAt: string | null;
@@ -132,15 +133,11 @@ export function DailyBookingReviewWorkflowCard({ isSuperAdmin }: { isSuperAdmin:
   const skippedRows = payload?.rows.filter((row) => row.bookingCount === 0) ?? [];
 
   return (
-    <article className="mt-5 rounded-lg border border-[#D8C36A]/30 bg-zinc-950/80 p-5">
+    <article className="border-b border-white/10 py-3">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">Staff Operations</p>
-          <h3 className="mt-2 text-xl font-bold">Daily Booking Review</h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            Each staff member receives the current payment, table and booking state for the bookings they created. Empty reports are skipped.
-          </p>
-          <p className="mt-2 text-xs text-zinc-500">Recipients: each eligible staff creator · Management CC: Kaden · Schedule: {draft?.scheduledTime ?? "08:00"} SAST</p>
+          <h3 className="text-sm font-bold">Daily Booking Review · Organisation</h3>
+          <p className="mt-1 text-xs text-zinc-400">Subscribed booking creators · {draft?.scheduledTime ?? "08:00"} SAST · Management copies: personal opt-in</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-[0.1em] ${draft?.enabled ? "border-emerald-300/40 text-emerald-200" : "border-white/10 text-zinc-500"}`}>{draft ? (draft.enabled ? "Enabled" : "Disabled") : "Scheduled daily"}</span>
@@ -149,7 +146,7 @@ export function DailyBookingReviewWorkflowCard({ isSuperAdmin }: { isSuperAdmin:
       </div>
 
       {expanded && (
-      <>
+      <CommunicationsSettingsDialog title="Daily Booking Review · Organisation" onClose={() => setExpanded(false)}>
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-[180px_1fr]">
         <label className="text-sm text-zinc-400">
           Time (SAST)
@@ -164,7 +161,7 @@ export function DailyBookingReviewWorkflowCard({ isSuperAdmin }: { isSuperAdmin:
       <div className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
         <div className="rounded-lg border border-white/10 bg-black/35 p-3"><span className="block text-xs uppercase tracking-[0.12em] text-zinc-500">Next run</span><strong className="mt-1 block text-zinc-200">{formatDateTime(draft?.nextRunAt ?? null)}</strong></div>
         <div className="rounded-lg border border-white/10 bg-black/35 p-3"><span className="block text-xs uppercase tracking-[0.12em] text-zinc-500">Last run</span><strong className="mt-1 block text-zinc-200">{formatDateTime(draft?.lastRunAt ?? null)}</strong></div>
-        <div className="rounded-lg border border-white/10 bg-black/35 p-3"><span className="block text-xs uppercase tracking-[0.12em] text-zinc-500">Management copy</span><strong className="mt-1 block break-all text-zinc-200">kaden@kaden.co.za</strong></div>
+        <div className="border-white/10 p-3"><span className="block text-xs text-zinc-500">Management copies</span><strong className="mt-1 block text-zinc-200">Standard / Corporate personal preferences</strong></div>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
@@ -196,7 +193,7 @@ export function DailyBookingReviewWorkflowCard({ isSuperAdmin }: { isSuperAdmin:
           </div>
         </div>
       )}
-      </>
+      </CommunicationsSettingsDialog>
       )}
     </article>
   );

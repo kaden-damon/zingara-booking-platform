@@ -63,6 +63,8 @@ export async function GET(request: Request) {
       mode,
       workflowKey,
     });
+    // A recipient preview must never enter live staff, campaign or queue workers.
+    if (mode !== "send") return Response.json(result);
     const corporatePaymentHolds = await runCorporatePaymentHolds(serviceClient);
     let dailyBookingReview: Awaited<ReturnType<typeof runDailyBookingReview>> | { reason: "failed"; sent: 0; skipped: 0 };
     try {

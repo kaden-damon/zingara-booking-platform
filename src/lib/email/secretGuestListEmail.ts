@@ -7,6 +7,7 @@ import {
   completeStaffEmailDelivery,
   isPersonalEmailSubscriptionEnabled,
   loadManagementEmailRoute,
+  staffEmailDispatch,
 } from "@/lib/email/staffEmailNotifications";
 import type { DemoWaitlistEntry } from "@/lib/zingaraDemo";
 
@@ -117,6 +118,7 @@ export async function sendWaitlistStaffNotification(
       subject,
     });
     result = await sendZingaraEmail({
+      dispatch: staffEmailDispatch(supabase, notificationKey, { deliveryId }),
       attachments: branded.attachments,
       cc: cc.map((member) => member.email),
       html: branded.html,

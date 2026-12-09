@@ -113,6 +113,21 @@ export default function PlatformFeedbackCampaignSettings() {
     }
   }
 
+  async function queueCampaign() {
+    if (!payload || payload.campaign.status !== "approved" || !payload.campaign.automationEnabled ||
+      !window.confirm("Queue the approved Booking Experience Feedback campaign?")) return;
+    setBusy(true); setError("");
+    try {
+      const response = await request("/api/admin/platform-feedback/campaign", {
+        method: "POST", body: JSON.stringify({ action: "prepare" }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "The campaign could not be queued.");
+      await load(); setStatus("Approved campaign queued.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "The campaign could not be queued."); }
+    finally { setBusy(false); }
+  }
+
   function update(field: keyof PlatformFeedbackEmailTemplate, value: string) {
     setDraft((current) => current ? { ...current, [field]: value } : current);
   }
@@ -128,7 +143,8 @@ export default function PlatformFeedbackCampaignSettings() {
   const canSendCampaign = payload.campaign.status === "approved" && payload.campaign.automationEnabled;
 
   return (
-    <section className="rounded-lg border border-[#D8C36A]/30 bg-black/35 p-4 sm:p-5">
+    <details className="border-t border-white/10 py-3">
+      <summary className="cursor-pointer text-sm font-semibold text-[#D8C36A]">Booking Experience Feedback · {payload.campaign.status.replaceAll("_", " ")}</summary>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">Booking Experience Feedback</p>
@@ -165,7 +181,7 @@ export default function PlatformFeedbackCampaignSettings() {
           <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full border border-[#D8C36A]/40 px-5 text-xs font-bold uppercase tracking-[0.1em] text-[#F2D66C]">Edit Email</button>
         )}
         <button type="button" onClick={() => setChoosingRecipients((current) => !current)} disabled={busy || editing} className="min-h-11 rounded-full border border-white/15 px-5 text-xs font-bold uppercase tracking-[0.1em] text-zinc-200 disabled:opacity-40">Send Test Email</button>
-        <button type="button" disabled={!canSendCampaign || busy} title={!canSendCampaign ? "Campaign approval and the Staff Emails toggle are required." : undefined} className="min-h-11 rounded-full border border-white/10 px-5 text-xs font-bold uppercase tracking-[0.1em] text-zinc-500 disabled:cursor-not-allowed disabled:opacity-50">Send Campaign</button>
+        <button type="button" onClick={() => void queueCampaign()} disabled={!canSendCampaign || busy} title={!canSendCampaign ? "Campaign approval and the Staff Emails toggle are required." : undefined} className="min-h-11 rounded-full border border-white/10 px-5 text-xs font-bold uppercase tracking-[0.1em] text-zinc-300 disabled:cursor-not-allowed disabled:opacity-50">Queue Campaign</button>
       </div>
 
       {choosingRecipients && (
@@ -187,6 +203,6 @@ export default function PlatformFeedbackCampaignSettings() {
 
       {status && <p role="status" className="mt-4 rounded-lg border border-emerald-300/25 bg-emerald-950/20 p-3 text-sm text-emerald-200">{status}</p>}
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-300/25 bg-red-950/20 p-3 text-sm text-red-200">{error}</p>}
-    </section>
+    </details>
   );
 }

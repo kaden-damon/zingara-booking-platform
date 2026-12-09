@@ -1218,6 +1218,13 @@ export async function runAutomatedWorkflows(
       }
 
       const sendResult = await sendOperationalCustomerEmail({
+        dispatch: async () => {
+          const { data, error } = await supabase.from("workflow_configurations")
+            .select("enabled,activated_at").eq("workflow_key", item.workflowKey).maybeSingle();
+          if (error) throw error;
+          return data?.enabled && data.activated_at === item.configuration.activatedAt
+            ? { to: [deliveryItem.recipient] } : false;
+        },
         attachments: deliveryItem.attachments,
         ctaLabel:
           deliveryItem.workflowKey === "post_show_review"

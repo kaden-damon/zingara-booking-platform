@@ -1,3 +1,53 @@
+# Communications Audit, Delivery Controls And Compact Workspace
+
+STATUS: VERIFIED LOCALLY / PRODUCTION RELEASE PENDING
+
+DATE: 9 DECEMBER 2026
+
+- Existing paths and gap contract: archive/STAFF_EMAILS_RECIPIENT_CORRECTION_UX_CLEANUP.md,
+  9 December section. Latest owner instruction supersedes older queued tasks.
+- Read-only Production audit: Kaden personal Daily Booking Review OFF, but
+  unconditional management CC bypasses it.1-2December10 creator copies/day;
+  3-9December11/day, plus1guest-review summary/day. Not15-18 verified sends.
+  Skipped reports are not deliveries. Attendance406sent/2failed since1December,
+  none routedKaden. Rasmus/Nosi configured; Kaden's Waitlist preferences OFF,
+  daily route excludes him. Preserve these deliberate settings, no activation.
+- Daily Waitlist defect: date written to UUIDbatch_id prevents handoff.40claims
+  processing31October-9December,0corresponding Communications records. Future
+  sends now link the UUIDdelivery claim; no historical retry or backfill.
+- Independent personal Standard/Corporate management-copy preferences and daily
+  guest-review-summary preference reuse subscriptions/outbox. Kaden copies OFF
+  in scoped migration20261209140000; other staff, recipients, schedules unchanged.
+  Personal creator opt-out and management copies independent; orgOFF stopsboth.
+- New Review Alerts now have one authoritative route switch/recipient source,
+  with prospective activation on re-enable. Old conflicting config fields ignored,
+  retained as historical configuration; no currently disabled workflow activated.
+- SMTP-boundary revalidation covers current routed recipients/preferences and
+  attendanceYES/NO, automated guest journeys, approved feedback batches, issue
+  resolution outbox and daily reports. Superseded/disabled work suppressed,
+  duplicate claims retained. Cron dry-run exits before live workers. Config/API
+  errors fail closed. Approved sender/authentication infrastructure unchanged.
+- Compact rows, personal/org separation, reusable native modal editors, circular
+  gold recipient controls, collapsed guest/campaign/template/device detail, full
+  expandable History messages. TemplateSave now persists explicitly and reports
+  failure instead of per-keystroke saves and false success. Approved campaign
+  queue control wired to existing approval-gated prepare endpoint; never invoked.
+-19 mocked real-workflow/SMTP tests and41 existing targeted regressions pass.
+  Actual components exercised1440desktop/390mobile: save/reopen,YES/NO,independent
+  copy switches,recipient modal,orgdisable,History,approvalhold; no overflow or
+  browser errors. All requests synthetic;0real emails. Screenshots visually
+  inspected. TypeScript/lint final checks and release pending.
+- Local webpack Production build passes. Standard Turbopack is blocked by local
+  compiler-worker port sandbox; no more retries. Authoritative unchanged bundle
+  budgets must pass in Vercel build before completion. No budget increases.
+- Standard dbpush dry-run finds unrelated older missing migration20261112100000;
+  do NOT useinclude-all. Scoped rollback-only Communications migration passed;
+  apply only this migration atomically with its history record, as existing records.
+- Outstanding evidence: SMTP logs are not inbox proof. Three show-reminder claims
+  from5December remain sending/uncertain; no retry/reset. Historical Waitlist
+  failures retained. Production final UI/configuration/READY alias verification
+  pending. No booking,financial,PayFast,FloorStudio,Frontend2 or invoicehold changes.
+
 # Discovery Eight-Guest Amendment - ZNG-X6LKCK
 
 STATUS: COMPLETE / AUTHORISED AMENDMENT SAVED / FINAL PRODUCTION RELEASE READY

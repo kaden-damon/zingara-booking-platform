@@ -35,6 +35,7 @@ export function getZingaraEmailSender(sender: ZingaraEmailSender = "application"
 export type { EmailAttachment } from "@/lib/email/customerEmail";
 
 type EmailSendInput = {
+  dispatch?: () => Promise<{ to: string[]; cc?: string[] } | false>;
   attachments?: EmailAttachment[];
   cc?: string | string[] | null;
   html?: string | null;
@@ -111,6 +112,7 @@ function getEmailConfig(sender: ZingaraEmailSender = "application") {
 }
 
 export async function sendZingaraEmail({
+  dispatch,
   attachments,
   cc,
   html,
@@ -120,10 +122,20 @@ export async function sendZingaraEmail({
   subject,
   to,
 }: EmailSendInput): Promise<EmailSendResult> {
+  if (dispatch) {
+    try {
+      const current = await dispatch();
+      if (!current || !current.to.length) return { ok: false, suppressed: true, error: "Email disabled or no eligible recipients at dispatch." };
+      to = current.to;
+      cc = current.cc;
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Email settings could not be verified." };
+    }
+  }
   const config = getEmailConfig(sender);
   const recipient = Array.isArray(to) ? to.map((value) => value.trim()).filter(Boolean) : to?.trim();
 
-  if (!recipient) {
+  if (!recipient || (Array.isArray(recipient) && recipient.length === 0)) {
     return {
       error: "Email recipient is missing.",
       ok: false,

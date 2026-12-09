@@ -10,6 +10,9 @@ test("personal subscriptions and management routing are separate", () => {
     [
       { key: "staff-issue-resolution", mode: "personal", routed: false },
       { key: "daily-booking-review", mode: "personal", routed: false },
+      { key: "management-standard-booking-reviews", mode: "personal", routed: false },
+      { key: "management-corporate-booking-reviews", mode: "personal", routed: false },
+      { key: "daily-review-summary", mode: "personal", routed: false },
       { key: "secret-guest-list", mode: "personal", routed: true },
       { key: "new-waitlist-enquiry", mode: "personal", routed: true },
       { key: "daily-waitlist-reminder", mode: "personal", routed: true },

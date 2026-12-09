@@ -249,6 +249,12 @@ export async function sendWaitlistCustomerAcknowledgement(
   if (!claim) return { status: "duplicate" as const };
 
   const result = await sendOperationalCustomerEmail({
+    dispatch: async () => {
+      const { data, error } = await supabase.from("workflow_configurations")
+        .select("enabled").eq("workflow_key", configurationKey).maybeSingle();
+      if (error) throw error;
+      return data?.enabled ? { to: [input.entry.customer.email] } : false;
+    },
     attachments: email.attachments,
     customerId: input.customerId,
     html: email.html,

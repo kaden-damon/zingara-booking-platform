@@ -1,5 +1,111 @@
 # Staff Emails Recipient Correction & UX Cleanup
 
+## 9 December 2026 - Communications Integrity And Compact Workspace
+
+STATUS: IN PROGRESS / NO TEST OR HISTORICAL EMAIL SENDS AUTHORISED
+
+Contract: reuse staffEmailNotifications, dailyBookingReview, reviewManagement,
+automatedWorkflows and the existing Communications tabs/APIs. Preserve templates,
+sender, consent, schedules, activation dates, idempotency and approval holds.
+Do not replay historical deliveries or invoke live workflow runners. Preserve
+unrelated dirty task records and isolated Floor Studio/Frontend 2.0.
+
+Confirmed gaps: daily booking reports hardcode Kaden CC outside his personal
+preference; immediate review alerts have conflicting route/configuration switches;
+daily Waitlist uses a date in communications.batch_id (UUID), leaving claimed
+deliveries processing without a communication; workflow dry-run also enters live
+staff runners. Long inline editors duplicate settings and hide effective routing.
+
+Read-only Production evidence: Kaden daily booking subscription OFF since
+5 November; 10 copies/day on 1-2 December and 11/day on 3-9 December, plus one
+daily guest-review summary/day. Skipped empty reports are NOT sends. Attendance
+1-9 December:406 sent,2 failed (ECONNRESET/SMTP421); none addressed Kaden.
+Attendance route has Rasmus/Nosi only. Waitlist personal switches OFF; daily
+route excludes Kaden, new-enquiry route includes him CC but preference suppresses.
+No new-Waitlist delivery since5November. Daily Waitlist claims1-9December remain
+processing, no corresponding Communications rows. No inbox receipt inferred.
+
+Planned correction: independent management Standard/Corporate booking-report
+preferences, explicit guest-review-summary preference, Kaden copies OFF; unify
+effective review-alert controls; current settings checked at dispatch; fix future
+Waitlist UUID use without retrying old claims; genuine no-send dry-runs; compact
+rows and modal editors. Essential mocked delivery and responsive tests, TypeScript,
+budgets and actual Production read-only UI/configuration verification before close.
+
+### Implementation And Verification
+
+- Overview: scheduled-journey count labelled accurately; device/push controls
+  collapsed and kept separate from persisted email settings. Guest Emails:
+  reminder/review switches retain activation and eligibility, compact collapsed
+  template/schedule/preview controls. Manual templates now save on Save, surface
+  persistence failures and update local storage only after success. Broadcasts:
+  existing manual show-scoped delivery/permissions/consent unchanged. History:
+  bounded10-row query/search/status/performance scope retained, compact rows and
+  expandable complete messages; existing delivery records never rewritten.
+- Staff routes are authoritative. Review management's duplicate immediate switch
+  removed; advanced editor retains previews and daily summary configuration.
+  Immediate activation recorded in route event settings when explicitly enabled,
+  so disabling/re-enabling cannot backfill old reviews. Daily summary only uses
+  configured recipients, filtered by their personal subscription; no forced CC.
+- Management Standard/Corporate copies independently opt in through existing
+  personal subscriptions with settings:manage enforced server-side. DefaultOFF;
+  owner explicitlyOFF. Reuse report renderer and staff-email durable claims/logs,
+  only selected category contents included; creator reports unaffected. Creator's
+  personalOFF cannot suppress independently enabled management copies. No new
+  polling, dependencies or global request hydration; copy settings loaded once/run.
+- SMTP dispatch callback revalidates current workflow/settings and fails closed.
+  Routed notifications refresh active TO/CC and personal preferences, logging
+  actual staff recipients. AttendanceYES/NO independent; decline operational push
+  remains. Automated journeys, queued issue resolutions, approved feedback batch
+  and daily reports respect disables at dispatch. Already handed-off SMTP messages
+  cannot be recalled. Dry-run exits before staff/queued workers; configuredcron
+  retainsmode=send and both unchanged15-minute schedules.
+- Waitlist UUID correction affects future sends only. Full historical count is
+  40processingclaims since31October and0matching Communications; not just nine
+  Decemberclaims. Claims retained without retry. Mocked future run demonstrates
+  UUID linkage, real renderer, intercepted SMTP, completion and repeat deduplication.
+-19runtime fixture tests pass;41existing source/behaviour regressions pass.
+-17existing issue-resolution runtime regressions and5actualAPI permission tests
+  also pass (self-only personal writes, management copy/routing403, approval409,
+  unauthenticated401). SMTP fully intercepted; no Production send/retry endpoints
+  invoked. FinalwebpackProductionbuild/TypeScript and scopedlint pass; existing
+  unused conversion-helper lint warnings retained, not refactored.
+  Desktop1440/mobile390 actual React components with syntheticAPI validate
+  saves/reopens,independentcopy switches,attendanceevents,recipientmodal,orgdisable,
+  History and approvalhold. Screenshots inspected,nooverflow,noerrors,0realemails.
+  TypeScript/lint final and Vercelbudget verification pending. Localwebpackbuild
+  passes; Turbopack localCSSworker port is sandbox-blocked even escalated.
+
+### Saved Workflow Status (Read-Only Audit)
+
+| Workflow | Effective State | Recipient/Control Evidence |
+| --- | --- | --- |
+| Pre-show reminders | ON | Booking contact;1daybefore;512sent since1Dec,1failed,3uncertain sending |
+| Post-show review invitations | ON | Eligible attended booking contact;1dayafter;532sent,2failed since1Dec |
+| Standard/Secret Waitlist acknowledgements | ON | Requesting customer;independent existing settings/duplicate guards |
+| Secret Guest List feature/staff alerts | OFF | Feature and staff route separatelyOFF; preservehold |
+| New Waitlist Enquiry | ON | Existing4BoxOfficeTO,KadenCC; his personalOFF removesCC; no recordednew event since5Nov |
+| Daily Waitlist Reminder | ON | Existing4BoxOfficeTO,CCnone;08:00SAST;40priorpre-SMTP failures, futurefixonly |
+| Attendance Confirmations | ON,YESON,NOON | Rasmus/NosiTO,CCnone; Kaden not configured;406sent/2provider failures since1Dec |
+| Corporate Enquiries (staff) | OFF | ExistingLisaTO/KadenCC preserved |
+| Invoice Request Reminders | OFF | ExistingAccountsTO/KadenCC;08:00SAST preserved |
+| New Review Alerts | OFF | RouteOFF is effective; obsoleteconfigON no longer contradictsUI |
+| Daily Review Summary | ON | ExistingNickyAnneTO; configuredKaden retained but personalOFF suppresses hiscopy |
+| Daily Booking Review | ON | Subscribed creators;08:00SAST; independent managementcopiesOFF forKaden |
+| Issue Resolutions | PersonaldefaultON | Pendingoutbox revalidates reporter/template; mandatoryownerCC unchanged |
+| Booking Experience Feedback | OFF,awaiting approval | Approval and automation gates retained; no preparation/sends invoked |
+| Self-service invoices/receipts | OFF | Existingapprovalhold untouched |
+
+Kaden's attendance nonreceipt is configuration, not a proved mail failure: he is
+not a route recipient. NewWaitlistCC is removed by his personalOFF; dailyWaitlist
+also has noKadenroute, and allstaffwere affected by theUUIDdefect. Do not activate
+his disabled preferences/add recipients without direction; controls are available
+in Communications > Staff Emails. Corporate payment follow-ups retain their
+existing separate operational routing; no such Communications recorded1-9Dec.
+No evidence substantiates15-18dailycopies on audited recentdates; confirmed12/day
+on3-9Dec. SMTPacceptance does not establish inbox receipt. Three5December
+show-reminder send claims are uncertain and left untouched, no replay/backfill.
+
 STATUS: COMPLETE - DEPLOYED AND VERIFIED IN PRODUCTION
 
 DATE: 31 OCTOBER 2026

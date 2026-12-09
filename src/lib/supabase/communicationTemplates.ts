@@ -229,14 +229,14 @@ async function persistTemplatesToSupabase(templates: CommunicationTemplate[]) {
       "[Zingara Supabase] Failed to load communication templates for persistence",
       error,
     );
-    return templates;
+    throw error;
   }
 }
 
 export async function saveTemplates(templates: CommunicationTemplate[]) {
-  storeCommunicationTemplates(templates);
-
-  return persistTemplatesToSupabase(templates);
+  const persisted = await persistTemplatesToSupabase(templates);
+  storeCommunicationTemplates(persisted);
+  return persisted;
 }
 
 export async function saveTemplate(template: CommunicationTemplate) {

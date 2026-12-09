@@ -7,6 +7,7 @@ import {
   claimStaffEmailDelivery,
   completeStaffEmailDelivery,
   loadManagementEmailRoute,
+  staffEmailDispatch,
 } from "@/lib/email/staffEmailNotifications";
 import { sendStaffPushNotification } from "@/lib/supabase/staffPush";
 
@@ -95,6 +96,7 @@ export async function sendAttendanceResponseNotification(
           subject,
         });
         return sendZingaraEmail({
+          dispatch: staffEmailDispatch(client, "attendance-confirmations", { deliveryId, event: input.response }),
           attachments: branded.attachments,
           cc: route.cc.map((recipient) => recipient.email),
           html: branded.html,
@@ -110,7 +112,7 @@ export async function sendAttendanceResponseNotification(
     operations.push(
       completeStaffEmailDelivery(client, deliveryId, {
         error: emailResult.ok ? undefined : emailResult.error,
-        status: emailResult.ok ? "sent" : "failed",
+        status: emailResult.ok ? "sent" : emailResult.suppressed ? "suppressed" : "failed",
       }),
       insertCommunicationPayload(client, {
         booking_id: input.bookingId,
@@ -119,7 +121,7 @@ export async function sendAttendanceResponseNotification(
         message,
         sent_at: new Date().toISOString(),
         show_id: booking.show_id,
-        status: emailResult.ok ? "sent" : "failed",
+        status: emailResult.ok ? "sent" : emailResult.suppressed ? "suppressed" : "failed",
         subject,
         type: "custom_message",
       }),

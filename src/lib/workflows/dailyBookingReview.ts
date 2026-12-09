@@ -3,10 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createBrandedCustomerEmail,
 } from "@/lib/email/customerEmail";
-import {
-  kadenManagementEmail,
-  resolveInternalOperationalRecipients,
-} from "@/lib/email/internalOperationalRecipients";
+import { claimStaffEmailDelivery, completeStaffEmailDelivery, isPersonalEmailSubscriptionEnabled } from "@/lib/email/staffEmailNotifications";
+import { insertCommunicationPayload } from "@/lib/email/communicationIdempotency";
 import { sendZingaraEmail } from "@/lib/email/smtp";
 
 const timeZone = "Africa/Johannesburg";
@@ -24,6 +22,7 @@ export type DailyBookingReviewConfiguration = {
 };
 
 export type DailyBookingReviewItem = {
+  corporate?: boolean;
   attention: string[];
   bookingId: string;
   bookingReference: string;
@@ -260,7 +259,7 @@ export async function saveDailyBookingReviewConfiguration(
   return loadDailyBookingReviewConfiguration(client, now);
 }
 
-async function loadEligibleStaff(client: SupabaseClient) {
+async function loadEligibleStaff(client: SupabaseClient, includeUnsubscribed = false) {
   const { data: roles, error: roleError } = await client
     .from("roles")
     .select("id,role_permissions(permissions(key))");
@@ -285,6 +284,7 @@ async function loadEligibleStaff(client: SupabaseClient) {
     isValidEmail(staff.email),
   );
   if (!eligible.length) return eligible;
+  if (includeUnsubscribed) return eligible;
   const { data: subscriptions, error: subscriptionError } = await client
     .from("staff_email_subscriptions")
     .select("staff_profile_id,enabled")
@@ -318,10 +318,10 @@ async function loadBookingsForStaff(client: SupabaseClient, staffId: string) {
   return rows;
 }
 
-async function loadReports(client: SupabaseClient, now = new Date()): Promise<Report[]> {
+async function loadReports(client: SupabaseClient, now = new Date(), includeUnsubscribed = false): Promise<Report[]> {
   const reportDate = johannesburgDateKey(now);
   const recentSince = new Date(now.getTime() - recentChangeDays * 24 * 60 * 60 * 1000).toISOString();
-  const staff = await loadEligibleStaff(client);
+  const staff = await loadEligibleStaff(client, includeUnsubscribed);
   const bookingGroups = await Promise.all(staff.map((member) => loadBookingsForStaff(client, member.id)));
   const allBookings = bookingGroups.flat();
   const allBookingIds = allBookings.map((booking) => booking.id);
@@ -424,6 +424,7 @@ async function loadReports(client: SupabaseClient, now = new Date()): Promise<Re
           ? (booking.table_id ? "Table issue" : "Table needed")
           : `${tables.length === 1 ? "Table" : "Tables"} ${tables.join(" + ")}`;
       return [{
+        corporate: Boolean(isCorporate(booking)),
         attention,
         bookingId: booking.id,
         bookingReference: booking.booking_reference,
@@ -474,7 +475,7 @@ export async function previewDailyBookingReviews(client: SupabaseClient, now = n
   const rows: DailyBookingReviewPreviewRow[] = reports.map((report) => ({
     attentionCount: report.attentionCount,
     bookingCount: report.items.length,
-    cc: kadenManagementEmail,
+    cc: "None (management copies controlled separately)",
     email: report.staff.email!,
     guestCount: report.guestCount,
     staffId: report.staff.id,
@@ -502,13 +503,23 @@ export async function runDailyBookingReview(client: SupabaseClient, now = new Da
   if (currentMinute < scheduledMinute || currentMinute >= scheduledMinute + 60) return { reason: "outside-window", sent: 0, skipped: 0 } as const;
   if (new Date(configuration.activated_at).getTime() >= scheduled.getTime()) return { reason: "activated-after-schedule", sent: 0, skipped: 0 } as const;
 
-  const reports = await loadReports(client, now);
   let sent = 0;
   let skipped = 0;
+  const managementCopies = await loadManagementCopies(client).catch((error) => {
+    console.error("[Daily Booking Review] Management copy settings unavailable", error);
+    return [];
+  });
+  const reports = await loadReports(client, now, managementCopies.length > 0);
   for (const report of reports) {
-    const recipients = await resolveInternalOperationalRecipients(client, { to: report.staff.email });
+    try { await sendManagementCopies(client, report, reportDate, configuration, managementCopies); }
+    catch (error) { console.error("[Daily Booking Review] Management copy requires review", error); }
+    if (managementCopies.length > 0 && !await isPersonalEmailSubscriptionEnabled(client, report.staff.id, "daily-booking-review")) {
+      skipped += 1;
+      continue;
+    }
+    const recipients = { to: [report.staff.email!], cc: [] as string[] };
     const primary = recipients.to[0];
-    const managementCc = recipients.cc.find((email) => email.toLowerCase() === kadenManagementEmail) ?? "";
+    const managementCc = "";
     const { data: claimed, error: claimError } = await client.rpc("claim_daily_booking_review_delivery", {
       p_attention_count: report.attentionCount,
       p_booking_count: report.items.length,
@@ -528,8 +539,13 @@ export async function runDailyBookingReview(client: SupabaseClient, now = new Da
     }
     const content = renderReport(report, reportDate, configuration.subject);
     const branded = await createBrandedCustomerEmail({ heading: "Daily Booking Review", html: content.html, includeAgePolicy: false, message: content.message, subject: content.subject });
-    const result = await sendZingaraEmail({ attachments: branded.attachments, cc: recipients.cc, html: branded.html, message: branded.message, subject: content.subject, to: recipients.to });
-    const finalStatus = result.ok ? "sent" : "failed";
+    const result = await sendZingaraEmail({ dispatch: async () => {
+      const latest = await loadConfigurationRow(client);
+      if (!latest.enabled || latest.activated_at !== configuration.activated_at ||
+        !await isPersonalEmailSubscriptionEnabled(client, report.staff.id, "daily-booking-review")) return false;
+      return recipients;
+    }, attachments: branded.attachments, cc: recipients.cc, html: branded.html, message: branded.message, subject: content.subject, to: recipients.to });
+    const finalStatus = result.ok ? "sent" : result.suppressed ? "skipped" : "failed";
     const { error: completeError } = await client.rpc("complete_daily_booking_review_delivery", { p_error_message: result.ok ? null : result.error, p_report_date: reportDate, p_staff_profile_id: report.staff.id, p_status: finalStatus });
     if (completeError) throw completeError;
     if (!result.ok) continue;
@@ -551,4 +567,62 @@ export async function runDailyBookingReview(client: SupabaseClient, now = new Da
     sent += 1;
   }
   return { reason: "completed", sent, skipped } as const;
+}
+
+export function managementReportItems(items: DailyBookingReviewItem[], standard: boolean, corporate: boolean) {
+  return items.filter((item) => item.corporate ? corporate : standard);
+}
+
+async function loadManagementCopies(client: SupabaseClient) {
+  const { data: subscriptions, error } = await client.from("staff_email_subscriptions")
+    .select("staff_profile_id,notification_key").eq("enabled", true)
+    .in("notification_key", ["management-standard-booking-reviews", "management-corporate-booking-reviews"]);
+  if (error) throw error;
+  const ids = [...new Set((subscriptions ?? []).map((row) => row.staff_profile_id))];
+  if (!ids.length) return [];
+  const { data: staff, error: staffError } = await client.from("staff_profiles")
+    .select("id,email,roles(role_permissions(permissions(key)))").in("id", ids).eq("active", true);
+  if (staffError) throw staffError;
+  return (staff ?? []).flatMap((member) => {
+    const roles = (Array.isArray(member.roles) ? member.roles : [member.roles]) as Array<{ role_permissions: Array<{ permissions: { key: string } | { key: string }[] }> }>;
+    if (!member.email || !roles.some((role) => role?.role_permissions.some((entry) =>
+      (Array.isArray(entry.permissions) ? entry.permissions : [entry.permissions]).some((permission) => permission?.key === "settings:manage")))) return [];
+    const selected = (subscriptions ?? []).filter((row) => row.staff_profile_id === member.id);
+    return [{ member, standard: selected.some((row) => row.notification_key === "management-standard-booking-reviews"),
+      corporate: selected.some((row) => row.notification_key === "management-corporate-booking-reviews") }];
+  });
+}
+
+async function sendManagementCopies(client: SupabaseClient, report: Report, reportDate: string,
+  configuration: ConfigRow, recipients: Awaited<ReturnType<typeof loadManagementCopies>>) {
+  for (const { member, standard, corporate } of recipients) {
+    const items = managementReportItems(report.items, standard, corporate);
+    // Avoid a duplicate only when the creator is actually subscribed personally.
+    if (!items.length || (member.id === report.staff.id &&
+      await isPersonalEmailSubscriptionEnabled(client, member.id, "daily-booking-review"))) continue;
+    const deliveryId = await claimStaffEmailDelivery(client, { notificationKey: "daily-booking-review-management",
+      eventKey: `${reportDate}:${report.staff.id}:${member.id}`, toStaffProfileIds: [member.id], ccStaffProfileIds: [] });
+    if (!deliveryId) continue;
+    const copy = { ...report, items, attentionCount: items.filter((item) => item.attention.length).length,
+      guestCount: items.reduce((sum, item) => sum + item.guestCount, 0) };
+    const content = renderReport(copy, reportDate, configuration.subject);
+    const subject = `${content.subject} · ${report.staff.full_name || "Staff"} (management copy)`;
+    const branded = await createBrandedCustomerEmail({ heading: "Daily Booking Review", html: content.html,
+      includeAgePolicy: false, message: content.message, subject });
+    const result = await sendZingaraEmail({ attachments: branded.attachments, html: branded.html,
+      message: branded.message, subject, to: member.email, dispatch: async () => {
+        const latest = await loadConfigurationRow(client);
+        if (!latest.enabled || latest.activated_at !== configuration.activated_at) return false;
+        const [standard, corporate] = await Promise.all([
+          isPersonalEmailSubscriptionEnabled(client, member.id, "management-standard-booking-reviews"),
+          isPersonalEmailSubscriptionEnabled(client, member.id, "management-corporate-booking-reviews"),
+        ]);
+        return items.every((item) => item.corporate ? corporate : standard) ? { to: [member.email!] } : false;
+      } });
+    const status = result.ok ? "sent" : result.suppressed ? "suppressed" : "failed";
+    await completeStaffEmailDelivery(client, deliveryId, { status, error: result.ok ? undefined : result.error });
+    await insertCommunicationPayload(client, { batch_id: deliveryId, booking_id: null, customer_id: null,
+      show_id: null, channel: "email", type: "custom_message", subject, message: content.message,
+      sent_at: result.ok ? new Date().toISOString() : null, status });
+  }
 }

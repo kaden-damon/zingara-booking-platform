@@ -165,9 +165,20 @@ export async function runStaffIssueResolutionNotifications(client: SupabaseClien
       }
       smtpStarted = true;
       const sent = await sendZingaraEmail({ ...content, html: branded.html, message: branded.message,
+        dispatch: async () => {
+          const [{ data: currentProfile, error: profileError }, { data: currentTemplate, error: templateError }] = await Promise.all([
+            client.from("staff_profiles").select("active,email").eq("id", profile.id).maybeSingle(),
+            client.from("communication_templates").select("active").eq("name", templateName).eq("channel", "email").maybeSingle(),
+          ]);
+          if (profileError) throw profileError;
+          if (templateError) throw templateError;
+          if (!currentProfile?.active || currentProfile.email !== profile.email || currentTemplate?.active === false ||
+            !await isPersonalEmailSubscriptionEnabled(client, profile.id, "staff-issue-resolution")) return false;
+          return { to: [profile.email], cc: ccOwner ? [staffIssueResolutionOwner.email] : [] };
+        },
         attachments: branded.attachments, to: profile.email,
         cc: ccOwner ? [staffIssueResolutionOwner.email] : undefined });
-      const status = sent.ok ? "sent" : "failed";
+      const status = sent.ok ? "sent" : sent.suppressed ? "suppressed" : "failed";
       const { error: logError } = await client.from("communications").update({ status,
         sent_at: sent.ok ? new Date().toISOString() : null }).eq("id", communicationId);
       if (logError) throw logError;

@@ -38,7 +38,7 @@ export async function PUT(request: Request) {
     const after = await saveReviewManagementConfiguration(access.auth.serviceClient!, body, access.auth.user?.id ?? null);
     await recordAuditEvent(access.auth.serviceClient!, access.auth.staffProfile!, access.auth.user, {
       action: "workflow.review-management.configuration-updated", afterValues: after, beforeValues: before,
-      changedFields: ["immediateEnabled", "dailyEnabled", "dailyTime", "immediateRecipientStaffIds", "dailyRecipientStaffIds"],
+      changedFields: ["dailyEnabled", "dailyTime", "dailyRecipientStaffIds"],
       entityReference: "review-management", entityType: "workflow", outcome: "success", request, sourceArea: "Automated Workflows",
     });
     return Response.json({ configuration: after });

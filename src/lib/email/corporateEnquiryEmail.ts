@@ -15,6 +15,7 @@ import {
   claimStaffEmailDelivery,
   completeStaffEmailDelivery,
   loadManagementEmailRoute,
+  staffEmailDispatch,
 } from "@/lib/email/staffEmailNotifications";
 import type {
   CommunicationRecord,
@@ -78,6 +79,7 @@ async function sendAndLog(
   supabase: SupabaseClient,
   input: {
     branded: BrandedCustomerEmail;
+    dispatch?: Parameters<typeof sendZingaraEmail>[0]["dispatch"];
     cc?: string[];
     customerId: string | null;
     message: string;
@@ -112,6 +114,7 @@ async function sendAndLog(
         to: input.recipient,
       })
     : await sendZingaraEmail({
+        dispatch: input.dispatch,
         attachments: input.branded.attachments,
         cc: input.cc,
         html: input.branded.html,
@@ -158,6 +161,7 @@ export async function sendCorporateEnquiryEmails(
     });
     if (deliveryId) {
       const result = await sendAndLog(supabase, {
+        dispatch: staffEmailDispatch(supabase, "corporate-enquiry", { deliveryId }),
         branded: internalBranded,
         customerId: null,
         message: internalMessage,

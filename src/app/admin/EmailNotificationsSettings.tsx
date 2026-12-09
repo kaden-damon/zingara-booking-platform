@@ -3,11 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuthSession } from "@/lib/supabase/auth";
 import AdminOnOffSwitch from "./AdminOnOffSwitch";
+import CommunicationsSettingsDialog from "./CommunicationsSettingsDialog";
 
 type PersonalSetting = {
   description: string;
   enabled: boolean;
   key:
+    | "staff-issue-resolution"
+    | "management-standard-booking-reviews"
+    | "management-corporate-booking-reviews"
+    | "daily-review-summary"
     | "daily-booking-review"
     | "daily-waitlist-reminder"
     | "new-waitlist-enquiry"
@@ -166,6 +171,7 @@ export default function EmailNotificationsSettings({
       setPayload(next);
       setManagementDrafts(next.management);
       setStatus(`${setting.label} ${enabled ? "enabled" : "disabled"} for you.`);
+      window.dispatchEvent(new Event("zingara-email-settings-updated"));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Your preference couldn't be saved.");
     } finally {
@@ -220,6 +226,8 @@ export default function EmailNotificationsSettings({
       setPayload(next);
       setManagementDrafts(next.management);
       setStatus("Email routing saved.");
+      window.dispatchEvent(new Event("zingara-email-settings-updated"));
+      setManagementExpanded(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Email routing couldn't be saved.");
     } finally {
@@ -249,11 +257,11 @@ export default function EmailNotificationsSettings({
   }
 
   return (
-    <section className="rounded-lg border border-[#D8C36A]/30 bg-zinc-950/80 p-4 sm:p-5">
+    <section className="border-b border-white/10 pb-4">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <p className="text-xs font-semibold uppercase text-[#D8C36A]">Staff Emails</p>
-          <h2 className="mt-1 text-xl font-bold text-white">Notification settings</h2>
+          <h2 className="mt-1 text-base font-bold text-white">Notification settings</h2>
         </div>
         <p className="max-w-xl text-xs leading-5 text-zinc-500">
           Your switches affect only you. Organisation switches and recipients require management access.
@@ -263,12 +271,12 @@ export default function EmailNotificationsSettings({
       {showPersonal && (
         <div className="py-4">
           <h3 className="text-sm font-semibold text-white">Your notifications</h3>
-          <div className="mt-2 divide-y divide-white/10 rounded-lg border border-white/10 bg-black/25">
+          <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
             {payload?.personal.map((setting) => (
-              <div key={setting.key} className="flex min-h-14 items-center justify-between gap-4 px-3 py-2.5 sm:px-4">
+              <div key={setting.key} className="flex min-h-14 items-center justify-between gap-3 border-b border-white/10 py-2" title={setting.description}>
                 <span className="min-w-0">
                   <strong className="block text-sm text-white">{setting.label}</strong>
-                  <span className="block text-xs leading-5 text-zinc-500">{setting.description}</span>
+                  <span className="block text-xs leading-4 text-zinc-500">{setting.description}</span>
                 </span>
                 <AdminOnOffSwitch
                   checked={setting.enabled}
@@ -297,8 +305,9 @@ export default function EmailNotificationsSettings({
                 <p className="mb-1.5 text-[0.68rem] font-semibold uppercase text-zinc-500">{group.label}</p>
                 <div className="divide-y divide-white/10 rounded-lg border border-white/10 bg-black/25">
                   {group.keys.map((key) => {
+                    const saved = payload?.management.find((item) => item.key === key);
                     const draft = managementDrafts.find((item) => item.key === key);
-                    if (!draft) return null;
+                    if (!draft || !saved) return null;
                     const copy = workflowCopy[key];
                     const expanded = managementExpanded === key;
                     const attendanceEmailEvents =
@@ -308,10 +317,12 @@ export default function EmailNotificationsSettings({
                         <div className="flex min-h-10 items-center justify-between gap-3">
                           <div className="min-w-0">
                             <strong className="block text-sm text-white">{copy.label}</strong>
-                            <p className="text-xs leading-5 text-zinc-500">{copy.description}</p>
+                            <p className="sr-only">{copy.description}</p>
                             {payload?.canManageOrganisation && (
-                              <p className="truncate text-[0.68rem] text-zinc-600">
-                                To: {draft.to.map((member) => member.name).join(", ") || "None"} · CC: {draft.cc.map((member) => member.name).join(", ") || "None"}
+                              <p className="break-words text-xs text-zinc-400">
+                                To: {saved.to.map((member) => member.name).join(", ") || "None"} · CC: {saved.cc.map((member) => member.name).join(", ") || "None"}
+                                {key === "daily-waitlist-reminder" || key === "invoice-request-reminders" ? " · 08:00 SAST" : ""}
+                                {saved.emailEvents ? ` · YES ${saved.emailEvents.confirmed ? "ON" : "OFF"} / NO ${saved.emailEvents.declined ? "ON" : "OFF"}` : ""}
                               </p>
                             )}
                           </div>
@@ -321,6 +332,7 @@ export default function EmailNotificationsSettings({
                                 type="button"
                                 aria-expanded={expanded}
                                 onClick={async () => {
+                                  setManagementDrafts(payload?.management ?? []);
                                   setManagementExpanded(expanded ? null : key);
                                   if (!managementDetailsLoaded) await load(true);
                                 }}
@@ -330,14 +342,17 @@ export default function EmailNotificationsSettings({
                               </button>
                             )}
                             <AdminOnOffSwitch
-                              checked={draft.enabled}
+                              checked={saved.enabled}
                               disabled={loading || !payload?.canManageOrganisation}
                               label={`${copy.label} organisation workflow`}
-                              onChange={(enabled) => void saveManagement({ ...draft, enabled })}
+                              onChange={(enabled) => void saveManagement({ ...saved, enabled })}
                             />
                           </div>
                         </div>
 
+                        {expanded && payload?.canManageOrganisation && (
+                        <CommunicationsSettingsDialog title={copy.label} onClose={() => setManagementExpanded(null)}>
+                        <p className="mb-3 text-sm text-zinc-400">{copy.description}</p>
                         {attendanceEmailEvents && (
                           <div className="mt-3 grid gap-2 border-t border-white/10 pt-3 sm:grid-cols-2">
                             {([
@@ -356,22 +371,14 @@ export default function EmailNotificationsSettings({
                                   checked={attendanceEmailEvents[event]}
                                   disabled={loading || !payload?.canManageOrganisation}
                                   label={`${label} email`}
-                                  onChange={(enabled) =>
-                                    void saveManagement({
-                                      ...draft,
-                                      emailEvents: {
-                                        ...attendanceEmailEvents,
-                                        [event]: enabled,
-                                      },
-                                    })
-                                  }
+                                  onChange={(enabled) => setManagementDrafts((current) => current.map((item) => item.key === key
+                                    ? { ...item, emailEvents: { ...attendanceEmailEvents, [event]: enabled } } : item))}
                                 />
                               </div>
                             ))}
                           </div>
                         )}
 
-                        {expanded && payload?.canManageOrganisation && (
                           <div className="mt-3 border-t border-white/10 pt-3">
                             <div className="grid gap-3 sm:grid-cols-2">
                               {(["to", "cc"] as const).map((placement) => (
@@ -385,7 +392,7 @@ export default function EmailNotificationsSettings({
                                           checked={(placement === "to" ? draft.to : draft.cc).some((member) => member.id === staff.id)}
                                           disabled={loading}
                                           onChange={() => setRecipient(key, staff, placement)}
-                                          className="mt-1 h-4 w-4 accent-[#D8C36A]"
+                                          className="mt-1 h-5 min-h-0! w-5 shrink-0 cursor-pointer appearance-none rounded-full border border-white/30 bg-black/35 accent-[#D8C36A] checked:border-[#D8C36A] checked:bg-[#D8C36A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C36A] forced-colors:appearance-auto"
                                         />
                                         <span className="min-w-0 truncate">{staff.name}</span>
                                       </label>
@@ -400,9 +407,11 @@ export default function EmailNotificationsSettings({
                               disabled={loading || (draft.enabled && draft.to.length === 0)}
                               className="mt-3 min-h-10 rounded-full bg-[#D8C36A] px-4 text-xs font-bold text-black disabled:opacity-40"
                             >
-                              {loading ? "Saving..." : "Save Recipients"}
+                              {loading ? "Saving..." : "Save Settings"}
                             </button>
                           </div>
+                          {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
+                        </CommunicationsSettingsDialog>
                         )}
                       </div>
                     );
@@ -423,7 +432,7 @@ export default function EmailNotificationsSettings({
                   </span>
                   <AdminOnOffSwitch
                     checked={payload.bookingExperienceFeedback.enabled}
-                    disabled={loading}
+                    disabled={loading || payload.bookingExperienceFeedback.status === "awaiting_approval"}
                     label="Booking Experience Feedback automation"
                     onChange={(enabled) => void saveBookingExperienceFeedback(enabled)}
                   />

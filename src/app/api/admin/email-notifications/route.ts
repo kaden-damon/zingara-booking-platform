@@ -2,6 +2,7 @@ import {
   loadManagementEmailRoute,
   loadPersonalEmailSubscriptions,
   staffEmailNotificationRegistry,
+  isManagementCopyKey,
   type PersonalEmailNotificationKey,
   type StaffEmailRouteKey,
 } from "@/lib/email/staffEmailNotifications";
@@ -83,7 +84,7 @@ async function responsePayload(
     management: managementRoutes.map((route) =>
       canManage ? route : { ...route, cc: [], to: [] },
     ),
-    personal,
+    personal: personal.filter((item) => canManage || !isManagementCopyKey(item.key)),
     staffOptions: (staffOptions.data ?? []).map((staff) => ({
       email: staff.email,
       id: staff.id,
@@ -147,6 +148,9 @@ export async function PATCH(request: Request) {
         return Response.json({ error: "Choose whether this email is on or off." }, { status: 400 });
       }
       const before = await loadPlatformFeedbackCampaignConfiguration(auth.serviceClient);
+      if (body.enabled && before.status === "awaiting_approval") {
+        return Response.json({ error: "Campaign approval is required before enabling delivery." }, { status: 409 });
+      }
       const { error } = await auth.serviceClient
         .from("platform_feedback_campaigns")
         .update({ automation_enabled: body.enabled, updated_at: new Date().toISOString() })
@@ -167,6 +171,9 @@ export async function PATCH(request: Request) {
     }
 
     if (body?.action === "personal" && isPersonalKey(body.notificationKey)) {
+      if (isManagementCopyKey(body.notificationKey) && !canManageOrganisation(auth.staffProfile)) {
+        return Response.json({ error: "Management access is required for management copies." }, { status: 403 });
+      }
       if (typeof body.enabled !== "boolean") {
         return Response.json(
           { error: "Choose whether this email is on or off." },
@@ -276,7 +283,7 @@ export async function PATCH(request: Request) {
       );
       const routeUpdate: {
         cc_staff_profile_ids: string[];
-        email_event_settings?: { confirmed: boolean; declined: boolean };
+        email_event_settings?: { confirmed?: boolean; declined?: boolean; activatedAt?: string | null };
         enabled: boolean;
         to_staff_profile_ids: string[];
         updated_at: string;
@@ -290,6 +297,10 @@ export async function PATCH(request: Request) {
       };
       if (normalizedAttendanceEmailEvents) {
         routeUpdate.email_event_settings = normalizedAttendanceEmailEvents;
+      }
+      if (body.notificationKey === "new-review-alert") {
+        routeUpdate.email_event_settings = { activatedAt: body.enabled
+          ? before.enabled ? before.activatedAt : new Date().toISOString() : null };
       }
       const { error } = await auth.serviceClient
         .from("management_email_notification_routes")

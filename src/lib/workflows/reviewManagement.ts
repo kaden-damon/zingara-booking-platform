@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createBrandedCustomerEmail } from "@/lib/email/customerEmail";
-import { kadenManagementEmail, resolveInternalOperationalRecipients } from "@/lib/email/internalOperationalRecipients";
+import { kadenManagementEmail } from "@/lib/email/internalOperationalRecipients";
 import { sendZingaraEmail } from "@/lib/email/smtp";
-import { loadManagementEmailRoute } from "@/lib/email/staffEmailNotifications";
+import { isPersonalEmailSubscriptionEnabled, loadManagementEmailRoute, staffEmailDispatch } from "@/lib/email/staffEmailNotifications";
 import { calculateReviewRatingAverage, isReviewAttentionRating } from "@/lib/reviews/reviewRating";
 import { buildImmediateReviewSubject } from "@/lib/reviews/reviewNotificationSubject";
 
@@ -93,7 +93,11 @@ function statusLabel(status: ReviewRow["moderation_status"]) {
 async function loadConfig(client: SupabaseClient): Promise<ConfigRow> {
   const { data, error } = await client.from("review_management_configuration").select("immediate_enabled,daily_enabled,daily_time,immediate_recipient_staff_ids,daily_recipient_staff_ids,immediate_activated_at,daily_activated_at").eq("id", true).maybeSingle();
   if (error) throw error;
-  return (data as ConfigRow | null) ?? defaultConfig;
+  const config = (data as ConfigRow | null) ?? defaultConfig;
+  const route = await loadManagementEmailRoute(client, "new-review-alert");
+  return { ...config, immediate_enabled: route.enabled,
+    immediate_activated_at: route.activatedAt,
+    immediate_recipient_staff_ids: route.to.map((member) => member.id) };
 }
 
 async function loadStaff(client: SupabaseClient) {
@@ -103,10 +107,13 @@ async function loadStaff(client: SupabaseClient) {
 }
 
 async function resolveRecipients(client: SupabaseClient, ids: string[]) {
-  const staff = (await loadStaff(client)).filter((member) => ids.includes(member.id) && member.active && member.email?.trim());
+  const configured = (await loadStaff(client)).filter((member) => ids.includes(member.id) && member.active && member.email?.trim());
+  const staff = (await Promise.all(configured.map(async (member) => ({ member,
+    enabled: await isPersonalEmailSubscriptionEnabled(client, member.id, "daily-review-summary") }))))
+    .filter((item) => item.enabled).map((item) => item.member);
   const initialTo = staff.flatMap((member) => member.email?.toLowerCase() === kadenManagementEmail ? [] : [member.email!]);
   const fallbackTo = initialTo.length ? initialTo : staff.flatMap((member) => member.email ? [member.email] : []);
-  return resolveInternalOperationalRecipients(client, { to: fallbackTo });
+  return { to: fallbackTo, cc: initialTo.length ? staff.filter((member) => member.email?.toLowerCase() === kadenManagementEmail).map((member) => member.email!) : [] };
 }
 
 async function loadReview(client: SupabaseClient, reviewId: string): Promise<ReviewContext | null> {
@@ -183,7 +190,7 @@ async function renderDaily(reviews: ReviewContext[], periodStart: string, period
   return { ...branded, subject };
 }
 
-async function completeAlert(client: SupabaseClient, reviewId: string, status: "sent" | "failed", error?: string) {
+async function completeAlert(client: SupabaseClient, reviewId: string, status: "sent" | "failed" | "suppressed", error?: string) {
   const result = await client.rpc("complete_review_management_alert", { p_error_message: error ?? null, p_review_id: reviewId, p_status: status });
   if (result.error) throw result.error;
 }
@@ -202,7 +209,19 @@ export async function sendImmediateReviewAlert(client: SupabaseClient, reviewId:
   if (!claim.data) return { reason: "already-claimed", sent: false } as const;
   try {
     const email = await renderImmediate(review);
-    const result = await sendZingaraEmail({ attachments: email.attachments, cc: recipients.cc, html: email.html, message: email.message, subject: email.subject, to: recipients.to });
+    const result = await sendZingaraEmail({ dispatch: async () => {
+      const current = await loadManagementEmailRoute(client, "new-review-alert");
+      if (!current.enabled || !current.activatedAt || review.submitted_at < current.activatedAt) return false;
+      const recipients = await staffEmailDispatch(client, "new-review-alert")();
+      if (recipients) {
+        const { error } = await client.from("review_management_alert_deliveries").update({
+          primary_emails: recipients.to, cc_emails: recipients.cc,
+        }).eq("review_id", review.id).eq("status", "claimed");
+        if (error) throw error;
+      }
+      return recipients;
+    }, attachments: email.attachments, cc: recipients.cc, html: email.html, message: email.message, subject: email.subject, to: recipients.to });
+    if (!result.ok && result.suppressed) { await completeAlert(client, review.id, "suppressed", result.error); return { reason: "disabled-at-dispatch", sent: false } as const; }
     if (!result.ok) throw new Error(result.error);
     await completeAlert(client, review.id, "sent");
     return { reason: "sent", sent: true } as const;
@@ -257,7 +276,17 @@ export async function runDailyReviewSummary(client: SupabaseClient, now = new Da
   if (!recipients.to.length) { await complete("failed", "No active configured recipients."); return { reason: "no-recipients", sent: false } as const; }
   try {
     const email = await renderDaily(reviews, periodStart, periodEnd);
-    const result = await sendZingaraEmail({ attachments: email.attachments, cc: recipients.cc, html: email.html, message: email.message, subject: email.subject, to: recipients.to });
+    const result = await sendZingaraEmail({ dispatch: async () => {
+      const latest = await loadConfig(client);
+      if (!latest.daily_enabled || latest.daily_activated_at !== config.daily_activated_at) return false;
+      const current = await resolveRecipients(client, latest.daily_recipient_staff_ids);
+      const { error } = await client.from("review_management_daily_deliveries").update({
+        primary_emails: current.to, cc_emails: current.cc,
+      }).eq("report_date", reportDate).eq("status", "claimed");
+      if (error) throw error;
+      return current;
+    }, attachments: email.attachments, cc: recipients.cc, html: email.html, message: email.message, subject: email.subject, to: recipients.to });
+    if (!result.ok && result.suppressed) { await complete("skipped", result.error); return { reason: "disabled-at-dispatch", sent: false } as const; }
     if (!result.ok) throw new Error(result.error);
     await complete("sent");
     return { reason: "sent", sent: true } as const;
@@ -301,12 +330,15 @@ export async function saveReviewManagementConfiguration(client: SupabaseClient, 
   const staff = await loadStaff(client);
   const validIds = new Set(staff.filter((member) => member.active && member.email).map((member) => member.id));
   for (const id of [...input.dailyRecipientStaffIds, ...input.immediateRecipientStaffIds]) if (!validIds.has(id)) throw new Error("Choose active staff members with valid email addresses.");
-  if (input.immediateEnabled && !input.immediateRecipientStaffIds.length) throw new Error("Choose an immediate alert recipient.");
   if (input.dailyEnabled && !input.dailyRecipientStaffIds.length) throw new Error("Choose a daily summary recipient.");
   const current = await loadConfig(client);
-  const immediateActivatedAt = input.immediateEnabled ? current.immediate_enabled ? current.immediate_activated_at : now.toISOString() : null;
+  if (input.immediateEnabled !== current.immediate_enabled ||
+    [...input.immediateRecipientStaffIds].sort().join(",") !== [...current.immediate_recipient_staff_ids].sort().join(",")) {
+    throw new Error("Change New Review Alerts in Organisation workflows, then refresh these settings.");
+  }
   const dailyActivatedAt = input.dailyEnabled ? current.daily_enabled ? current.daily_activated_at : now.toISOString() : null;
-  const { error } = await client.from("review_management_configuration").upsert({ id: true, immediate_enabled: input.immediateEnabled, daily_enabled: input.dailyEnabled, daily_time: `${input.dailyTime}:00`, immediate_recipient_staff_ids: input.immediateRecipientStaffIds, daily_recipient_staff_ids: input.dailyRecipientStaffIds, immediate_activated_at: immediateActivatedAt, daily_activated_at: dailyActivatedAt, updated_at: now.toISOString(), updated_by: updatedBy });
+  // Immediate alerts are exclusively controlled by the routed Staff Emails row.
+  const { error } = await client.from("review_management_configuration").upsert({ id: true, daily_enabled: input.dailyEnabled, daily_time: `${input.dailyTime}:00`, daily_recipient_staff_ids: input.dailyRecipientStaffIds, daily_activated_at: dailyActivatedAt, updated_at: now.toISOString(), updated_by: updatedBy });
   if (error) throw error;
   return loadReviewManagementConfiguration(client, now);
 }

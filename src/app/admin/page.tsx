@@ -11916,9 +11916,13 @@ export default function AdminDashboardPage({
     void saveTemplates(nextTemplates)
       .then((persistedTemplates) => {
         setCommunicationTemplates(persistedTemplates);
+        setWorkflowStatus("Template saved successfully.");
         showWorkflowToast("✓ Saved · Template saved");
       })
-      .catch(() => showWorkflowToast("⚠ Could not save"));
+      .catch(() => {
+        setWorkflowStatus("Template could not be saved. Please try again.");
+        showWorkflowToast("⚠ Could not save");
+      });
   }
 
   function saveVenueSettings(nextSettings: DemoVenueSettings) {
@@ -12545,8 +12549,8 @@ export default function AdminDashboardPage({
         : template,
     );
 
-    saveCommunicationTemplates(nextTemplates);
-    setWorkflowStatus("Template saved successfully.");
+    setCommunicationTemplates(nextTemplates);
+    setWorkflowStatus("");
   }
 
   function createShow() {
@@ -34931,9 +34935,9 @@ export default function AdminDashboardPage({
             </div>
 
             {activeCommunicationsTab === "overview" && (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
                 {[
-                  ["Active guest workflows", String(automatedWorkflows.filter((workflow) => workflow.enabled).length)],
+                  ["Active scheduled guest journeys", String(automatedWorkflows.filter((workflow) => workflow.enabled).length)],
                   ["Staff email workflows", "Open settings"],
                   ["Recent activity", "Open History"],
                   ["Failed communications", "Check History"],
@@ -34943,7 +34947,7 @@ export default function AdminDashboardPage({
                     key={label}
                     type="button"
                     onClick={() => setActiveCommunicationsTab(index < 2 ? (index === 0 ? "guest-emails" : "staff-emails") : index < 4 ? "history" : "staff-emails")}
-                    className="min-h-28 rounded-lg border border-white/10 bg-black/30 p-4 text-left transition hover:border-[#D8C36A]/45"
+                    className="min-h-20 rounded-lg border border-white/10 bg-black/30 p-3 text-left transition hover:border-[#D8C36A]/45"
                   >
                     <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">{label}</span>
                     <strong className="mt-3 block text-lg text-white">{value}</strong>
@@ -35020,7 +35024,7 @@ export default function AdminDashboardPage({
                 </p>
               )}
 
-              <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <div className="mt-4 divide-y divide-white/10">
                 {automatedWorkflows.map((workflow) => {
                   const isReviewWorkflow =
                     workflow.workflowKey === "post_show_review";
@@ -35033,14 +35037,14 @@ export default function AdminDashboardPage({
                   return (
                     <article
                       key={workflow.workflowKey}
-                      className="rounded-lg border border-white/10 bg-zinc-950/70 p-4 sm:p-5"
+                      className="py-3"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
                             {title}
                           </p>
-                          <p className="mt-2 text-sm leading-6 text-zinc-400">
+                          <p className="mt-1 text-xs text-zinc-400">
                             {isReviewWorkflow
                               ? "Sends once to the booking contact only after persisted attendance evidence exists."
                               : "Sends once to the booking contact before a confirmed, paid upcoming show."}
@@ -35087,6 +35091,8 @@ export default function AdminDashboardPage({
                         </div>
                       </div>
 
+                      <details className="mt-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-[#F2D66C]">Template, schedule &amp; previews</summary>
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[150px_1fr]">
                         <label className="text-sm text-zinc-400">
                           {timingLabel}
@@ -35164,7 +35170,7 @@ export default function AdminDashboardPage({
                         </p>
                       )}
 
-                      <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-4">
+                      <div className="mt-3 border-t border-white/10 pt-3">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                           <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
@@ -35209,6 +35215,7 @@ export default function AdminDashboardPage({
                           </p>
                         )}
                       </div>
+                      </details>
                     </article>
                   );
                 })}
@@ -35327,7 +35334,8 @@ export default function AdminDashboardPage({
             )}
 
             {activeCommunicationsTab === "overview" && (
-            <div className="mt-5 rounded-lg border border-white/10 bg-black/35 p-4 sm:p-5">
+            <details className="mt-4 border-t border-white/10 pt-3">
+              <summary className="cursor-pointer text-sm font-semibold text-[#D8C36A]">Browser notifications · This device</summary>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D8C36A]">
@@ -35430,7 +35438,7 @@ export default function AdminDashboardPage({
                   );
                 })}
               </div>
-            </div>
+            </details>
             )}
 
             {(activeCommunicationsTab === "guest-emails" ||
@@ -35440,7 +35448,8 @@ export default function AdminDashboardPage({
               <PlatformFeedbackCampaignSettings />
               )}
               {activeCommunicationsTab === "guest-emails" && (
-              <div className="rounded-lg border border-white/10 bg-black/35 p-4 sm:p-5">
+              <details className="border-t border-white/10 py-3">
+                <summary className="cursor-pointer text-sm font-semibold text-[#D8C36A]">Message templates &amp; manual delivery</summary>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
@@ -35599,8 +35608,7 @@ export default function AdminDashboardPage({
                       <button
                         type="button"
                         onClick={() => {
-                          setWorkflowStatus("Template saved successfully.");
-                          showWorkflowToast("Template saved successfully.");
+                          saveCommunicationTemplates(communicationTemplates);
                         }}
                         className="inline-flex min-w-[130px] items-center justify-center whitespace-nowrap rounded-full border border-[#D8C36A]/40 px-5 py-2.5 text-sm font-bold uppercase tracking-[0.1em] text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black"
                       >
@@ -35662,7 +35670,7 @@ export default function AdminDashboardPage({
                     </div>
                   </div>
                 )}
-              </div>
+              </details>
               )}
 
               {activeCommunicationsTab === "broadcasts" && (

@@ -121,6 +121,11 @@ export async function sendPlatformFeedbackCampaignBatch(client: SupabaseClient, 
       template: current.template,
     });
     const sent = await sendOperationalCustomerEmail({
+      dispatch: async () => {
+        const latest = await loadPlatformFeedbackCampaignConfiguration(client);
+        return latest.id === current.id && latest.automationEnabled && ["approved", "sending"].includes(latest.status)
+          ? { to: [invitation.recipient_email] } : false;
+      },
       attachments: email.attachments,
       customerId: invitation.customer_id,
       html: email.html,

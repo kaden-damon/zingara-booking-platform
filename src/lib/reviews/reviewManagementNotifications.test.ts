@@ -45,10 +45,12 @@ test("daily summaries run at 08:00 SAST and advance through sent or empty report
   assert.match(workflow, /periodStart >= periodEnd/);
 });
 
-test("both workflows use configured active staff plus the shared Kaden management-copy resolver", () => {
+test("both workflows use configured active staff and respect personal summary preferences", () => {
   assert.match(workflow, /review_management_configuration/);
   assert.match(workflow, /member\.active && member\.email/);
-  assert.match(workflow, /resolveInternalOperationalRecipients/);
+  assert.doesNotMatch(workflow, /resolveInternalOperationalRecipients/);
+  assert.match(workflow, /isPersonalEmailSubscriptionEnabled/);
+  assert.match(workflow, /loadManagementEmailRoute\(client, "new-review-alert"\)/);
   assert.match(workflow, /kadenManagementEmail/);
   assert.match(migration, /nicky-annedebeer@zingara\.co\.za/);
   assert.doesNotMatch(migration, /aswin@zingara\.co\.za/);

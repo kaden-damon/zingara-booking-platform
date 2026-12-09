@@ -16,6 +16,29 @@ export const staffEmailNotificationRegistry = [
     routed: false,
   },
   {
+    description: "Management copies of Standard bookings in daily staff reports.",
+    key: "management-standard-booking-reviews",
+    label: "Standard booking review copies",
+    mode: "personal",
+    managementOnly: true,
+    routed: false,
+  },
+  {
+    description: "Management copies of Corporate bookings in daily staff reports.",
+    key: "management-corporate-booking-reviews",
+    label: "Corporate booking review copies",
+    mode: "personal",
+    managementOnly: true,
+    routed: false,
+  },
+  {
+    description: "The daily guest review summary, when you are a configured recipient.",
+    key: "daily-review-summary",
+    label: "Daily Review Summary",
+    mode: "personal",
+    routed: false,
+  },
+  {
     description: "An alert when a guest asks about room on a sold-out performance.",
     key: "secret-guest-list",
     label: "The Secret Guest List",
@@ -88,6 +111,7 @@ type StaffRecipient = {
 };
 
 export type ManagementEmailRoute = {
+  activatedAt: string | null;
   cc: StaffRecipient[];
   emailEvents: {
     confirmed: boolean;
@@ -114,7 +138,7 @@ export async function isPersonalEmailSubscriptionEnabled(
     .eq("notification_key", notificationKey)
     .maybeSingle();
   if (error) throw error;
-  return data?.enabled !== false;
+  return notificationKey.startsWith("management-") ? data?.enabled === true : data?.enabled !== false;
 }
 
 export async function loadPersonalEmailSubscriptions(
@@ -131,7 +155,37 @@ export async function loadPersonalEmailSubscriptions(
   );
   return staffEmailNotificationRegistry
     .filter((item) => item.mode === "personal")
-    .map((item) => ({ ...item, enabled: configured.get(item.key) !== false }));
+    .map((item) => ({ ...item, enabled: item.key.startsWith("management-")
+      ? configured.get(item.key) === true : configured.get(item.key) !== false }));
+}
+
+export function isManagementCopyKey(key: string) {
+  return key === "management-standard-booking-reviews" || key === "management-corporate-booking-reviews";
+}
+
+// Re-resolve settings after rendering/claiming, immediately before SMTP.
+export function staffEmailDispatch(client: SupabaseClient, key: StaffEmailRouteKey, options: {
+  deliveryId?: string;
+  event?: "confirmed" | "declined";
+} = {}) {
+  return async () => {
+    const route = await loadManagementEmailRoute(client, key);
+    if (!route.enabled || (options.event && route.emailEvents?.[options.event] === false)) return false as const;
+    const personal = staffEmailNotificationRegistry.some((item) => item.key === key && item.mode === "personal");
+    const enabled = async (members: typeof route.to) => personal
+      ? (await Promise.all(members.map(async (member) => ({ member,
+        enabled: await isPersonalEmailSubscriptionEnabled(client, member.id, key as PersonalEmailNotificationKey) }))))
+        .filter((item) => item.enabled).map((item) => item.member)
+      : members;
+    const [to, cc] = await Promise.all([enabled(route.to), enabled(route.cc)]);
+    if (options.deliveryId) {
+      const { error } = await client.from("staff_email_notification_deliveries").update({
+        to_staff_profile_ids: to.map((member) => member.id), cc_staff_profile_ids: cc.map((member) => member.id),
+      }).eq("id", options.deliveryId).eq("status", "processing");
+      if (error) throw error;
+    }
+    return { to: to.map((member) => member.email), cc: cc.map((member) => member.email) };
+  };
 }
 
 export async function loadManagementEmailRoute(
@@ -140,7 +194,7 @@ export async function loadManagementEmailRoute(
 ): Promise<ManagementEmailRoute> {
   const { data: route, error } = await client
     .from("management_email_notification_routes")
-    .select("notification_key,enabled,to_staff_profile_ids,cc_staff_profile_ids,email_event_settings")
+    .select("notification_key,enabled,to_staff_profile_ids,cc_staff_profile_ids,email_event_settings,updated_at")
     .eq("notification_key", notificationKey)
     .maybeSingle();
   if (error) throw error;
@@ -176,6 +230,7 @@ export async function loadManagementEmailRoute(
     });
 
   return {
+    activatedAt: route.enabled ? route.email_event_settings?.activatedAt ?? route.updated_at : null,
     cc: resolve(ccIds),
     emailEvents:
       notificationKey === "attendance-confirmations"
@@ -201,7 +256,9 @@ export async function claimStaffEmailDelivery(
       | "quote-accepted"
     | "staff-issue-report"
     | "staff-issue-resolution"
-      | "training-acknowledgement";
+      | "training-acknowledgement"
+      | "daily-booking-review-management";
+    // Management report copies reuse this same durable outbox.
     toStaffProfileIds: string[];
   },
 ) {

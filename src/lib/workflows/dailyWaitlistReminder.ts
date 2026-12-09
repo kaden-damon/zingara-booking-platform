@@ -10,6 +10,7 @@ import {
   completeStaffEmailDelivery,
   isPersonalEmailSubscriptionEnabled,
   loadManagementEmailRoute,
+  staffEmailDispatch,
 } from "@/lib/email/staffEmailNotifications";
 
 const notificationKey = "daily-waitlist-reminder" as const;
@@ -263,7 +264,7 @@ export async function runDailyWaitlistReminder(
 
   const content = renderReminder(entries);
   const communication = await claimOneTimeEmailCommunication(client, {
-    batch_id: reportDate,
+    batch_id: deliveryId,
     booking_id: null,
     channel: "email",
     customer_id: null,
@@ -292,6 +293,7 @@ export async function runDailyWaitlistReminder(
   });
   const result = route.to.length
     ? await sendZingaraEmail({
+        dispatch: staffEmailDispatch(client, notificationKey, { deliveryId }),
         attachments: branded.attachments,
         cc: route.cc.map((recipient) => recipient.email),
         html: branded.html,
