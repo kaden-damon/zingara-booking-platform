@@ -2,6 +2,21 @@
 
 ## 11 December 2026 - Maureen And Structured Gratuity Allocations
 
+FINAL:048a57b2e52417e774d79b384edec5d791cd4032,READY
+dpl_GQuzN8qR6wB6HVcZ5h9qUGLAp3kM,exact livealias11Dec10:33:16SAST.94cloud
+financial tests pass;budgets1309425raw/319179gzip/167328largest versus unchanged
+1320000/320000/170000. No extra runtime queries;no signed-in latency benchmark.
+38independent saved Production reopens pass;real BookingDetails/TablePlan readers,
+FunctionBrief and gratuity worksheet agree forMaureen.3-pagePDF visually inspected:
+`output/pdf/ZNG-YAA4KT_function_brief_corrected.pdf`. All38corrections and20native
+unitemised follow-ups in companion outputCSVs. No ambiguous agreement replayed.
+Lisa-equivalent management-only browser/API/installedSQL save/reopen passes;
+not actual Lisa signed-in Production evidence. SQL/HTTP permissions,locks and
+protected records retained. LiveAdmin200/unauthAPI401/documentholdPOST503 verified.
+FirstMaureen4620operational note11Dec09:26:13SAST postdates9Decaudit; original
+request split absent. Old audits also missed the unknown-to-manual-editor state.
+Final record retained locally for next authorised release, not another deployment.
+
 Authorised correction/release, no new financial rules. Current task has full
 contract, source paths and release limitations. MaureenZNG-YAA4KT originally
 converted11Sep11:37:50SAST with41580all classified tickets/zero gratuity; no later
