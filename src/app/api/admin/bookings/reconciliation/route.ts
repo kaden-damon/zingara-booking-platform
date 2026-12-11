@@ -195,7 +195,7 @@ export async function GET(request: Request) {
     return Response.json({
       operationalAuthority,
       financialAuthority,
-      financialComponents: financialAuthority && !reductionBasis.preserveFinancials ? agreed?.components ?? { ...financialComponents,
+      financialComponents: financialAuthority ? agreed?.components ?? { ...financialComponents,
         barGratuityAmount: Number(allocation?.barGratuityAmount ??
           (bookingMetadata?.operationalFinancialAgreement as Record<string, unknown> | undefined)?.barGratuityAmount ?? allocationEvidence?.bar_gratuity_amount ?? 0), ticketAmount:
         toMoney(Number(booking.total_amount) + discount - Object.entries(financialComponents).reduce((sum, [key, value]) => key === "discountAmount" ? sum : sum + value, 0)) } : undefined,

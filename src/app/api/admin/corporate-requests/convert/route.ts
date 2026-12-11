@@ -335,14 +335,16 @@ export async function POST(request: Request) {
         paymentStatus: reconciledPaymentStatus,
         pricePerPerson:
           authoritativeClientBooking.partySize > 0
-            ? financialReconciliation.totalObligation / authoritativeClientBooking.partySize
+            ? financialReconciliation.ticketObligation / authoritativeClientBooking.partySize
             : 0,
         status:
           reconciledPaymentStatus === "fully-paid" ||
           reconciledPaymentStatus === "comp-vip"
             ? "confirmed"
             : "pending-payment",
-        subtotalPrice: financialReconciliation.totalObligation,
+        addonsTotal: financialReconciliation.additionalAmount,
+        serviceFeeAmount: financialReconciliation.gratuityAmount,
+        subtotalPrice: financialReconciliation.totalObligation - financialReconciliation.gratuityAmount,
         totalPrice: financialReconciliation.totalObligation,
       }
     : authoritativeClientBooking;

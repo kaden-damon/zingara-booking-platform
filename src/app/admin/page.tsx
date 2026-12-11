@@ -39406,6 +39406,18 @@ export default function AdminDashboardPage({
                         <summary className="cursor-pointer font-semibold text-zinc-300">Full price breakdown</summary>
                         <BookingPriceBreakdown allocation={booking.valueAllocation ?? financials.agreedAllocation} financials={financials} providerDetails={hasPayFastTransactionDetails} />
                       </details>
+                      {canReconcileBookings && (
+                        <button
+                          type="button"
+                          onClick={() => void openFinancialReconciliation(booking)}
+                          disabled={bookingIsReadOnly || financialEditorLoadingReference === booking.reference}
+                          aria-busy={financialEditorLoadingReference === booking.reference}
+                          title={bookingIsReadOnly ? "This booking is read-only. Check the editing notice below." : undefined}
+                          className="mt-3 rounded-full border border-[#D8C36A]/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {financialEditorLoadingReference === booking.reference ? "Loading..." : "Edit Agreed Price"}
+                        </button>
+                      )}
                     {(booking.addons ?? []).length > 0 && (
                         <p className="mt-2 text-[#D8C36A]">
                           Add-ons:{" "}
@@ -40186,19 +40198,6 @@ export default function AdminDashboardPage({
                             <div className="flex flex-wrap gap-2">
                               {canReconcileBookings && (
                                 <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void openFinancialReconciliation(booking)
-                                    }
-                                    disabled={financialEditorLoadingReference === booking.reference}
-                                    aria-busy={financialEditorLoadingReference === booking.reference}
-                                    className="rounded-full border border-[#D8C36A]/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#F2D66C] transition hover:bg-[#D8C36A] hover:text-black disabled:cursor-wait disabled:opacity-60"
-                                  >
-                                    {financialEditorLoadingReference === booking.reference ? "Loading..." : booking.source === "corporate-direct"
-                                      ? "Edit Agreed Price"
-                                      : "Correct Payment Details"}
-                                  </button>
                                   <button
                                     type="button"
                                     onClick={() =>

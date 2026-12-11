@@ -24,6 +24,52 @@ const notes = (m: unknown) => "__zingara_booking_meta__:" + JSON.stringify(m);
 const input = { addonsTotal: 21000, amountPaid: 79875, bookingOrigin: "corporate", bookingStatus: "confirmed",
   discountAmount: 0, notes: notes(metadata), paymentStatus: "fully_paid", serviceFee: 6250, subtotalAmount: 73625, totalAmount: 79875 };
 
+test("unknown attendance pricing never hides an authorised manual financial editor", () => {
+  const source = readFileSync("src/app/api/admin/bookings/reconciliation/route.ts", "utf8");
+  assert.match(source, /financialComponents: financialAuthority \? agreed\?\.components/);
+  assert.doesNotMatch(source, /financialAuthority && !reductionBasis\.preserveFinancials/);
+  const page = readFileSync("src/app/admin/page.tsx", "utf8");
+  assert.equal((page.match(/void openFinancialReconciliation\(booking\)/g) ?? []).length, 1);
+  const overview = page.slice(page.indexOf('<summary className="cursor-pointer font-semibold text-zinc-300">Full price breakdown'), page.indexOf('<BookingDocumentsSection'));
+  assert.match(overview, /canReconcileBookings/);
+  assert.match(overview, /Edit Agreed Price/);
+  assert.match(overview, /disabled=\{bookingIsReadOnly/);
+});
+
+test("Corporate conversion preserves reviewed components rather than labelling the whole total tickets", () => {
+  const path = "src/app/api/admin/corporate-requests/convert/route.ts", source = readFileSync(path, "utf8");
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  let expression: ts.Expression | undefined;
+  function visit(n: ts.Node) { if (ts.isVariableDeclaration(n) && n.name.getText(ast) === "booking") expression = n.initializer; ts.forEachChild(n, visit); }
+  visit(ast); assert.ok(expression);
+  for (const additionalAmount of [0, 800]) {
+    const financialReconciliation = { ticketObligation: 36960, gratuityAmount: 4620, additionalAmount,
+      totalObligation: 41580 + additionalAmount, amountPaid: 41580 + additionalAmount, outstandingAmount: 0, paymentMethod: "EFT" };
+    const context = { exports: {} as { booking?: { subtotalPrice: number; serviceFeeAmount: number; addonsTotal: number; pricePerPerson: number; totalPrice: number } }, financialReconciliation,
+      reconciledPaymentStatus: "fully-paid", reconciledPaymentBasis: "invoice-paid", authoritativeClientBooking: { partySize: 24, serviceFeeAmount: 0, addonsTotal: 0 } };
+    runInNewContext(ts.transpileModule("exports.booking=" + expression.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText, context);
+    const b = context.exports.booking!;
+    assert.equal(b.serviceFeeAmount, 4620); assert.equal(b.addonsTotal, additionalAmount);
+    assert.equal(b.subtotalPrice - b.addonsTotal, 36960); assert.equal(b.pricePerPerson, 1540);
+    assert.equal(b.totalPrice, 41580 + additionalAmount);
+  }
+});
+
+test("Maureen: corrected saved agreement agrees across reporting readers without interpreting notes", () => {
+  const c = { ...components, ticketAmount: 36960, gratuityAmount: 4620, otherAmount: 0, barGratuityAmount: 0 };
+  const m = { operationalFinancialAgreement: c, addons: [] };
+  const f = resolveCorporateFunctionBriefFinancials({ ...input, subtotalAmount: 36960, serviceFee: 4620,
+    addonsTotal: 0, totalAmount: 41580, amountPaid: 41580, notes: notes(m) });
+  assert.equal(f.ticketValue, 36960); assert.equal(f.ticketGratuityPaid, 4620);
+  assert.equal(f.barGratuityPaid, 0); assert.equal(f.barTabAmount, 0); assert.equal(f.bookingFeeAmount, 0);
+  const table = calculateTablePlanFinancialBreakdown({ confirmedPaidAmount: 41580, guestCount: 24,
+    totalAmount: 41580, paymentStatus: "fully_paid", operationalProjection: getOperationalFinancialProjection(m, 41580) }, []);
+  assert.equal(table.ticketObligation, 36960); assert.equal(table.ticketGratuityAmount, 4620);
+  const unchanged = resolveCorporateFunctionBriefFinancials({ ...input, subtotalAmount: 41580, serviceFee: 0,
+    addonsTotal: 0, totalAmount: 41580, amountPaid: 41580, notes: notes({ operationalNotes: "R4620 paid in gratuity." }) });
+  assert.equal(unchanged.ticketGratuityPaid, 0, "notes are evidence to review, not an automatic calculation");
+});
+
 test("new invoice drafts share saved ticket and separate gratuity components without changing issued documents", () => {
   for (const discount of [0, 100]) {
     const m = { ...metadata, operationalFinancialAgreement: { ...components, discountAmount: discount } };

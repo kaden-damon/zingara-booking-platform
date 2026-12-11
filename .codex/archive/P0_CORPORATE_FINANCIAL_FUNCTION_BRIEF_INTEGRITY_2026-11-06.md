@@ -1,5 +1,43 @@
 # P0 Corporate Financial & Function Brief Integrity
 
+## 11 December 2026 - Maureen And Structured Gratuity Allocations
+
+Authorised correction/release, no new financial rules. Current task has full
+contract, source paths and release limitations. MaureenZNG-YAA4KT originally
+converted11Sep11:37:50SAST with41580all classified tickets/zero gratuity; no later
+financial amendment. Source request itemisation absent. Lisa's11Decoperational
+note4620 does not update monetary fields. Explicit owner instruction now supports
+36960tickets/4620show gratuity,41580total/paid,0due/fee,24guests. Original EFT intact;
+no drinks payment inferred. Missing company is not a financial authority guard.
+
+38atomic audited corrections applied:Maureen,VPU56U(linked original structured
+INV0967:38500+4812.50,25guests,43312.50paid),36imports with reviewed components
+reconciling exactly to current total and no later explicit allocation/agreement.
+CSV`output/Maureen-Financial-Allocation-Corrections-2026-12-11.csv` lists all.
+Total256239.50reallocated from unitemised tickets to gratuity,not new receipts.
+Before/after assertions preserve all total/paid/due,guests,table allocations,
+tickets,payments,manual/legacy evidence,operations and Xero documents. Original
+audit preserved; new entries identify Kaden-authorised Codex maintenance. No
+emails/migrations/refunds/distributions. No automatic parsing of notes into money.
+
+1702zero-gratuity source cohort reviewed. Existing later allocations preserved;
+S42CEN has later retained allocation,not an erroneous zero fee to replay.2YSDCX
+old20guest32100source conflicts with23guest36690current contract,not inferred.
+Unitemised/native or note-only exceptions require staff review through restored
+editor. New server conversion keeps structured ticket/gratuity/additional values
+instead of flattening reviewed total (becfdd4 introduced8Sep); initial conversion
+defaultzero originated9ddc354/3Sep. Maureen had no original structured split,
+so no claim the exact4620was present at original conversion.
+
+EditorGETfix removes attendance preserveFinancials coupling (6960b03,26Nov).
+20native converted cases reproduced. Single existing UI action moved beside
+breakdown,not duplicated; locks/permissions intact. Known-basis and total-only
+audit tests missed unknown-to-manual-correction transition;94financial regressions
+now cover it plus actual conversion expression and report readers. Localwebpack
+passes; cloudbuild/budget/alias and finalPDF verification pending. No unrelated
+worktree/Communications/customer-document-hold changes. Evidence:maureen-* private
+captures. Never publish private source snapshots with the application commit.
+
 ## 9 December 2026 - Expanded Financial Impact And Release Prevention
 
 STATUS: RELEASED / LIVE PREFILL VERIFIED / FINANCE RECONCILIATION STILL REQUIRED

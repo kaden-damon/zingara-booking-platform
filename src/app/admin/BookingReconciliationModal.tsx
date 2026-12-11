@@ -410,7 +410,7 @@ export function FinancialReconciliationModal(
   const corporatePrice = props.details.corporateFixedTotal;
 
   return (
-    <ModalFrame onClose={props.onClose} title={corporatePrice ? "Edit Agreed Price" : "Correct Payment Details"}>
+    <ModalFrame onClose={props.onClose} title={financialAuthority ? "Edit Agreed Price" : "Correct Payment Details"}>
       <p className="mt-3 text-sm text-zinc-400">{booking.bookingReference}</p>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-white/10 bg-black/35 p-4">

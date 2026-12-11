@@ -233,6 +233,12 @@ Keep existing bundle limits; measure local and cloud output and record headroom.
 Local/cloud environment-dependent output can differ: a marginal local pass does
 not establish a cloud pass. Verify the exact READY deployment and live alias.
 
+Attendance-only `preserveFinancials` safeguards must never hide the authorised
+manual financial component editor. Preserve reviewed Corporate conversion ticket,
+gratuity and additional components in the saved booking, not only in source notes.
+Free-text operational notes are not automatic financial instructions; apply only
+evidence-backed, authorised corrections through the existing audited workflow.
+
 ## Self-Service Financial Document Approval Hold (8 December 2026)
 
 The new self-service invoice/receipt feature is temporarily disabled pending
