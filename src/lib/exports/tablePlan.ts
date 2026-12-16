@@ -182,6 +182,7 @@ type TablePlanOperationalRow = {
   buyoutCoverage?: boolean;
   capacity: number;
   capacityConfigured: boolean;
+  mergedTableNumber?: string;
   state: OperationalTableReportRow["state"];
   table: TablePlanTable;
 };
@@ -783,6 +784,7 @@ function buildExportOperationalRows(
         ),
         capacity: row.capacity,
         capacityConfigured: row.capacityConfigured,
+        mergedTableNumber: row.parentTableNumber,
         state: row.state,
         table,
       };
@@ -2240,6 +2242,12 @@ export async function buildTablePlanWorkbook(input: TablePlanExportInput) {
         operationalRow.buyoutCoverage,
       );
       if (!includeBookingDetails) clearSecondaryBookingFinancials(row);
+      if (operationalRow.mergedTableNumber) {
+        row.getCell(notesColumn).value = neutralizeSpreadsheetFormula([
+          `Merged table ${operationalRow.mergedTableNumber}`,
+          includeBookingDetails ? operationalNotes : "",
+        ].filter(Boolean).join("\n"));
+      }
       populatedFinancialBookingIds.add(booking.id);
 
       if (operationalNotes && !populatedNoteBookingIds.has(booking.id)) {

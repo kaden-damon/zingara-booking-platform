@@ -4,6 +4,15 @@ import test from "node:test";
 
 const source = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
 
+test("adopted and hybrid assignment use one fitting existing unit and the same approved merged minimum", async () => {
+  const migration = await source("../../supabase/migrations/20261216091000_single_unit_assignment_parity.sql");
+  assert.match(migration, /private_booth_booking_maximum\(table_row\)>=v_booking.guest_count/);
+  assert.match(migration, /resolve_hybrid_table_minimum_occupancy\(table_row.id,v_adoption.layout_version_id\)/);
+  assert.match(migration, /resolve_approved_table_minimum_occupancy\(child.id\)/);
+  assert.match(migration, /for update of table_row skip locked/);
+  assert.doesNotMatch(migration, /(?:insert into|update|delete from) public\.(?:bookings|show_tables|physical_seating_venue_settings)\b/i);
+});
+
 test("automatic assignment is dormant until both venue and show gates are enabled", async () => {
   const migration = await source("../../supabase/migrations/20261028160000_phase_54_2_automatic_table_assignment.sql");
 

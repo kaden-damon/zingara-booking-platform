@@ -79,6 +79,15 @@ test("decreases never reduce financials", () => {
   assert.deepEqual(result, { addedGuests: 0, additionalAmount: 0, newOutstanding: 3000 });
 });
 
+test("a later increase uses remaining gratuity, including explicit zero, not the old booking column", () => {
+  const basis = resolveAddedGuestPricingBasis({ bookingOrigin: "customer_public", serviceFeeAmount: 1080,
+    metadata: { partySize: 4, source: "online", paymentOption: "full",
+      pricingProvenance: { agreedPricePerPerson: 1440, source: "standard-zone", paymentModel: "full" },
+      valueAllocation: { ticketGratuityAmount: 0 } } });
+  assert.equal(calculateAddedGuestFinancials({ basis, currentGuestCount: 4, newGuestCount: 5,
+    currentOutstanding: 0 }).additionalAmount, 1440);
+});
+
 test("complimentary provenance keeps added guests at R0", () => {
   const basis = resolveAddedGuestPricingBasis({
     amountPaid: 0,

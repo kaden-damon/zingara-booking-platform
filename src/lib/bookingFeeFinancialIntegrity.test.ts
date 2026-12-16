@@ -5,6 +5,7 @@ import test from "node:test";
 import { calculateGuestAllocationFinancials } from "./bookingGuestAllocations.ts";
 import { calculatePayFastTransactionAmounts } from "./payfast/transactionFee.ts";
 import { calculatePublicBookingPricing } from "./pricing.ts";
+import { getBookingFeeAmount, getPersistedBookingFeeAmount } from "./bookingFees.ts";
 
 test("corporate invoice pricing preserves tickets and gratuity to the cent", () => {
   const pricing = calculatePublicBookingPricing({
@@ -37,6 +38,18 @@ test("PayFast adds one fee without reducing booking revenue or gratuity", () => 
   assert.equal(transaction.bookingAppliedAmount, 36_382.5);
   assert.equal(transaction.transactionFeeAmount, 10);
   assert.equal(transaction.providerGrossAmount, 36_392.5);
+});
+
+test("native saved ticket obligations exclude separately collected historical provider fees", () => {
+  const metadata = { source: "online", partySize: 6,
+    pricingProvenance: { agreedPricePerPerson: 1410, bookingFeeAmount: 10 } };
+  assert.equal(getBookingFeeAmount(metadata, 8460), 0);
+  assert.equal(getPersistedBookingFeeAmount("__zingara_booking_meta__:" + JSON.stringify(metadata), 8460), 0);
+  assert.equal(getBookingFeeAmount(metadata, 8470), 10);
+  assert.equal(getBookingFeeAmount({ ...metadata, commercialModel: "fixed-buyout-package" }, 8460), 10);
+  assert.equal(getBookingFeeAmount({ ...metadata, valueAllocation: { otherAmount: 0 } }, 9720), 0);
+  assert.equal(getBookingFeeAmount({ pricingProvenance: { bookingFeeAmount: 7.25 } }, 8460), 7.25);
+  assert.equal(getBookingFeeAmount(null, 8460), 10);
 });
 
 test("invoice, manual EFT and ordinary Standard totals contain no booking fee", () => {

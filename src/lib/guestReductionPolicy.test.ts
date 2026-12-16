@@ -15,6 +15,18 @@ const early = new Date("2026-12-05T15:00:00Z");
 const late = new Date("2026-12-05T15:00:01Z");
 const notes = (a: unknown) => "__zingara_booking_meta__:" + JSON.stringify({valueAllocation:a});
 
+test("six to four preserves an evidenced R1410 ticket rate without absorbing gratuity or external fees", () => {
+  const b: GuestReductionBasis = { ...basis, bookingKind: "standard", guestCount: 6,
+    ticketAmount: 8460, gratuityAmount: 1057.5, barTabAmount: 2300, otherAmount: 287.5,
+    totalAmount: 12105, amountPaid: 12105 };
+  const a = previewGuestReduction(b, 4, "review-refund", early)!;
+  assert.equal(a.ticketAmount, 5640);
+  assert.equal(a.ticketAmount / 4, 1410);
+  assert.equal(a.ticketGratuityAmount, 705);
+  assert.equal(a.barTabAmount, 2300);
+  assert.equal(a.otherAmount, 287.5);
+});
+
 test("Corporate late reduction forfeits removed tickets AND their gratuity, not remaining gratuity", () => {
   const a = previewGuestReduction(basis,71,"review-refund",late)!;
   assert.equal(a.forfeitedAmount,13860);

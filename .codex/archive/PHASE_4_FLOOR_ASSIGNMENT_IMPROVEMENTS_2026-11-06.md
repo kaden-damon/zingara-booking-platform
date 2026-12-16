@@ -409,3 +409,49 @@ in the authorised release. No migrations/ledger repair or Frontend2.0 changes.
 - Staff note: Temporary table controls were restricted by mistake. Staff who
   manage tables can use them again; refresh Floor & Arrivals. Permanent table
   controls are unchanged.
+
+## Fatima Single-Unit Seating Investigation - 16 December 2026
+
+Status: guarded local verification complete; release pending. No saved seating
+rearranged,table resized,capacity increased,automatic run resumed or email sent.
+
+Existing paths:automatic assignment trigger -> hybrid/adopted SQL selectors;
+floorAllocator/findSuitableTableAllocations;operationalReporting -> Table Plan.
+Read-only evidence covers25705table rows,1212attempt records and994successful
+automatic assignment audits since18November. None of those994claims more than
+one unit.184no-suitable,17minimum-review and17threshold-paused attempts are queue
+outcomes,not evidence of an automatic split or permission to rearrange customers.
+
+Confirmed gaps:adopted allocation originates in72ccd59(28October14:54:21SAST)
+and restricts candidates to original physical layout tables. Hybrid support in
+918cc64(28October18:18:42) delegates adopted shows back to that path,so valid
+existing merged/temporary units can be missed. Separately,the installed final
+compatibility guard can use a merged child's entire capacity as its minimum when
+venue_table linkage is absent,despite a valid approved minimum. That fallback
+originates in2925d4f(1October16:14:59) and is retained in88f9019(28October15:45:54).
+Actual guarded fixtures reproduced the mismatch;selection alone was not proof.
+
+20261216091000_single_unit_assignment_parity.sql reuses validated existing units
+and approved child minima across selectors and final guard. Effective booth fit,
+zone/ownership/concurrency checks,70%cutoff and authorised overrides remain.
+One fitting unit only;no suitable unit means unassigned. No merge or temporary
+capacity is created automatically. Existing manual arrangements remain unchanged.
+
+The export intentionally expands merged units into physical constituent rows
+since operationalReporting16e9c68(10September). Existing parent identity was
+discarded when mapping those rows to the workbook,so it looked like small separate
+tables. Export now writes the saved merged identity in Notes on each constituent
+row,retaining physical capacities,approved layout and singular financial totals.
+Screenshots lack performance/date/customer context;610capacity15 and duplicate801
+cannot be matched conclusively to the current snapshot. Do not infer a recent
+capacity reset or mutate inventories from these cropped images.
+
+Ten rollback-only installed-SQL cases pass:bothvenues,adopted/hybrid merged unit,
+existing temporary unit,no-fit remains unassigned,and manual claim preserved.
+Final deferred compatibility guard is exercised;no live table mutation. Measured
+fixture allocation times0.096-13.808ms are not an authenticated Production latency
+comparison.49related tests pass before adding the final parity regression;old
+approved physical-row export tests retain all row identities/counts. Updated
+AGENTS requires adopted/hybrid/guard parity,not merely source-string visibility.
+Private evidence:local-evidence/fatima-dec16-seating-fixture-result.json and source/
+guard/support snapshots. Financial correction context is in the cancellation archive.

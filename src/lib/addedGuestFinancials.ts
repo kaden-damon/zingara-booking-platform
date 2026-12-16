@@ -113,7 +113,8 @@ export function resolveAddedGuestPricingBasis(input: {
   if (nativeBooking && input.metadata?.source !== "corporate-direct" &&
     ["standard-zone", "friends-family", "show-specific"].includes(nativeSource) &&
     ticketRate && (paymentModel === "deposit" || paymentModel === "full")) {
-    const existingGratuity = Number(input.serviceFeeAmount ?? input.metadata?.serviceFeeAmount) > 0 &&
+    const existingGratuity = Number(input.metadata?.valueAllocation?.ticketGratuityAmount ??
+      input.serviceFeeAmount ?? input.metadata?.serviceFeeAmount) > 0 &&
       input.metadata?.gratuityPolicy !== "pay-at-venue";
     return {
       paymentBasis: "full",

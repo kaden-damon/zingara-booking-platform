@@ -3,8 +3,17 @@ export const includedBookingFeeAmount = 10;
 export function getBookingFeeAmount(metadata: {
   commercialModel?: unknown;
   corporatePaymentBasis?: unknown;
-  pricingProvenance?: { bookingFeeAmount?: unknown; paymentMethod?: unknown; feePolicyVersion?: unknown };
+  partySize?: unknown;
+  source?: unknown;
+  valueAllocation?: { otherAmount?: unknown };
+  pricingProvenance?: { agreedPricePerPerson?: unknown; bookingFeeAmount?: unknown; paymentMethod?: unknown; feePolicyVersion?: unknown };
 } | null | undefined, ticketGrossAmount: number) {
+  const tickets = Number(metadata?.pricingProvenance?.agreedPricePerPerson) * Number(metadata?.partySize);
+  // A separately collected provider fee is not part of the saved ticket obligation.
+  if (metadata?.valueAllocation?.otherAmount === 0) return 0;
+  if (metadata?.commercialModel !== "fixed-buyout-package" &&
+    ["online", "admin"].includes(String(metadata?.source)) && tickets > 0 &&
+    Math.round(tickets * 100) === Math.round(ticketGrossAmount * 100)) return 0;
   const recorded = metadata?.pricingProvenance?.bookingFeeAmount;
   const amount = typeof recorded === "number" || typeof recorded === "string" && recorded.trim() !== "" ? Number(recorded) : NaN;
   if (Number.isFinite(amount) && amount >= 0) return amount;

@@ -511,6 +511,9 @@ test("Table Plan exports physical claims with singular booking totals", async ()
   assert.equal(cellNumber(subtotal500.getCell(3).value), 18);
   assert.equal(cellNumber(subtotal600.getCell(3).value), 6);
   assert.equal(tableCodes.some((value) => value.includes("+")), false);
+  for (const code of ["20", "21", "22", "23", "24"]) {
+    assert.match(String(sheet.getRow(rowForTable(code)).getCell(10).value), /Merged table 20\+21\+22\+23\+24/);
+  }
   assert.equal(
     bookingRows.filter((row) => row.getCell(6).value === "Single Guest").length,
     1,

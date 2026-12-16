@@ -23,7 +23,7 @@ require.extensions[".ts"] = (module, filename) => {
 };
 
 for (const file of [
-  "operationalFinancialReporting", "bookingOperationalAuthority", "guestReductionPolicy",
+  "operationalFinancialReporting", "bookingOperationalAuthority", "guestReductionPolicy", "addedGuestFinancials",
   "corporateFunctionBriefFinancials", "boxOfficeFinancialReport", "unpaidBookingBreakdown",
   "bookingFinancialDocumentFeature", "bookingFeeFinancialIntegrity", "xero/bookingInvoice",
 ]) require(`../src/lib/${file}.test.ts`);

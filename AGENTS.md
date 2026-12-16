@@ -216,6 +216,17 @@ the same failed amendment succeeded; disclose missing payloads and retention gap
 
 ## Mandatory Financial Release Consistency (9 December 2026)
 
+Guest-count changes must preserve the evidenced agreed ticket unit price. A
+separately collected provider transaction fee is not an embedded booking charge:
+reconcile native provenance against the saved ticket obligation before deducting
+it. Verify reductions followed by increases, including explicit zero remaining
+gratuity, against both retained allocations and stored booking columns. Do not
+overwrite subsequent authorised commercial amendments to repair an older error.
+For seating changes, exercise adopted and hybrid allocation against the same
+approved minima, existing merged units, existing temporary units and no-fit cases;
+keep the70%cutoff, never split or create capacity automatically, and preserve
+manual arrangements. Table Plans retain physical rows and identify merged units.
+
 Every financial release must pass `npm run verify:financial` locally and in the
 Production build. Extend this existing suite for each changed financial path:
 compare saved components with actual screen/API/report/export readers, including

@@ -1,3 +1,38 @@
+# Fatima Guest Amendment And Seating Investigation - 16 December 2026
+
+STATUS: LOCAL VERIFICATION PASSED / RELEASE AND AUTHORISED CORRECTIONS PENDING
+
+- Existing paths: booking reconciliation API, booking_guest_reduction_basis and
+  guest-count atomic SQL; addedGuestFinancials, operational financial readers;
+  automatic assignment SQL, floorAllocator and exports/tablePlan. Reuse these.
+- Confirmed gap: installed reduction basis subtracts an external R10 fee from
+  native ticket obligations, creating fractional proportional allocations.
+  Fresh read-only snapshot08:20:48SAST:10822bookings,2799relevant audit entries,
+  25705table rows and installed functions. Exact R8460example not identified.
+- Approved scope: preserve agreed unit prices, actual receipts, contracts and
+  manual seating; correct only evidence-backed errors. No emails, speculative
+  data changes, public capacity increases or automatic seating rearrangements.
+- Verification/release boundary: essential financial and seating regressions,
+  original-state staff-equivalent atomic save/reopen fixtures, installed guards,
+  budget checks and exact READY/live alias. Existing unrelated dirty records,
+  Floor Studio, Frontend2.0 and self-service document hold remain untouched.
+- Private evidence: local-evidence/fatima-dec16-source.json and
+  fatima-dec16-production-release-before.json. First Supabase management login
+  timed out withHTTP524;one bounded retry captured the snapshot successfully.
+- Installed guard review and later commercial audits added174entries. Of88policy
+  reductions,25have the external-fee signature:one explicitly approvedR10exception
+  ZNG-6F3BT2 retained,six already corrected,11reproducible correction proposals,
+  seven later-commercial/lifecycle cases retained for staff confirmation.
+- Mandatory financial110tests pass;49existing export/allocator/reporting checks
+  pass before the final parity assertion. Actual API/installed-SQL save/reopen
+  with Fatima-equivalent booking-management-only access passes both venues;
+  all11proposed corrections pass in temporary copies,with protected evidence intact.
+  Ten guarded automatic seating cases pass across both venues,including adopted/
+  hybrid merges,no-fit,existing temporary units and preserved manual assignments.
+- Local TypeScript,scoped lint and Webpack compilation pass. Turbopack cannot bind
+  its worker port in this environment;cloud budget/READY evidence remains required.
+  No staff Production browser login or customer payment/refund test is claimed.
+
 # Maureen Financial Editor And Gratuity - 11 December 2026
 
 STATUS: RELEASED / 38 ALLOCATIONS VERIFIED / HISTORICAL ITEMISATION FOLLOW-UP RETAINED

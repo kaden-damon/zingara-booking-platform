@@ -993,3 +993,60 @@ shows existing Quotes & Invoices only, no held document actions. Booking closed 
 release edit lock. Invoices/receipts disabled; Floor Studio,Frontend2,PayFast and
 unrelated operational changes untouched. Final evidence documentation retained in
 scoped local commit for next authorised release, avoiding a redundant deployment.
+
+## Fatima Guest Amendment Integrity - 16 December 2026
+
+Status: local verification complete; release and authorised corrections pending.
+
+Existing path: GuestCountReconciliationModal -> bookings/reconciliation GET/POST
+-> booking_guest_reduction_basis -> policy reduction/native increase atomic SQL.
+Shared bookingFees and saved-component readers retain the existing display path.
+No replacement editor, payment workflow, permission or cancellation policy added.
+
+Production snapshot08:20:48SAST covers10822bookings,88policy-reduction events and
+installed functions. Subsequent targeted guard/174commercial-audit reads prevent
+overwriting later staff agreements. No exact6guest/R8460booking or audit match;
+the supplied example is a conditional acceptance case,not an identified customer.
+
+Confirmed origin:a347b1f,23November16:31:10SAST, introduced the reduction basis
+that subtracts a flatR10 from the booking obligation. Native PayFast fees can be
+collected outside that obligation,so proportional cancellation of ticket-minus10
+creates fractional ticket amounts. Previous attendance-only delegates did not
+perform this allocation. December8release6f9b476 corrected evidenced EFT/default
+fee paths,not native external-fee provenance. Later reporting/authority audits
+validated saved totals/components and guards without covering this fee boundary
+or a paid reduction followed by an increase. The defect predates last week;
+recent amendments exposed it,not proof a December release introduced it.
+
+The policy reduction also retained old booking.service_fee except for early
+unpaid native cases. The November19increase implementation cbfa989 uses that
+column as its gratuity baseline; after November23policy reductions it can disagree
+with remaining allocated gratuity. Current fix consumes the retained allocation,
+including explicit zero,and synchronises saved columns without changing receipts.
+Historical source-rate cents and proportional historical gratuity remain intact.
+
+25fee-signature bookings are identified,not25unconditionally correctable errors.
+ZNG-6F3BT2 has explicit prior "Preserve R10 and release" authority in this archive;
+retain it unchanged. Six already have evidenced corrections. Eleven proposals
+reproduce the original cutoff,disposition,components and permitted increase history
+exactly; preserve original receipts and current manual seating. Seven require
+staff confirmation after later commercial/lifecycle changes:ZNG-WHTV5S,E9CRQU,
+977T4D,J8FJ6N,Q8LUMA,4T8W7J,GU4S7N (prefix ZNG- on each).
+Fatima's GU4S7N reduction11December13:58:19SAST was6to4 fromR9720,notR8460;
+her subsequent13:59:48commercial amendment is deliberately not overwritten.
+
+Changes:20261216090000_guest_amendment_component_integrity.sql,bookingFees,
+addedGuestFinancials,existing regression files and financial release runner.
+Validated native provenance excludes only a fee proved absent from the obligation;
+explicit agreements,retained allocations,embedded fees and fixed packages retain
+precedence. No rounding workaround,no new payment/refund,no historical policy
+change. Existing roles/locks/revision/preview/receipt guards and document hold remain.
+
+110mandatory financial checks pass. Actual API plus installed SQL in temporary
+fixtures verifies6to4to5,1410and1440rates,bothvenues,full/partialpayment,remaining
+gratuity,deniedstaff and preserved receipts. All11proposed corrections pass the
+same API/SQL with original saved components and protected evidence. Installed
+CHECK constraints and evidence guard restored;unchanged capacity-helper isolation
+and omitted unrelated triggers are not represented as full Production staff QA.
+No actual staff login or Production financial mutation is claimed at this stage.
+Private evidence:local-evidence/fatima-dec16-*;no customer exports committed.
