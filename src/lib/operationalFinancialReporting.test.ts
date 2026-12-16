@@ -24,6 +24,20 @@ const notes = (m: unknown) => "__zingara_booking_meta__:" + JSON.stringify(m);
 const input = { addonsTotal: 21000, amountPaid: 79875, bookingOrigin: "corporate", bookingStatus: "confirmed",
   discountAmount: 0, notes: notes(metadata), paymentStatus: "fully_paid", serviceFee: 6250, subtotalAmount: 73625, totalAmount: 79875 };
 
+test("partially paid Table Plans retain saved ticket obligations separately from charged gratuity", () => {
+  for (const bookingOrigin of ["customer_public", "corporate", "data_import"]) {
+    const projection = getOperationalFinancialProjection({ operationalFinancialAgreement: {
+      ...components, ticketAmount: 6160, gratuityAmount: 770.22, otherAmount: 0, barGratuityAmount: 0,
+    } }, 6930.22);
+    const f = calculateTablePlanFinancialBreakdown({ operationalProjection: projection, bookingOrigin,
+      confirmedPaidAmount: 4950, guestCount: 4, paymentStatus: "deposit_paid", totalAmount: 6930.22 }, []);
+    assert.equal(f.ticketObligation, 6160);
+    assert.equal(f.methodUnknownPaid, 4950);
+    assert.equal(f.ticketGratuityAmount, 0);
+    assert.equal(f.toPay, 1210);
+  }
+});
+
 test("unknown attendance pricing never hides an authorised manual financial editor", () => {
   const source = readFileSync("src/app/api/admin/bookings/reconciliation/route.ts", "utf8");
   assert.match(source, /financialComponents: financialAuthority \? agreed\?\.components/);

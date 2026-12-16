@@ -420,8 +420,8 @@ export function calculateTablePlanFinancialBreakdown(
   }
   const projection = input.operationalProjection;
   const agreed = !valueAllocation && projection?.hasSeparateGratuity ? projection : null;
+  if (agreed && !isComplimentary) breakdown.ticketObligation = agreed.ticketAmount;
   if (agreed && !isComplimentary && input.paymentStatus === "fully_paid" && authoritativePaid >= input.totalAmount) {
-    breakdown.ticketObligation = agreed.ticketAmount;
     breakdown.ticketGratuityAmount = agreed.gratuityAmount;
     breakdown.barTabPaidAmount = agreed.barTabAmount;
     breakdown.barGratuityAmount = agreed.barGratuityAmount;
