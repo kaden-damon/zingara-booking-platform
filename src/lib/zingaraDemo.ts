@@ -708,6 +708,8 @@ export type DemoBooking = {
   discountAmount?: number;
   serviceFeeAmount?: number;
   gratuityPolicy?: "online-collected" | "pay-at-venue";
+  publicPaymentPolicy?: "deposit-only-v1";
+  gratuityAcceptance?: { accepted: boolean; showGratuityAmount: number; totalAmount: number; recordedAt: string; staffProfileId: string };
   gratuityCollectedAmount?: number;
   guestReductionSummary?: string;
   valueAllocation?: Record<string, unknown>;

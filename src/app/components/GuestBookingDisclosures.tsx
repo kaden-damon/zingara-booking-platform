@@ -2,9 +2,11 @@ import {
   getGuestPaymentDisclosures,
   getGuestVenueInclusions,
   standardPaymentAndGratuity,
+  type GuestPaymentDisclosureInput,
 } from "@/lib/guestDisclosures";
 
-type GuestBookingDisclosuresProps = {
+type GuestBookingDisclosuresProps = GuestPaymentDisclosureInput & {
+  paymentNotices?: string[];
   standardBooking?: boolean;
   balanceOutstanding?: number | null;
   className?: string;
@@ -14,6 +16,10 @@ type GuestBookingDisclosuresProps = {
 };
 
 export default function GuestBookingDisclosures({
+  booking,
+  onlineBooking,
+  showDate,
+  paymentNotices: suppliedNotices,
   standardBooking,
   balanceOutstanding,
   className = "",
@@ -22,7 +28,8 @@ export default function GuestBookingDisclosures({
   venue,
 }: GuestBookingDisclosuresProps) {
   const inclusions = getGuestVenueInclusions(venue);
-  const paymentNotices = getGuestPaymentDisclosures({
+  const paymentNotices = suppliedNotices ?? getGuestPaymentDisclosures({
+    booking, onlineBooking, showDate,
     standardBooking,
     balanceOutstanding,
     gratuityPolicy,

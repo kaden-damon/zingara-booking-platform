@@ -1,5 +1,18 @@
 # Phase 64 - Dietary Add-ons & Table Plan Corrections
 
+## 16 December 2026 - Approved Typed Add-on Suggestions
+
+Explicit follow-up authority extends InternalBookingAddonsEditor and the existing
+normalizer: suggestions from loaded catalogue/current booking, conservative
+case/spacing/hyphen identity, required equivalent selection and unlimited new
+unique items. Preserve original historical labels, quantities, negotiated prices,
+notes and all prior filter/dietary distinctions. No query, historical rewrite or
+global catalogue scan. Existing 72-hour ordering guards and notifications remain.
+Responsive actual-component checks at390/768/1440 and shared normalizer tests
+cover duplicate rejection, catalogue selection with custom price/notes, genuinely
+new items and150unique lines. Full release evidence resides in the current
+Gratuity Transition archive section; Fatima's existing meeting report updated.
+
 ## 16 December 2026 - Fatima Outstanding Items Reconciliation
 
 STATUS: RELEASED / TARGETED FIXES VERIFIED / EXTERNAL EVIDENCE GAPS OPEN

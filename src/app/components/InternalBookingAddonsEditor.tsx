@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { BookingAddon } from "../../lib/zingaraDemo";
+import { bookingAddonIdentity, getBookingAddonSuggestions } from "../../lib/bookingAddons";
 
 function money(value: number) {
   return new Intl.NumberFormat("en-ZA", {
@@ -58,6 +59,10 @@ export default function InternalBookingAddonsEditor({
   const [customDraft, setCustomDraft] = useState<BookingAddon | null>(null);
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
   const [customError, setCustomError] = useState("");
+  const [selectedExisting, setSelectedExisting] = useState(false);
+  const [customPriceTouched, setCustomPriceTouched] = useState(false);
+  const suggestions = customDraft && !editingCustomId && !selectedExisting
+    ? getBookingAddonSuggestions(customDraft.name, catalogue, value).slice(0, 6) : [];
   const total = value.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const unavailableHistoricalItems = value.filter(
     (item) =>
@@ -92,12 +97,15 @@ export default function InternalBookingAddonsEditor({
   }
 
   function openNewCustomItem() {
+    setSelectedExisting(false);
+    setCustomPriceTouched(false);
     setEditingCustomId(null);
     setCustomDraft(blankCustomItem());
     setCustomError("");
   }
 
   function openCustomItem(item: BookingAddon) {
+    setSelectedExisting(true);
     setEditingCustomId(item.id);
     setCustomDraft({ ...item });
     setCustomError("");
@@ -114,6 +122,12 @@ export default function InternalBookingAddonsEditor({
     const name = customDraft.name.trim();
     const quantity = Number(customDraft.quantity);
     const unitPrice = Number(customDraft.unitPrice);
+
+    if (!editingCustomId && !selectedExisting && getBookingAddonSuggestions(name, catalogue, value)
+      .some(item => bookingAddonIdentity(item.name) === bookingAddonIdentity(name))) {
+      setCustomError("Select the existing add-on below, then set its quantity, price and notes.");
+      return;
+    }
 
     if (!name) {
       setCustomError("Item name is required.");
@@ -144,7 +158,21 @@ export default function InternalBookingAddonsEditor({
   }
 
   function updateCustomDraft(patch: Partial<BookingAddon>) {
+    if (patch.name !== undefined) setSelectedExisting(false);
+    if (patch.unitPrice !== undefined) setCustomPriceTouched(true);
     setCustomDraft((current) => current ? { ...current, ...patch } : current);
+    setCustomError("");
+  }
+
+  function selectExistingItem(item: BookingAddon) {
+    const saved = value.find(current => current.id === item.id);
+    setEditingCustomId(saved?.id ?? null);
+    setCustomDraft(saved ? { ...saved } : {
+      ...item, quantity: customDraft?.quantity ?? 1,
+      unitPrice: customPriceTouched ? customDraft?.unitPrice ?? 0 : item.unitPrice ?? item.price,
+      description: customDraft?.description || item.description,
+    });
+    setSelectedExisting(true);
     setCustomError("");
   }
 
@@ -305,7 +333,7 @@ export default function InternalBookingAddonsEditor({
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-semibold uppercase text-zinc-400">
                   Item Name *
-                  <input value={customDraft.name} disabled={disabled} maxLength={120} onChange={(event) => updateCustomDraft({ name: event.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm font-normal normal-case text-white disabled:opacity-45" />
+                  <input value={customDraft.name} readOnly={Boolean(editingCustomId) || selectedExisting} disabled={disabled} maxLength={120} onChange={(event) => updateCustomDraft({ name: event.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm font-normal normal-case text-white disabled:opacity-45" />
                 </label>
                 <label className="text-xs font-semibold uppercase text-zinc-400">
                   Description / Notes
@@ -320,6 +348,9 @@ export default function InternalBookingAddonsEditor({
                   <input type="number" min={0} step="0.01" inputMode="decimal" value={customDraft.unitPrice ?? 0} disabled={disabled} onChange={(event) => updateCustomDraft({ unitPrice: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-sm font-normal text-white disabled:opacity-45" />
                 </label>
               </div>
+              {suggestions.length > 0 && <ul aria-label="Matching existing add-ons" className="mt-3 divide-y divide-white/10 rounded-lg border border-[#D8C36A]/30">
+                {suggestions.map(item => <li key={item.id}><button type="button" disabled={disabled || Boolean(unavailableReasonById[item.id] && !value.some(saved => saved.id === item.id))} onClick={() => selectExistingItem(item)} className="w-full px-3 py-2 text-left text-sm text-[#F2D66C] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#D8C36A] disabled:opacity-50">{item.name}{unavailableReasonById[item.id] && <span className="mt-1 block text-xs text-zinc-400">{unavailableReasonById[item.id]}</span>}</button></li>)}
+              </ul>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-zinc-400">Line Total <strong className="ml-2 text-white">{money((customDraft.quantity ?? 1) * (customDraft.unitPrice ?? 0))}</strong></span>
                 <div className="flex gap-2">

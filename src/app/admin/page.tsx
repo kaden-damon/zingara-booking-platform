@@ -1754,12 +1754,6 @@ Everything you need for the evening is available on your digital ticket:
 
 {{ticketUrl}}
 
-Please note:
-
-Beverages are charged separately.
-
-A 12.5% gratuity will be applied to beverages and the dinner portion of your tickets for bookings of 6 or more.
-
 We can't wait to welcome you into the world of Zingara.
 
 The Zingara Team`,
@@ -18895,6 +18889,7 @@ export default function AdminDashboardPage({
   }
 
   async function saveFinancialReconciliation(draft: {
+    gratuityAccepted?: boolean;
     financialComponents?: import("@/lib/bookingOperationalAuthority").OperationalFinancialComponents;
     amountPaid: number;
     legacyInvoiceEvidence?: {
@@ -18917,6 +18912,7 @@ export default function AdminDashboardPage({
         body: {
           action: "financial",
           financialComponents: draft.financialComponents,
+          gratuityAccepted: draft.gratuityAccepted,
           amountPaid: draft.amountPaid,
           bookingReference:
             financialReconciliation.details.booking.bookingReference,
@@ -22064,6 +22060,7 @@ export default function AdminDashboardPage({
             const disclosureLines = [
               ...getGuestVenueInclusions(previewShow?.location ?? previewShow?.venueName),
               ...getGuestPaymentDisclosures({
+                booking: templatePreviewBooking, showDate: previewShow?.date,
                 standardBooking: isStandardPaymentDisclosure(templatePreviewBooking),
                 balanceOutstanding: templatePreviewBooking.balanceDue,
                 gratuityPolicy: templatePreviewBooking.gratuityPolicy,

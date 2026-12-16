@@ -78,8 +78,8 @@ test("new duplicate custom catalogue choices are prevented but historical lines 
   const saved = normalizeInternalBookingAddons([existing], { allowCustomPricing: true, existingAddons: [existing] });
   assert.equal(saved[0].name, existing.name);
   assert.equal(saved[0].price, 720);
-  assert.equal(normalizeInternalBookingAddons([{ ...existing, description: "Separately agreed special service" }], { allowCustomPricing: true })[0].price, 720);
+  assert.throws(() => normalizeInternalBookingAddons([{ ...existing, description: "Separately agreed special service" }], { allowCustomPricing: true }), /existing add-ons/);
   const custom = { id: "custom-service", name: "Delivery", quantity: 2, price: 120, unitPrice: 60 };
   assert.equal(normalizeInternalBookingAddons([custom], { allowCustomPricing: true })[0].price, 120);
-  assert.throws(() => normalizeInternalBookingAddons([custom, { ...custom, id: "custom-duplicate" }], { allowCustomPricing: true }), /already listed/);
+  assert.throws(() => normalizeInternalBookingAddons([custom, { ...custom, id: "custom-duplicate" }], { allowCustomPricing: true }), /already exists|already listed/);
 });

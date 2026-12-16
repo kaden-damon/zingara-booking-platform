@@ -20,6 +20,8 @@ import { fetchSupabaseApi } from "@/lib/supabase/apiClient";
 import { confirmGuestReductionComponents, previewGuestReduction, type GuestReductionBasis, type GuestReductionDisposition } from "@/lib/guestReductionPolicy";
 
 export type BookingReconciliationDetails = {
+  canRecordGratuityAcceptance?: boolean;
+  gratuityAcceptance?: { accepted: boolean; showGratuityAmount: number; totalAmount: number; recordedAt: string; staffProfileId: string } | null;
   operationalAuthority?: boolean;
   financialAuthority?: boolean;
   financialComponents?: OperationalFinancialComponents;
@@ -370,6 +372,7 @@ export function FinancialReconciliationModal(
     onRecordPayment?: () => void;
     onSave: (draft: {
       financialComponents?: OperationalFinancialComponents;
+      gratuityAccepted?: boolean;
       amountPaid: number;
       legacyInvoiceEvidence?: {
         discountAmount?: number;
@@ -401,6 +404,8 @@ export function FinancialReconciliationModal(
     booking.paymentStatus === "comp_vip" &&
     !props.details.retainedValueBasis;
   const [financialComponents, setFinancialComponents] = useState(props.details.financialComponents);
+  const [gratuityAcceptanceDraft, setGratuityAcceptanceDraft] = useState<{ accepted: boolean; amount: number; total: number } | null>(null);
+  const gratuityAccepted = gratuityAcceptanceDraft?.amount === financialComponents?.gratuityAmount && gratuityAcceptanceDraft?.total === draft.totalAmount ? gratuityAcceptanceDraft.accepted : undefined;
   const operational = financialAuthority && !requiresImportedEvidence && financialComponents;
   const importedPaymentCorrection = props.details.operationalAuthority && booking.bookingOrigin === "data_import";
   const componentsValid = !operational || validateOperationalFinancialComponents(financialComponents, draft.totalAmount);
@@ -453,6 +458,11 @@ export function FinancialReconciliationModal(
         </div>
         {!componentsValid && <p role="alert" className="mt-3 text-sm text-red-200">The breakdown must match the total.</p>}
       </details>}
+      {operational && props.details.canRecordGratuityAcceptance && <label className="mt-4 flex items-start gap-3 text-sm text-zinc-200">
+        <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#D8C36A]" checked={gratuityAccepted ?? Boolean(props.details.gratuityAcceptance?.accepted && props.details.gratuityAcceptance.showGratuityAmount === financialComponents.gratuityAmount && props.details.gratuityAcceptance.totalAmount === draft.totalAmount)}
+          onChange={event => setGratuityAcceptanceDraft({ accepted: event.target.checked, amount: financialComponents.gratuityAmount, total: draft.totalAmount })} disabled={props.isSaving} />
+        Guest has agreed to the recorded gratuity
+      </label>}
       {requiresImportedEvidence && (
         <section className="mt-4 rounded-xl border border-amber-300/30 bg-amber-950/15 p-4">
           <p className="text-xs font-semibold uppercase text-amber-200">Imported Quote / Invoice</p>
@@ -481,7 +491,7 @@ export function FinancialReconciliationModal(
       </label>}
       {props.error && <p role="alert" className="mt-3 text-sm text-red-200">{props.error}</p>}
       {paymentIncrease && <p role="alert" className="mt-3 text-sm text-red-200">Use Record payment for additional money received.</p>}
-      <button type="button" disabled={props.isSaving || Boolean(validation) || paymentIncrease || !componentsValid || (requiresImportedEvidence && (!draft.sourceDocument.trim() || draft.discountAmount < 0 || toMoney(draft.sourceTicketAmount + draft.sourceGratuityAmount - draft.discountAmount) !== toMoney(draft.totalAmount)))} onClick={() => props.onSave({ financialComponents: operational ? financialComponents : undefined, amountPaid: draft.amountPaid, reason: draft.reason, totalAmount: draft.totalAmount, legacyInvoiceEvidence: requiresImportedEvidence ? { discountAmount: draft.discountAmount, sourceDocument: draft.sourceDocument, sourceGratuityAmount: draft.sourceGratuityAmount, sourceTicketAmount: draft.sourceTicketAmount } : undefined })} className="mt-5 min-h-12 w-full rounded-full bg-[#D8C36A] px-5 text-sm font-semibold uppercase text-black disabled:cursor-not-allowed disabled:opacity-40">
+      <button type="button" disabled={props.isSaving || Boolean(validation) || paymentIncrease || !componentsValid || (requiresImportedEvidence && (!draft.sourceDocument.trim() || draft.discountAmount < 0 || toMoney(draft.sourceTicketAmount + draft.sourceGratuityAmount - draft.discountAmount) !== toMoney(draft.totalAmount)))} onClick={() => props.onSave({ financialComponents: operational ? financialComponents : undefined, gratuityAccepted, amountPaid: draft.amountPaid, reason: draft.reason, totalAmount: draft.totalAmount, legacyInvoiceEvidence: requiresImportedEvidence ? { discountAmount: draft.discountAmount, sourceDocument: draft.sourceDocument, sourceGratuityAmount: draft.sourceGratuityAmount, sourceTicketAmount: draft.sourceTicketAmount } : undefined })} className="mt-5 min-h-12 w-full rounded-full bg-[#D8C36A] px-5 text-sm font-semibold uppercase text-black disabled:cursor-not-allowed disabled:opacity-40">
         {props.isSaving ? "Saving..." : corporatePrice ? "Confirm agreed price" : "Save payment correction"}
       </button>
     </ModalFrame>

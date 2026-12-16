@@ -7,6 +7,7 @@ import { calculatePayFastTransactionAmounts } from "@/lib/payfast/transactionFee
 import YourEvening from "../components/YourEvening";
 import AgeRestrictionNotice from "../components/AgeRestrictionNotice";
 import GuestBookingDisclosures from "../components/GuestBookingDisclosures";
+const BoxOfficePaymentNotice = dynamic(() => import("../components/BoxOfficePaymentNotice"));
 import InternationalPhoneInput from "../components/InternationalPhoneInput";
 import { getPublicVenueSettings } from "@/lib/supabase/venueSettings";
 import { defaultVenueSettings } from "@/lib/zingaraDemo";
@@ -47,6 +48,8 @@ type FoundBooking = {
   isArchived: boolean;
   seatingZone: string;
   gratuityPolicy?: "online-collected" | "pay-at-venue" | null;
+  publicDepositDue?: number;
+  paymentNotices?: string[];
   serviceFeeAmount: number;
   show: string;
   table: string;
@@ -178,7 +181,9 @@ export default function FindBookingPage() {
       result.booking.bookingStatus !== "cancelled" &&
       result.booking.bookingStatus !== "refunded" &&
       result.booking.balanceDue > 0 &&
-      (result.booking.bookingStatus === "pending-payment" ||
+      (result.booking.publicDepositDue === undefined || result.booking.publicDepositDue > 0) &&
+      ((result.booking.publicDepositDue !== undefined && result.booking.publicDepositDue > 0) ||
+        result.booking.bookingStatus === "pending-payment" ||
         result.booking.paymentStatus === "pending-payment"),
   );
 
@@ -308,7 +313,7 @@ export default function FindBookingPage() {
     try {
       const response = await fetch("/api/payfast/checkout", {
         body: JSON.stringify({
-          amount: result.booking.balanceDue,
+          amount: result.booking.publicDepositDue ?? result.booking.balanceDue,
           bookingReference: result.booking.bookingReference,
           customer: {
             email: result.booking.customer.email,
@@ -530,6 +535,7 @@ export default function FindBookingPage() {
                 />
                 <AgeRestrictionNotice className="mt-4" compact />
                 <GuestBookingDisclosures
+                  paymentNotices={result.booking.paymentNotices}
                   standardBooking={result.booking.standardBooking}
                   balanceOutstanding={result.booking.balanceDue}
                   className="mt-4"
@@ -537,6 +543,7 @@ export default function FindBookingPage() {
                   serviceFeeAmount={result.booking.serviceFeeAmount}
                   venue={result.booking.venue}
                 />
+                {result.booking.publicDepositDue !== undefined && result.booking.balanceDue > 0 && <BoxOfficePaymentNotice />}
 
                 {hasPendingPayment && (
                   <div className="mt-5 rounded-2xl border border-[#D8C36A]/35 bg-[#D8C36A]/10 p-5">
@@ -546,14 +553,14 @@ export default function FindBookingPage() {
                           Pending Payment
                         </p>
                         <p className="mt-2 text-sm text-zinc-300">
-                          Amount Due:{" "}
-                          {formatCurrency(result.booking.balanceDue)}
+                          {result.booking.publicDepositDue === undefined ? "Amount Due:" : "Deposit due today:"}{" "}
+                          {formatCurrency(result.booking.publicDepositDue ?? result.booking.balanceDue)}
                         </p>
                         <p className="mt-1 text-sm text-zinc-300">
                           Transaction Fee:{" "}
                           {formatCurrency(
                             calculatePayFastTransactionAmounts(
-                              result.booking.balanceDue,
+                              result.booking.publicDepositDue ?? result.booking.balanceDue,
                             ).transactionFeeAmount,
                           )}
                         </p>
@@ -561,7 +568,7 @@ export default function FindBookingPage() {
                           Total Payable:{" "}
                           {formatCurrency(
                             calculatePayFastTransactionAmounts(
-                              result.booking.balanceDue,
+                              result.booking.publicDepositDue ?? result.booking.balanceDue,
                             ).providerGrossAmount,
                           )}
                         </p>

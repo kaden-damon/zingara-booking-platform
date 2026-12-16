@@ -569,9 +569,11 @@ function getPreShowVenueInclusions(show: WorkflowShowTemplateContext) {
   return getGuestVenueInclusions(getExperienceLocation(show.venue));
 }
 
-function getPreShowPaymentNotices(booking: WorkflowBookingTemplateContext) {
+function getPreShowPaymentNotices(booking: WorkflowBookingTemplateContext, showDate?: string) {
   const metadata = parseBookingMetadata(booking.notes ?? null);
   return getGuestPaymentDisclosures({
+    showDate,
+    booking: { ...metadata, amountPaid: Number(booking.amount_paid), paymentStatus: booking.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"] },
     standardBooking: isStandardPaymentDisclosure({
       ...metadata,
       source: (booking.booking_source as DemoBooking["source"]) ?? metadata?.source,
@@ -606,7 +608,7 @@ function renderPreShowDetails(input: {
       : []),
   ];
   const inclusions = getPreShowVenueInclusions(input.show);
-  const paymentNotices = getPreShowPaymentNotices(input.booking);
+  const paymentNotices = getPreShowPaymentNotices(input.booking, input.show.date);
   const location = getExperienceLocation(input.show.venue);
   const christmasHospital = input.show.date >= "2026-12-04" && input.show.date <= "2026-12-23"
     ? location === "cape-town"

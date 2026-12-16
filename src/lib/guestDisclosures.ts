@@ -17,8 +17,13 @@ export function isStandardPaymentDisclosure(booking: Partial<DemoBooking>) {
 
 export const standardPaymentAndGratuity = {
   heading: "Payment and gratuity:",
-  deposit: "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.",
-  full: "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.",
+  online: "A deposit of R550 per guest is required to secure your booking. The remaining ticket balance, plus additional drinks and a discretional gratuity on dinner and drinks, is payable on the night",
+  upfront: "Should you wish to settle your booking in full upfront, please contact our Box Office directly.",
+  deposit: "Your deposit of R550 per person secures your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.",
+  full: "Your tickets are paid in full. Additional drinks and a discretional gratuity on dinner and drinks are payable on the night.",
+  prepaid: "Your booking includes prepaid dinner gratuity, which is not payable again. Additional drinks and a discretional gratuity on drinks are payable on the night.",
+  nye: "additional drinks plus a discretional gratuity on dinner and drinks is payable on the night",
+  contact: "Box Office: boxoffice@zingara.co.za · 021 891 0448",
 } as const;
 
 function resolveGuestVenueLocation(
@@ -36,6 +41,9 @@ function resolveGuestVenueLocation(
 }
 
 export type GuestPaymentDisclosureInput = {
+  booking?: Partial<DemoBooking>;
+  onlineBooking?: boolean;
+  showDate?: string;
   standardBooking?: boolean;
   balanceOutstanding?: number | null;
   gratuityPolicy?: "online-collected" | "pay-at-venue" | null;
@@ -92,15 +100,32 @@ export function formatSeatingPreviewRecommendation(
 }
 
 export function getGuestPaymentDisclosures({
+  booking,
+  onlineBooking = false,
+  showDate,
   standardBooking = true,
   balanceOutstanding = 0,
-  gratuityPolicy,
   serviceFeeAmount = 0,
 }: GuestPaymentDisclosureInput) {
   const notices: string[] = [];
 
-  if (standardBooking && Number(serviceFeeAmount) === 0 && gratuityPolicy !== "online-collected") {
-    return [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full];
+  if (standardBooking) {
+    const collected = Number(booking?.gratuityCollectedAmount) || 0;
+    if ((collected > 0 && collected >= Number(serviceFeeAmount)) || (Number(serviceFeeAmount) > 0 && Number(balanceOutstanding) <= 0 && Number(booking?.amountPaid) > 0)) {
+      return [standardPaymentAndGratuity.prepaid];
+    }
+    if (Number(serviceFeeAmount) > 0 && Number(balanceOutstanding) > 0) {
+      return ["Your outstanding ticket balance remains payable through your secure payment link or agreed payment arrangement."];
+    }
+    if (showDate === "2026-12-31" || booking?.paymentPolicy === "full-payment-only") return [standardPaymentAndGratuity.nye];
+    if (onlineBooking) return [standardPaymentAndGratuity.online, standardPaymentAndGratuity.upfront, standardPaymentAndGratuity.contact];
+    if (booking?.paymentStatus === "fully-paid" || (Number(balanceOutstanding) <= 0 && Number(booking?.amountPaid) > 0)) return [standardPaymentAndGratuity.full];
+    if (Number(booking?.amountPaid) > 0 && booking?.pricingProvenance?.depositPerPerson === 550 &&
+      (booking.paymentOption === "deposit" || booking.publicPaymentPolicy === "deposit-only-v1")) return [standardPaymentAndGratuity.deposit];
+    if (booking?.publicPaymentPolicy === "deposit-only-v1") return [standardPaymentAndGratuity.online, standardPaymentAndGratuity.upfront, standardPaymentAndGratuity.contact];
+    if (booking?.paymentOption === "full" && Number(balanceOutstanding) > 0) return ["Your outstanding ticket balance remains payable through your secure payment link or agreed payment arrangement."];
+    // Unknown historical deposit terms must not be relabelled as R550 per person.
+    return ["If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night."];
   }
 
   if (Number(balanceOutstanding) > 0) {

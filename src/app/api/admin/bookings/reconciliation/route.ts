@@ -116,7 +116,7 @@ export async function GET(request: Request) {
   try {
     const { data: booking, error } = await auth.serviceClient
       .from("bookings")
-      .select("id,booking_reference,booking_origin,booking_source,notes,guest_count,zone_entitlements,payment_status,section,service_fee,subtotal_amount,discount_amount,addons_total,total_amount,amount_paid,balance_outstanding,table_id,updated_at,show_tables:table_id(table_code,capacity)")
+      .select("id,booking_reference,booking_origin,booking_source,corporate_request_id,notes,guest_count,zone_entitlements,payment_status,section,service_fee,subtotal_amount,discount_amount,addons_total,total_amount,amount_paid,balance_outstanding,table_id,updated_at,show_tables:table_id(table_code,capacity)")
       .eq("booking_reference", bookingReference)
       .maybeSingle();
 
@@ -193,6 +193,8 @@ export async function GET(request: Request) {
     };
 
     return Response.json({
+      gratuityAcceptance: bookingMetadata?.gratuityAcceptance ?? null,
+      canRecordGratuityAcceptance: financialAuthority && ["customer_public", "admin_staff"].includes(booking.booking_origin ?? "") && ["online", "admin"].includes(booking.booking_source ?? "") && !booking.corporate_request_id && booking.payment_status !== "comp_vip",
       operationalAuthority,
       financialAuthority,
       financialComponents: financialAuthority ? agreed?.components ?? { ...financialComponents,
@@ -269,6 +271,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       action?: "financial" | "guest-count";
       financialComponents?: OperationalFinancialComponents;
+      gratuityAccepted?: boolean;
       amountPaid?: number;
       buyoutComponents?: CorporateBuyoutAgreement;
       bookingReference?: string;
@@ -334,6 +337,9 @@ export async function POST(request: Request) {
       bookingContext?.booking_origin === "data_import";
     if (body.financialComponents && (!operationalAuthority || body.action !== "financial")) {
       return Response.json({ error: "You cannot apply a commercial exception." }, { status: 403 });
+    }
+    if (body.gratuityAccepted !== undefined && (typeof body.gratuityAccepted !== "boolean" || !body.financialComponents || body.action !== "financial")) {
+      return Response.json({ error: "Record gratuity acceptance through the agreed financial breakdown." }, { status: 400 });
     }
     if (body.financialComponents && (body.buyoutComponents || body.legacyInvoiceEvidence || body.retainedValueTransfer)) {
       return Response.json({ error: "Use one financial breakdown for this change." }, { status: 400 });
@@ -639,7 +645,8 @@ export async function POST(request: Request) {
             p_total_amount: toMoney(Number(body.totalAmount)),
             ...(body.buyoutComponents ? { p_components: body.buyoutComponents } : {}),
             ...(body.financialComponents || importedPaymentCorrection ? { p_operational_components: body.financialComponents
-              ? { ...canonicalOperationalFinancialComponents(body.financialComponents), _agreedFinancialEdit: true } : null } : {}),
+              ? { ...canonicalOperationalFinancialComponents(body.financialComponents), _agreedFinancialEdit: true,
+                ...(body.gratuityAccepted !== undefined ? { _guestGratuityAccepted: body.gratuityAccepted } : {}) } : null } : {}),
           }
         : preserveFinancials
           ? { ...requestMetadata, p_guest_count: Number(body.guestCount), p_preserve_unitemised_financials: true }
@@ -678,6 +685,9 @@ export async function POST(request: Request) {
         requestId: requestMetadata.p_request_id,
         code: error.code, message: error.message,
       });
+      if (error.message.includes("GRATUITY_ACCEPTANCE_INVALID")) {
+        return Response.json({ code: "GRATUITY_ACCEPTANCE_INVALID", error: "Record this acceptance only against a Standard booking's agreed gratuity. Corporate bookings retain their signed agreement." }, { status: 400 });
+      }
       if (error.message.includes("GUEST_REDUCTION_COMPONENTS_INVALID")) {
         return Response.json({ code: "GUEST_REDUCTION_COMPONENTS_INVALID", error: "The invoice breakdown no longer matches this booking. Reload and check the amounts before saving." }, { status: 409 });
       }

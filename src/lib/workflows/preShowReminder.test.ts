@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { standardPaymentAndGratuity } from "../guestDisclosures.ts";
 
 import {
   defaultWorkflowConfigurations,
@@ -55,6 +56,19 @@ const venueSettings = normalizeVenueSettings({
       },
     },
   },
+});
+
+test("reminder HTML and plain text use approved payment-state copy without changing schedules", async () => {
+  const configuration = defaultWorkflowConfigurations.find(item => item.workflowKey === "pre_show_reminder")!;
+  for (const venue of ["cape-town", "johannesburg"]) {
+    for (const state of ["deposit", "paid", "prepaid", "nye"]) {
+      const notes = "__zingara_booking_meta__:" + JSON.stringify({ source: "online", bookingOrigin: "customer_public", paymentOption: "deposit", gratuityPolicy: "pay-at-venue", pricingProvenance: { depositPerPerson: 550 }, gratuityCollectedAmount: state === "prepaid" ? 100 : 0 });
+      const rendered = await renderConfiguredWorkflowEmail({ booking: { ...booking, booking_origin: "customer_public", booking_source: "online", notes, amount_paid: state === "deposit" ? 2200 : 5500, balance_outstanding: state === "deposit" ? 3300 : 0, payment_status: state === "deposit" ? "deposit_paid" : "fully_paid" }, configuration, recipientName: "Synthetic guest", show: { ...show, venue, date: state === "nye" ? "2026-12-31" : "2026-12-18" }, venueSettings });
+      const exact = state === "deposit" ? standardPaymentAndGratuity.deposit : state === "prepaid" ? standardPaymentAndGratuity.prepaid : state === "nye" ? standardPaymentAndGratuity.nye : standardPaymentAndGratuity.full;
+      assert.ok(rendered.html.includes(exact)); assert.ok(rendered.message.includes(exact));
+      assert.doesNotMatch(rendered.message, /12\.5%.*six|12\.5%.*6 or more/);
+    }
+  }
 });
 
 test("Christmas drive uses each venue's hospital and only 4–23 December 2026 performance dates", async () => {
@@ -178,7 +192,7 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   assert.doesNotMatch(email.html, /A decadent 4 course dinner/);
   assert.match(
     email.html,
-    /If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night\./,
+    /Your tickets are paid in full\. Additional drinks and a discretional gratuity on dinner and drinks are payable on the night\./,
   );
   assert.doesNotMatch(email.html, /outstanding ticket balance/);
   assert.match(email.html, /width="100%" valign="top"/);
@@ -194,12 +208,14 @@ test("pre-show reminder uses the refined mobile-safe attendance and Cape Town la
   assert.ok(inclusions > details && payment > inclusions && age > payment);
 });
 
-test("Johannesburg deposit and six-plus wording follows booking financial evidence", async () => {
+test("Johannesburg Corporate deposit and agreed six-plus wording retains contractual evidence", async () => {
   const configuration = defaultWorkflowConfigurations.find(
     (item) => item.workflowKey === "pre_show_reminder",
   )!;
   const depositBooking = {
     ...booking,
+    booking_source: "corporate-direct",
+    booking_origin: "corporate",
     balance_outstanding: 3300,
     guest_count: 8,
     payment_status: "deposit_paid",
@@ -246,10 +262,10 @@ test("New Year's Eve reminder reflects fully paid evidence without adding specia
 
   assert.match(
     email.html,
-    /Additional drinks and gratuity on drinks are payable on the night\./,
+    /Your booking includes prepaid dinner gratuity, which is not payable again\. Additional drinks and a discretional gratuity on drinks are payable on the night\./,
   );
   assert.doesNotMatch(email.html, /outstanding ticket balance/);
-  assert.match(email.html, /included in the booking total/);
+  assert.match(email.html, /includes prepaid dinner gratuity/);
   assert.doesNotMatch(email.html, /New Year|upfront|up-front/i);
 });
 
@@ -299,18 +315,18 @@ test("Production reminder scheduling is live, atomic and fails closed", async ()
 
 test("both venues render verbatim Standard copy for deposit and full payment, retaining special arrangements", async () => {
   const configuration = defaultWorkflowConfigurations.find((item) => item.workflowKey === "pre_show_reminder")!;
-  const deposit = "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.";
-  const full = "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.";
+  const deposit = standardPaymentAndGratuity.deposit;
+  const full = standardPaymentAndGratuity.full;
   for (const venue of ["cape-town", "johannesburg"]) {
     for (const balance of [0, 2000]) {
       const email = await renderConfiguredWorkflowEmail({
-        booking: { ...booking, balance_outstanding: balance, payment_status: balance ? "deposit_paid" : "fully_paid" },
+        booking: { ...booking, notes: '__zingara_booking_meta__:{"paymentOption":"deposit","pricingProvenance":{"depositPerPerson":550}}', balance_outstanding: balance, payment_status: balance ? "deposit_paid" : "fully_paid" },
         configuration, recipientName: "Synthetic Guest", show: { ...show, venue }, venueSettings,
       });
-      for (const sentence of [deposit, full]) {
-        assert.ok(email.html.includes(sentence));
-        assert.ok(email.message.includes(sentence));
-      }
+      const sentence = balance ? deposit : full;
+      assert.ok(email.html.includes(sentence));
+      assert.ok(email.message.includes(sentence));
+      assert.ok(!email.message.includes(balance ? full : deposit));
     }
     for (const context of [
       { booking_source: "corporate-direct" },

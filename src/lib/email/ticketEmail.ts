@@ -157,6 +157,7 @@ export async function createZingaraTicketEmail({
   const cleanIntroMessage = introMessage?.trim() ?? "";
   const inclusions = getGuestVenueInclusions(location);
   const paymentNotices = getGuestPaymentDisclosures({
+    booking, showDate: show?.date,
     standardBooking: isStandardPaymentDisclosure(booking),
     balanceOutstanding: booking.balanceDue,
     gratuityPolicy: booking.gratuityPolicy,

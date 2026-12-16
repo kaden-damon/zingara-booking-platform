@@ -97,8 +97,8 @@ test("balance creation is atomic, current-balance authoritative and duplicate-sa
 test("resend rejects stale links and never creates a replacement token", async () => {
   const route = await source("../app/api/admin/bookings/payment-link/route.ts");
   const resend = route.slice(
-    route.indexOf('action === "send-existing"'),
-    route.indexOf('if (action !== "create"', route.indexOf('action === "send-existing"')),
+    route.indexOf('if (\n      action === "send-existing"'),
+    route.indexOf('if (action !== "create"', route.indexOf('if (\n      action === "send-existing"')),
   );
 
   assert.match(resend, /getManagedPaymentLinkStatus\(link, authoritativeBooking\) !== "active"/);

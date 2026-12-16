@@ -73,13 +73,15 @@ export async function getAuthoritativeCheckoutAmount(
 export async function preparePayFastCheckoutAttempt(
   serviceClient: SupabaseClient,
   payload: PayFastCheckoutPayload,
+  managedPaymentLinkId?: string,
 ) {
   const transaction = calculatePayFastTransactionAmounts(payload.amount);
   const { data: attemptData, error: attemptError } =
-    await serviceClient.rpc("prepare_payfast_checkout_attempt_v2", {
+    await serviceClient.rpc(managedPaymentLinkId ? "prepare_payfast_checkout_attempt_with_policy" : "prepare_payfast_checkout_attempt_v2", {
       p_amount: transaction.bookingAppliedAmount,
       p_booking_reference: payload.bookingReference,
       p_transaction_fee: transaction.transactionFeeAmount,
+      ...(managedPaymentLinkId ? { p_payment_link_id: managedPaymentLinkId } : {}),
     });
 
   if (attemptError) {
@@ -98,7 +100,11 @@ export async function preparePayFastCheckoutAttempt(
   if (attempt?.status === "blocked") {
     return {
       error:
-        attempt.reason === "booking-not-payable"
+        attempt.reason === "standard-deposit-only"
+          ? "Only the remaining R550-per-guest deposit can be paid online. Contact Box Office at boxoffice@zingara.co.za or 021 891 0448 to arrange full payment."
+          : attempt.reason === "payment-link-not-valid"
+            ? "This payment link no longer matches the booking. Please request a current link from Box Office."
+          : attempt.reason === "booking-not-payable"
           ? "This booking is no longer awaiting payment."
           : "This payment is no longer awaiting checkout.",
       status: 409,

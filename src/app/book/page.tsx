@@ -17,7 +17,8 @@ import {
 import PaymentBrandMarks from "../components/PaymentBrandMarks";
 import ScannableQrCode from "../components/ScannableQrCode";
 import YourEvening from "../components/YourEvening";
-import InternalBookingAddonsEditor from "../components/InternalBookingAddonsEditor";
+const InternalBookingAddonsEditor = dynamic(() => import("../components/InternalBookingAddonsEditor"));
+const BoxOfficePaymentNotice = dynamic(() => import("../components/BoxOfficePaymentNotice"));
 import GuestAllocationEditor from "../components/GuestAllocationEditor";
 import AgeRestrictionNotice from "../components/AgeRestrictionNotice";
 import CancellationPolicyNotice from "../components/CancellationPolicyNotice";
@@ -1139,6 +1140,8 @@ export default function BookingPage({
   const requiresFullPayment = isFullPaymentOnlyPolicy(
     selectedShow?.customPricing,
   );
+  const publicDepositOnly = manualCheckoutRole === "none" && !isCorporateCalendarCheckout && !bookingReference && !requiresFullPayment;
+  const effectivePaymentOption = publicDepositOnly ? "deposit" : paymentOption;
   useEffect(() => {
     if (!requiresFullPayment) return;
     setPaymentOption("full");
@@ -1347,7 +1350,7 @@ export default function BookingPage({
     (total > 0 ? (depositAmount / total) * 100 : 100);
   const amountDueNow = isSettledComplimentary || isCorporateInvoice
     ? 0
-    : paymentOption === "deposit" ? depositAmount : total;
+    : effectivePaymentOption === "deposit" ? depositAmount : total;
   const payFastTransaction =
     calculatePayFastTransactionAmounts(amountDueNow);
   const invoiceOutstandingAmount = corporateOutstandingAmount.trim()
@@ -1736,7 +1739,7 @@ export default function BookingPage({
         ? `${formatCurrency(invoiceOutstandingAmount)} Awaiting EFT`
         : isCorporateInvoicePaid
           ? "Paid By EFT"
-      : paymentOption === "deposit"
+      : effectivePaymentOption === "deposit"
       ? balanceDue > 0
         ? `Deposit Paid · ${formatCurrency(balanceDue)} Outstanding`
         : "Deposit Paid"
@@ -3010,7 +3013,7 @@ export default function BookingPage({
             },
           ]
         : [],
-      paymentOption,
+      paymentOption: effectivePaymentOption,
       paymentPolicy: requiresFullPayment
         ? ("full-payment-only" as const)
         : ("standard" as const),
@@ -4074,7 +4077,7 @@ export default function BookingPage({
                         ? "Unpaid"
                         : isCorporateInvoicePaid
                           ? "Paid"
-                          : paymentOption === "deposit"
+                          : effectivePaymentOption === "deposit"
                             ? "Deposit paid"
                             : "Paid"
                     : "Confirmed"}
@@ -5419,7 +5422,7 @@ export default function BookingPage({
                         ? "Choose how payment will be handled, then review the booking."
                         : requiresFullPayment
                           ? "Review the full amount due, then continue to secure checkout. This performance requires full payment."
-                          : "Review the amount due today, choose full payment or deposit, then continue to secure checkout."}
+                          : publicDepositOnly ? "Review your deposit, then continue to secure checkout." : "Review the amount due today, then continue to secure checkout."}
                   </p>
                 </div>
                 <span className="w-fit rounded-full border border-[#D8C36A]/30 bg-black/30 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#F2D66C] sm:px-4 sm:py-2 sm:text-sm">
@@ -5719,7 +5722,7 @@ export default function BookingPage({
                         value={
                           isCorporateInvoice
                             ? corporatePaymentBasis
-                            : paymentOption
+                            : effectivePaymentOption
                         }
                         onChange={(event) => {
                           const value = event.target.value;
@@ -5743,9 +5746,9 @@ export default function BookingPage({
                         }}
                         className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm sm:px-4 sm:py-3 sm:text-base"
                       >
-                        <option value="full">
+                        {!publicDepositOnly && <option value="full">
                           Pay In Full Today
-                        </option>
+                        </option>}
                         {!requiresFullPayment && (
                           <option value="deposit">
                             Deposit Only ({formatCurrency(depositPerPerson)} pp)
@@ -5762,6 +5765,7 @@ export default function BookingPage({
                           </>
                         )}
                       </select>
+                      {publicDepositOnly && <BoxOfficePaymentNotice />}
                       {requiresFullPayment && (
                         <span className="mt-2 block text-xs leading-5 text-[#F2D66C]">
                           Full payment is required for this performance.
@@ -6321,7 +6325,7 @@ export default function BookingPage({
                       ? "Invoiced – Awaiting EFT"
                       : isCorporateInvoicePaid
                         ? "Invoiced – Paid In Full By EFT"
-                    : paymentOption === "deposit"
+                    : effectivePaymentOption === "deposit"
                     ? `${formatCurrency(depositPerPerson)} pp Deposit`
                     : "Full Payment"}
                 </p>
@@ -6377,7 +6381,9 @@ export default function BookingPage({
             />
 
             <GuestBookingDisclosures
-              standardBooking={!isCorporateInvoice && !isSettledComplimentary && !isMixedAllComplimentary}
+              standardBooking={!isCorporateCalendarCheckout && !isCorporateInvoice && !isSettledComplimentary && !isMixedAllComplimentary}
+              onlineBooking={publicDepositOnly}
+              showDate={selectedShow?.date}
               balanceOutstanding={balanceDue}
               className="mt-4"
               gratuityPolicy={

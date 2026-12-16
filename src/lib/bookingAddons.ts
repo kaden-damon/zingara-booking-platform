@@ -62,6 +62,21 @@ export function getBookingAddonFilterName(value: unknown) {
   return addonNameAliases[normalizedAddonName(name)] ?? name;
 }
 
+export function bookingAddonIdentity(name: unknown) {
+  return normalizedAddonName(getBookingAddonFilterName(name)).replace(/[\s\u2010-\u2015-]+/g, " ");
+}
+
+export function getBookingAddonSuggestions(name: string, catalogue: BookingAddon[], existing: BookingAddon[] = []) {
+  const query = bookingAddonIdentity(name);
+  if (!query) return [];
+  const choices = new Map<string, BookingAddon>();
+  for (const item of [...existing, ...catalogue]) {
+    const key = bookingAddonIdentity(item.name);
+    if (key.includes(query) && !choices.has(key)) choices.set(key, item);
+  }
+  return [...choices.values()];
+}
+
 // Only explicit meal names qualify. Delivery and financial lines are not meals.
 export function getBookingDietaryAddonId(addon: Pick<BookingAddon, "id" | "name">) {
   if (addon.id.startsWith("dietary-")) return addon.id;
@@ -165,7 +180,6 @@ export function getPublicDietaryAddonCatalogue(
 export const serviceFeeGuestThreshold = 6;
 export const serviceFeeRate = 0.125;
 
-const maximumAddons = 40;
 const maximumQuantity = 10_000;
 const maximumUnitPrice = 10_000_000;
 
@@ -247,7 +261,6 @@ export function normalizeInternalBookingAddons(
 ): BookingAddon[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new Error("Booking add-ons must be supplied as a list.");
-  if (value.length > maximumAddons) throw new Error("A booking may contain at most 40 add-on items.");
 
   const seenIds = new Set<string>();
 
@@ -315,6 +328,9 @@ export function normalizeInternalBookingAddons(
 
       return {
         ...catalogueItem,
+        name: existingItem?.name ?? catalogueItem.name,
+        ...(item.description !== undefined || existingItem?.description !== undefined
+          ? { description: String(item.description ?? existingItem?.description ?? "").trim() || undefined } : {}),
         catalogueUnitPrice,
         price: currency(requestedUnitPrice * quantity),
         quantity,
@@ -361,13 +377,16 @@ export function normalizeInternalBookingAddons(
     if (!name) throw new Error("Custom add-on item name is required.");
     if (name.length > 120) throw new Error("Custom add-on item name may not exceed 120 characters.");
     if (description.length > 500) throw new Error("Custom add-on notes may not exceed 500 characters.");
-    if (!existingItem) {
+    if (!existingItem || bookingAddonIdentity(name) !== bookingAddonIdentity(existingItem.name)) {
       const equivalent = getBookingAddonCatalogue(options.location, { includeCorporateBarTab: true })
-        .find(addon => normalizedAddonName(addon.name) === normalizedAddonName(getBookingAddonFilterName(name)));
-      if (equivalent && !description) throw new Error(`Select ${equivalent.name} from the existing add-ons and set its quantity and agreed price.`);
+        .find(addon => bookingAddonIdentity(addon.name) === bookingAddonIdentity(name));
+      if (equivalent) throw new Error(`Select ${equivalent.name} from the existing add-ons and set its quantity and agreed price.`);
+      const duplicate = value.find((candidate, candidateIndex) => candidateIndex !== index &&
+        bookingAddonIdentity((candidate as Record<string, unknown>)?.name) === bookingAddonIdentity(name));
+      if (duplicate) throw new Error("This add-on already exists. Select it and update its quantity, price or notes.");
       if (value.slice(0, index).some(previous => {
         const prior = previous as Record<string, unknown>;
-        return normalizedAddonName(prior.name) === normalizedAddonName(name) &&
+        return bookingAddonIdentity(prior.name) === bookingAddonIdentity(name) &&
           String(prior.description ?? "").trim() === description && Number(prior.unitPrice) === Number(item.unitPrice);
       })) throw new Error("This custom add-on is already listed. Update its quantity instead.");
     }

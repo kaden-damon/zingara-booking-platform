@@ -3,8 +3,11 @@ import { standardPaymentAndGratuity } from "./guestDisclosures";
 const standardPaymentSection = {
   heading: standardPaymentAndGratuity.heading,
   body: [
-    standardPaymentAndGratuity.deposit,
-    standardPaymentAndGratuity.full,
+    standardPaymentAndGratuity.online,
+    standardPaymentAndGratuity.upfront,
+    standardPaymentAndGratuity.contact,
+    "Both New Year's Eve shows require full payment.",
+    standardPaymentAndGratuity.nye,
     "These payment arrangements apply to Standard bookings. Gratuity already included in your booking is not payable again. Corporate, complimentary and Buyout bookings, and separately agreed payment arrangements, retain their agreed terms.",
   ],
 };
@@ -335,7 +338,7 @@ export const royalDecrees: RoyalDecree[] = [
       {
         heading: "Deposits And Pending Payments",
         body: [
-          "Where a deposit option is offered, the payment summary will show the amount due today and any balance that remains payable.",
+          standardPaymentAndGratuity.online,
           "A booking may remain pending until successful payment confirmation is received. Tickets are not issued merely because a guest started checkout.",
         ],
       },

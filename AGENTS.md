@@ -90,7 +90,47 @@ never become the visible From/Sender or an unintended Reply-To. Preserve intenti
 staff Reply-To and internal notification routes. Verify delivered headers where
 available;never infer historical sender or inbox delivery from sent status alone.
 
-## Approved Standard Payment Disclosure (7 December 2026)
+## Approved Prospective Standard Payment Policy (16 December 2026)
+
+The explicit 16 December approval of Nicky-Anne's 10 December amendments
+supersedes the following 7 December Standard paragraphs for applicable current
+communications. Reuse the exact state-aware constants in
+`src/lib/guestDisclosures.ts`, including "discretional" and punctuation:
+
+- Online: A deposit of R550 per guest is required to secure your booking. The remaining ticket balance, plus additional drinks and a discretional gratuity on dinner and drinks, is payable on the night
+- Upfront request: Should you wish to settle your booking in full upfront, please contact our Box Office directly.
+- Deposit paid: Your deposit of R550 per person secures your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.
+- Fully paid: Your tickets are paid in full. Additional drinks and a discretional gratuity on dinner and drinks are payable on the night.
+- Prepaid dinner gratuity: Your booking includes prepaid dinner gratuity, which is not payable again. Additional drinks and a discretional gratuity on drinks are payable on the night.
+- New Year's Eve: additional drinks plus a discretional gratuity on dinner and drinks is payable on the night
+
+Existing verified platform Box Office contact: boxoffice@zingara.co.za,
+021 891 0448. New public Standard bookings explicitly opt into
+`publicPaymentPolicy: deposit-only-v1`; public checkout/recovery collects only
+the remaining R550-per-guest deposit. Both 31 December 2026 performances retain
+full-payment-only. Existing unmarked bookings, agreements, payment options,
+issued links and genuine in-flight provider payments remain grandfathered.
+Never infer policy cutover from dates or rewrite existing customer finances.
+
+Staff full/balance link rules remain unchanged pending Fatima's confirmation
+of full-payment links after gratuity agreement and on-night balance links.
+Preserve additional-guest deposit links. Nicky-Anne's "existing bookings will
+need confirmation day before changed please." remains an OPEN process
+clarification, not authority for retrospective amendments or email backfill.
+Optional guest gratuity acceptance uses the existing authorised financial editor,
+atomic SQL and Timeline; bind it to saved gratuity/total, actual actor and time.
+No automatic charge, new rate, mandatory acceptance or approval step. Retain
+Corporate/group thresholds, signed/accepted contractual terms and workflows.
+
+Exact HTML/plain-text tests must distinguish unpaid, deposited, fully paid,
+prepaid and unsettled historical gratuity, NYE and Corporate exclusions. Never
+describe unknown historical deposits as R550 or prepaid gratuity as due again.
+Add-on suggestions reuse the loaded catalogue/current booking without queries;
+case/spacing/hyphen equivalents require existing selection. No arbitrary item
+count cap or fuzzy merging of dietary meals, delivery or financial charges.
+Preserve historical names, notes, quantities, prices and legitimate custom items.
+
+## Earlier Standard Payment Disclosure (7 December 2026; Superseded Above)
 
 Reuse `standardPaymentAndGratuity` in `src/lib/guestDisclosures.ts` verbatim across
 Standard booking/checkout, confirmations, payment links, Find My Booking,

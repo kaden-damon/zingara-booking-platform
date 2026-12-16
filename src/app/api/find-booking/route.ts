@@ -17,7 +17,8 @@ import {
 import { getServiceClient } from "@/lib/supabase/serverAdmin";
 import { normalizePhoneForComparison } from "@/lib/phone";
 import { isGuestManageableStandardBooking } from "@/lib/bookingManagementPolicy";
-import { isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
+import { getGuestPaymentDisclosures, isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
+import { getPublicStandardDepositDue } from "@/lib/standardPaymentPolicy";
 import { createBookingDocumentToken } from "@/lib/bookingDocumentAccess";
 import { bookingFinancialDocumentsEnabled } from "@/lib/bookingFinancialDocumentFeature";
 
@@ -36,6 +37,7 @@ type FindBookingRequest = {
 };
 
 type SupabaseBookingRow = {
+  amount_paid: number;
   archived_at: string | null;
   balance_outstanding: number;
   booking_origin: string | null;
@@ -309,7 +311,7 @@ export async function POST(request: Request) {
     const { data: bookingRow, error: bookingError } = await supabase
       .from("bookings")
       .select(
-        "id,customer_id,show_id,table_id,booking_reference,booking_source,booking_origin,corporate_request_id,guest_count,booking_status,payment_status,section,service_fee,total_amount,balance_outstanding,notes,archived_at,created_at,updated_at",
+        "id,customer_id,show_id,table_id,booking_reference,booking_source,booking_origin,corporate_request_id,guest_count,booking_status,payment_status,section,service_fee,total_amount,amount_paid,balance_outstanding,notes,archived_at,created_at,updated_at",
       )
       .eq("booking_reference", bookingReference)
       .maybeSingle();
@@ -406,9 +408,15 @@ export async function POST(request: Request) {
       supabase,
     );
 
+    const paymentBooking = { ...metadataBooking, partySize: booking.guest_count, totalPrice: Number(booking.total_amount), amountPaid: Number(booking.amount_paid),
+      source: booking.booking_source as DemoBooking["source"], bookingOrigin: booking.booking_origin as DemoBooking["bookingOrigin"],
+      corporateRequestId: booking.corporate_request_id ?? undefined, paymentStatus: booking.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"] };
     return Response.json({
       documentToken: bookingFinancialDocumentsEnabled && customerEmail ? createBookingDocumentToken(booking.booking_reference, customerEmail) : null,
       booking: {
+        publicDepositDue: getPublicStandardDepositDue(paymentBooking),
+        paymentNotices: getGuestPaymentDisclosures({ booking: paymentBooking, standardBooking: isStandardPaymentDisclosure(paymentBooking), showDate: showRow?.date,
+          balanceOutstanding: Number(booking.balance_outstanding), serviceFeeAmount: Math.max(Number(booking.service_fee ?? 0), metadataBooking?.serviceFeeAmount ?? 0), gratuityPolicy: metadataBooking?.gratuityPolicy }),
         balanceDue:
           metadataBooking?.balanceDue ?? Number(booking.balance_outstanding ?? 0),
         bookingReference: booking.booking_reference,

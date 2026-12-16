@@ -1,5 +1,67 @@
 # Gratuity Transition & Financial Integrity
 
+## 16 December 2026 - Approved Payment Policy, Wording And Add-ons
+
+STATUS: IMPLEMENTED / TARGETED CHECKS PASS / RELEASE VERIFICATION PENDING
+
+Authority: user attachment81fd5ec8/Pasted text.txt, explicit approved10December
+copy and prospective R550 deposit-only policy; supersedes read-only audit below
+and7December copy only as expressly approved. Existing e4d1dba9 READYbaseline
+recovered; no prior customer agreement is reclassified by a date assumption.
+
+Existing paths extended: `/book`, bookings POST, shared guestDisclosures and
+ticketEmail/preShow renderer, Find My Booking, managed payment-link readers,
+prepare_payfast_checkout_attempt_v2 and existing financial editor/Timeline.
+New explicit `deposit-only-v1` marker is server-owned and insert-only. Additive
+migration20261216210000 retains old-server/unmarked inserts during cutover;
+no existing booking/payment row update. Public checkout enforces exact remaining
+deposit under existing locks. Verified staff-created current links retain their
+existing amounts; client JSON cannot forge that context. NYE and in-flight ITN
+processing retained. Optional consent records actor/time and actual saved amount,
+without imposing a charge, rate or gate. Malformed updates cannot erase evidence.
+
+Shared copy resolves actual paid/deposited/prepaid/NYE/contractual state; exact
+literal "discretional" retained. Existing18saved templates and5workflow settings
+read; bodies are generic and do not contain obsolete Standard gratuity clauses.
+No template/configuration rewrite, send, replay, recipient or schedule change.
+Corporate signed/accepted quotation workflow, thresholds and financial terms
+remain unchanged. Existing contact comes from platform contact-and-company-
+information:boxoffice@zingara.co.za/0218910448, not placeholder support defaults.
+
+InternalBookingAddonsEditor suggests loaded catalogue/current lines while typing,
+requires selecting equivalents, retains custom price/quantity/notes and historical
+names, removes arbitrary40-item cap. Identity normalises case/spacing/hyphens
+only plus existing explicit aliases; no fuzzy conflation or new catalogue query.
+Does not create a global registry by scanning historical customer bookings.
+
+Verification:120mandatory financial checks;59copy/add-on/render checks;160of161
+retained checks initially passed, the source-slice resend assertion was corrected
+and its complete affected suite passed.24real-SQL cases at both venues rolled
+back, actual CHECK/NOTNULL/unique definitions and relevant guards retained; FKs
+and unrelated notification/seating triggers not copied, no guest/seating changes.
+Lisa verified binding with bookings:manage-only used for financial save/reopen;
+no Super Admin bypass.8actual handler/helper synthetic checks cover recovery,
+legacy paid state and forged staff-link context. Real components exercised at
+390/768/1440:popup/focus,add-on reuse/custom price/notes,consent save/reopen and
+changed-amount invalidation. External requests blocked. Public partial-deposit
+recovery button gap fixed within this phase. No real email/payment/customer write.
+
+Evidence:local-evidence/payment-policy-approved-{source,workflows,sql-result,
+api-result,ui-result}.json and financial/render/retained/build/lint logs.
+Local Turbopack worker-port EPERM prevents exact local budget measurement;
+Webpack compile and exact cloud budget gate required before release completion.
+Active Chrome currently Floor Studio: no navigation or interference. No claim
+of fresh authenticated staff loading benchmark or real-customer submission.
+
+Open owners:Fatima confirms staff full-payment-after-gratuity/on-night balance
+link rules;Nicky-Anne/Kaden clarify day-before confirmation for existing bookings.
+Rebecca receives exact website copy; no external Wix edit. Existing Fatima COMP
+example/receiving-IT/seating follow-ups retained. Self-service document hold and
+isolated worktrees unchanged. Release/installation/alias evidence appended below
+only after actual verification.
+
+---
+
 STATUS: COMPLETE - DEPLOYED AND ACTIVATED IN PRODUCTION
 
 DATE: 5 NOVEMBER 2026

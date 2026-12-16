@@ -118,7 +118,7 @@ export async function POST(_request: Request, context: PaymentLinkCheckoutContex
       const attempt = await preparePayFastCheckoutAttempt(supabase, {
         amount: paymentAmount,
         bookingReference: booking.booking_reference,
-      });
+      }, link.id);
 
       if ("error" in attempt) {
         return Response.json(

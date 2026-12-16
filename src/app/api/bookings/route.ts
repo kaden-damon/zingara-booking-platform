@@ -1847,6 +1847,11 @@ export async function POST(request: Request) {
     telemetryPublicBooking = trustedBookingSource === "online" ? booking : null;
 
     const isTrustedStaff = Boolean(staffProfileId);
+    // Policy/acceptance evidence is server-owned, never accepted from public input.
+    if (!isTrustedStaff) {
+      delete booking.publicPaymentPolicy;
+      delete booking.gratuityAcceptance;
+    }
     let show: SupabaseShowRow | undefined;
 
     show = await getSupabaseShowRow(supabase, booking);
@@ -2225,6 +2230,11 @@ export async function POST(request: Request) {
         paymentOption: "full",
         paymentPolicy: "full-payment-only",
       };
+    } else if (isCreate && !isTrustedStaff && booking.source === "online") {
+      if (booking.paymentOption !== "deposit") {
+        return Response.json({ code: "STANDARD_DEPOSIT_ONLY", error: "Online Standard bookings require a R550 deposit per guest. To pay in full upfront, contact Box Office at boxoffice@zingara.co.za or 021 891 0448." }, { status: 400 });
+      }
+      booking = { ...booking, publicPaymentPolicy: "deposit-only-v1" };
     }
 
     if (booking.partySize === 2) {

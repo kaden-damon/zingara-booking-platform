@@ -1,5 +1,6 @@
 import { sendOperationalCustomerEmail } from "@/lib/email/smtp";
 import { includedBookingFeeAmount } from "@/lib/bookingFees";
+import { getGuestPaymentDisclosures, isStandardPaymentDisclosure } from "@/lib/guestDisclosures";
 import { canAmendBookingFinancials, hasBookingOperationalAuthority } from "@/lib/bookingOperationalAuthority";
 import {
   findDuplicateSentCommunication,
@@ -64,6 +65,7 @@ function getPaymentLinkPermissions(
 }
 
 function createPaymentLinkMessage(input: {
+  paymentNotices: string[];
   amount: number;
   bookingReference: string;
   customerName: string;
@@ -78,6 +80,8 @@ function createPaymentLinkMessage(input: {
     `Amount due: R${input.amount.toFixed(2)}.`,
     "",
     "Payment is processed through the secure PayFast checkout.",
+    "",
+    ...input.paymentNotices,
   ].join("\n");
 }
 
@@ -244,6 +248,12 @@ export async function POST(request: Request) {
         bookingReference: authoritativeBookingReference,
         customerName,
         paymentUrl: input.paymentUrl,
+        paymentNotices: getGuestPaymentDisclosures({
+          booking: { ...parseBookingMetadata(authoritativeBooking.notes), amountPaid: Number(authoritativeBooking.amount_paid), paymentPolicy: authoritativeBooking.payment_policy_snapshot ?? undefined,
+            paymentStatus: authoritativeBooking.payment_status.replaceAll("_", "-") as import("@/lib/zingaraDemo").PaymentStatus },
+          standardBooking: isStandardPaymentDisclosure({ ...parseBookingMetadata(authoritativeBooking.notes), source: authoritativeBooking.booking_source as import("@/lib/zingaraDemo").DemoBooking["source"], bookingOrigin: authoritativeBooking.booking_origin as import("@/lib/zingaraDemo").DemoBooking["bookingOrigin"], corporateRequestId: authoritativeBooking.corporate_request_id ?? undefined }),
+          balanceOutstanding: getOutstandingAmount(authoritativeBooking), serviceFeeAmount: Number(authoritativeBooking.service_fee ?? 0),
+        }),
       });
       const duplicate = await findDuplicateSentCommunication(supabase, {
         booking_id: authoritativeBooking.id,

@@ -859,6 +859,7 @@ async function ensureCommunication(
     [
       standardPaymentAndGratuity.heading,
       ...getGuestPaymentDisclosures({
+        booking, showDate: show?.date,
         standardBooking: isStandardPaymentDisclosure(booking),
         gratuityPolicy: booking.gratuityPolicy,
         balanceOutstanding: booking.balanceDue,

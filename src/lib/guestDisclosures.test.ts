@@ -51,10 +51,12 @@ test("seating preview availability uses the correct singular and plural labels",
 
 test("payment notices distinguish outstanding balances from included gratuity", () => {
   const deposit = getGuestPaymentDisclosures({
+    standardBooking: false,
     balanceOutstanding: 2_200,
     serviceFeeAmount: 687.5,
   });
   const fullyPaid = getGuestPaymentDisclosures({
+    booking: { paymentStatus: "fully-paid", amountPaid: 3080 },
     balanceOutstanding: 0,
     serviceFeeAmount: 0,
   });
@@ -64,28 +66,24 @@ test("payment notices distinguish outstanding balances from included gratuity", 
   assert.match(deposit.join(" "), /discounted seating and add-on subtotal/);
   assert.doesNotMatch(fullyPaid.join(" "), /outstanding ticket balance/);
   assert.doesNotMatch(fullyPaid.join(" "), /12\.5%/);
-  assert.deepEqual(fullyPaid, [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]);
+  assert.deepEqual(fullyPaid, [standardPaymentAndGratuity.full]);
 });
 
 test("new online bookings disclose venue-paid gratuity", () => {
   const notices = getGuestPaymentDisclosures({
+    onlineBooking: true,
     gratuityPolicy: "pay-at-venue",
     serviceFeeAmount: 0,
   });
 
-  assert.deepEqual(notices, [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]);
+  assert.deepEqual(notices, [standardPaymentAndGratuity.online, standardPaymentAndGratuity.upfront, standardPaymentAndGratuity.contact]);
   assert.doesNotMatch(notices.join(" "), /included in the booking total/);
 });
 
 test("approved Standard copy is verbatim in both payment scenarios", () => {
-  const expected = [
-    "If you have paid a deposit to secure your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.",
-    "If you have paid in full upfront, additional drinks and gratuity on dinner and drinks is payable on the night.",
-  ];
   assert.equal(standardPaymentAndGratuity.heading, "Payment and gratuity:");
-  for (const balanceOutstanding of [0, 2200]) {
-    assert.deepEqual(getGuestPaymentDisclosures({ balanceOutstanding, gratuityPolicy: "pay-at-venue", serviceFeeAmount: 0 }), expected);
-  }
+  assert.deepEqual(getGuestPaymentDisclosures({ booking: { paymentStatus: "fully-paid" }, balanceOutstanding: 0 }), [standardPaymentAndGratuity.full]);
+  assert.deepEqual(getGuestPaymentDisclosures({ booking: { amountPaid: 550, paymentOption: "deposit", pricingProvenance: { depositPerPerson: 550, agreedPricePerPerson: 1540, paymentModel: "deposit", source: "standard-zone" } }, balanceOutstanding: 990 }), [standardPaymentAndGratuity.deposit]);
 });
 
 test("agreed, Corporate, COMP and uncertain imported arrangements do not get Standard terms", () => {
@@ -104,8 +102,8 @@ test("agreed, Corporate, COMP and uncertain imported arrangements do not get Sta
 });
 
 test("persisted prepaid gratuity takes priority over a venue-policy snapshot", () => {
-  const notices = getGuestPaymentDisclosures({ gratuityPolicy: "pay-at-venue", serviceFeeAmount: 100 });
+  const notices = getGuestPaymentDisclosures({ booking: { amountPaid: 1100, gratuityCollectedAmount: 100 }, balanceOutstanding: 0, gratuityPolicy: "pay-at-venue", serviceFeeAmount: 100 });
   assert.ok(!notices.includes(standardPaymentAndGratuity.full));
-  assert.match(notices.join(" "), /included in the booking total/);
+  assert.deepEqual(notices, [standardPaymentAndGratuity.prepaid]);
   assert.match(notices.at(-1)!, /gratuity on drinks/);
 });

@@ -1,3 +1,33 @@
+# Approved Payment Policy, Wording And Add-ons - 16 December 2026
+
+STATUS: IN PROGRESS / ONE CONTROLLED AUTHORISED RELEASE
+
+- Authority: user attachment81fd5ec8/Pasted text.txt explicitly approves exact
+ 10December wording,prospective public Standard R550deposit-only policy andBox
+  Office pop-up. Supersedes7December Standard copy only as expressly stated.
+- Recover10December read-only audit ande4d1dba9 READYrelease;preserveunrelateddirty
+  Markdown andactiveworktrees. Existingpaths:publicbookingserverpricing,
+  prepare_payfast_checkout_attempt_v2,managedtokencheckout/recovery,shared
+  guestDisclosures,existingfinancialeditor/atomicSQL/Timeline,andInternalBookingAddonsEditor.
+- Newpublicbookingsreceiveexplicitversionmarker;existingbookings,issuedlinks,
+  payments,agreementsandgenuinein-flightITNsaregrandfathered. Both31December
+  full-payment-onlyperformancesremain. Stafffull/balancelinkrulespendingFatima
+  confirmation;preserveallcurrentlyauthorisedstafffunctions/additionalguestlinks.
+- Consentisoptionalstaff-recordedacceptanceboundtoactualagreedgratuity/total,
+  auditedwithrealactor/time;noautomaticcharge,newrate,approvalgateormandatoryreason.
+- Newcustomadd-onssuggest/reuseexistingcatalogue/currentbookingchoiceswith
+  conservativecase/spacing/hyphennormalisation. No40-itemlimit;retainoriginal
+  historicallinesandgenuinelynewitems. Noextraqueriesfor suggestions.
+- Baseline115mandatoryfinancialchecks pass;reuse prioraffectedregressionevidence,
+  extendpublic/staff/NYE/legacy/recovery/link/consent/add-onandexactHTML/plaintext
+  tests;safeSQL/API/browserfixturesonly. Noactualemails,payments,customerfinancial
+  writes,Wixchanges,invoice/receiptactivation,PayFastcredentialsorisolatedworktreeedits.
+- Outstanding:Fatimastafffull-paymentlinksaftergratuityacceptance/on-nightbalance
+  linkrules;Nicky-Anneexisting-bookingday-beforeconfirmationprocessclarification.
+  Completeknownscopewithoutinventingthoseanswers. Recordrelease/budgets/limits.
+
+---
+
 # Fatima Outstanding Items - 16 December 2026
 
 STATUS: RELEASED / VERIFIED FIXES / RECEIVING-IT AND EXACT-EXAMPLE FOLLOW-UPS OPEN

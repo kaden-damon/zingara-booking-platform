@@ -10,6 +10,8 @@ const booking: DemoBooking = {
   tableId: "", tableNumber: "TBC", partySize: 2, bookingDate: "2026-12-18",
   totalPrice: 3080, pricePerPerson: 1540, serviceFeeAmount: 0,
   gratuityPolicy: "pay-at-venue", source: "online", bookingOrigin: "customer_public",
+  pricingProvenance: { agreedPricePerPerson: 1540, depositPerPerson: 550, paymentModel: "deposit", source: "standard-zone" },
+  paymentOption: "deposit",
   customer: { name: "Synthetic Guest", email: "test@example.invalid", phone: "" },
   status: "confirmed", communicationHistory: [], createdAt: "2026-12-07T10:00:00Z",
   ticketCode: "TEST-NOT-A-VALID-TICKET",
@@ -24,10 +26,10 @@ test("confirmation HTML and plain text preserve exact copy at both venues and pa
         show: { id: "", date: "2026-12-18", time: "18:00", label: "Synthetic performance", location },
         venueSettings: defaultVenueSettings,
       });
-      for (const sentence of [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]) {
-        assert.ok(email.html.includes(sentence));
-        assert.ok(email.message.includes(sentence));
-      }
+      const sentence = balanceDue ? standardPaymentAndGratuity.deposit : standardPaymentAndGratuity.full;
+      assert.ok(email.html.includes(sentence));
+      assert.ok(email.message.includes(sentence));
+      assert.ok(!email.message.includes(balanceDue ? standardPaymentAndGratuity.full : standardPaymentAndGratuity.deposit));
       assert.match(email.html, /data-zingara-customer-email="true"/);
     }
   }
@@ -76,8 +78,21 @@ test("approved confirmation opening omits operational time while retaining venue
 test("booking and payment terms reuse exact Standard paragraphs with prepaid and contractual exclusions", () => {
   for (const slug of ["booking-terms", "payment-terms"]) {
     const section = royalDecrees.find((item) => item.slug === slug)!.sections.find((item) => item.heading === standardPaymentAndGratuity.heading)!;
-    assert.deepEqual(section.body.slice(0, 2), [standardPaymentAndGratuity.deposit, standardPaymentAndGratuity.full]);
-    assert.match(section.body[2], /not payable again/);
-    assert.match(section.body[2], /retain their agreed terms/);
+    assert.deepEqual(section.body.slice(0, 3), [standardPaymentAndGratuity.online, standardPaymentAndGratuity.upfront, standardPaymentAndGratuity.contact]);
+    assert.match(section.body.at(-1)!, /not payable again/);
+    assert.match(section.body.at(-1)!, /retain their agreed terms/);
+  }
+});
+
+test("NYE and prepaid Standard confirmations preserve exact approved copy in HTML and text", async () => {
+  for (const location of ["cape-town", "johannesburg"] as const) {
+    for (const prepaid of [false, true]) {
+      const email = await createZingaraTicketEmail({ booking: { ...booking, amountPaid: 3080, balanceDue: 0, paymentStatus: "fully-paid", gratuityCollectedAmount: prepaid ? 100 : 0 },
+        show: { id: "", date: prepaid ? "2026-12-18" : "2026-12-31", time: "18:00", label: "Synthetic", location },
+        qrPayload: "TEST ONLY", venueSettings: defaultVenueSettings });
+      const exact = prepaid ? standardPaymentAndGratuity.prepaid : standardPaymentAndGratuity.nye;
+      assert.ok(email.html.includes(exact)); assert.ok(email.message.includes(exact));
+      assert.ok(!email.message.includes(standardPaymentAndGratuity.deposit));
+    }
   }
 });
