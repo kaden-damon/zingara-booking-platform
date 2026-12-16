@@ -1,3 +1,68 @@
+# Fatima Outstanding Items - 16 December 2026
+
+STATUS: RELEASED / VERIFIED FIXES / RECEIVING-IT AND EXACT-EXAMPLE FOLLOW-UPS OPEN
+
+- Original14December10:39:49SAST email "Kaden Items" recovered through Kaden's
+  connected mailbox; all11items retained for the meeting report. No emails sent.
+- Production alias currently READY dpl_2H1zTRXDDAYT45qU1N4bx9HeDYKk,
+  application1418551. Existing application tree clean; unrelated dirty Markdown,
+  local evidence, Communications development and isolated worktrees preserved.
+- Existing paths: booking status/source hydration and installed booking-page SQL;
+  bookingAddons/filter expansion, dietaryAddonOrdering and existing dietary sender;
+  saved booking payment-link API/customerPaymentLinks and shared payment controls.
+- Confirmed initial gaps: add-on filter groups only case/whitespace variants;
+  saved Booking Details offers balance-link creation only. Restricted dietary
+  counters currently recognise catalogue IDs, not explicitly named custom meals.
+ 26legacy COMP labels conflict with retained non-COMP evidence; distinguish this
+  known presentation issue from actual cancellation/reinstatement before fixes.
+- Fresh read-only Production snapshot18:09:11SAST:10865bookings,5360relevant
+  audit entries,1773import bindings,1520legacy evidence,32dietary delivery claims,
+  9Communications rows. No speculative status/financial/seating correction.
+- Baseline mandatory financial suite112/112passes. Extend existing regression
+  paths, exercise isolated original-state API/SQL fixtures, preserve70%cutoff,
+  genuine receipts, replay protection, permissions and unchanged public policy.
+- Released e4d1dba9,READYdpl_Fsy1vCfksQxiNRmpZZNwXWDeg3U2,book.zingara.co.za
+  verified18:29:21SAST. Cloud115financial checks pass;unchanged budget limits:
+  raw1310135/1320000,gzip319403/320000,largest167432/170000. Gzip+124bytes
+  versus1418551;no added background request/query. No latency improvement claim
+  from single HTTP probes. Live Admin200,unauthenticated guard401,held documents503.
+- Migration20261216190000 applied18:27:26SAST;service-only execute,anon/authenticated
+  denied. Function hash9826ef816213b81a8390047b7efb238a. No booking/payment/seating
+  writes. Existing managed balance links retained;explicit additional-guest deposit
+  uses saved terms,real outstanding cap,actor/venue/revision guards andduplicates.
+  Existing encrypted recovery/checkout andreceipt staleness retained. No real link
+  creation,provider payment orSMTP send in this task.
+-33original labels/121saved lines grouped into27recorded filter names. Provenance
+  register identifies70audited additions;other creation dates/actors unknown.
+  Explicit custom meal counters fixed for4historical refs;all original money,
+  descriptions,quantities andseating unchanged.18:31:16SAST installed-reader
+  verification:StrictlyHalaal31,PrepaidBarTab2,HalaalMeal3,IDs match full snapshot.
+- Cancellation audit:141cancelled COMP records remain cancelled;zero cancelled
+  current table claims;no confirmed COMP has retained cancelled lifecycle evidence.
+ 26old non-COMP/COMP-label contradictions are not evidence of reactivation. Exact
+  reported reference still required from Fatima;no invented status correction.
+-27genuine dietary claims sent,zero failed/processing;receiving SMTP disposition
+  andFatima inbox delivery not retained/proven. IT packet hasexactrecent subjects,
+  recipient andtimestamps. No resend/backfill. Four previously identified manual
+  seating reviews remain staff-owned;all11email items mapped inmeeting report.
+- Verification:115mandatoryfinancial,77affected,66retained workflow,25copy/email
+  checks pass;22SQLdeposit,13API/recovery/checkout and10allocator rollback cases.
+  Browser synthetic390/768/1440passed. Typecheck/changed-module lint andWebpack
+  compile pass. Full Admin lint retains unchanged baseline2errors/60warnings.
+  Local Turbopack EPERM prevents local budget measurement;exact cloudbuild passed.
+  Authenticated Kaden Admin/list/filter shell observed afterrefresh;browser work
+  stopped when user resumedChrome. No claimofFatima liveimpersonation orlive
+  deposit submission;safeequivalentfixtures provide consequential-path evidence.
+- Deliverables:outputs/fatima-outstanding-20261216/Fatima-Outstanding-Items.md,
+  Add-on-Provenance-Register.csv,Add-on-Name-Summary.csv,Legacy-COMP-Label-Review.csv
+  andDietary-Email-IT-Evidence.txt. Source/release/evidence boundaries inexisting
+  Phase64 andP0PaymentLink archives. Customerinvoice/receipt hold,approvedwording,
+ 70%cutoff,unrelateddirtyrecords,Communications,FloorStudio,Frontend2andPayFast
+  credentials preserved. Documentationcloseout follows local-commit/nextrelease
+  exception;no unnecessarydocumentation-onlydeployment.
+
+---
+
 # Fatima Guest Amendment And Seating Investigation - 16 December 2026
 
 STATUS: COMPLETE / PRODUCTION READY / 11 AUDITED CORRECTIONS VERIFIED

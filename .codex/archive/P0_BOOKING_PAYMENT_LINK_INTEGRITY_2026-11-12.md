@@ -1,5 +1,50 @@
 # P0 Booking & Payment Link Integrity
 
+## 16 December 2026 - Additional Guest Deposit Links
+
+STATUS: RELEASED / SAFE FIXTURES AND READ-ONLY PRODUCTION VERIFIED
+
+- Fatima's14December items10/11 exposed a specific gap:Booking Details created
+  only an outstanding-balance link;it could not select additional guests' deposits
+  after existing guests had paid. Existing recovery,Copy/View/Resend andcheckout
+  were reused,not duplicated. A compact lazy-loaded control takes an explicit
+  guest count. No new public deposit-only policy orcustomer wording is introduced.
+- New service-only create_booking_guest_deposit_link_atomic validates active
+  identity,bookings:manage plusapproved operational/reconciliation authority,venue,
+  savedrevision,status,full-payment-only policy,quantity,expiry andduplicate link.
+  It uses only saved deposit-per-person/percentage evidence,capped byactual due.
+  Missing terms fail clearly;no guessed default. It never changes booking money,
+  receipts,tickets orseating. Current encrypted token andpaid/total snapshots allow
+  recovery andinvalidate links afternew receipts orcommercial changes.
+- Migration20261216190000 applied16December18:27:26SAST;functionhash
+  9826ef816213b81a8390047b7efb238a. anon/authenticated execute denied;service_role
+  only. No live link created orold link revoked byverification. Rollback is scoped
+  application revert;additive function may remain inert. Never undo real issued
+  links/payment history if staff subsequently use it.
+-22rolled-back SQL cases cover both venues,deposit cap,original guests fullypaid,
+  cancelled/full-only/unknown terms/venue/inactive/revision/quantity rejection and
+  duplicate protection.13actual handler cases use isolated auth/SQL adapter and
+  simulated SMTP/PayFast;actual token encryption,reopen/recovery,checkout amount
+  andsubsequent receipt/price staleness verified. RealSQL verified separately.
+  LIKE INCLUDING ALL copiesCHECK/NOTNULL/unique,notFK/tabletriggers;function never
+  writes bookings/payment/ticket/seating tables. No real checkout/send/replay.
+-115mandatory financial checks pass locally ANDcloud;77affected,66retained and
+ 25copy/simulatedemail checks pass. UI390/768/1440invalid/valid/busy/overflow checks,
+  typecheck/changed-module lint andWebpack build pass. FullAdminlint hasunchanged
+  baseline2errors/60warnings. LocalTurbopackworkerbindEPERM;cloud exactbuildpasses.
+- Applicatione4d1dba9,READYdpl_Fsy1vCfksQxiNRmpZZNwXWDeg3U2,livealias
+  book.zingara.co.za verified18:29:21SAST. Cloudbudgetraw1310135/1320000,
+  gzip319403/320000,largest167432/170000;limits unchanged,gzip+124versus1418551.
+  LiveAdmin200,unauthenticatedmutationguard401,self-servicefinancialdocuments503.
+  Authenticated Kaden Admin/list seen afterreload;no real customer deposit link
+  created andnoFatima session impersonated. No claim of bank/provider settlement.
+- Evidence:local-evidence/fatima-outstanding-{deposit-fixture,live-readback,
+  migration-applied,release}.json;fatima-deposit-{api,ui}-result.json. All11original
+  Fatima requests andremaining IT/exactcancelledexample/manualseatingfollow-ups
+  areinoutputs/fatima-outstanding-20261216/Fatima-Outstanding-Items.md andPhase64.
+  Invoices/receipts remain held. No emails,financialamendments,capacitychanges,
+  PayFastcredential changes,FloorStudio/Frontend2orunrelatedCommunications edits.
+
 STATUS: COMPLETE - SHARED FIX DEPLOYED; CUSTOMER REMEDIATION PENDING APPROVAL
 
 DATE: 12 NOVEMBER 2026
