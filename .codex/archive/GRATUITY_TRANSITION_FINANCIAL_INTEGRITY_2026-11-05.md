@@ -34,7 +34,7 @@ names, removes arbitrary40-item cap. Identity normalises case/spacing/hyphens
 only plus existing explicit aliases; no fuzzy conflation or new catalogue query.
 Does not create a global registry by scanning historical customer bookings.
 
-Verification:120mandatory financial checks;59copy/add-on/render checks;160of161
+Verification:121mandatory financial checks;59copy/add-on/render checks;160of161
 retained checks initially passed, the source-slice resend assertion was corrected
 and its complete affected suite passed.24real-SQL cases at both venues rolled
 back, actual CHECK/NOTNULL/unique definitions and relevant guards retained; FKs
@@ -50,6 +50,15 @@ Evidence:local-evidence/payment-policy-approved-{source,workflows,sql-result,
 api-result,ui-result}.json and financial/render/retained/build/lint logs.
 Local Turbopack worker-port EPERM prevents exact local budget measurement;
 Webpack compile and exact cloud budget gate required before release completion.
+First application candidate60e85c22 passed121cloudfinancialchecks but its
+320033gzipbytes exceeded the unchanged320000limit by33bytes; Production stayed
+on e4d1dba9. Existing inline template preview moved to an on-demand component,
+not a new workflow: same subject/body/disclosures, no query, and no preview work
+on unrelated Admin renders.12actual rendered preview cases pass; finalWebpack
+compile passes. Final cloud/alias verification follows this scoped adjustment.
+Actual Find My Booking page at390/768/1440 submits only the synthetic remaining
+R2200 deposit; paid-deposit state hides checkout. A confirmed existing hidden
+checkout-error message is now shown beside its payment control; no extra request.
 Active Chrome currently Floor Studio: no navigation or interference. No claim
 of fresh authenticated staff loading benchmark or real-customer submission.
 

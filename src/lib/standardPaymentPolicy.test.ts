@@ -26,6 +26,7 @@ test("only explicitly new-policy bookings have a limited public recovery amount"
   assert.equal(getPublicStandardDepositDue({ ...b, paymentPolicy: "full-payment-only" }), undefined);
   const recovery = readFileSync(new URL("../app/find-booking/page.tsx", import.meta.url), "utf8");
   assert.match(recovery, /publicDepositDue !== undefined && result\.booking\.publicDepositDue > 0/);
+  assert.match(recovery, /lookupMessage && <p role="alert"/);
 });
 
 test("unpaid, deposited, paid, prepaid and NYE messages are mutually accurate", () => {

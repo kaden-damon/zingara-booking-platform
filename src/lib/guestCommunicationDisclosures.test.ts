@@ -41,16 +41,18 @@ test("payment and reminder queries load authoritative service fee evidence", asy
 });
 
 test("editable confirmation copy and Admin previews retain the authoritative disclosures", async () => {
-  const [itn, zeroValue, admin] = await Promise.all([
+  const [itn, zeroValue, admin, preview] = await Promise.all([
     source("src/app/api/payfast/itn/route.ts"),
     source("src/app/api/bookings/complete-zero-value/route.ts"),
     source("src/app/admin/page.tsx"),
+    source("src/app/admin/CommunicationTemplatePreview.tsx"),
   ]);
 
   assert.match(itn, /introMessage: renderCommunicationTemplate\(template\.body/);
   assert.match(zeroValue, /introMessage: renderCommunicationTemplate\(template\.body/);
-  assert.match(admin, /getGuestVenueInclusions\(previewShow/);
-  assert.match(admin, /getGuestPaymentDisclosures/);
+  assert.match(admin, /dynamic\(\(\) => import\("\.\/CommunicationTemplatePreview"\)\)/);
+  assert.match(preview, /getGuestVenueInclusions\(show/);
+  assert.match(preview, /getGuestPaymentDisclosures/);
 });
 
 test("compact ticket and Wallet surfaces retain their existing focused layout", async () => {

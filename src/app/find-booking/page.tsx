@@ -588,6 +588,7 @@ export default function FindBookingPage() {
                           : "Continue Payment"}
                       </button>
                     </div>
+                    {lookupMessage && <p role="alert" className="mt-3 text-sm text-red-200">{lookupMessage}</p>}
                   </div>
                 )}
 

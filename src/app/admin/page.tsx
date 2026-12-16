@@ -71,6 +71,7 @@ import {
 
 const SecretPasswordOperationalBanner = dynamic(() => import("./SecretPasswordOperationalBanner"));
 const GuestDepositLinkControl = dynamic(() => import("./GuestDepositLinkControl"));
+const CommunicationTemplatePreview = dynamic(() => import("./CommunicationTemplatePreview"));
 const BookingReviewInvitations = dynamic(
   () => import("./BookingReviewInvitations"),
 );
@@ -665,11 +666,6 @@ import {
   publicBookingTimezone,
   toJohannesburgDateTimeInput,
 } from "../../lib/publicBookingSales";
-import {
-  getGuestPaymentDisclosures,
-  isStandardPaymentDisclosure,
-  getGuestVenueInclusions,
-} from "../../lib/guestDisclosures";
 import { resolveGratuityStatus } from "../../lib/gratuityTransition";
 import { getCorporatePaymentHoldStatus } from "../../lib/bookingDeadlines";
 import { isValidExperienceTimes } from "../../lib/experienceTimes";
@@ -22040,43 +22036,7 @@ export default function AdminDashboardPage({
     ) ?? manualCommunicationTemplates[0];
   const templatePreviewBooking =
     activeWorkflowBookings[0] ?? workflowShowBookings[0] ?? bookings[0];
-  const templatePreview =
-    selectedCommunicationTemplate && templatePreviewBooking
-      ? {
-          body: (() => {
-            const renderedBody = renderCommunicationTemplate(
-              selectedCommunicationTemplate.body,
-              templatePreviewBooking,
-              getBookingShow(templatePreviewBooking) ?? workflowShow,
-            );
-            if (
-              selectedCommunicationTemplate.trigger !== "reservation-confirmed" &&
-              selectedCommunicationTemplate.trigger !== "payment-confirmation"
-            ) {
-              return renderedBody;
-            }
-            const previewShow =
-              getBookingShow(templatePreviewBooking) ?? workflowShow;
-            const disclosureLines = [
-              ...getGuestVenueInclusions(previewShow?.location ?? previewShow?.venueName),
-              ...getGuestPaymentDisclosures({
-                booking: templatePreviewBooking, showDate: previewShow?.date,
-                standardBooking: isStandardPaymentDisclosure(templatePreviewBooking),
-                balanceOutstanding: templatePreviewBooking.balanceDue,
-                gratuityPolicy: templatePreviewBooking.gratuityPolicy,
-                serviceFeeAmount: Math.max(templatePreviewBooking.serviceFeeAmount ?? 0, templatePreviewBooking.gratuityCollectedAmount ?? 0),
-              }),
-            ];
-
-            return [renderedBody, ...disclosureLines].filter(Boolean).join("\n\n");
-          })(),
-          subject: renderCommunicationTemplate(
-            selectedCommunicationTemplate.subject,
-            templatePreviewBooking,
-            getBookingShow(templatePreviewBooking) ?? workflowShow,
-          ),
-        }
-      : null;
+  const canPreviewTemplate = Boolean(selectedCommunicationTemplate && templatePreviewBooking);
   const shouldPrepareRevenueAnalytics =
     activeAdminTab === "overview" ||
     (activeAdminTab === "analytics" && analyticsWorkspace === "revenue");
@@ -35620,25 +35580,15 @@ export default function AdminDashboardPage({
                       <button
                         type="button"
                         onClick={() => setTemplatePreviewVisible(true)}
-                        disabled={!templatePreview}
+                        disabled={!canPreviewTemplate}
                         className="inline-flex min-w-[130px] items-center justify-center whitespace-nowrap rounded-full border border-white/15 px-5 py-2.5 text-sm font-bold uppercase tracking-[0.1em] text-zinc-200 transition hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Preview
                       </button>
                     </div>
 
-                    {templatePreviewVisible && templatePreview && (
-                      <div className="rounded-2xl border border-white/10 bg-zinc-950 p-4">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                          Preview
-                        </p>
-                        <p className="mt-3 text-sm font-semibold text-white">
-                          {templatePreview.subject}
-                        </p>
-                        <p className="mt-2 text-sm leading-6 text-zinc-300">
-                          {templatePreview.body}
-                        </p>
-                      </div>
+                    {templatePreviewVisible && selectedCommunicationTemplate && templatePreviewBooking && (
+                      <CommunicationTemplatePreview template={selectedCommunicationTemplate} booking={templatePreviewBooking} show={getBookingShow(templatePreviewBooking) ?? workflowShow} />
                     )}
 
                     <div className="rounded-2xl border border-[#D8C36A]/20 bg-[#D8C36A]/10 p-4">
