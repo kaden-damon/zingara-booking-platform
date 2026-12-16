@@ -226,6 +226,9 @@ For seating changes, exercise adopted and hybrid allocation against the same
 approved minima, existing merged units, existing temporary units and no-fit cases;
 keep the70%cutoff, never split or create capacity automatically, and preserve
 manual arrangements. Table Plans retain physical rows and identify merged units.
+Known ticket obligations do not become unknown when only part of a booking is
+paid. Keep saved sales components, whole-booking balances and receipt allocations
+distinct; never mark unsettled gratuity as paid to make a report reconcile.
 
 Every financial release must pass `npm run verify:financial` locally and in the
 Production build. Extend this existing suite for each changed financial path:

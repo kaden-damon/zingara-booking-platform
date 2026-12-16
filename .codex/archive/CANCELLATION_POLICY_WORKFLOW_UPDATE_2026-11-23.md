@@ -1050,3 +1050,46 @@ CHECK constraints and evidence guard restored;unchanged capacity-helper isolatio
 and omitted unrelated triggers are not represented as full Production staff QA.
 No actual staff login or Production financial mutation is claimed at this stage.
 Private evidence:local-evidence/fatima-dec16-*;no customer exports committed.
+
+### Verified Completion - 16 December 2026
+
+Supersedes the pending release/correction status above. All11proposals saved and
+reread with actual paid199774.58unchanged. Transaction-level comparisons preserve
+payments,manual evidence,refunds,ticket identities,seating and attendance. Ticket
+components increase84.15;retained obligations decrease20.38;EJW9HJ/WLMFJ7excess
+receipts1.25/0.83remain unallocated,not refunded. Historical rounding in gratuity
+(for exampleNFY7TW770.22) is retained,not rounded to conceal a fee calculation.
+
+Corrected:JQ2KGG,NFY7TW,DRH3ZW,EJW9HJ,ARCLTV,CXL4N3,WLMFJ7,UMFE4P,Z7GPCF,
+YXXPZ6,YQ8QXB (all ZNG-). Six prior corrections and approved6F3BT2exception retained.
+Seven staff-review records and their later agreements/financial values are unchanged.
+Detailed dated before/after register and owner follow-ups are generated privately
+inoutputs/financial-amendment-seating-review-20261216/,not committed as customer data.
+
+Two owner-authorised overpayment corrections initially failed/rolled back because
+0a2ea4e(1December16:14:05SAST) permits the named operational bindings but omits
+existing role-authorised reconciliation users in its excess-receipt exception.
+The actual outer component workflow already authorises those users. Migration
+20261216092000/fa9b12b aligns that inner guard,retaining active actor/auth binding,
+existing bookings:reconcile permission,verified component-edit context and unchanged
+genuine paid amount. No role/profile/refund authority changes. Owner-equivalent
+original-state temporary API/SQL checks pass;only the two rolled-back cases retried.
+
+Final saved-reader verification also reproduced a partial-payment Table Plan
+discrepancy:NFY7TW6930.22reported as tickets rather than6160;DRH3ZW11250rather
+than10000. Source7929e4e(9December21:39:33) gates the saved ticket obligation with
+the fully-paid cash allocation branch. Existing regression compared the entire
+partial result to its fallback,conflating sales components with cash evidence.
+1418551 moves only known ticket truth outside that branch;all partial receipt
+allocations and whole-booking balances remain unchanged. New Standard/Corporate/
+import coverage preserves that distinction. The intermediate failing regression
+was not waived or promoted;final112mandatory checks pass locally and in cloud.
+
+Application commits7c3a73f,fa9b12b,93a7e27,1418551 pushed;final14185515915b8f7993a25a8f2d14dba1754c7f6a
+READY dpl_2H1zTRXDDAYT45qU1N4bx9HeDYKk,book.zingara.co.za alias verified09:04:06SAST.
+Three scoped migrations applied. Raw1309688/gzip319279/largest167328within unchanged
+1320000/320000/170000limits;baseline deltas+263/+100/0bytes. Actual Production
+financial reread and shared readers match all11corrected components;Admin200,
+unauthenticated financial API401,held financial documents503. No signed-in
+Production UI or authenticated before/after latency evidence is claimed. No
+emails,refunds,external accounting adjustments or unrelated worktree changes.

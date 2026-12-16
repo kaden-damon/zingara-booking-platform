@@ -1,6 +1,6 @@
 # Fatima Guest Amendment And Seating Investigation - 16 December 2026
 
-STATUS: LOCAL VERIFICATION PASSED / RELEASE AND AUTHORISED CORRECTIONS PENDING
+STATUS: COMPLETE / PRODUCTION READY / 11 AUDITED CORRECTIONS VERIFIED
 
 - Existing paths: booking reconciliation API, booking_guest_reduction_basis and
   guest-count atomic SQL; addedGuestFinancials, operational financial readers;
@@ -32,6 +32,45 @@ STATUS: LOCAL VERIFICATION PASSED / RELEASE AND AUTHORISED CORRECTIONS PENDING
 - Local TypeScript,scoped lint and Webpack compilation pass. Turbopack cannot bind
   its worker port in this environment;cloud budget/READY evidence remains required.
   No staff Production browser login or customer payment/refund test is claimed.
+- Final release14185515915b8f7993a25a8f2d14dba1754c7f6a pushed to main;
+  READY dpl_2H1zTRXDDAYT45qU1N4bx9HeDYKk and book.zingara.co.za alias verified
+  16December09:04:06SAST. Three scoped migrations applied:20261216090000,091000,
+  092000. No seating/configuration/payment/permission/email mutation.
+- All11evidence-backed corrections saved through the existing audited component
+  workflow and reread. Protected receipts/manual evidence/refunds/tickets/seating
+  asserted unchanged in each transaction. Paid199774.58unchanged;ticket allocation
+  +84.15,retained booking value-20.38;excess receipts2.08remain unallocated,no refund.
+  Six already corrected,one approvedR10exception retained,seven later-edited/
+  lifecycle cases unchanged for staff review. The11recorded commercial audits and
+  exact saved components reconcile across Brief/Table Plan/financial readers.
+- Production correction exposed an additional existing role-only overpayment guard
+  from0a2ea4e(1December):named operational staff passed,but role-authorised owner
+  reconciliation failed. Corrected infa9b12b with active identity,existing reconcile
+  permission,component context and unchanged receipt required. Two failed attempts
+  rolled back;only those two were retried after owner-equivalent fixtures passed.
+- Final reader check found partially-paid Table Plans ignored current ticket
+  components,origin7929e4e(9December). Final1418551 keeps saved ticket obligations
+  distinct from unchanged whole-booking balances and partial cash allocations.
+  An intermediate112-check run caught the old whole-object cash assertion;the
+  cash safeguard was retained. Final112/112local AND cloud checks pass.
+- Full retained seating history:2284automatic events,33multi-unit bookings from
+  28October16:46:53to30October19:48:45SAST. Old splitting stopped by81a9b1e
+  (30October22:08);none later in retained events. Four upcoming CT reviews:
+  ZNG-9WA54N18Dec10guests(401+505),7B5JXE20Dec8(unassigned),DYQ5Y426Dec13
+  (303+400),8DVTQA16Jan23(400+202+206). No automatic rearrangement performed.
+  232existing merged/temporary options for155unassigned bookings are alternatives,
+  not reservations or capacity approval;existing cutoff/manual control states retained.
+- Final cloud budget raw1309688/1320000,gzip319279/320000,largest167328/170000.
+  Versus baseline:+263raw/+100gzip,largest unchanged;budgets not raised. Live
+  Admin200,unauthenticated reconciliation401,held documents503. No authenticated
+  real-user before/after latency claim;local Webpack passes,Turbopack worker binding
+  is environment-blocked. No extra client requests/polling or background audit added.
+- Deliverables:outputs/financial-amendment-seating-review-20261216/ contains the
+  25-row financial register,7financial reviews,33historical seating records,
+  4upcoming seating reviews and232current candidate options. Private source/release/
+  correction evidence stays inlocal-evidence/fatima-dec16-*. Screenshot dates and
+  exactR8460customer remain unverified. Final documentation is retained locally
+  under README's no-redundant-documentation-deployment exception.
 
 # Maureen Financial Editor And Gratuity - 11 December 2026
 

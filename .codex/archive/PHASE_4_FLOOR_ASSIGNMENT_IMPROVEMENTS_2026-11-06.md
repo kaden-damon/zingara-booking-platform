@@ -455,3 +455,39 @@ approved physical-row export tests retain all row identities/counts. Updated
 AGENTS requires adopted/hybrid/guard parity,not merely source-string visibility.
 Private evidence:local-evidence/fatima-dec16-seating-fixture-result.json and source/
 guard/support snapshots. Financial correction context is in the cancellation archive.
+
+### Verified Completion - 16 December 2026
+
+Supersedes pending release status above. Installed selectors and final minimum
+guard updated through20261216091000;final application1418551 READY at
+dpl_2H1zTRXDDAYT45qU1N4bx9HeDYKk,book.zingara.co.za verified09:04:06SAST.
+No real table,capacity,seating claim or assignment-control setting was modified.
+
+Expanded history,not merely the recent slice,contains2284automatic assignment
+events since28October and33multi-unit bookings. These occurred28October16:46:53
+to30October19:48:45SAST,not last week. The original accumulation loop from72ccd59
+and hybrid918cc64allowed several units;81a9b1e(30October22:08SAST) introduced
+AUTOMATIC_MULTI_TABLE_ASSIGNMENT_BLOCKED and the single-iteration stop. No later
+multi-unit automatic event exists in retained records. Do not call all33currently
+wrong or automatically undo later manual seating. Current claim state is listed
+alongside each historical event and retained later seating evidence.
+
+Four upcoming Cape Town cases need staff review,not automatic movement:
+- ZNG-9WA54N / Nicholas Kable /18December /10guests /401+505.
+- ZNG-7B5JXE / Stuart Brown /20December /8guests /currently unassigned.
+- ZNG-DYQ5Y4 / Kelly Smith /26December /13guests /303+400.
+- ZNG-8DVTQA / Darren Bester /16January /23guests /400+202+206.
+
+An additional155current confirmed unassigned bookings have232candidate existing
+merged/temporary options;151are on adopted layouts. These options are neither
+reserved nor simultaneous capacity promises. Cutoff/paused states are retained,
+and competing bookings can reference the same option. The private CSV explicitly
+records these limitations rather than implying an automatic assignment is approved.
+
+The corrected export retains the original physical rows and actual capacities,
+adds saved merged labels and does not invent a larger table or alter aggregate
+seats.49existing tests plus the additional parity test pass;ten actual installed-
+SQL/deferred-guard scenarios coverbothvenues. Final112financial regressions and
+cloud performance budgets pass. Exact screenshot dates/full workbook and real
+physical grouping still require Fatima's confirmation;no speculative reset of
+small-table capacities. Production browser/physical-floor validation is not claimed.
