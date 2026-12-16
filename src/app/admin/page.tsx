@@ -70,6 +70,7 @@ import {
 } from "@/lib/bookingGuestAllocations";
 
 const SecretPasswordOperationalBanner = dynamic(() => import("./SecretPasswordOperationalBanner"));
+const GuestDepositLinkControl = dynamic(() => import("./GuestDepositLinkControl"));
 const BookingReviewInvitations = dynamic(
   () => import("./BookingReviewInvitations"),
 );
@@ -19117,7 +19118,7 @@ export default function AdminDashboardPage({
     }
   }
 
-  async function createOutstandingPaymentLink(booking: DemoBooking) {
+  async function createOutstandingPaymentLink(booking: DemoBooking, depositGuests?: number) {
     if (
       !canReconcileBookings ||
       paymentLinkSendState[booking.reference]?.isSending
@@ -19155,7 +19156,8 @@ export default function AdminDashboardPage({
     try {
       await fetchSupabaseApi("/api/admin/bookings/payment-link", {
         body: {
-          action: "create-outstanding",
+          action: depositGuests === undefined ? "create-outstanding" : "create-deposit",
+          depositGuests,
           bookingReference: booking.reference,
         },
         method: "POST",
@@ -40283,6 +40285,11 @@ export default function AdminDashboardPage({
                                     </>
                                   )}
                                 </>
+                              )}
+                              {canReconcileBookings && calculateOutstandingAmount(financials.totalPrice, financials.amountPaid) > 0 && booking.paymentPolicy !== "full-payment-only" && (
+                                <GuestDepositLinkControl key={booking.reference} guestCount={booking.partySize}
+                                  busy={paymentLinkSendState[booking.reference]?.isSending ?? false}
+                                  onCreate={guests => void createOutstandingPaymentLink(booking, guests)} />
                               )}
                               {canReconcileBookings && (
                                 <button

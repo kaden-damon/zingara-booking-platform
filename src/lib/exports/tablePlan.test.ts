@@ -1332,6 +1332,32 @@ test("Table Plan route remains batched and includes report-critical booking stat
   assert.doesNotMatch(route, /\.not\("table_id",\s*"is",\s*null\)/);
 });
 
+test("Table Plan exports explicit custom meals, excluding delivery and financial lines", async () => {
+  for (const venue of ["cape-town", "johannesburg"]) {
+    const b = booking("custom-meal", "CUSTOM-MEAL", 6, "table-500", {
+      notes: "__zingara_booking_meta__:" + JSON.stringify({ addons: [
+        { id: "custom-meal", name: "Strictly Halaal Meal", kind: "custom", quantity: 2, price: 500, unitPrice: 250 },
+        { id: "custom-kosher", name: "Kosher Meal", kind: "custom", quantity: 1, price: 500, unitPrice: 500 },
+        { id: "custom-delivery", name: "Halaal Delivery", kind: "custom", quantity: 3, price: 500 },
+        { id: "custom-charge", name: "Strictly Halaal financial charge", kind: "custom", quantity: 4, price: 500 },
+      ] }),
+    });
+    const original = JSON.stringify(b);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await buildTablePlanWorkbook({
+      bookings: [b], customers: [customer("custom-meal", "Custom Guest")], payments: [],
+      configuredZonePrices: { "golden-circle": 100, "middle-ring": 100, "private-booths": 100, "royal-balcony": 100 },
+      show: { date: "2026-12-20", id: "custom-show", name: "Show", time: "18:00:00", venue },
+      tables: [table("table-500", "500", "custom-meal")],
+    }));
+    const sheet = workbook.getWorksheet("Table Plan")!;
+    const row = Array.from({ length: sheet.rowCount }, (_, i) => sheet.getRow(i + 1)).find(r => r.getCell(8).value === "CUSTOM-MEAL")!;
+    assert.equal(row.getCell(22).value, 2);
+    assert.equal(row.getCell(23).value, 1);
+    assert.equal(JSON.stringify(b), original);
+  }
+});
+
 test("Table Plan exports authoritative dietary quantities without clearing yellow headings", async () => {
   const dietaryBooking = booking("dietary", "DIETARY", 4, "table-500", {
     dietary_requirements:

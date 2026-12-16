@@ -1,5 +1,5 @@
 import type { BookingAddon } from "./zingaraDemo";
-import { restrictedDietaryAddonIds } from "./bookingAddons";
+import { getBookingDietaryAddonId, restrictedDietaryAddonIds } from "./bookingAddons";
 
 export const dietaryAddonAdvanceHours = 72;
 export const dietaryAddonCutoffErrorCode = "DIETARY_ADDON_CUTOFF";
@@ -38,7 +38,7 @@ export function getRestrictedDietaryQuantities(
     restrictedDietaryAddonIds.map((id) => [
       id,
       (addons ?? [])
-        .filter((addon) => addon.id === id)
+        .filter((addon) => getBookingDietaryAddonId(addon) === id)
         .reduce((total, addon) => total + Math.max(Number(addon.quantity) || 0, 0), 0),
     ]),
   ) as Record<(typeof restrictedDietaryAddonIds)[number], number>;
@@ -48,7 +48,7 @@ export function hasRestrictedDietaryAddons(
   addons: BookingAddon[] | null | undefined,
 ) {
   return (addons ?? []).some(
-    (addon) => restrictedIds.has(addon.id) && Number(addon.quantity) > 0,
+    (addon) => restrictedIds.has(getBookingDietaryAddonId(addon) ?? "") && Number(addon.quantity) > 0,
   );
 }
 
@@ -91,14 +91,13 @@ export function enforceDietaryAddonOrdering(input: {
 
   const addons = input.requestedAddons.filter(
     (addon) =>
-      !restrictedIds.has(addon.id) ||
-      requested[addon.id as keyof typeof requested] <=
-        existing[addon.id as keyof typeof existing],
+      !restrictedIds.has(getBookingDietaryAddonId(addon) ?? "") ||
+      requested[getBookingDietaryAddonId(addon) as keyof typeof requested] <=
+        existing[getBookingDietaryAddonId(addon) as keyof typeof existing],
   );
   for (const id of restrictedDietaryAddonIds) {
     if (requested[id] <= existing[id] || existing[id] === 0) continue;
-    const existingAddon = input.existingAddons?.find((addon) => addon.id === id);
-    if (existingAddon) addons.push(existingAddon);
+    addons.push(...(input.existingAddons ?? []).filter(addon => getBookingDietaryAddonId(addon) === id));
   }
 
   return { addons, ordering, restricted: true };

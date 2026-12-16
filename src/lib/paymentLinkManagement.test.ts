@@ -56,8 +56,8 @@ test("revoked links stay revoked and used links are the only paid link state", a
 test("resend resolves an existing managed link instead of creating another token", async () => {
   const route = await source("../app/api/admin/bookings/payment-link/route.ts");
   const resendBranch = route.slice(
-    route.indexOf('action === "send-existing"'),
-    route.indexOf('if (action !== "create"', route.indexOf('action === "send-existing"')),
+    route.indexOf('if (\n      action === "send-existing"'),
+    route.indexOf('if (action !== "create"', route.indexOf('if (\n      action === "send-existing"')),
   );
 
   assert.match(resendBranch, /loadPaymentLinkById\(supabase, body\.linkId\)/);

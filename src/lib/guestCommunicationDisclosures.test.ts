@@ -60,7 +60,9 @@ test("compact ticket and Wallet surfaces retain their existing focused layout", 
     source("src/lib/ticketPdf.ts"),
   ]);
 
-  assert.match(ticket, /Payment Summary/);
+  assert.match(ticket, /paymentStatusLabels\[paymentStatus\]/);
+  assert.match(ticket, /Paid \{formatCurrency\(booking\.amountPaid/);
+  assert.match(ticket, /formatCurrency\(booking\.balanceDue/);
   assert.match(wallet, /GROUNDS OPEN/);
   assert.match(wallet, /SHOW STARTS/);
   assert.match(pdf, /groundsOpen: experienceTimes\.groundsOpen/);

@@ -26,4 +26,5 @@ for (const file of [
   "operationalFinancialReporting", "bookingOperationalAuthority", "guestReductionPolicy", "addedGuestFinancials",
   "corporateFunctionBriefFinancials", "boxOfficeFinancialReport", "unpaidBookingBreakdown",
   "bookingFinancialDocumentFeature", "bookingFeeFinancialIntegrity", "xero/bookingInvoice",
+  "guestDepositPaymentLink",
 ]) require(`../src/lib/${file}.test.ts`);

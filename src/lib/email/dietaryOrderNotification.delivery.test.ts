@@ -123,3 +123,19 @@ test("SMTP failures are recorded as failed in both existing logs, never as sent"
     assert.equal(f.communications[0].status, "failed");
   } finally { smtpOk = true; }
 });
+
+test("explicit custom meal aliases send correct quantities once without treating delivery as meals", async () => {
+  const f = fixture("johannesburg");
+  f.booking.notes = "__zingara_booking_meta__:" + JSON.stringify({ addons: [
+    { id: "custom-meal", name: "Strictly Halaal Meal", quantity: 2 },
+    { id: "custom-delivery", name: "Halaal Delivery", quantity: 9 },
+    { id: "custom-financial", name: "Kosher financial charge", quantity: 12 },
+  ] });
+  const before = emails.length;
+  await notifyConfirmedDietaryOrderByBookingId(f.client, { bookingId: f.booking.id, confirmationKey: "custom-meal-change" });
+  assert.equal(emails.length, before + 1);
+  assert.match(String(emails.at(-1)?.message), /Strictly Halaal: 2/);
+  assert.doesNotMatch(String(emails.at(-1)?.message), /Kosher: 12|Strictly Halaal: 9/);
+  await notifyConfirmedDietaryOrderByBookingId(f.client, { bookingId: f.booking.id, confirmationKey: "custom-meal-change" });
+  assert.equal(emails.length, before + 1);
+});

@@ -44,6 +44,32 @@ function normalizedAddonName(value: unknown) {
   return String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-ZA");
 }
 
+const addonNameAliases: Record<string, string> = {
+  "strictly halaal meal": "Strictly Halaal",
+  "strictly halaal meals": "Strictly Halaal",
+  "kosher meal": "Kosher",
+  "kosher meals": "Kosher",
+  "halaal meals": "Halaal Meal",
+  "pre-paid bar tab": "Prepaid Bar Tab",
+  "prepaid bar tab": "Prepaid Bar Tab",
+  "face painting · eye · r100": "Face Painting · Eye",
+  "face painting · half face · r200": "Face Painting · Half Face",
+  "tarot reading · r450": "Tarot Reading",
+};
+
+export function getBookingAddonFilterName(value: unknown) {
+  const name = String(value ?? "").trim().replace(/\s+/g, " ");
+  return addonNameAliases[normalizedAddonName(name)] ?? name;
+}
+
+// Only explicit meal names qualify. Delivery and financial lines are not meals.
+export function getBookingDietaryAddonId(addon: Pick<BookingAddon, "id" | "name">) {
+  if (addon.id.startsWith("dietary-")) return addon.id;
+  const name = normalizedAddonName(getBookingAddonFilterName(addon.name));
+  return name === "strictly halaal" ? "dietary-strictly-halaal"
+    : name === "kosher" ? "dietary-kosher" : null;
+}
+
 export function normalizeBookingAddonFilter(value: unknown): string[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > 100 || value.some(
@@ -56,16 +82,18 @@ export function getBookingAddonFilterOptions(recorded: string[] = []) {
   const catalogue = getBookingAddonCatalogue(null, { includeCorporateBarTab: true });
   const names = new Map(catalogue.map((addon) => [normalizedAddonName(addon.name), addon.name]));
   for (const name of recorded) {
-    const key = normalizedAddonName(name);
-    if (key && !names.has(key)) names.set(key, name.trim());
+    const label = getBookingAddonFilterName(name);
+    const key = normalizedAddonName(label);
+    if (key && !names.has(key)) names.set(key, label);
   }
   return [...names].map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function expandBookingAddonFilter(value: unknown) {
-  const selected = normalizeBookingAddonFilter(value);
-  return [...new Set([...selected, ...getBookingAddonCatalogue(null, { includeCorporateBarTab: true })
+  const selected = normalizeBookingAddonFilter(value).map(name => normalizedAddonName(getBookingAddonFilterName(name)));
+  return [...new Set([...selected, ...Object.entries(addonNameAliases)
+    .filter(([, name]) => selected.includes(normalizedAddonName(name))).map(([alias]) => alias), ...getBookingAddonCatalogue(null, { includeCorporateBarTab: true })
     .filter((addon) => selected.includes(normalizedAddonName(addon.name)))
     .map((addon) => addon.id.toLowerCase())])];
 }
@@ -333,6 +361,16 @@ export function normalizeInternalBookingAddons(
     if (!name) throw new Error("Custom add-on item name is required.");
     if (name.length > 120) throw new Error("Custom add-on item name may not exceed 120 characters.");
     if (description.length > 500) throw new Error("Custom add-on notes may not exceed 500 characters.");
+    if (!existingItem) {
+      const equivalent = getBookingAddonCatalogue(options.location, { includeCorporateBarTab: true })
+        .find(addon => normalizedAddonName(addon.name) === normalizedAddonName(getBookingAddonFilterName(name)));
+      if (equivalent && !description) throw new Error(`Select ${equivalent.name} from the existing add-ons and set its quantity and agreed price.`);
+      if (value.slice(0, index).some(previous => {
+        const prior = previous as Record<string, unknown>;
+        return normalizedAddonName(prior.name) === normalizedAddonName(name) &&
+          String(prior.description ?? "").trim() === description && Number(prior.unitPrice) === Number(item.unitPrice);
+      })) throw new Error("This custom add-on is already listed. Update its quantity instead.");
+    }
     const unitPrice = normalizeUnitPrice(item.unitPrice);
     const id = requestedId.startsWith("custom-")
       ? requestedId.slice(0, 100)
@@ -361,7 +399,7 @@ export function getDietaryAddonSummary(
   addons: BookingAddon[] | null | undefined,
 ) {
   return (addons ?? [])
-    .filter((addon) => addon.id.startsWith("dietary-") && Number(addon.quantity) > 0)
+    .filter((addon) => getBookingDietaryAddonId(addon) && Number(addon.quantity) > 0)
     .map((addon) => {
       const description = addon.description?.trim();
       return `${addon.name}: ${addon.quantity}${description ? ` (${description})` : ""}`;

@@ -37,6 +37,7 @@ export const dynamic = "force-dynamic";
 type PaymentLinkRequest = {
   action?:
     | "create"
+    | "create-deposit"
     | "create-outstanding"
     | "create-and-send"
     | "send-existing"
@@ -44,6 +45,7 @@ type PaymentLinkRequest = {
   bookingReference?: string;
   linkId?: string;
   token?: string;
+  depositGuests?: number;
 };
 
 function getPaymentLinkPermissions(
@@ -143,7 +145,7 @@ export async function POST(request: Request) {
 
     if (
       !canManage ||
-      (action !== "create" && action !== "create-outstanding" && !canSend)
+      (action !== "create" && action !== "create-deposit" && action !== "create-outstanding" && !canSend)
     ) {
       return Response.json(
         { error: "Booking and communication management access is required." },
@@ -188,6 +190,40 @@ export async function POST(request: Request) {
     const recipient = customer?.email?.trim().toLowerCase();
     const customerName = getCustomerName(customer);
     const now = new Date();
+
+    if (action === "create-deposit") {
+      if (!Number.isInteger(body.depositGuests) || Number(body.depositGuests) < 1 || Number(body.depositGuests) > booking.guest_count) {
+        return Response.json({ error: "Enter the number of guests who still need to pay a deposit." }, { status: 400 });
+      }
+      const token = createPaymentLinkToken();
+      const { data, error: depositError } = await supabase.rpc("create_booking_guest_deposit_link_atomic", {
+        p_booking_reference: booking.booking_reference,
+        p_expected_updated_at: booking.updated_at,
+        p_guest_count: body.depositGuests,
+        p_token_hash: hashPaymentLinkToken(token),
+        p_metadata: { tokenEnvelope: sealPaymentLinkToken(token), createdByStaffName: staffProfile.full_name, recipient },
+        p_expires_at: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        p_actor_staff_profile_id: staffProfile.id,
+        p_actor_auth_user_id: user?.id,
+      });
+      if (depositError) {
+        const messages: Record<string, string> = {
+          SAVED_DEPOSIT_RATE_REQUIRED: "This booking has no saved deposit rate. Confirm its agreed deposit terms before creating a link.",
+          DEPOSIT_LINK_NOT_ALLOWED: "Deposits are not available under this booking's current status or full-payment agreement.",
+          DEPOSIT_LINK_PERMISSION_REQUIRED: "You do not have permission to create this booking's deposit link.",
+          BOOKING_REVISION_CHANGED: "This booking changed. Reopen it before creating a deposit link.",
+          ACTIVE_DEPOSIT_LINK_EXISTS: "A current deposit link already exists. View, copy or resend that link.",
+          NO_OUTSTANDING_BALANCE: "This booking has no outstanding balance.",
+          DEPOSIT_GUEST_COUNT_INVALID: "Enter a guest count within this booking's current party size.",
+        };
+        const code = Object.keys(messages).find(key => depositError.message.includes(key));
+        if (code) return Response.json({ code, error: messages[code] }, { status: code === "DEPOSIT_LINK_PERMISSION_REQUIRED" ? 403 : 409 });
+        throw depositError;
+      }
+      const result = data as { link_id?: string; amount?: number } | null;
+      if (!result?.link_id || !(Number(result.amount) > 0)) throw new Error("Deposit link creation returned an invalid result.");
+      return Response.json({ linkId: result.link_id, amount: result.amount, paymentUrl: getPaymentLinkUrl(request, token), token, canSend: Boolean(recipient) });
+    }
 
     async function sendLink(input: {
       amount: number;

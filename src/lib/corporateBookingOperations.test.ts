@@ -408,12 +408,15 @@ test("accounting Bar Tab remains read-only in the operational editor", async () 
 });
 
 test("approved selectable-text renderer powers Xero and Corporate PDFs", async () => {
-  const [admin, server, corporatePdf] = await Promise.all([
-    readFile(adminPath, "utf8"),
+  const [xeroWorkspace, server, corporatePdf, xeroPdf] = await Promise.all([
+    readFile(`${root}/src/app/admin/XeroWorkspace.tsx`, "utf8"),
     readFile(`${root}/src/lib/corporateBookingOperationsServer.ts`, "utf8"),
     readFile(`${root}/src/lib/corporateBookingOperationsPdf.ts`, "utf8"),
+    readFile(`${root}/src/lib/xero/documentPdf.ts`, "utf8"),
   ]);
-  assert.match(admin, /createPdfBytesFromPageContent/);
+  assert.match(xeroWorkspace, /createXeroDocumentPdf/);
+  assert.match(xeroPdf, /export function createXeroDocumentPdf[\s\S]*return buildPdf/);
+  assert.match(xeroPdf, /export function buildZingaraDocumentPdf[\s\S]*return buildPdf/);
   assert.match(server, /buildCorporateOperationalPdf/);
   assert.match(corporatePdf, /ZingaraDocumentCanvas/);
   assert.match(corporatePdf, /buildZingaraDocumentPdf/);

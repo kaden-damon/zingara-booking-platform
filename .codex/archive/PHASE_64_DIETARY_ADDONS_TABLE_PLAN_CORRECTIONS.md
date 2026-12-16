@@ -1,5 +1,64 @@
 # Phase 64 - Dietary Add-ons & Table Plan Corrections
 
+## 16 December 2026 - Fatima Outstanding Items Reconciliation
+
+STATUS: TARGETED FIXES VERIFIED LOCALLY / RELEASE PENDING
+
+- Supersedes no prior approval. Original "Kaden Items" email14December10:39:49
+  SAST recovered through Kaden's connected mailbox. All11original requests appear
+  in outputs/fatima-outstanding-20261216/Fatima-Outstanding-Items.md. Baseline
+  application1418551,READYdpl_2H1zTRXDDAYT45qU1N4bx9HeDYKk,live alias confirmed.
+- Read-only snapshot16December18:09:11SAST:10865bookings,including1773Dineplan
+  bindings and1520legacy financial evidence rows.141cancelled COMP records remain
+  cancelled;no cancelled booking owns a current table claim;no confirmed COMP has
+  a retained cancelled lifecycle event.26known legacy COMP-label contradictions
+  (25confirmed,one cancelled) remain evidence exceptions,not proven reactivation.
+  Source JHB workbook has no cancellation field. Fatima owns exact-example follow-up.
+  No speculative lifecycle/payment correction or historical deletion was made.
+-27genuine dietary-order claims are sent;zero failed/processing. Five older
+  authorised tests/summary claims are separate. Four genuine Communications rows
+  since8December retain To:fatima@zingara.co.za and exact subjects/times. Routing
+  uses her active stable ID,not personal marketing toggles. SMTP wrapper does not
+  retain per-recipient SMTP response/Message-ID/provider delivery events. Therefore
+  receiving-server acceptance and Fatima inbox delivery remain unverified;recipient
+  IT must trace. Prior Kaden mailbox receipt is not Fatima receipt. No email sent.
+- Confirmed gap:four custom "Strictly Halaal Meal" lines were absent from ID-only
+  counters:ZNG-47CYPB(cancelled),5HFJLW,PEMDZD,RP3E7V. Shared dietary readers now
+  recognise explicit meal aliases in Table Plan,Function Brief and future triggers;
+  ambiguous Halaal Meal,delivery,surcharge andfinancial lines stay distinct. Existing
+  cancelled/status/idempotency and72hour guards remain. No historical send/backfill.
+-121saved add-on lines/33original names produce27consistent recorded filter groups.
+  Filters expand aliases server-side for both list and complete export. Original
+  line names,descriptions,prices,quantities andagreements unchanged. New needless
+  catalogue/custom duplicates are blocked;existing custom lines and differentiated
+  described services remain editable. Provenance CSV marks unknown creation dates
+  andactors rather than substituting booking/import timestamps.
+- Existing payment controls lacked additional-guest deposit creation. Approved
+  extension adds explicit guests requiring deposit to existing payment-link API,
+  using saved deposit terms,capped at true outstanding. New atomic service-only
+  SQL validates active identity,booking-management/financial authority,venue,
+  revision,status,full-payment-only terms andduplicate link. Existing recovery,
+  encryption,View/Copy/Resend,receipt snapshots andcheckout remain. No booking,
+  payment,ticket orseating writes by deposit creation. Unknown rate fails clearly;
+  no new public policy/wording/fees. Migration20261216190000 not yet applied.
+- Verification:115mandatory financial,77affected regression,66retained workflow
+  and25exact-copy/simulated-email checks pass.22rolled-back deposit SQL cases,
+  13actual API handler/token/recovery/checkout cases with simulated providers,
+  10rolled-back allocator cases,both venues. UI390/768/1440passes invalid/valid
+  quantities,busy guard andoverflow. Typecheck/scoped lint andWebpack compile pass.
+  Two pre-existing source assertions referred to removed headings/old pre-lazy
+  Xero code;updated to actual retained readers,not guest functionality changes.
+- Local Turbopack worker-port binding fails with EPERM even after escalation;
+  Webpack does not expose Turbopack entryJSFiles. Do not claim local budget pass.
+  Exact cloud build must pass unchanged1320000raw/320000gzip/170000largest limits
+  before completion. No additional polling/queries/dependency orbudget increase.
+- All11item report retains outstanding recipient IT,exact cancelled example and
+  four already-recorded manual seating reviews. Existing approved disclosures,
+  invoice/receipt hold,70%cutoff andprevious financial/seating fixes retained.
+  Unrelated dirty records,Communications,Floor Studio andFrontend2 untouched.
+  Release/installed grants/actual live evidence to follow below;no claim of actual
+  customer payment orFatima-impersonated authenticated Production action.
+
 STATUS: COMPLETE - RELEASED AND VERIFIED IN PRODUCTION
 
 DATE: 30 OCTOBER 2026
