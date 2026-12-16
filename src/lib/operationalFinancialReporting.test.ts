@@ -34,7 +34,7 @@ test("partially paid Table Plans retain saved ticket obligations separately from
     assert.equal(f.ticketObligation, 6160);
     assert.equal(f.methodUnknownPaid, 4950);
     assert.equal(f.ticketGratuityAmount, 0);
-    assert.equal(f.toPay, 1210);
+    assert.equal(f.toPay, 1980.22);
   }
 });
 
@@ -132,7 +132,8 @@ test("unsettled gratuity is charged, never described as already paid", () => {
   const tableInput = { confirmedPaidAmount: 10000, guestCount: 40, totalAmount: 79875, paymentStatus: "deposit_paid" };
   const original = calculateTablePlanFinancialBreakdown(tableInput, []);
   const projected = calculateTablePlanFinancialBreakdown({ ...tableInput, operationalProjection: getOperationalFinancialProjection(metadata, 79875) }, []);
-  assert.deepEqual(projected, original, "do not invent a component allocation for a partial receipt");
+  assert.deepEqual(projected, { ...original, ticketObligation: 50000 },
+    "saved ticket revenue changes neither partial receipt allocations nor the whole booking balance");
 });
 
 test("stale agreements and later cancellation allocations retain existing precedence", () => {

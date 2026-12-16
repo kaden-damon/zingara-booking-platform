@@ -420,8 +420,9 @@ export function calculateTablePlanFinancialBreakdown(
   }
   const projection = input.operationalProjection;
   const agreed = !valueAllocation && projection?.hasSeparateGratuity ? projection : null;
+  const agreementSettled = input.paymentStatus === "fully_paid" && authoritativePaid >= input.totalAmount;
   if (agreed && !isComplimentary) breakdown.ticketObligation = agreed.ticketAmount;
-  if (agreed && !isComplimentary && input.paymentStatus === "fully_paid" && authoritativePaid >= input.totalAmount) {
+  if (agreed && !isComplimentary && agreementSettled) {
     breakdown.ticketGratuityAmount = agreed.gratuityAmount;
     breakdown.barTabPaidAmount = agreed.barTabAmount;
     breakdown.barGratuityAmount = agreed.barGratuityAmount;
@@ -436,6 +437,8 @@ export function calculateTablePlanFinancialBreakdown(
   }
   breakdown.toPay = isComplimentary
     ? 0
+    : agreed && !agreementSettled
+      ? toMoney(input.totalAmount - authoritativePaid)
     : toMoney(breakdown.ticketObligation - breakdown.totalPaid);
   breakdown.methodUnknownFullPaid =
     input.paymentStatus === "fully_paid" ? breakdown.methodUnknownPaid : 0;
