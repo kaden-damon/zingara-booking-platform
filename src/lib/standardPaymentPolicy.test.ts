@@ -52,6 +52,8 @@ test("conservative suggestions distinguish products and preserve original lines 
   assert.notEqual(bookingAddonIdentity("Halaal Friendly"), bookingAddonIdentity("Strictly Halaal"));
   assert.notEqual(bookingAddonIdentity("Kosher financial charge"), bookingAddonIdentity("Kosher"));
   assert.equal(getBookingAddonSuggestions("kosh", catalogue, saved)[0].id, "dietary-kosher");
+  const similar = Array.from({ length: 8 }, (_, i) => ({ ...saved[0], id: `custom-kosher-${i}`, name: `Kosher service ${i}` }));
+  assert.equal(getBookingAddonSuggestions("Kosher", catalogue, similar)[0].id, "dietary-kosher");
   assert.equal(getBookingAddonSuggestions("halaal-deliv", catalogue, saved)[0].description, "Original notes");
   assert.deepEqual(normalizeInternalBookingAddons(saved, { allowCustomPricing: true, existingAddons: saved }), saved);
   assert.throws(() => normalizeInternalBookingAddons([...saved, { ...saved[0], id: "custom-second", name: "halaal-delivery" }], { allowCustomPricing: true, existingAddons: saved }), /already exists|already listed/);

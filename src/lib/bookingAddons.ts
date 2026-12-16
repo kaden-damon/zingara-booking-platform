@@ -74,7 +74,8 @@ export function getBookingAddonSuggestions(name: string, catalogue: BookingAddon
     const key = bookingAddonIdentity(item.name);
     if (key.includes(query) && !choices.has(key)) choices.set(key, item);
   }
-  return [...choices.values()];
+  const exact = choices.get(query);
+  return exact ? [exact, ...[...choices.entries()].filter(([key]) => key !== query).map(([, item]) => item)] : [...choices.values()];
 }
 
 // Only explicit meal names qualify. Delivery and financial lines are not meals.
