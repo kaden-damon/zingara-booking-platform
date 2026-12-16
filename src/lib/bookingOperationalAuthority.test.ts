@@ -6,6 +6,15 @@ import { previewGuestReduction, type GuestReductionBasis } from "./guestReductio
 import { calculateAddedGuestFinancials, resolveAddedGuestPricingBasis } from "./addedGuestFinancials.ts";
 import { getOperationalAddonAgreement } from "./bookingAddons.ts";
 
+test("financial reconciliation retains excess receipts for existing authorised financial roles", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20261216092000_excess_receipt_reconciliation_authority.sql", import.meta.url), "utf8");
+  assert.match(sql, /permission.key='bookings:reconcile'/);
+  assert.match(sql, /staff.id=p_actor_staff_profile_id and staff.user_id=p_actor_auth_user_id/);
+  assert.match(sql, /staff.active/);
+  assert.match(sql, /and current_setting/);
+  assert.doesNotMatch(sql, /(?:update|insert into|delete from) public\.(?:payments|payment_refunds|staff_profiles|role_permissions)\b/i);
+});
+
 test("only the ten verified active profiles receive commercial authority", () => {
   assert.equal(new Set(bookingOperationalStaffIds).size, 10);
   assert.ok(bookingOperationalStaffIds.includes("f9cdfe03-ccb8-4c19-9ce8-5f6d52407f60"));
