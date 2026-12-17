@@ -7200,6 +7200,7 @@ export default function AdminDashboardPage({
     "analytics:read",
   );
   const canViewCrm = hasPermission(currentStaff, "crm:read");
+  const canViewCustomerWorkspace = canManageBookings || canViewCrm;
   const canManageCommunications = hasPermission(
     currentStaff,
     "communications:manage",
@@ -8404,7 +8405,7 @@ export default function AdminDashboardPage({
     canManageWaitlist,
     canViewAnalytics,
     canViewBookingManagement,
-    canViewCrm,
+    canViewCrm: canViewCustomerWorkspace,
     canViewOperationsWorkspace,
   });
   const adminMoreIsActive = adminNavigation.more.some(
@@ -32288,7 +32289,7 @@ export default function AdminDashboardPage({
                               },
                             }
                           : null,
-                        canViewCrm
+                        canViewCustomerWorkspace
                           ? {
                               label: "Customers",
                               action: () => setActiveAdminTab("customers"),
@@ -34581,7 +34582,7 @@ export default function AdminDashboardPage({
           </section>
         )}
 
-        {activeAdminTab === "customers" && canViewCrm && (
+        {activeAdminTab === "customers" && canViewCustomerWorkspace && (
           <section className="mb-10 rounded-2xl border border-[#D8C36A]/35 bg-[radial-gradient(circle_at_top,#211507_0%,#101010_48%,#050505_100%)] p-6 shadow-2xl shadow-[#8D7A2F]/10">
             <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
@@ -39117,7 +39118,7 @@ export default function AdminDashboardPage({
                         >
                           Ticket
                         </a>
-                        {canViewCrm && (
+                        {canViewCustomerWorkspace && (
                           <button
                             type="button"
                             onClick={() =>

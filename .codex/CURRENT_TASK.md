@@ -1,3 +1,57 @@
+# Production Customer And Staff Access - 17 December 2026
+
+STATUS: VERIFIED LOCALLY / CUSTOMERS-ONLY PRODUCTION RELEASE IN PROGRESS
+
+- Foundation b442dac3, branch codex/production-customer-access. No isolated
+  Frontend2/Floor code, environment, database or service is modified/merged/released.
+- Actual Vanessa profile1ede862e-6e46-48d5-a66f-03094bea28dd, active/all venues,
+  currently Box Office Staff. Production audit: Fatima changed16roles on16December
+  13:44-13:48SAST, invited Jenielle and deactivated Hannah. Vanessa changed from
+  Super Admin at13:48:52.794671SAST. No recorded reason; business intent not inferred.
+- Customers is gated by crm:read in Admin navigation/render/shortcuts, while the
+  existing customer-management API permits crm:read OR bookings:manage and editing
+  requires bookings:manage. The mismatch predates this role change. Reports is
+  genuinely analytics:read-gated, not moved into More. Current Box Office role has
+  neither crm:read nor analytics:read. Kaden retains Super Admin permissions.
+- Superseding owner instruction: KEEP new roles, fix Customers now; Reports remains
+  PENDING CONFIRMATION. Do not restore Super Admin, add analytics/CRM/financial/
+  settings privileges, reactivate Hannah or undo Fatima's role decisions. Audit
+  other missing capabilities and report legitimate/uncertain differences separately.
+- Smallest fix: align ONLY Customer workspace/entry gates with existing server
+  read/edit authority; keep communication/marketing/reassignment/refund/capacity
+  guards, role grants and Reports unchanged. No runtime query/polling additions.
+- Verify saved staff-equivalent permissions, actual Customer component and API
+  editing/save/reopen using fictional safe fixtures, negative roles and retained
+  navigation/report restrictions. No real customer writes or test emails. Relevant
+  financial regressions, build budgets, Production release and read-only checks.
+- Verified17December09:52:31SAST:33profiles,28active. Current Box Office Staff
+  are Vanessa,Lisa,Penny,Adrian. Fatima separately restored Michael,Nomveliso,
+  Nosi,Rasmus,Sharon,Tao to Super Admin09:50:32-09:51:28SAST;these concurrent
+  audited changes were NOT made by this support task and are preserved.
+- Existing UI gate dates to9d8d2268(14August);customer identity editing accepted
+  bookings:manage in fe9be285(23August),current management reader in00ab57d9
+  (19October). Recent releases did not remove Customers or move Reports into More.
+  Role changes exposed inconsistent UI/server gates;Super Admin verification
+  masked the mismatch. No undocumented business reason for role changes inferred.
+- Passed:9navigation/permission regressions;all33currentprofile-equivalent API
+  read/edit checks;Vanessa-equivalent actual Customer component/GET/PATCH,
+  identity and CRM notes save/reopen/reload at390and1440px;duplicate email409,
+  invalid identity400,anonymous401,inactive/Floor403,reassignment403. Actual audit
+  helper retained actor/before/after on fictional records;zero real writes/sends.
+-121mandatoryfinancial checks,typecheck,Production Turbopack build and unchanged
+  budgets pass:raw1307170/1320000,gzip318618/320000,largest167087/170000.
+  Initial build refused cross-worktree node_modules symlink;fixed only support
+  dependencies with an independent copy-on-write copy. Existing ticket font
+  tracing warning retained. Added test lint passes;two stale baseline test
+  expectations updated to retain the existing Communications destination.
+- Private evidence:outputs/customer-access-20261217/{audit-before,staff-before,
+  role-followup,verification}.json and customer-save-reopen-{390,1440}.png.
+  Full incident/authority boundary in existing Customer Profile Integrity archive.
+  Authentication and persistence in consequential QA are fixtures,not a Vanessa
+  Production login or customer mutation. Live release verification remains due.
+
+---
+
 # Approved Payment Policy, Wording And Add-ons - 16 December 2026
 
 STATUS: IN PROGRESS / ONE CONTROLLED AUTHORISED RELEASE

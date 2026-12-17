@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 import { getAdminHomeCopy, getAdminNavigation } from "./adminNavigation.ts";
+import { hasPermission, type StaffSession } from "./zingaraAccess.ts";
 
 const noAccess = {
   canManageCommunications: false,
@@ -28,7 +30,7 @@ test("daily navigation is derived from existing access without granting capabili
   );
   assert.deepEqual(
     navigation.more.map((item) => item.label),
-    ["Reviews", "System", "Academy"],
+    ["Communications", "Reviews", "System", "Academy"],
   );
 });
 
@@ -96,6 +98,7 @@ test("Super Admin retains every shell destination", () => {
       "operations",
       "customers",
       "analytics",
+      "communications",
       "reviews",
       "settings",
       "platform-operations",
@@ -108,4 +111,47 @@ test("Home guidance follows existing role responsibilities", () => {
   assert.match(getAdminHomeCopy("box-office"), /Bookings, payments/);
   assert.match(getAdminHomeCopy("floor-manager"), /Arrivals, check-in/);
   assert.match(getAdminHomeCopy("finance"), /Payments, outstanding/);
+});
+
+test("Box Office customer access follows saved booking authority, without Reports or Settings", () => {
+  const staff: StaffSession = {
+    id: "fixture", name: "Staff", username: "staff", venueId: "all",
+    role: "box-office-staff",
+    permissions: ["bookings:manage", "communications:manage", "tickets:validate", "waitlist:manage"],
+  };
+  const canManageBookings = hasPermission(staff, "bookings:manage");
+  const canViewCrm = hasPermission(staff, "crm:read");
+  const navigation = getAdminNavigation({
+    ...noAccess,
+    canManageCommunications: hasPermission(staff, "communications:manage"),
+    canManageWaitlist: hasPermission(staff, "waitlist:manage"),
+    canViewBookingManagement: canManageBookings,
+    canViewCrm: canManageBookings || canViewCrm,
+    canViewAnalytics: hasPermission(staff, "analytics:read"),
+  });
+  assert.equal(canViewCrm, false);
+  assert.deepEqual(navigation.primary.map(item => item.label), ["Home", "Bookings", "Floor & Arrivals", "Customers"]);
+  assert.deepEqual(navigation.more.map(item => item.label), ["Communications", "Reviews", "System", "Academy"]);
+});
+
+test("saved empty permissions override the role default", () => {
+  const staff: StaffSession = {
+    id: "fixture", name: "Staff", username: "staff", venueId: "all",
+    role: "box-office-staff", permissions: [],
+  };
+  assert.equal(hasPermission(staff, "bookings:manage"), false);
+  assert.equal(hasPermission(staff, "crm:read"), false);
+});
+
+test("actual Admin entry points agree with the existing customer API, retaining strict communication gates", () => {
+  const page = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../app/api/admin/customer-management/route.ts", import.meta.url), "utf8");
+  assert.match(page, /const canViewCustomerWorkspace = canManageBookings \|\| canViewCrm;/);
+  assert.match(page, /canViewCrm: canViewCustomerWorkspace,/);
+  assert.match(page, /activeAdminTab === "customers" && canViewCustomerWorkspace/);
+  assert.equal((page.match(/canViewCustomerWorkspace/g) ?? []).length, 5);
+  assert.match(api, /permissions.includes\("crm:read"\) \|\| permissions.includes\("bookings:manage"\)/);
+  assert.match(page, /if \(!customerId \|\| !canViewCrm\)/);
+  assert.match(page, /if \(!canViewCrm \|\| !canManageCommunications/);
+  assert.ok(/const canViewAnalytics = hasPermission\(\s*currentStaff,\s*"analytics:read",?\s*\)/.test(page));
 });

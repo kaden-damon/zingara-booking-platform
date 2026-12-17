@@ -170,3 +170,79 @@ Frontend 2.0, rollback checkpoints and all unrelated uncommitted work preserved.
 - No customer, booking, payment, financial, seating, ticket or communication
   mutation during investigation/QA; no migration or automatic historical backfill.
   All task records updated locally; unrelated work/Frontend 2.0 untouched.
+
+## 17 December 2026 - Customers Visibility And Staff Role Review
+
+Superseding scope: retain current roles; restore Customers now. Reports remains
+pending Kaden's confirmation. No new analytics/CRM/settings/refund/capacity grants,
+account reactivation, Production customer write or notification is authorised.
+Separate support checkout/branch `production-customer-access`, based on latest
+main b442dac3. The isolated platform, its data and running services are untouched.
+
+### Confirmed Cause And History
+
+- Vanessa's active profile1ede862e-6e46-48d5-a66f-03094bea28dd retains all-venue
+  scope and bookings:manage. Fatima MB changed her Super Admin role to Box Office
+  Staff on16December13:48:52.794671SAST. Original audit reason is null: actual
+  business intent cannot be inferred. Her prior customer.identity_edit successes
+  include9December15:25:05 and11:01:51SAST;previous editing authority is evidenced.
+- Admin page's Customers/navigation/shortcut/profile gates required crm:read,
+  originating in9d8d2268(14August). Existing customer identity PATCH accepted
+  bookings:manage in fe9be285(23August);current customer-management GET accepts
+  crm:read OR bookings:manage since00ab57d9(19October). The authorised server
+  workflow existed, but the restrictive UI hid it. Super Admin testing concealed
+  the mismatch. Neither the7December exports nor latest backup-only release
+  removed Customers;the16December role change exposed the older inconsistency.
+- Reports really requires analytics:read. Customers/Reports were not moved to
+  More. Kaden retains Super Admin. Reports is not granted by this correction.
+
+### Full Staff Review And Concurrent Changes
+
+- Read-only Production role/profile/permission snapshot17December09:52:31SAST:
+  33profiles,28active,5inactive. Evaluate saved role_permissions,not role names or
+  the ten commercial-authority bindings as a substitute for CRM/report grants.
+-16December13:44-13:48SAST:Fatima made16role changes. Nine Super Admin to Box
+  Office Staff:Lisa,Michael,Nomveliso,Nosi,Penny,Rasmus,Sharon,Tao,Vanessa. Seven
+  moved to Floor Manager:Emile,Lillian,Pamella(from Venue Manager),Charlie,
+  Rebecca,Sifiso,Tracy(from Super Admin). Jenielle was invited as Floor Manager;
+  Hannah deactivated. Preserve all original audit evidence and deactivation.
+- During this investigation Fatima independently restored Michael,Nomveliso,
+  Nosi,Rasmus,Sharon,Tao to Super Admin on17December09:50:32-09:51:28SAST. This
+  task made none of those changes. Current affected Box Office Staff:Vanessa,
+  Lisa,Penny and Adrian(the latter already Box Office Staff before16December).
+  The UI correction also covers future explicitly booking-manage-authorised
+  staff,without requiring a role promotion or a CRM permission grant.
+- Current Floor staff lack customer editing/reporting/communications/booking
+  management privileges under their assigned roles;Box Office Staff lack analytics,
+  table-management,settings and reconciliation-role grants. These are role-change
+  consequences,not evidence of a release deleting controls. Preserve them under
+  Kaden's keep-roles decision. Named commercial bindings,refund authority and
+  permanent-capacity safeguards are unchanged. No blanket restoration is made.
+- Private full-profile register/evidence:outputs/customer-access-20261217/
+  staff-before.json,audit-before.json,role-followup.json,verification.json.
+  Retained evidence records actual actors/times;no invented reasons or blame.
+
+### Smallest Correction And Verification
+
+- `src/app/admin/page.tsx` adds canViewCustomerWorkspace=canManageBookings||canViewCrm
+  for existing navigation,home shortcut,workspace render and Booking Open Profile.
+  Strict CRM communication gates,company/reassignment permissions,server APIs,
+  role grants,Reports and financial/seat/refund rules are unchanged. No schema,
+  database writes,queries,polling,dependencies or new management controls added.
+-9navigation regressions pass. Two old test expectations omitted the existing
+  Communications destination;updated expected retained controls,no app removal.
+- Safe browser/API checks use actual CustomerManagementWorkspace and actual
+  customer-management GET/customers PATCH with real permission and audit helpers,
+  local fictional persistence and simulated authentication/external services.
+  All33current profile-equivalent read/edit results match saved permissions.
+  Vanessa-equivalent identity and notes save/reopen/reload pass at390and1440px.
+  Duplicate-email409,invalid-first-name400,anonymous401,inactive/Floor403 and
+  restricted customer-reassignment403 retained. No real customer record changed,
+  no email/notification sent;no claim of Vanessa's live login or physical device QA.
+-121mandatory financial checks,typecheck,Production build,test lint and unchanged
+  performance budgets pass:raw1,307,170/1,320,000;gzip318,618/320,000;largest
+ 167,087/170,000bytes. No runtime request increase or measured latency claim.
+  Initial Turbopack symlink failure corrected only in support dependencies by
+  independent copy-on-write copy;pre-existing ticket-font tracing warning remains.
+- Production release and exact live-asset verification pending at this checkpoint.
+  Rollback is code-only to b442dac3;no data or role rollback is appropriate.
