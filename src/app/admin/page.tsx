@@ -4406,10 +4406,12 @@ function getBookingFinancials(booking: DemoBooking) {
   const subtotalPrice = booking.subtotalPrice ?? booking.totalPrice;
   const bookingFeeAmount = agreed?.bookingFeeAmount ?? getBookingFeeAmount(booking, Math.max(subtotalPrice - addonsTotal, 0));
   const depositPercentage = booking.depositPercentage ?? 100;
-  const savedDeposit = booking.paymentOption === "deposit" ? booking.pricingProvenance?.depositPerPerson : undefined;
-  const depositAmount = savedDeposit != null && Number.isFinite(savedDeposit) && savedDeposit >= 0
-    ? calculateSavedBookingDeposit({totalAmount:totalPrice,guestCount:booking.partySize,depositPerPerson:savedDeposit})
-    : Math.ceil(totalPrice * (depositPercentage / 100));
+  const depositAmount = calculateSavedBookingDeposit({
+    totalAmount: totalPrice,
+    guestCount: booking.partySize,
+    depositPerPerson: booking.pricingProvenance?.depositPerPerson,
+    depositPercentage,
+  });
   const paymentStatus = getBookingPaymentStatus(booking);
   const amountPaid =
     booking.amountPaid ??

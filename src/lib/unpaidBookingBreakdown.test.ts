@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { resolveBookingOutstandingBalance } from "./paymentControls.ts";
+import { calculateSavedBookingDeposit, resolveBookingOutstandingBalance } from "./paymentControls.ts";
 import { getIncludedBookingFeeBreakdown } from "./zingaraDemo.ts";
 import { getBookingFeeAmount } from "./bookingFees.ts";
 import { getOperationalFinancialProjection } from "./bookingAddons.ts";
@@ -30,13 +30,26 @@ test("historical contracts, imports, paid/refunded/COMP and cancelled states ret
 });
 test("actual Booking Details calculation shows paid zero, deposit requested and full outstanding", () => {
   const fn = extract("src/app/admin/page.tsx", "getBookingFinancials", {
-    getIncludedBookingFeeBreakdown, getBookingFeeAmount, getOperationalFinancialProjection, resolveBookingOutstandingBalance,
+    getIncludedBookingFeeBreakdown, getBookingFeeAmount, getOperationalFinancialProjection, resolveBookingOutstandingBalance, calculateSavedBookingDeposit,
     getBookingPaymentStatus: (b: { paymentStatus: string }) => b.paymentStatus,
   });
   const booking = { bookingOrigin: "admin_staff", source: "admin", status: "pending-payment", paymentStatus: "pending-payment", totalPrice: 21600, subtotalPrice: 21600, amountPaid: 0, balanceDue: 13350, depositPercentage: 38.19444444444444 };
   const result = fn(booking) as { amountPaid: number; balanceDue: number; depositAmount: number };
   assert.equal(result.amountPaid, 0); assert.equal(result.balanceDue, 21600); assert.equal(result.depositAmount, 8250);
   assert.equal(booking.balanceDue, 13350, "presentation does not rewrite stored history");
+});
+test("LBPXHD: actual Booking Details respects saved tickets and percentage deposit without inventing a fee", () => {
+  const fn = extract("src/app/admin/page.tsx", "getBookingFinancials", {
+    getBookingFeeAmount, getOperationalFinancialProjection, resolveBookingOutstandingBalance, calculateSavedBookingDeposit,
+    getBookingPaymentStatus: (b: { paymentStatus: string }) => b.paymentStatus,
+  });
+  const booking = { partySize: 3, source: "admin", bookingOrigin: "admin_staff", agreedPriceSource: "standard-zone", pricePerPerson: 1360,
+    totalPrice: 4080, subtotalPrice: 4080, amountPaid: 0, balanceDue: 4080, depositPercentage: 40.44117647058824, paymentOption: "full", status: "pending-payment", paymentStatus: "pending-payment" };
+  const r = fn(booking) as { ticketAmount: number; bookingFeeAmount: number; depositAmount: number; amountPaid: number; balanceDue: number };
+  assert.equal(r.ticketAmount, 4080); assert.equal(r.bookingFeeAmount, 0); assert.equal(r.depositAmount, 1650);
+  assert.equal(r.amountPaid, 0); assert.equal(r.balanceDue, 4080);
+  assert.equal(resolveTablePlanPaymentSummary({ totalAmount: 4080, amountPaid: 0, balanceOutstanding: 4080, depositPercentage: 40.44117647058824 }).depositRequirement, 1650);
+  assert.equal(resolveTablePlanPaymentSummary({ totalAmount: 4080, amountPaid: 0, balanceOutstanding: 4080, depositPercentage: 0 }).depositRequirement, 0);
 });
 test("actual new reservation payload and embedded metadata cannot deduct an unpaid deposit", async () => {
   let payload: { balance_outstanding?: number; notes?: string } = {};

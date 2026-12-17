@@ -1943,9 +1943,7 @@ function normalizeDemoBooking(booking: DemoBooking) {
     booking.depositPercentage,
     100,
   );
-  const depositAmount = Math.ceil(
-    totalPrice * (depositPercentage / 100),
-  );
+  const depositAmount = Math.round(totalPrice * (depositPercentage / 100) * 100) / 100;
   const inferredPaymentStatus: PaymentStatus =
     isValidPaymentStatus(booking.paymentStatus)
       ? booking.paymentStatus

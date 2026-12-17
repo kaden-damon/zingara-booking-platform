@@ -87,6 +87,17 @@ test("invoice, manual EFT and ordinary Standard totals contain no booking fee", 
   assert.equal(standard.total, 6_160);
 });
 
+test("older native Standard unit-price evidence does not become a fabricated embedded fee", () => {
+  const legacy = { source: "admin", partySize: 3, agreedPriceSource: "standard-zone", pricePerPerson: 1360 };
+  assert.equal(getBookingFeeAmount(legacy, 4080), 0);
+  assert.equal(getPersistedBookingFeeAmount('__zingara_booking_meta__:' + JSON.stringify(legacy), 4080), 0);
+  assert.equal(getBookingFeeAmount({ ...legacy, source: "online" }, 4080), 0);
+  assert.equal(getBookingFeeAmount({ ...legacy, pricingProvenance: { bookingFeeAmount: 7.25 } }, 4080), 7.25);
+  assert.equal(getBookingFeeAmount({ ...legacy, agreedPriceSource: undefined }, 4080), 10);
+  assert.equal(getBookingFeeAmount({ ...legacy, source: "dineplan" }, 4080), 10);
+  assert.equal(getBookingFeeAmount(legacy, 4090), 10);
+});
+
 test("multi-zone pricing uses the same cent-accurate fee boundary", () => {
   const pricing = calculateGuestAllocationFinancials({
     addonsTotal: 0,

@@ -143,7 +143,7 @@ export function resolveTablePlanPaymentSummary(input: {
     amountPaid: toMoney(input.amountPaid),
     depositRequirement: input.guestCount != null && input.depositPerPerson != null && Number.isFinite(input.depositPerPerson) && input.depositPerPerson >= 0
       ? calculateSavedBookingDeposit({totalAmount:input.totalAmount,guestCount:input.guestCount,depositPerPerson:input.depositPerPerson})
-      : toMoney(Math.ceil(toMoney(input.totalAmount) * (depositPercentage / 100))),
+      : toMoney(toMoney(input.totalAmount) * (depositPercentage / 100)),
     outstanding: toMoney(resolveBookingOutstandingBalance({ ...input,
       confirmedPaidAmount: input.amountPaid, recordedOutstanding: input.balanceOutstanding })),
   };

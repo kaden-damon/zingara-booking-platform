@@ -40,7 +40,7 @@ export function calculateSavedBookingDeposit(input: {
     return Math.min(total, toMoneyCents(input.depositPerPerson * input.guestCount) / 100);
   }
   const percentage = input.depositPercentage;
-  return percentage != null && Number.isFinite(percentage) && percentage > 0
+  return percentage != null && Number.isFinite(percentage) && percentage >= 0
     ? Math.min(total, toMoneyCents(total * percentage / 100) / 100)
     : total;
 }

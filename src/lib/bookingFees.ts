@@ -4,11 +4,18 @@ export function getBookingFeeAmount(metadata: {
   commercialModel?: unknown;
   corporatePaymentBasis?: unknown;
   partySize?: unknown;
+  pricePerPerson?: unknown;
+  agreedPriceSource?: unknown;
   source?: unknown;
   valueAllocation?: { otherAmount?: unknown };
   pricingProvenance?: { agreedPricePerPerson?: unknown; bookingFeeAmount?: unknown; paymentMethod?: unknown; feePolicyVersion?: unknown };
 } | null | undefined, ticketGrossAmount: number) {
-  const tickets = Number(metadata?.pricingProvenance?.agreedPricePerPerson) * Number(metadata?.partySize);
+  const savedUnitPrice = metadata?.pricingProvenance?.agreedPricePerPerson ?? (
+    metadata?.pricingProvenance?.bookingFeeAmount == null && metadata?.agreedPriceSource === "standard-zone"
+      ? metadata.pricePerPerson
+      : undefined
+  );
+  const tickets = Number(savedUnitPrice) * Number(metadata?.partySize);
   // A separately collected provider fee is not part of the saved ticket obligation.
   if (metadata?.valueAllocation?.otherAmount === 0) return 0;
   if (metadata?.commercialModel !== "fixed-buyout-package" &&

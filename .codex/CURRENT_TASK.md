@@ -1,3 +1,44 @@
+# Production Saved Deposit Links - 17 December 2026
+
+STATUS: VERIFIED / AUTHORISED PRODUCTION RELEASE IN PROGRESS
+
+- Separate codex/production-deposit-link from latest main120fbcab. Isolated work,
+  data,services,layouts,credentials,Communications and unrelated dirty work untouched.
+  Existing Admin payment-link/API/atomic SQL and financial helpers reused.
+- Read-only Production snapshot15:10:28SAST:ZNG-LBPXHD,3guests,unpaid,total/due4080,
+  saved40.44117647058824percentage,paymentOption full,no pricingProvenance. Created
+ 12December by Nosi with saved1360unit price/standard-zone source. Existing active
+ 4080full link unchanged. No formal issue/retained failure audit;original installed
+  SQL reproduces SAVED_DEPOSIT_RATE_REQUIRED against original-state temporary copy.
+- e4d1dba9(16December) allowed percentage-only deposit terms only for deposit
+  payment choices. Full choice is not full-only agreement. Old Admin Math.ceil
+  fallback(retained by2December8ab3cef2) rounds1650.0000000000002 to1651. Legacy
+  fee fallback misses earlier saved pricePerPerson evidence without nested
+  provenance. No saved money changed. New16December public policy is not the cause:
+  this12December booking is unmarked/grandfathered,not retrospectively converted.
+- New service-only SQL accepts saved full-choice percentages strictly between0
+  and100;explicit fixed terms retain precedence. Full-only,unknown,full100,invalid
+  andzero rate protections retained. Admin/shared normalisation/Table Plan round
+  to cents,keeping explicit0. Fee reader recognises evidenced native standard-zone
+  unit-price totals;explicit embedded fees,imports/contracts/unknown cases retained.
+-34of1803outstanding active records share missing-provenance/full-choice percentage
+  pattern(32admin_staff,1customer_public,1corporate);not34reported failed attempts.
+  No backfill,current-price substitution or automatic links/financial amendments.
+-125financial checks,30SQL rollback scenarios(both venues),actual API/control
+  browser create,encrypted recovery and checkout pass. Actual Rasmus identity with
+  bookings:manage only;duplicate/stale/scope/full-only/invalid safeguards preserved.
+  Fixtures simulate auth/SQL transport/external services;SQL independently tested
+  in original-state temp copies. No Rasmus live-login claim or real link/payment/email.
+  Temp LIKE INCLUDING ALL keepsCHECK/unique/not-null,notFKs/triggers;only temp
+  links/audit written,no booking/payment/seat/ticket writer. Persisted money intact.
+- Build/typecheck/scoped lint pass;raw1307220/1320000,gzip318602/320000,
+  largest167045/170000,unchanged budgets. Existing ticket-font tracing warning.
+  PayFast still applies1650to booking plus separate10fee,total1660,no duplicatefee.
+- Migration20261217160000 is function/grants only. Private source and SQL/API/
+  browser proof:outputs/deposit-link-20261217/. Release/live verification pending.
+
+---
+
 # Production Customer And Staff Access - 17 December 2026
 
 STATUS: VERIFIED LOCALLY / CUSTOMERS-ONLY PRODUCTION RELEASE IN PROGRESS

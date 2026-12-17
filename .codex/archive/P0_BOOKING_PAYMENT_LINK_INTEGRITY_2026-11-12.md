@@ -1,5 +1,44 @@
 # P0 Booking & Payment Link Integrity
 
+## 17 December 2026 - Percentage-Only Full-Choice Deposit Terms
+
+STATUS: VERIFIED / CONTROLLED PRODUCTION RELEASE IN PROGRESS
+
+- Separate latest-main120fbcab support worktree. Production snapshot15:10:28SAST:
+  ZNG-LBPXHD created12December by Nosi,3x1360=4080tickets,paid0,due4080. Saved
+  percentage40.44117647058824,paymentOption full,no nested pricingProvenance.
+  Creation audit retains original unit price and standard-zone source. Existing
+  full4080link remains active;no deposit link or financial correction made here.
+- Exact old installed SQL reproduces SAVED_DEPOSIT_RATE_REQUIRED:16December
+  e4d1dba9 percentage fallback wrongly required paymentOption deposit. Full choice
+  is not a full-payment-only agreement. Current actor is verified active Rasmus,
+  all venues,Super Admin;minimal booking-management-only binding also passes.
+  No matching formal issue or retained failed-action audit found;do not invent
+  failed HTTP request/correlation evidence from editor locks alone.
+- UI Math.ceil fallback retained by8ab3cef2(2December) turns1650floating noise
+  into1651. Shared normalisation/Table Plan had the same whole-rand rounding.
+  Fee fallback read nested unit price only,ignoring original pricePerPerson;
+  fabricated4070tickets+10embedded fee. Correct4080tickets/0embedded fee follows
+  saved evidence,not a retrospective price change. PayFast separately collects10.
+  New16December public deposit-only policy did not cause this12December case.
+-34currently outstanding/unarchived records share full-choice saved percentages
+  without fixed-rate provenance(32admin,1public,1corporate). Structural exposure,
+  not34proven failed attempts. New atomic fallback accepts their saved positive
+  sub100percentage;no current550default,full100guess,unknown/zero/invalid bypass,
+  automatic backfill or link creation. Fixed rate and full-only policy retained.
+-125mandatory regressions/build/typecheck/scoped lint pass;30real SQL rollback
+  scenarios,both venues,original state,Rasmus booking-only,duplicate/stale/scope/
+  full-only/rate guards. Actual API/control browser create/recovery/checkout1650
+  verified with fictional contacts/auth/transport/external services. Temp SQL
+  LIKE INCLUDING ALL keepsCHECK/unique/not-null,notFKs/triggers;only temp link/
+  audit rows written. No payment,email,realcustomer-link or booking-data writes.
+- Unchanged budgets raw1307220/1320000,gzip318602/320000,largest167045/170000.
+  No extra requests/background work/dependencies. Isolated Frontend/Floor Studio,
+  PayFast credentials,document hold and unrelated development untouched.
+- Migration20261217160000 replaces only function/grants. Exact source/fixture/API
+  evidence in ignored outputs/deposit-link-20261217/. Live release verification
+  follows;do not claim real Rasmus login or issued customer deposit link.
+
 ## 16 December 2026 - Additional Guest Deposit Links
 
 STATUS: RELEASED / SAFE FIXTURES AND READ-ONLY PRODUCTION VERIFIED

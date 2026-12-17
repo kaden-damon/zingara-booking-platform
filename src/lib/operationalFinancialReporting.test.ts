@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { getBookingFeeAmount } from "./bookingFees.ts";
-import { resolveBookingOutstandingBalance } from "./paymentControls.ts";
+import { calculateSavedBookingDeposit, resolveBookingOutstandingBalance } from "./paymentControls.ts";
 import { readReductionAllocation } from "./guestReductionPolicy.ts";
 import { parseBookingMetadata } from "./payment-links/customerPaymentLinks.ts";
 import { getPersistedBookingFeeAmount } from "./bookingFees.ts";
@@ -166,7 +166,7 @@ test("actual Booking Details projection uses the saved agreement without changin
   const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const fn = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === "getBookingFinancials")!;
   const context = { exports: {} as { invoke?: (b: unknown) => { ticketAmount: number; agreedAllocation: Record<string, number>; amountPaid: number } },
-    getOperationalFinancialProjection, getBookingFeeAmount, resolveBookingOutstandingBalance,
+    getOperationalFinancialProjection, getBookingFeeAmount, resolveBookingOutstandingBalance, calculateSavedBookingDeposit,
     getBookingPaymentStatus: () => "fully-paid" };
   runInNewContext(ts.transpileModule(fn.getText(ast) + "\nexports.invoke=getBookingFinancials;", {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
