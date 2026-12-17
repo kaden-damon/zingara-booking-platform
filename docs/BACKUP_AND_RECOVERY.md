@@ -7,6 +7,13 @@ and can also be started manually with **Actions > Production database backup >
 Run workflow**. It creates a compressed PostgreSQL 17 custom-format dump of
 the `public`, `auth`, and `supabase_migrations` schemas.
 
+The configured UTC schedule is `17 */6 * * *` (02:17, 08:17, 14:17 and
+20:17 SAST). GitHub scheduling can be delayed or skipped under load; the cron
+configuration alone is not evidence of an uninterrupted six-hour recovery point.
+An approved change to this workflow on `main` also runs one backup, so changes to
+the backup mechanism receive actual end-to-end verification. Ordinary application
+commits do not trigger this additional backup.
+
 The dump includes application schema and data, functions, triggers, RLS
 policies, grants, Supabase migration history, and Auth records required for
 recovery. Supabase Storage objects are not included; production Storage is
@@ -41,6 +48,30 @@ After upload, the workflow verifies the R2 object size and metadata, downloads
 the object to temporary runner storage, and confirms its SHA-256 checksum. Any
 connection, dump, checksum, upload, or verification failure fails the workflow.
 Temporary runner files are removed whether the run succeeds or fails.
+
+The manifest is also downloaded and compared byte-for-byte by SHA-256. The
+successful job summary records the object keys, size and checksum. These checks
+verify archive readability and offsite transfer integrity, not a full restore
+exercise; perform the separate isolated recovery validation below when required.
+
+## Backup client and failure alerts
+
+The job uses Docker's official PostgreSQL 17 image from its Amazon ECR Public
+mirror, pinned by digest. The initial recovery pin matches the exact image used
+by the verified 17 December 2026 backup. Image updates require explicit review
+of the official source, PG17 version and backup verification; never silently
+fall back to an untrusted image or unauthenticated Docker Hub.
+
+The image pull has three bounded attempts; subsequent containers use
+`--pull=never`. Database TLS, read-only session settings, schema coverage,
+timeouts, existing secret identities and private R2 storage remain mandatory.
+
+Failures fail the GitHub job and use existing GitHub Actions notifications;
+there is no additional application email sender. Keep the owner's GitHub
+Actions notification subscription enabled. A failure alert for run49903743957
+was independently found in Kaden's connected mailbox, received16December2026
+at21:01:33UTC (23:01:33SAST). This proves that alert reached that mailbox, not
+every staff mailbox or future notification preference. No test failure is needed.
 
 ## Retention
 

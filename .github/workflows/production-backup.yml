@@ -1,6 +1,9 @@
 name: Production database backup
 
 on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/production-backup.yml]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -18,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      # Same official PG17 image, without Docker Hub's shared-runner rate limit.
+      POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -57,6 +62,29 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare PostgreSQL 17 backup client
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          pulled=false
+          for delay in 0 5 15; do
+            sleep "${delay}"
+            if timeout 120 docker pull "${POSTGRES_IMAGE}"; then
+              pulled=true
+              break
+            fi
+          done
+          if [[ "${pulled}" != true ]]; then
+            echo "::error::The pinned PostgreSQL backup client could not be downloaded from ECR."
+            exit 1
+          fi
+          client_version="$(docker run --rm --pull=never "${POSTGRES_IMAGE}" pg_dump --version)"
+          if [[ "${client_version}" != "pg_dump (PostgreSQL) 17."* ]]; then
+            echo "::error::The backup client must be PostgreSQL 17."
+            exit 1
+          fi
+          echo "${client_version}"
+
       - name: Prepare backup paths
         id: paths
         shell: bash
@@ -90,12 +118,12 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          docker run --rm \
+          docker run --rm --pull=never \
             -e SUPABASE_DB_URL \
             -e BACKUP_NAME \
             -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=1800000 -c lock_timeout=10000" \
             -v "${BACKUP_DIR}:/backup" \
-            postgres:17 \
+            "${POSTGRES_IMAGE}" \
             sh -eu -c 'pg_dump \
               --dbname="$SUPABASE_DB_URL" \
               --format=custom \
@@ -139,11 +167,11 @@ jobs:
           )::text;
           SQL
 
-          docker run --rm \
+          docker run --rm --pull=never \
             -e SUPABASE_DB_URL \
             -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=300000 -c lock_timeout=10000" \
             -v "${BACKUP_DIR}:/backup" \
-            postgres:17 \
+            "${POSTGRES_IMAGE}" \
             sh -eu -c 'psql \
               --dbname="$SUPABASE_DB_URL" \
               --no-psqlrc \
@@ -171,9 +199,9 @@ jobs:
           manifest_path="${BACKUP_DIR}/${MANIFEST_NAME}"
 
           test -s "${backup_path}"
-          docker run --rm \
+          docker run --rm --pull=never \
             -v "${BACKUP_DIR}:/backup:ro" \
-            postgres:17 \
+            "${POSTGRES_IMAGE}" \
             pg_restore --list "/backup/${BACKUP_NAME}" \
             > "${BACKUP_DIR}/dump-contents.list"
           test -s "${BACKUP_DIR}/dump-contents.list"
@@ -265,6 +293,30 @@ jobs:
             > "${BACKUP_DIR}/remote-manifest-head.json"
           test "$(jq -r '.ContentLength' "${BACKUP_DIR}/remote-manifest-head.json")" \
             = "$(stat --format='%s' "${manifest_path}")"
+
+          aws s3 cp \
+            "s3://${R2_BUCKET_NAME}/${MANIFEST_KEY}" \
+            "${BACKUP_DIR}/verified-manifest.json" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --only-show-errors
+          test "$(sha256sum "${BACKUP_DIR}/verified-manifest.json" | awk '{print $1}')" \
+            = "$(sha256sum "${manifest_path}" | awk '{print $1}')"
+
+          {
+            echo "### Offsite backup verified"
+            echo "Dump: ${BACKUP_KEY}"
+            echo "Manifest: ${MANIFEST_KEY}"
+            echo "Bytes: ${BACKUP_SIZE}"
+            echo "SHA-256: ${BACKUP_SHA256}"
+            echo "Dump and manifest downloaded from R2 and checked successfully."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Record failed verification
+        if: failure()
+        shell: bash
+        run: |
+          echo "### Offsite backup failed" >> "${GITHUB_STEP_SUMMARY}"
+          echo "This attempt did not complete all verification checks. Review the failed step before treating it as a recovery point." >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Remove temporary backup material
         if: always()
