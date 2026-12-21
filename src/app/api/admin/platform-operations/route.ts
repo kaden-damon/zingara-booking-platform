@@ -114,7 +114,7 @@ const performanceOperations = [
   {
     key: "itn",
     label: "ITN Confirmation",
-    operations: ["confirm_payfast_itn", "complete_booking_from_itn"],
+    operations: ["confirm_payfast_itn"],
   },
 ];
 
@@ -149,9 +149,10 @@ function getPeriodStart(period: string | null) {
     return new Date(now - 24 * 60 * 60 * 1000);
   }
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  return startOfToday;
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(now));
+  return new Date(`${day}T00:00:00+02:00`);
 }
 
 function getSafeText(value: unknown, maxLength = 120) {
@@ -263,7 +264,7 @@ function buildJourneySummaries(
   const sessionsByJourney = new Map<string, PlatformSessionRow>();
 
   for (const event of events) {
-    if (!event.journey_id || !journeyEventTypes.has(event.event_type)) {
+    if (!event.journey_id || event.route?.startsWith("/admin") || !journeyEventTypes.has(event.event_type)) {
       continue;
     }
 
@@ -273,13 +274,13 @@ function buildJourneySummaries(
   }
 
   for (const session of activeSessions) {
-    if (session.journey_id) {
+    if (session.session_type === "public" && session.journey_id) {
       sessionsByJourney.set(session.journey_id, session);
     }
   }
 
   for (const session of activeSessions) {
-    if (session.journey_id && !eventsByJourney.has(session.journey_id)) {
+    if (session.session_type === "public" && session.journey_id && !eventsByJourney.has(session.journey_id)) {
       eventsByJourney.set(session.journey_id, []);
     }
   }
@@ -345,6 +346,10 @@ function buildFunnel(events: PlatformEventRow[], journeys: ReturnType<typeof bui
   const paymentInitiated = count("payment_initiated");
   const paymentConfirmed = count("payment_confirmed");
   const completed = count("booking_completed");
+  const intersection = (numerator: string, denominator: string) => {
+    const cohort = new Set(events.filter(event => event.event_type === denominator && event.journey_id).map(event => event.journey_id));
+    return new Set(events.filter(event => event.event_type === numerator && event.journey_id && cohort.has(event.journey_id)).map(event => event.journey_id)).size;
+  };
 
   return {
     abandoned: journeys.filter((journey) => journey.status === "Abandoned").length,
@@ -358,10 +363,10 @@ function buildFunnel(events: PlatformEventRow[], journeys: ReturnType<typeof bui
     reachedCheckout: checkout,
     reachedSeating: count("seating_selected"),
     conversion: {
-      checkoutToReserved: checkout > 0 ? Math.round((reserved / checkout) * 100) : null,
-      reservedToPaid: reserved > 0 ? Math.round((paymentConfirmed / reserved) * 100) : null,
-      startedToCheckout: started > 0 ? Math.round((checkout / started) * 100) : null,
-      startedToCompleted: started > 0 ? Math.round((completed / started) * 100) : null,
+      checkoutToReserved: checkout > 0 ? Math.round((intersection("booking_reserved", "checkout_viewed") / checkout) * 100) : null,
+      reservedToPaid: reserved > 0 ? Math.round((intersection("payment_confirmed", "booking_reserved") / reserved) * 100) : null,
+      startedToCheckout: started > 0 ? Math.round((intersection("checkout_viewed", "journey_started") / started) * 100) : null,
+      startedToCompleted: started > 0 ? Math.round((intersection("booking_completed", "journey_started") / started) * 100) : null,
     },
   };
 }
@@ -418,25 +423,22 @@ function buildPaymentMilestones(events: PlatformEventRow[], bookings: BookingRow
       const payment = payments.find((row) => row.reference === bookingReference);
       const hasEvent = (eventType: string) =>
         bookingEvents.some((event) => event.event_type === eventType);
-      const communicationSent = bookingEvents.some(
-        (event) => event.event_type === "booking_completed",
-      );
 
       return {
         bookingReference,
         milestones: [
           ["Booking Reserved", hasEvent("booking_reserved")],
           ["Checkout Prepared", hasEvent("payment_initiated")],
-          ["PayFast Redirect", hasEvent("payment_initiated")],
+          ["PayFast Redirect", bookingEvents.some(event => event.event_type === "payment_initiated" && event.metadata?.stage === "Redirecting to PayFast")],
           ["PayFast Return", hasEvent("payfast_returned")],
           ["ITN Received", hasEvent("payment_confirmed")],
           ["ITN Validated", hasEvent("payment_confirmed")],
           ["Payment Confirmed", hasEvent("payment_confirmed") || booking?.payment_status === "fully_paid"],
-          ["Tickets Ready", booking?.booking_status === "confirmed"],
-          ["Confirmation Sent", communicationSent],
+          ["Tickets Ready", false],
+          ["Confirmation Sent", false],
         ].map(([label, recorded]) => ({
           label,
-          status: recorded ? "Recorded" : "Not recorded",
+          status: recorded ? "Recorded" : "Not verified",
         })),
         paymentStatus: booking?.payment_status ?? payment?.payment_status ?? "Not recorded",
       };
@@ -475,6 +477,7 @@ export async function GET(request: Request) {
     { data: staffProfiles, error: staffError },
     { data: bookings, error: bookingsError },
     { data: payments, error: paymentsError },
+    { data: paymentEvidence, error: evidenceError },
   ] = await Promise.all([
     serviceClient
       .from("platform_sessions")
@@ -503,15 +506,13 @@ export async function GET(request: Request) {
     serviceClient
       .from("staff_profiles")
       .select("id,full_name,roles(name)"),
-    serviceClient
-      .from("bookings")
-      .select("id,booking_reference,booking_status,payment_status,amount_paid,balance_outstanding")
-      .limit(500),
+    Promise.resolve({ data: [] as BookingRow[], error: null }),
     serviceClient
       .from("payments")
       .select("id,booking_id,reference,payment_status,payment_type,amount,processed_at")
       .gte("processed_at", since)
       .limit(500),
+    serviceClient.rpc("platform_operations_payment_evidence"),
   ]);
 
   const loadError =
@@ -521,6 +522,7 @@ export async function GET(request: Request) {
     staffError ??
     bookingsError ??
     paymentsError ??
+    evidenceError ??
     null;
 
   if (loadError) {
@@ -537,6 +539,7 @@ export async function GET(request: Request) {
   const staffMap = toStaffMap((staffProfiles ?? []) as StaffProfileRow[]);
   const activeSessionRows = (activeSessions ?? []) as PlatformSessionRow[];
   const eventRows = ((recentEvents ?? []) as PlatformEventRow[]).filter((event) => {
+    if (event.route?.startsWith("/admin") || event.route?.startsWith("/api/admin/")) return false;
     if (bookingSearch && event.booking_reference !== bookingSearch) {
       return false;
     }
@@ -566,14 +569,14 @@ export async function GET(request: Request) {
   const reservationConflicts = eventRows.filter(
     (event) => event.safe_fingerprint === "public_booking_availability_conflict",
   );
-  const awaitingPayment = bookingRows.filter(
-    (booking) => booking.payment_status === "pending_payment",
-  ).length;
+  const awaitingPayment = Number(paymentEvidence?.outstandingBookings ?? 0);
   const confirmedPayments = paymentRows.filter(
     (payment) => payment.payment_status === "fully_paid" || payment.payment_status === "deposit_paid",
   ).length;
 
   return Response.json({
+    paymentEvidence,
+    evidenceLimits: "Activity and funnels are bounded telemetry samples, not provider activity or rotation clearance. Ticket and email delivery require their own records.",
     activeNowThreshold: activeSince,
     filters: {
       booking: bookingSearch,

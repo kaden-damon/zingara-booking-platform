@@ -1594,6 +1594,15 @@ type PlatformOperationsIncident = {
   summary: string;
 };
 type PlatformOperationsPayload = {
+  paymentEvidence: {
+    asAt: string;
+    activeWindows: number;
+    outstandingBookings: number;
+    activeLinks: number;
+    expiredHolds: number;
+    pendingPreparations24h: number;
+    receivedItnsPending: number;
+  };
   activeNowThreshold: string;
   activeSessions: PlatformOperationsSession[];
   errors: PlatformOperationsTimelineEvent[];
@@ -10484,6 +10493,7 @@ export default function AdminDashboardPage({
   }
 
   function scrollToPlatformHealth() {
+    document.getElementById("operations-health")?.setAttribute("open", "");
     void refreshSystemStatus();
 
     window.requestAnimationFrame(() => {
@@ -31427,14 +31437,13 @@ export default function AdminDashboardPage({
           activeSystemTab === "operations" &&
           isSuperAdmin && (
           <section className="mb-10 space-y-6">
-            <SystemMaintenancePanel onStateChange={setPlatformMaintenance} />
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#D8C36A]">
                   System
                 </p>
                 <h2 className="mt-2 text-3xl font-bold text-white sm:text-4xl">
-                  Live Platform Activity
+                  Platform Overview
                 </h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">
                   Real-time activity, booking journeys, payments and technical
@@ -31527,7 +31536,7 @@ export default function AdminDashboardPage({
                     ["STAFF ONLINE", platformOperations.overview.staffOnline],
                     ["BOOKING JOURNEYS", platformOperations.overview.bookingJourneys],
                     ["AT CHECKOUT", platformOperations.overview.atCheckout],
-                    ["AWAITING PAYMENT", platformOperations.overview.awaitingPayment],
+                    ["OUTSTANDING BOOKINGS", platformOperations.overview.awaitingPayment],
                     ["PLATFORM STATUS", platformOperations.overview.platformStatus],
                     ["RECENT ERRORS", platformOperations.overview.recentErrors],
                   ].map(([label, value]) => (
@@ -31545,6 +31554,9 @@ export default function AdminDashboardPage({
                   ))}
                 </div>
 
+                <SystemMaintenancePanel onStateChange={setPlatformMaintenance} />
+                <details className="border-t border-white/15 pt-3">
+                  <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">Live Activity</summary>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
                   <section className="rounded-[1.5rem] border border-white/10 bg-zinc-950 p-5">
                     <div className="flex items-center justify-between gap-3">
@@ -31782,6 +31794,21 @@ export default function AdminDashboardPage({
                   </div>
                 </section>
 
+                </details>
+                <details open className="border-t border-white/15 pt-3">
+                  <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">Bookings &amp; Payments</summary>
+                  <div className="grid grid-cols-2 gap-2 py-3 lg:grid-cols-4">
+                    {[
+                      ["Active payment windows", platformOperations.paymentEvidence.activeWindows],
+                      ["At PayFast", "Not confirmed"],
+                      ["Awaiting provider confirmation", "Not confirmed"],
+                      ["Received ITNs pending", platformOperations.paymentEvidence.receivedItnsPending],
+                      ["Expired holds (all time)", platformOperations.paymentEvidence.expiredHolds],
+                      ["Pending preparations (24h)", platformOperations.paymentEvidence.pendingPreparations24h],
+                      ["Outstanding bookings", platformOperations.paymentEvidence.outstandingBookings],
+                      ["Active payable links", platformOperations.paymentEvidence.activeLinks],
+                    ].map(([label, value]) => <article key={label} className="rounded-lg border border-white/10 p-3"><p className="text-xs text-zinc-400">{label}</p><p className="mt-1 font-semibold text-white">{value}</p></article>)}
+                  </div>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
                   <section className="rounded-[1.5rem] border border-white/10 bg-zinc-950 p-5">
                     <h3 className="text-xl font-bold text-white">
@@ -31789,7 +31816,7 @@ export default function AdminDashboardPage({
                     </h3>
                     <div className="mt-4 grid grid-cols-2 gap-3">
                       {[
-                        ["Awaiting Payment", platformOperations.payments.awaitingPayment],
+                        ["Outstanding Bookings", platformOperations.payments.awaitingPayment],
                         ["Confirmed", platformOperations.payments.confirmed],
                         ["Failed", platformOperations.payments.failed],
                         ["ITN Failures", platformOperations.payments.recentItnFailures],
@@ -31906,6 +31933,9 @@ export default function AdminDashboardPage({
                   </section>
                 </div>
 
+                </details>
+                <details id="operations-health" className="border-t border-white/15 pt-3">
+                  <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">System Health &amp; Performance</summary>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
                   <section className="rounded-[1.5rem] border border-white/10 bg-zinc-950 p-5">
                     <h3 className="text-xl font-bold text-white">
@@ -31954,7 +31984,10 @@ export default function AdminDashboardPage({
                 </div>
 
                 {systemHealthPanel}
+                </details>
 
+                <details className="border-t border-white/15 pt-3">
+                  <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">Advanced Tools</summary>
                 <section className="rounded-[1.5rem] border border-white/10 bg-zinc-950/80 p-4">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -32017,6 +32050,7 @@ export default function AdminDashboardPage({
                   </div>
                 </section>
 
+                </details>
                 <p className="text-xs text-zinc-500">
                   Auto-refreshes every 30 seconds while this console is open.
                   Dashboard refresh does not create telemetry events.

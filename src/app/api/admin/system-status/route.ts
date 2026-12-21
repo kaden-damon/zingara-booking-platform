@@ -130,9 +130,8 @@ function getEmailHealth(): HealthCheck {
         ? "SMTP configuration is loaded."
         : "SMTP configuration is incomplete.",
     name: "Email",
-    status: host && port && username && password && fromAddress
-      ? "healthy"
-      : "warning",
+    displayLabel: "Configuration only",
+    status: "warning",
   };
 }
 
@@ -148,7 +147,8 @@ function getPushHealth(): HealthCheck {
         ? "Push notification configuration is loaded."
         : "Push notification configuration is incomplete.",
     name: "Push Notifications",
-    status: publicKey && privateKey && subject ? "healthy" : "warning",
+    displayLabel: "Configuration only",
+    status: "warning",
   };
 }
 
@@ -158,9 +158,10 @@ function getPayFastHealth(): HealthCheck {
 
   if (config.configured) {
     return {
-      description: `PayFast ${config.mode} configuration is present.`,
+      description: `PayFast ${config.mode} configuration is present; provider availability and payment processing are not verified by this check.`,
+      displayLabel: "Configured / unverified",
       name: "Payments",
-      status: "healthy",
+      status: "warning",
     };
   }
 

@@ -178,7 +178,7 @@ export default function SystemMaintenancePanel({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8C36A]">Emergency Controls</p>
-          <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">System Maintenance</h2>
+          <h2 className="mt-1 text-lg font-bold text-white">Maintenance Controls</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">Server-enforced operational controls. Changes take effect for the next protected request.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

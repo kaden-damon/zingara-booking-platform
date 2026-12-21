@@ -1,5 +1,230 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Operations Audit And Rotation Readiness
+
+STATUS: NOT READY FOR ROTATION; LOCAL CORRECTIONS PREPARED; RELEASE NOT AUTHORISED
+
+### Boundary And Recovered History
+
+- Separate worktree production-platform-operations,branchcodex/production-platform-operations,
+  parent990adccc. Read AGENTS/README/CURRENT_TASK,existing capacity/financial and
+  issue closure records,maintenance tests/migration20260901170000,Phase23telemetry,
+  Phase65 payment reconciliation/holds,ITN reliability,17December deposit/backup
+  fixes. Relevant Next route-handler guide read before edits. No interrupted work
+  for this task existed. Unrelated dirty work and isolated environments untouched.
+- No Production maintenance activation,deployment,migration installation,
+  credential generation/change/invalidation,real payment/refund,email or financial
+  amendment authorised or performed. User requires another approval for each
+  consequential changeover stage. No secret values belong in this record.
+
+### Counter Definitions And Confirmed Defects
+
+- Old76AwaitingPayment = count payment_status pending_payment in an unordered
+  limit500booking query,including cancelled/archived/historical rows;not filtered
+  to selected period,not an active payment window or a PayFast session. Present
+  first500SQLsample has500pending rows; different unordered sample/time means
+  historical76cannot be independently reconstructed. This is a confirmed counter
+  definition/query defect,not76proven failed or outstanding provider payments.
+- ActiveNow=platform_sessions last_seen within3minutes,bounded75(default)/100max.
+  PublicGuests=public session rows,not independently verified people;StaffOnline
+  deduplicates staff IDs. AtCheckout=observed browser stages,not provider status.
+  BookingJourneys=bounded derived journeys,not totalbookings. RecentErrors=bounded
+  warning/error events in period. PlatformStatus=sampled telemetry/incidents,
+  not an independent full health or credential readiness assessment.
+- Funnel distinct IDs deduplicate repeated event types; historical server/browser
+  records can coexist legitimately. Previously unrelated numerators/denominators
+  produced rates>100%;localfix intersects observed cohorts. Even corrected rates
+  are bounded telemetry,not a season-wide financial conversion report.
+- Confirmed staff-anonymous placeholders arose because every staff presence row
+  with journey_id was injected into customer journey summaries. Current database
+  has132staffsessionrows with journey IDs(all retained history,not132online).
+  Localfix only injects public presence and excludes Admin-route events. It does
+  not rewrite/delete historical telemetry or assert every unknown identity known.
+- Same ITN request emits confirm_payfast_itn and complete_booking_from_itn with
+  the same duration;local performance summary now counts only confirmation once.
+- Old milestones wrongly inferred provider redirect from server preparation,
+  TicketsReady from bookingconfirmed and ConfirmationSent from booking_completed.
+  Localfix requires browser redirect stage and marks absent ticket/email evidence
+  Notverified,never asserts nonexistent delivery. Received/validated receipt flags
+  still reflect recordedconfirmation events,not a complete receipt-ledger audit.
+- Today boundary corrected to Africa/Johannesburg instead of server-local midnight.
+
+### New Local Payment Evidence Contract
+
+Prepared read-only service-only RPC platform_operations_payment_evidence, migration
+20261221220000,not installed. It replaces the arbitrary500booking query; ordinary
+Operations retains six actual SQL calls per refresh. No background job/new polling.
+Scalar counts are database-wide/current,not affected by telemetry display filters:
+
+| Counter | Meaning / Limits |
+| --- | --- |
+| Active payment windows | Nonarchived new/pending bookings,unexpired saved public hold,positive amount still due. Other staff/historical arrangements may have no public hold. |
+| At PayFast | Unknown: preparation/redirect is not authoritative live provider activity. |
+| Awaiting provider confirmation | Unknown: browser return/pending local row alone does not prove a successful provider transaction awaiting ITN. |
+| Received ITNs pending | Durable receipt status other than processed/rejected. Zero does not prove no future callback. |
+| Expired holds | All-time count with saved public_checkout_expired_at. Not every abandoned browser visit. |
+| Pending preparations24h | Positive pending payment rows created in24hours. Multiple attempts can belong to one booking;not charges or provider sessions. |
+| Outstanding bookings | Active new/confirmed/pending/checked_in,unarchived,total>recordedpaid. All channels/payment agreements;not just PayFast. |
+| Active links | Active/unexpired links on active outstanding bookings. Multiple links possible;per-link snapshot validation remains required at checkout. |
+
+Snapshot21December21:22:40SAST:1activewindow,2022outstandingbookings,25activelinks,
+1444expiredholds,25pendingpreparations24h,1664allpendingpaymentbookings,5public
+sessions,0unprocessedITNs,0providerreconciliationimports. Counts are dated;never
+reuse as readiness clearance.21:27:29SAST has0livebookinglocks,135nonAdmintelemetry
+events in last10minutes. Rawevents mayduplicate;this does not demonstrate quiet.
+Only snapshots collected,no10-minute continuously observed zero-user certificate.
+
+### Maintenance And Delayed Payments
+
+- Existing staff maintenance checks each non-GET/HEAD/OPTIONS authenticated
+  mutation;SuperAdmin exemption preserves recovery access. This is NOT a global
+  payment-stop switch. Public full/payments scope separately gates new starts.
+- Existing POST /api/payfast/checkout,payment-links/[token]/checkout and
+  corporate-payment/checkout all gate public payment maintenance before attempt
+  preparation. No separate Admin-only PayFast initiation route found. Manual
+  payment-link creation may still produce a link;its checkout remains blocked.
+- Full scope gates protected public booking/payment actions,not every GET or
+  customer record lookup. FindMyBooking/tickets remain readable. Maintenance
+  enquiries use existing separate ledger/rate limits,no bookings/payments/tickets.
+  Preserve explanatory copy and approved deposit/NYE/grandfathering rules.
+- Existing public reservation window30minutes;expiry is workflow/cleanup driven,
+  not a guaranteed exactly-on-the-second timer. Staff/historical bookings without
+  that hold are not automatically abandoned. Browsercancel alone is not verified
+  failure. Verified failed/cancelled ITNs and late paid-capacity recovery keep
+  their established evidence/capacity/ticket/duplicate rules.
+- Genuine ITN POST is outside maintenance. Existing route durably records receipt
+  before signature/source/merchant/amount/server checks. Invalid signature remains
+  rejected,HTTP200,not automatically a future valid callback;changing passphrase
+  can therefore require independently verified reconciliation of delayed receipts.
+  Do not disable validation,accept arbitrary old signatures or replay callbacks.
+- Official references consulted21December:
+  https://developers.payfast.co.za/docs/itn-instant-transaction-notification/
+  and https://support.payfast.help/portal/en/kb/articles/what-causes-the-itn-security-check-errors-20-9-2022
+  require signature/data/source validation;they do NOT establish which passphrase
+  signs a callback for a checkout started before credential replacement.
+  Kaden reports immediate invalidation/no24hgrace and confirmedOTP/accountaccess.
+  Delayed-signing semantics remain UNCONFIRMED;do not infer grace from documentation.
+
+### Local UI And Health Changes
+
+- Existing interface regrouped,not rebuilt:PlatformOverview,MaintenanceControls,
+  LiveActivity,Bookings&Payments,SystemHealth&Performance,AdvancedTools.
+  Disclosures reduce scrolling;live/payment controls and original filters,
+  templates,drilldowns,refresh,retention and fixedQA controls retained.
+  No QA/refund/cleanup operation executed;existing controls/permissions untouched.
+- Health jump opens its disclosure. No new polling:visibleOperations30s,
+  visibleHealth60s remain independent payloads. Their cadence is not continuous
+  readiness evidence. Counts/RPC replace one existing query,not add polling load.
+- SMTP,push andPayFastconfiguration presence no longer displayed as measured
+  healthy provider service. They explicitly show configuration-only/unverified
+  and warning rather than a false overallgreen. No real SMTP/push/payment probe.
+- UI live responsive/authenticated fixture acceptance remains OUTSTANDING. Browser
+  control tooling unavailable in this resumed environment;browser skill path also
+  unavailable. No desktop/tablet/mobile or physical-device claim is made frombuild.
+
+### Verification, Gates And Remaining Work
+
+-125mandatoryfinancial regressions pass.6newpermanentOperations regressions pass;
+  existingmaintenance/presence tests cover public scopes,staffexemption,enquiries,
+  guard ordering,ITN accessibility and safe failure. New both-venue simulated
+  activation/deactivation calls actual publicguard,never a live preference write.
+- Typecheck and scoped ESLint pass. Build enforces existing unchanged budgets.
+  Initialcompiledlocal:raw1308880/1320000,gzip318936/320000,
+  largest167379/170000;finalbuild evidence appended at closeout below.
+- Candidate summary SQL executed only in pg_temp under rollback,reading actual
+  records:EXPLAIN ANALYZE32.62ms,9804sharedhits,zero dirty/writeblocks. This is
+  one warm read,not a representative concurrency/P95 or installedserviceACL test.
+  Migrationgrants are service-only;actualinstalled grants await approved release.
+- Existing operationalZoneCapacity.test.ts Adminlabel assertion still FAILS.
+  It requires seven snippets belonging to the removed zone-wide editor. Approved
+ 29e9114a(24November)removed that control;this is a test/approvedUIcontract mismatch,
+  not authority to restore an editor or replace assertions just to obtain green.
+  Test unchanged and failure retained for regression audit. No release is permitted
+  with this required gate unresolved. No financial/capacity safeguards weakened.
+- Full authenticated API/SQL integration fixtures,all responsive views,delayed-ITN
+  recovery exercise,cloudbuild/livepostdeploy,broadercounterclassification fixtures
+  remain unverified. Localfixture helper tests do not establish all these outcomes.
+- Latestbackupverification not established for this changeover. Existing verified
+ 17December recovery/fix preserved. GitHubconnector refused workflow-runs request
+  (INVALID_ARGUMENT);no freshness claimed from oldevidence. Need freshworkflow
+  successfuldump/R2size+manifest/readbackSHA256 immediatelybefore eventualrotation.
+
+### Exact Controlled Changeover Procedure (Not Executed)
+
+1. Obtain PayFast written answer for immediate key/passphrase invalidation and
+   delayedITNs:signingkey selection,queuednotification retries,session lifetime,
+   authoritative pertransaction query/export and recovery after oldsignature
+   rejection. Securely validate in supported nonlivefixtures;do not infer from
+   unrelated gateway/encryption-key notices. This is a hard NO-GO until resolved.
+2. Finish outstanding acceptance/gates,including Adminlabelcontract decision,
+   actualresponsive/authenticatedmaintenance-on/off fixtures,bothvenues,allthree
+   checkoutPOSTroutes,SuperAdminpaymentstarts,zero/NYE/grandfatheredpayments,
+   delayed/duplicateITNs and recovery. Retain original invoice/receipt hold.
+3. Kaden reviews source/migration/tests/runbook and approves deployment explicitly.
+   Release only scopedfiles,apply requiredread-onlyRPCmigration with grants,
+   verify exactREADYcommit+livealias and all postdeploychecks. This approval is
+   separate from permission to activate maintenance or rotate secrets.
+4. At approvedchangeover,record UTC/SAST time and owner;enable existing Staff
+   Maintenance and Public Maintenance FULL using audited revision-guardedAdmin.
+   SuperAdmin recovery remains available;do notputtheITN behind an edge/sitewide
+   password,networkblock or maintenance response. Confirm all newpaymentstarts
+   blocked including oldlinks,corporate andSuperAdminrequests. Do not submit real
+   checkouts as a probe;use an approvedsafeinvalidfixture/no-provider path.
+5. Drain oldprovider sessions and reconcile ALL potentiallyinflight attempts,
+   including olderpendingrows withoutfreshbrowserpresence,using PayFastexport/
+   transactionstatus/ITNledger. Pendingrows and absentITNs alone are not clearance.
+   Resolve recordedpaid-but-unfulfilled/capacity exceptions separately;nofakepaid
+   values,automatic refunds or destructive cleanup. Abort if unresolved exposure.
+6. Observezero detectedpublicusers andotherstaff(excludeonlyKaden'sverifiedID)
+   continuously for10minutes;zeroactivewindows,checkoutlocks andbookinglocks.
+   Resettheclock on anyactivity/data-gap. Recheck servercounts andPayFast evidence
+   immediatelybeforechange,notjusttelemetry;absenceoftelemetrycannotproveabsence.
+7. Run the existing approvedProductionbackupworkflow and verify freshsuccessful
+   dump/R2objectsize/manifest/readbackSHA256. Recordtimestamp/run/object/checksum,
+   neversecret/dumpcontents. Preserveallretention/backups;neverrestoreoverProduction.
+8. WithfreshKadenapproval andsecureaccount/OTPaccess,Kaden performs credential
+   generation/replacement inPayFast. PutnewMerchantKey/Passphrase intoexisting
+   Productionsecretsettings through secureentry only;neverchat,clipboardexport,
+   committed.env,CLIarguments orlogs. KeepMerchantID/URLs/environmentunchanged.
+   Immediateinvalidationmeansstaleapplicationsessionsmayfail;maintenance stayson.
+9. Deploy approvedknown-goodapplication withnewenvironmentbindings. Do notpromote
+   anoldVerceldeployment carryinginvalidoldsecrets. Verify readiness/configpresence
+   withoutloggingvalues,then exerciseapprovednonliveintegrationfixtures. Any live
+   financial verification needs separateexplicittransactionauthority;not granted here.
+10. KeepincomingITNaccessible. Retainoldreceipt/auditevidence;reconcileanyrejection
+    using authenticatedPayFasttransactionevidence through existing protected
+    /api/admin/payfast-reconciliation workflow. Do not turninvalidcallback intoa
+    payment orblindlyresend/replay/duplicate a provider transaction. If provider
+    needsa dual-signing transition,design/authorise/test that separately first.
+11. Failure recovery:keepbothmaintenancecontrolsON;stopnewstarts;retainrecords;
+    correctforward withcurrentvalidcredentials andapprovedknown-goodsource.
+    Oldkeyrollbackisnotassumedpossible. Providerassistance/newrotationrequires
+    Kadenapproval. A database restore is NOT a credential-rotation rollback.
+12. Reconcileprovider/localpayments/receipts/tickets andexceptions;confirmexactlive
+    release/permissions/capacity/financialrules;Kadenapproves reopening. Disable
+    Public/Staffmaintenance explicitly through existing auditedcontrols,verify
+    normalentry/recovery/links/bothvenues withoutrealpayments,then monitorerrors
+    and genuinecallbacks. No financialbackfill,emailreplay orautounlocking.
+
+Readiness is NOT satisfied and rotation is NOT complete. All consequential
+actions remain on hold;local work is not a Production fix until verified/released.
+
+### Local Checkpoint Verification
+
+- Final exact-source npm run build passes,including125mandatoryfinancialchecks:
+  raw1,308,880/1,320,000;gzip318,936/320,000;largest167,379/170,000bytes.
+  No raisedlimits. Compared with990adccc,raw+1660,gzip+334,largest+334;
+  remaininggzipheadroom1064bytes. Cloudoutput and runtimeP95notverified.
+- Final combinedfinancial/maintenance/presence/newOperationscohort150/150pass.
+  Separately executedretainedlabelcohort161/162pass;theknownonefailedassertion
+  remains untouched. Do not combine repeatedfinancialruns intoinflatedtestcounts.
+- Typecheck/scopedlint/diffcheckpass. SQLtemporaryreadbenchmark32.62ms. No
+  productionRPCinstalled,providerrequests orrealfinancialwrites. Private generated
+  test/build/query-planlogs remain untracked local-evidence/operations.
+- Localcheckpoint only;no push,preview/Productiondeployment ormaintenancechange.
+  Outstanding acceptance/provider/backup/quiet-window/labelgate owners remain
+  explicit above;do not call this release-ready or credentialrotationcomplete.
+
 DATE: 23 NOVEMBER 2026
 
 STATUS: READ-ONLY PLATFORM AUDIT COMPLETE; PROVIDER TRACE AND OPERATIONAL FOLLOW-UP REQUIRED

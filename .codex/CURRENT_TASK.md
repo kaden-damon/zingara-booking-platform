@@ -1,3 +1,51 @@
+# Platform Operations And PayFast Rotation Readiness - 21 December 2026
+
+STATUS: LOCAL CHANGES PREPARED / NOT DEPLOYED / ROTATION NOT READY
+
+- Separate codex/production-platform-operations from verified remote main990adccc.
+  No interrupted Operations worktree existed. Original dirty work and isolated
+  Frontend2/FloorStudio services/data/developments untouched. Owner approval is
+  required BEFORE Production maintenance, deployment or any credential change.
+- Existing implementation: Admin Operations + SystemMaintenancePanel,
+  api/admin/platform-operations,api/admin/system-status,platformMaintenance,
+  platformTelemetry and three public checkout routes. No duplicate workflow.
+- Confirmed76counter defect: pending_payment count in arbitrary500bookings,
+  not active sessions/provider attempts/ITNs. Current first500SQLsample returns500;
+  historical76cannot be reproduced exactly from an unordered changed sample.
+  Fresh21December21:22:40SAST:1664allpending,2022activeoutstanding,1activewindow,
+  25activeunexpiredlinks,1444expiredholds,25pendingpositivepreparations24h,
+  5detectedpublicsessions,0unprocessedITNs. These are different units/states.
+- Local fix replaces sampled booking-total query with one service-only read-only
+  aggregate RPC; same normal Operations SQL call count,smaller result. Migration
+  20261221220000 prepared ONLY,not installed. Temporary-schema rollback benchmark
+  32.62ms,zero dirty/written blocks;not a broad load/performance certification.
+- Other local fixes: exclude staff-only anonymous journey placeholders; exclude
+  Admin events; use same observed journey cohort for funnel rates;countITNduration
+  once;do not infer tickets/email/redirect from booking lifecycle/preparation;
+  mark provider-side activity unknown;SASTToday boundary;configuration-only payment,
+  SMTP/push checks no longer display measured healthy service status.
+- Six compact Operations groups with retained controls/collapsible details:
+  Overview,Maintenance,LiveActivity,Bookings&Payments,Health&Performance,Advanced.
+  Existing retention/refundQA tools unchanged inAdvanced,healthjump openssection.
+- Financial125pass;new6regressionspass plus existingmaintenance/presence. Existing
+  Adminlabelassertion retained FAILING:expects removedzoneeditor copy from
+  approved29e9114a,not proofcapacitybug. Do not weaken test/restore removedcontrol
+  merelyto pass. Typecheck/scopedlintpass. Firstbuildbudget1308880/1320000raw,
+  318936/320000gzip,167379/170000largest;finalexact-sourcebuildsame/pass.
+  Finalcombinedfinancial/maintenance/presence/newOps150/150pass;separatelabel
+  gate161/162pass,knownfailurepreserved. Logsprivateuntracked,notGitartifacts.
+- RotationNOTREADY:trafficobserved,not10consecutivequietminutes;pendingprovider
+  attemptsunreconciled;noPayFastexport/imports;delayedITNsigningunconfirmed;
+  nofreshbackupverifiedforthischangeover;responsive/authenticatedAPI acceptance
+  and finalreleasegatesremain. Existingmaintenancecontractsverifiedbytests/source,
+  notactivatedinProduction. No newpayment,refund,email,financialrecordwrite.
+- Exactrunbook,counterdefinitions,knownlimitationsandapprovalgatesin existing
+  PAYFAST_PAYMENT_FAILURE_INVESTIGATION_2026-11-23.md,21DecemberOperationssection.
+  No credentialvalues read,printed,storedorrotated. Stopforownerapproval;no push,
+  migrationapply,deployorProductionmaintenance. Localcheckpointonly.
+
+---
+
 # Production Saved Deposit Links - 17 December 2026
 
 STATUS: VERIFIED / AUTHORISED PRODUCTION RELEASE IN PROGRESS
