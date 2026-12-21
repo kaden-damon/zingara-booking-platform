@@ -2,7 +2,26 @@
 
 ## 21 December 2026 - Maintenance Page Refinements After e7ea98e3
 
-STATUS: VERIFIED LOCALLY; AUTHORISED RELEASE IN PROGRESS; MAINTENANCE OFF
+STATUS: PRODUCTION RELEASE VERIFIED; MAINTENANCE OFF
+
+### Completed Release And Live Readback
+
+- Application a4eed07f93dceb52705d2b47e21e75539f893929 pushed to main,
+  Vercel completed21December20:18:36UTC. READYdeployment
+  dpl_32Qni15aaam2u4RUjLUAdRiyyBZg matches live /admin,/book,/find-booking,
+  /royal-decrees. All return200 on20:19:07UTC check; public API200 contains exact
+  approvedcopy,maintenancefalse,enquiryfalse. Operations401 withoutcredentials;
+  ITNGET405,not a maintenance interception. No callback or payment submitted.
+- Both retained links lead to actual livepages200 and remain outside the booking
+  maintenance boundary; enquiry/ticket privacy/payment safeguards remain as tested.
+  ON-state restoration and blocked payment attempts verified in isolatedfixtures,
+  not by activating Production or logging in as realstaff/customer.
+- Read-only Production config20:19:21UTC:revision3,both maintenance modesfalse,
+  activationnull,enquiryfalse. No migration. Single HTTP timings/private JSON
+  retained in refinements-production-verification.json;not P95measurements.
+- No monitor armed,maintenance activation,credentialchange,email,financial,
+  booking orisolatedenvironment action. New previews supplied for ownerapproval.
+  Finaldocumentation kept in local-only commit per README;no redundant redeploy.
 
 - This supersedes earlier preview styling/staff copy/expiry text only. Public
   approved wording, activation-based30minute estimate, safe status handling,
@@ -45,7 +64,7 @@ STATUS: VERIFIED LOCALLY; AUTHORISED RELEASE IN PROGRESS; MAINTENANCE OFF
   public-maintenance-expired.png,refinements-preview.cjs/log,
   refinements-regressions.log,refinements-guards.log,window-configuration.json.
 - Maintenance staysOFF,60secondmonitorUNARMED,PayFastcredentialsunchanged.
-  Deployment/live link verification appended at completion. Rotation NOT READY
+  Deployment/live link verification appears above. Rotation NOT READY
   pending existing provider/reconciliation/backup evidence and separate approval.
 
 ## 21 December 2026 - Authorised Operations Continuation From f115c31

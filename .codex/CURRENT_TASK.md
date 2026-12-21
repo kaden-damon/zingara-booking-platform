@@ -2,7 +2,18 @@
 
 ## Maintenance Page Refinements - Subsequent Owner Instruction
 
-STATUS: VERIFIED / AUTHORISED RELEASE IN PROGRESS / BOTH MAINTENANCE MODES OFF
+STATUS: PRODUCTION RELEASE VERIFIED / BOTH MAINTENANCE MODES OFF
+
+- Released a4eed07f93dceb52705d2b47e21e75539f893929. Vercel completed
+  21December20:18:36UTC; READY dpl_32Qni15aaam2u4RUjLUAdRiyyBZg matches
+  liveAdmin/Booking/FindMyBooking/LegalCentre.20:19:07UTC read-only checks:
+  allfourpages200,maintenance200 with approved publiccopy/OFF/enquiryfalse,
+  Operations401 unauthenticated,ITNGET405. Existing booking/ticket endpoints are
+  outside /book maintenance boundary; no real customer lookup/payment/ITN sent.
+  During-ON access/restoration is fixture/source evidence,not liveactivation.
+- Final20:19:21UTC Production configuration:revision3,both modesOFF,activationnull,
+  enquiryfalse. No migration. MonitorUNARMED,credentialsunchanged. Closeout
+  documentation retained local-only to avoid a redundant Production deployment.
 
 - Continue Productione7ea98e3, same separate worktree; no isolated changes.
   Reused PublicMaintenanceBoundary, existing Admin maintenance branch, shared
@@ -33,7 +44,7 @@ STATUS: VERIFIED / AUTHORISED RELEASE IN PROGRESS / BOTH MAINTENANCE MODES OFF
 - Updated private previews:local-evidence/operations/public-maintenance-refined.png,
   staff-maintenance-refined.png,public-maintenance-expired.png. No Production
   maintenance activation, real payment/email or credential change.60secondmonitor
-  remainsUNARMED. Live release/link evidence to append after deployment.
+  remainsUNARMED. Live release/link evidence appears above.
 
 ---
 
