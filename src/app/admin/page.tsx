@@ -23888,7 +23888,7 @@ export default function AdminDashboardPage({
           <p className="mx-auto mt-3 text-sm leading-6 text-zinc-300">
             {platformMaintenance.staff.message}
           </p>
-          <MaintenanceCountdown enabledAt={platformMaintenance.staff.enabledAt} />
+          <MaintenanceCountdown enabledAt={platformMaintenance.staff.enabledAt} staff />
         </section>
       </main>
     );

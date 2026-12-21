@@ -1,5 +1,45 @@
 # Platform Operations Continuation - 21 December 2026
 
+## Countdown Font And Conditional Rotation Preparation
+
+STATUS: FONT RELEASE VERIFIED LOCALLY / FRESH BACKUP RUNNING / ROTATION BLOCKED
+
+- Continue a4eed07f. Only application delta: shared countdown digits use gold
+  medium14px staff/16px public, existing Admin instance passesstaff. No copy,
+  layout, timing, functionality or other interface change. Local actual component
+  computed styles confirm14/16px,weight500,rgb216195106.146targetedfinancial/
+  maintenance/countdown tests pass;build mandatory125financialchecks/budgets pass:
+  raw1310457/1320000,gzip319618/320000,largest167420/170000. Scopedlintpasses.
+- Latest owner conditionally authorises existing60secondmonitor and both modes
+  only AFTER preparation/payment risks cleared. Supersedes prior activation hold,
+  not the readiness checks. Notify kaden@kaden.co.za with exact requested subject
+  only after verified activation;do not send false activation notice or generate/
+  invalidate credentials. No monitor armed/no maintenance activation.
+- Fresh backup explicitly authorised. Existing backup-only Actions job rerun:
+  run50830654003 attempt2,job157091471853,started20:30:48UTC21December.
+  Existing pinned ECR/read-onlydump/R2readback integrity workflow unchanged.
+  Completion,size,hash/readback evidence pending;no backup claimed verified yet.
+- Read-only20:31:17UTC:bothmaintenanceOFF/revision3;1activepaymentwindow,
+  25links,2029outstandingbookings,26positivependingpreparations24h,
+  0receivedITNspending;82processedreceipts24h.0providerreconciliationimports.
+  Pendingcohorts:124attempts/69activeoutstandingbookings,302/186nowpaidold
+  preparations,1474/1446inactiveprovideroutcomeunknown. These are not charges.
+  No payment/booking/ITN/audit record was altered or replayed.
+- Targeted Primary mailbox searches PayFast/passphrase and PayFast/ITN since
+ 16December returned no provideranswer;current providertransaction export and
+  delayed-signing/recovery confirmation requested from owner asynchronously.
+  Official PayFast security/ITN articles rechecked;no rotation-specific signing/
+  grace guarantee located. Older downloaded CSV filenames are not current evidence.
+- Rotation staysNO-GO until current PayFast statuses/session validity and delayed
+  signing/retry/recovery are established. Zero pendingreceivedITNs/quiettelemetry
+  is insufficient. Preserve receipt evidence/securitychecks;use existing protected
+  reconciliation for verified provider evidence,never replay callbacks or fabricate
+  payments. Existing changeover/runbook/forward recovery remains in PayFast archive.
+- No realpayment,email,credential,maintenance or isolatedenvironment change.
+  Finalrelease/freshbackup/live checks to append after completion.
+
+---
+
 ## Maintenance Page Refinements - Subsequent Owner Instruction
 
 STATUS: PRODUCTION RELEASE VERIFIED / BOTH MAINTENANCE MODES OFF

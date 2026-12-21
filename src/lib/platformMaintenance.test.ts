@@ -236,4 +236,8 @@ test("countdown expiry is neutral and never changes maintenance configuration", 
   assert.match(source, /Maintenance is still in progress\. Please check back shortly\./);
   assert.doesNotMatch(source, /Bookings will reopen|fetch\(|setPlatformMaintenance|setMaintenance/);
   assert.match(source, /maintenanceSecondsRemaining\(enabledAt, now\)/);
+  assert.ok(source.includes('staff ? "text-sm" : "text-base"'));
+  assert.match(source, /font-medium/);
+  assert.doesNotMatch(source, /text-4xl|sm:text-5xl/);
+  assert.match(await read("src/app/admin/page.tsx"), /MaintenanceCountdown enabledAt=\{platformMaintenance\.staff\.enabledAt\} staff/);
 });

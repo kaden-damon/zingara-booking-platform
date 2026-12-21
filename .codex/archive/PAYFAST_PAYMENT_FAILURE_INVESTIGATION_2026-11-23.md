@@ -1,5 +1,60 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Font-Only Release And Conditional Rotation Preparation
+
+STATUS: VERIFIED LOCALLY; FRESH BACKUP RUNNING; PAYMENT READINESS NOT ESTABLISHED
+
+- Latest owner instruction permits existing60secondquiet monitor/maintenance only
+  after preparation and payment risk clearance. Do not arm based solely on quiet
+  or absent callbacks. Credentials are still owner-only;pause after safe verified
+  activation. Conditional notification:kaden@kaden.co.za,subjectexactly
+  Zingara — Maintenance Mode Activated,actualactivationtime/SAST,paymentreadiness
+  and whether safe to generate credentials. No notice unless activation verified.
+- Source reused:MaintenanceCountdown plus its existing Admin call. Only digit
+  font switches to staff14px/public16px,weight500,goldunchanged. Other layout/
+  copy/timer/requests/control logic unchanged. Permanent typography assertions
+  added to existing maintenance test. Actual local component computed styles
+  prove both sizes/weight/colour;privatecountdown-preview.log/PNGs.
+-146financial/maintenance/countdown checks pass,build mandatory125pass,unchanged
+  budgetsraw1,310,457/1,320,000;gzip319,618/320,000;largest167,420/170,000.
+  Scopedlintpasses;no unrelated fullAdmin baseline lint refactor/suppression.
+- Explicit fresh Production backup through existing workflow,not a new pipeline:
+  rerun50830654003 attempt2/job157091471853,started20:30:48UTC. Sourceworkflow
+  still990adccc but dump reads currentProduction including current migration
+  ledger;workflowfile identical oncurrentmain. No app deployment for backup.
+  Await successful dump/list/manifest/R2download size+SHA256 before declaring done.
+- Current20:31:17UTC read-onlyevidence:1activepaymentwindow,25activelinks,
+  2029outstandingbookings,26positivependingpreparations24h,0pendingreceivedITNs,
+  82processedreceiptsin24h,0providerreconciliationimports;both modesOFF/revision3.
+  All retained positivependingwithoutproviderID:124attempts/69activeoutstanding
+  bookings,302/186nowpaidbookings(oldpreparations),1474/1446inactivebookings
+  (provideroutcomeunknown). No charge/failure/settlement inferred from these rows.
+- Available downloaded CSV filenames end23November;not current transaction
+  evidence. Primary mailbox searchesPayFastpassphrase/ITN since16December yielded
+  no matchingprovideranswer. Requested currentexport and delayed-ITN signing/
+  retry/recovery confirmation fromKaden without requesting credentials.
+- Official provider articles rechecked:
+  https://support.payfast.help/portal/en/kb/articles/what-causes-the-itn-security-check-errors-20-9-2022
+  https://support.payfast.help/portal/en/kb/articles/why-am-i-not-receiving-the-itn-callback-20-9-2022
+  https://support.payfast.help/portal/en/kb/articles/how-do-i-enable-a-passphrase-on-my-payfast-account-20-9-2022
+  They require matchingsecuritychecks/accessibility,but do not establish which
+  passphrase signs delayed/pre-existing sessions after immediate invalidation.
+  No securitycheck bypass,old-keyfallback,newcryptographic scheme orcallbackreplay.
+- Safe recovery remains existing durable receipt before validation,retain rejected
+  receipt/audit,resolve using authoritativePayFasttransactionevidence and existing
+  duplicate-protected reconciliation. Invalidsignature currently200/rejected:
+  cannot assume provider retries. Unknownsigning is a NO-GO until cleared.
+- Preparation sequence targets10-15minutes only after providerreconciliation and
+  verifiedbackup are completed beforehand. Deploy font-only verifiedsource first;
+  recheck readiness;armexistingmonitor;verifybothON/paymentstart503/ITNroute
+  untouched;notifyowner;pauseforownersecretgeneration/secureexistingenvironment
+  entry;deploysameverifiedsourcewithnewbindings;verify/reconcile;explicitlyreopen.
+  Failure staysclosed only asnecessary for realchangeover;noactivation at all
+  while readiness fails. Oldinvalidcredentials/deployment are not a rollback.
+- This phase has no realpayment,email,financial,booking,seating,maintenance or
+  credentialwrites;isolated environments untouched. Release/backup evidence
+  appended on completion;monitor remainsUNARMED at this checkpoint.
+
 ## 21 December 2026 - Maintenance Page Refinements After e7ea98e3
 
 STATUS: PRODUCTION RELEASE VERIFIED; MAINTENANCE OFF
