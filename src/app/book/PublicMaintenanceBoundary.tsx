@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import type { PlatformMaintenanceConfig } from "@/lib/platformMaintenance";
 import { startVisiblePolling } from "@/lib/visiblePolling";
+import MaintenanceCountdown from "@/components/MaintenanceCountdown";
 
 type PublicMaintenance = PlatformMaintenanceConfig["public"];
 
@@ -38,6 +39,7 @@ export default function PublicMaintenanceBoundary({
         const response = await fetch("/api/platform-maintenance", {
           cache: "no-store",
         });
+        if (!response.ok) return;
         const payload = (await response.json()) as {
           public?: PublicMaintenance;
         };
@@ -122,7 +124,7 @@ export default function PublicMaintenanceBoundary({
           className="rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-5 shadow-[0_0_60px_rgba(216,195,106,0.14)] sm:p-8"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8C36A]">
-            Zingara Box Office
+            <img src="/brand/zingara-logo-landing.svg" alt="Zingara — The Royal Countess" style={{ height: 96, width: "auto", maxWidth: "100%", margin: "0 auto" }} />
           </p>
           <h1
             id="public-maintenance-heading"
@@ -130,9 +132,10 @@ export default function PublicMaintenanceBoundary({
           >
             {maintenance.heading}
           </h1>
-          <p className="mt-5 text-base leading-7 text-zinc-300 sm:text-lg">
+          <p className="mt-5 whitespace-pre-line text-base leading-7 text-zinc-300 sm:text-lg">
             {maintenance.message}
           </p>
+          <MaintenanceCountdown enabledAt={maintenance.enabledAt} />
           <a
             href={`mailto:${maintenance.contactEmail}`}
             className="mt-5 inline-flex min-h-12 items-center text-sm font-semibold text-[#F2D66C] underline decoration-[#D8C36A]/40 underline-offset-4"

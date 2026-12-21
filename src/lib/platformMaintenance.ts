@@ -30,9 +30,9 @@ export const defaultPlatformMaintenanceConfig: PlatformMaintenanceConfig = {
     enabledAt: null,
     enabledBy: null,
     enquiryFormEnabled: true,
-    heading: "ONLINE BOOKINGS TEMPORARILY UNAVAILABLE",
+    heading: "We'll be back shortly!",
     message:
-      "Our online booking system is temporarily unavailable. Our Box Office team can still assist you with your booking enquiry.",
+      "We're carrying out scheduled maintenance to improve your booking experience.\n\nWe expect to be back online within 30 minutes.\n\nThank you for your patience.",
     scope: "full",
   },
   staff: {
@@ -77,11 +77,11 @@ export function normalizePlatformMaintenanceConfig(
       enabledBy: nullableText(publicValue.enabledBy),
       enquiryFormEnabled: publicValue.enquiryFormEnabled !== false,
       heading: textOrDefault(
-        publicValue.heading,
+        publicValue.heading === "ONLINE BOOKINGS TEMPORARILY UNAVAILABLE" ? undefined : publicValue.heading,
         defaultPlatformMaintenanceConfig.public.heading,
       ),
       message: textOrDefault(
-        publicValue.message,
+        publicValue.message === "Our online booking system is temporarily unavailable. Our Box Office team can still assist you with your booking enquiry." ? undefined : publicValue.message,
         defaultPlatformMaintenanceConfig.public.message,
       ),
       scope:

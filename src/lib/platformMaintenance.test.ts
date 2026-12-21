@@ -18,6 +18,28 @@ test("maintenance defaults are operational and public contact is safe", () => {
     defaultPlatformMaintenanceConfig.public.contactEmail,
     "bookings@zingara.co.za",
   );
+  assert.equal(defaultPlatformMaintenanceConfig.public.heading, "We'll be back shortly!");
+  assert.equal(
+    defaultPlatformMaintenanceConfig.public.message,
+    "We're carrying out scheduled maintenance to improve your booking experience.\n\nWe expect to be back online within 30 minutes.\n\nThank you for your patience.",
+  );
+});
+
+test("approved maintenance copy replaces only legacy defaults, retaining custom settings", () => {
+  const legacy = normalizePlatformMaintenanceConfig({
+    public: {
+      heading: "ONLINE BOOKINGS TEMPORARILY UNAVAILABLE",
+      message: "Our online booking system is temporarily unavailable. Our Box Office team can still assist you with your booking enquiry.",
+      enabled: true,
+      enabledAt: "2026-12-21T20:00:00Z",
+    },
+  });
+  assert.equal(legacy.public.heading, defaultPlatformMaintenanceConfig.public.heading);
+  assert.equal(legacy.public.message, defaultPlatformMaintenanceConfig.public.message);
+  assert.equal(legacy.public.enabledAt, "2026-12-21T20:00:00Z");
+  const custom = normalizePlatformMaintenanceConfig({ public: { heading: "Custom heading", message: "Custom message" } });
+  assert.equal(custom.public.heading, "Custom heading");
+  assert.equal(custom.public.message, "Custom message");
 });
 
 test("normalization fails optional state closed to OFF", () => {
@@ -177,6 +199,17 @@ test("public maintenance page states enquiry is not a booking", async () => {
   assert.match(source, /Submitting this enquiry does not confirm a booking/);
   assert.match(config, /bookings@zingara\.co\.za/);
   assert.match(source, /Find My Booking/);
+  assert.ok(source.indexOf("if (!response.ok) return;") < source.indexOf("setMaintenance(payload.public)"));
+});
+
+test("genuine incoming ITNs retain validation and processing outside maintenance guards", async () => {
+  const source = await read("src/app/api/payfast/itn/route.ts");
+  assert.doesNotMatch(source, /requirePublicMaintenanceAvailable|requireActiveStaff/);
+  assert.match(source, /record_payfast_itn_receipt/);
+  assert.match(source, /confirm_payfast_itn/);
+  for (const guard of ["!signatureValid", "!sourceIpValid", "!merchantValid", "!paymentAmountValid", "!serverValidationValid"]) {
+    assert.ok(source.includes(guard), guard);
+  }
 });
 
 test("Admin exposes dedicated staff maintenance and Super Admin recovery UI", async () => {

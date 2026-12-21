@@ -1,5 +1,159 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Authorised Operations Continuation From f115c31
+
+STATUS: VERIFIED LOCALLY; APPLICATION RELEASE IN PROGRESS; MAINTENANCE OFF; ROTATION NOT READY
+
+This section supersedes the earlier deployment hold and ten-minute quiet-window
+proposal below. The latest owner instruction authorises this Operations release.
+Maintenance activation and all credential actions still require separate approval.
+All earlier counter/history findings and financial/isolation safeguards remain.
+
+### Maintenance Verification And Previews
+
+- Existing paths reused: SystemMaintenancePanel, PublicMaintenanceBoundary,
+  platformMaintenance, serverAdmin requireActiveStaff and three checkout routes.
+  No duplicate control, preview bypass route, permanent automation or new polling.
+- Original approved customer text is stored in shared defaults verbatim. Only
+  exact former default heading/message normalize to the approved replacement;
+  custom messages/settings remain unchanged. Original landing logo retained.
+- MaintenanceCountdown uses saved enabledAt plus30minutes, never local page-open
+  time. SQL save_system_maintenance_atomic preserves enabledAt while still on,
+  including text edits, and stamps actual server activation on OFF-to-ON.
+  No preference/migration change needed for the timer. Unknown activation gets
+  no invented deadline; expiry displays delay text and never opens booking.
+- Confirmed display defect: a503status response included default OFF config.
+  Public component previously accepted it and could show children incorrectly.
+  It now ignores failed responses; server guards were always authoritative.
+  Permanent response-order/wording/timestamp/ITN tests added.
+- Real component headless local fixture: existing public interface displays
+  approved copy/logo; reload retains25-minute remaining estimate from actual
+  fixture activation; time advance past30minutes leaves booking closed; existing
+  focus-triggered visible refresh detects maintenance disabled and restores
+  children. One enquiry submitted to local-only fixture, no real email/data.
+  This does not claim Production maintenance was activated or timed poll observed.
+- Staff screenshot extracts actual existing non-Super-Admin maintenance branch,
+  using same branding/timer. Staff preview shows expired-estimate state; public
+  preview shows running timer. Sources/PNGs/private logs:
+  local-evidence/operations/{preview.cjs,preview.log,public-maintenance.png,staff-maintenance.png}.
+- Isolated actual serverAdmin guard12 cases: both venues, Box Office/Super Admin,
+  OFF/ON/OFF; staff mutation blocked only while ON, recovery exemption retained.
+  Actual three checkout POST handlers12 cases: both venues/roles,503 before any
+  downstream/provider/cleanup call. No active-link lookup/payment start executed.
+  local-evidence/operations/guard-check.cjs/log; auth/SQL transports simulated.
+  No claim of genuine live callback testing or live staff login.
+- ITN handler has no public/staff maintenance guard; durable receipt and existing
+  signature/source/merchant/amount/server validations remain. No weakening or
+  replay. Existing fixture/source tests retained; delayed credential-signing
+  semantics still require provider evidence, not a simulated assertion.
+
+### Failed Admin Label Regression
+
+- Previous failure retained in local-evidence/operations/affected.log and earlier
+  record below. The test required the former zone-wide capacity editor strings.
+  Approved29e9114a removed that editor on24November; current floorPresentation
+  labels and bindings are the approved display contract, not a capacity bypass.
+- Updated only obsolete wording assertions to Public seats/Total approved
+  seating, staff-only extra-capacity explanation and actual base/effective
+  capacity bindings. getOperationalZoneCapacity assertion and all financial,
+  permission/SQL/capacity regression cases remain. No UI control restored/hidden.
+- Combined mandatory financial/capacity/maintenance/Operations/countdown169/169.
+  Typecheck passes; exact-source build passes mandatory financial125 and unchanged
+  budgets: raw1,310,573/1,320,000;gzip319,623/320,000;
+  largest167,462/170,000. Gzip headroom377bytes; cloud gate still mandatory.
+  Changed modules lint passes. Full-file Admin lint has two pre-existing
+  react-hooks/set-state-in-effect errors in calendar effects: baseline990adccc
+  lines2912/2925, current2922/2935, identical rules/code. Baseline JSON/private
+  lint logs retained; no lint rule disabled or unrelated effect refactored.
+  No additional multi-device visual programme requested or claimed.
+
+### Pending Transaction Reconciliation - Read-Only Evidence
+
+Snapshot21December19:45:31UTC /21:45:31SAST, retained positive pending attempts
+without provider transaction ID, grouped against current booking state:
+
+| Cohort | Cape Town attempts / bookings | Johannesburg attempts / bookings |
+| --- | --- | --- |
+| Active outstanding booking |67 /38|56 /30|
+| Booking now paid, old preparation retained |174 /112|128 /74|
+| Inactive booking, provider outcome unresolved |810 /787|663 /658|
+
+These are attempts, not confirmed charges or payment failures. Totals1,898
+attempts across the shown cohorts; do not add per-cohort booking counts as unique
+provider sessions.79durable ITN receipts in preceding24hours all processed.
+No provider reconciliation imports available. Nothing deleted, expired, marked
+paid or replayed. Paid booking plus old preparation does not establish whether
+that specific provider session could still complete.
+
+Required evidence: PayFast transaction-history export covering outstanding/
+retained preparations, status/session validity for unresolved attempts, provider
+transaction IDs/gross amounts/status/timestamps and ITN retry records. Use existing
+protected reconciliation workflow for evidence-backed reconciliation; POST import
+writes audit/provider records, so no import was performed in this read-only review.
+Missing exports cannot be replaced by zero observed users or zero pending ITNs.
+
+### Temporary60-Second Monitor - Prepared, NOT ARMED
+
+- Local-only local-evidence/operations/arm-maintenance-once.mjs, not deployed or
+  a permanent automation feature. Requires --authorised-by-kaden and existing
+  secure authenticated Super Admin bearer session via environment, never command
+  argument/document/log. Never print the token. Run only after explicit approval.
+- Poll existing Operations/status endpoints every30seconds. Three successful
+  observations spanning at least60monotonic seconds must show no detected public
+  or other staff, at most Kaden's single session bound to verified profile ID
+  e8598359-54a0-4e1f-a635-1ec8ae02cb78, zero active payment windows/checkout
+  sessions/booking locks. Telemetry's existing3-minute recency is conservative.
+  New staffProfileId field uses already-selected data; no extra SQL.
+- Reset elapsed observation on activity. Incomplete/bounded-full/error responses
+  stop fail closed. Recheck counts/locks immediately, read current maintenance
+  revision and PUT existing confirmed audited endpoint once with both modes ON,
+  public scope FULL. Verify saved state/timestamp, then exit. Uncertain response
+  stops: inspect state, never blind retry. No automatic reopening/credential action.
+- This monitors DETECTED activity only; it cannot certify absent provider sessions.
+  Maintenance may be activated at the first qualifying opportunity once authorised;
+  credential rotation remains separately blocked until provider reconciliation,
+  zero locks/windows and all other evidence are freshly rechecked.
+
+### Changeover Plan And Downtime Target
+
+1. Before any maintenance window, obtain PayFast's written delayed-ITN signing/
+   retry/session-validity answer and authoritative transaction reconciliation.
+   Immediate credential invalidation/no grace is the owner's provider evidence.
+   Existing invalid signatures receive200/rejected; do not assume automatic retry.
+   Do not add old-key fallback, bypass validation or rotate while this is unknown.
+2. Obtain approval of both attached local previews, then explicit authority to arm
+   the one-shot monitor. Monitor can enable both existing modes only after60seconds
+   of detected quiet. Recheck all readiness immediately before rotation.
+3. Prepare the fresh backup using existing Production database backup workflow
+   .github/workflows/production-backup.yml, manual dispatch on approved main.
+   It already uses pinned ECR PostgreSQL17, read-only dump, R2 upload/download,
+   size/manifest/SHA256 verification. Record successful run/time/object/checksum.
+   Run before activation where feasible and confirm freshness immediately before
+   rotation; never restore over Production or treat an unverified run as backup.
+4. With modes ON, verify blocked new starts/old links/Super Admin payment routes
+   without real payments; genuine incoming ITNs remain reachable. Reconcile/drain
+   provider sessions and delayed receipts. Public enquiry/FindMyBooking remain.
+5. With separate explicit rotation approval and secure PayFast/OTP access, Kaden
+   changes Merchant Key/Passphrase and enters values directly into existing
+   Production secret controls. No credentials in chat/CLI/logs/files. Preserve
+   MerchantID/URLs and prepare the already-verified source deployment beforehand.
+6. Deploy current approved source with new secret bindings, verify READY/live
+   alias and nonlive payment/regression fixtures. Real payment verification needs
+   explicit transaction approval; no such transaction is authorised here.
+7. Reconcile callbacks/provider evidence and tickets. Recovery stays closed and
+   corrects forward with current valid credentials; old-secret deployment rollback
+   is not valid after immediate invalidation. No callback replay, invented receipts
+   or Production database restore. Escalate to PayFast if delayed signing prevents
+   validation; use existing evidence-backed reconciliation with applicable authority.
+8. Kaden approves reopening; disable both modes explicitly through existing audited
+   controls. Verify normal public/Admin/payment-link recovery, monitor real ITNs.
+   Countdown expiry never performs this step.
+
+Target10-15minutes only for secret entry/deployment/post-check/reopening, after
+backup and provider work is complete beforehand. It is not a deadline to override
+unresolved exposure. Rotation NOT READY/NOT COMPLETE; no maintenance/credentials
+were changed in this continuation. Release/live evidence appended after deployment.
+
 ## 21 December 2026 - Operations Audit And Rotation Readiness
 
 STATUS: NOT READY FOR ROTATION; LOCAL CORRECTIONS PREPARED; RELEASE NOT AUTHORISED

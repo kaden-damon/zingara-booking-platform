@@ -1,4 +1,5 @@
 "use client";
+import MaintenanceCountdown from "@/components/MaintenanceCountdown";
 import { getBookingFeeAmount } from "@/lib/bookingFees";
 import { getOperationalFinancialProjection } from "@/lib/bookingAddons";
 import { canEditFloorCapacitySession, getSeatingBookingLimit } from "@/lib/seatingBookingLimits";
@@ -23879,7 +23880,7 @@ export default function AdminDashboardPage({
           className="w-full max-w-2xl rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-6 text-center shadow-[0_0_70px_rgba(216,195,106,0.15)] sm:p-10"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#D8C36A]">
-            System Maintenance
+            <img src="/brand/zingara-logo-landing.svg" alt="Zingara — The Royal Countess" style={{ height: 96, width: "auto", maxWidth: "100%", margin: "0 auto" }} />
           </p>
           <h1 id="staff-maintenance-heading" className="mt-3 text-3xl font-bold sm:text-5xl">
             Zingara Admin is temporarily unavailable
@@ -23887,6 +23888,7 @@ export default function AdminDashboardPage({
           <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300">
             {platformMaintenance.staff.message}
           </p>
+          <MaintenanceCountdown enabledAt={platformMaintenance.staff.enabledAt} />
           <button
             type="button"
             onClick={() => window.location.reload()}

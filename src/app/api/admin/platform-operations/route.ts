@@ -614,6 +614,7 @@ export async function GET(request: Request) {
           ? staffMap.get(session.staff_profile_id ?? "")?.role ?? "staff"
           : null,
       sessionId: session.session_id,
+      staffProfileId: session.staff_profile_id,
       sessionType: session.session_type,
       startedAt: session.created_at,
     })),

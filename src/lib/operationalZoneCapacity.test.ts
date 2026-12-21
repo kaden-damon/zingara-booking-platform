@@ -236,12 +236,14 @@ test("Admin separates public capacity from operational capacity and table-fit sl
     "utf8",
   );
 
-  assert.match(adminPage, /Base \/ Public Capacity/);
-  assert.match(adminPage, /Public sellable remaining \{stats\.baseSellableRemaining\}/);
-  assert.match(adminPage, /Temporary Operational/);
-  assert.match(adminPage, /Effective operational \{stats\.effectiveOperationalCapacity\}/);
-  assert.match(adminPage, /table-fit slack/);
-  assert.match(adminPage, /does not increase public ticket availability/);
+  const presentation = readFileSync(new URL("./floorPresentation.ts", import.meta.url), "utf8");
+  assert.match(presentation, /publicCapacity: "Public seats"/);
+  assert.match(presentation, /totalApproved: "Total approved seating"/);
+  assert.match(presentation, /Does not increase website availability/);
+  assert.match(adminPage, /floorCapacityLabels\.publicCapacity/);
+  assert.match(adminPage, /stats\.baseSellableRemaining/);
+  assert.match(adminPage, /stats\.effectiveOperationalCapacity/);
+  assert.match(adminPage, /floorCapacityHelp\.extraSeating/);
   assert.match(adminPage, /getOperationalZoneCapacity/);
 });
 

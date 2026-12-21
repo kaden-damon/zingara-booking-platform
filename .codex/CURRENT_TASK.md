@@ -1,3 +1,47 @@
+# Platform Operations Continuation - 21 December 2026
+
+STATUS: VERIFIED LOCALLY / AUTHORISED APPLICATION RELEASE IN PROGRESS / MAINTENANCE OFF
+
+- Continue f115c31 in the same separate Production worktree. Latest explicit
+  instruction authorises Operations deployment, not maintenance activation or
+  credential changes. Supersedes the earlier release hold below. Isolated
+  Frontend 2.0/Floor Studio, customer/financial data and credentials untouched.
+- Public maintenance uses the exact approved heading/paragraphs, original logo,
+  shared 30-minute estimate anchored to saved server activation time. Refresh
+  does not restart it; expiry stays closed; existing visible polling/focus refresh
+  detects reopening. Failed status responses cannot falsely clear maintenance.
+  Existing enquiry, Find My Booking and legal access retained. Staff preview
+  reuses existing maintenance branch and recovery access, with the same timer.
+- Old Admin label test investigated against approved 29e9114a and current
+  floorPresentation contract. Obsolete editor strings replaced by approved public/
+  operational labels and actual capacity bindings; all capacity/SQL guard checks
+  retained. Earlier failed evidence remains in the archive/private test log.
+- Final financial/capacity/maintenance cohort169/169; actual staff guard12 cases
+  and all three actual checkout POST handlers12 cases pass isolated fixtures,
+  both venues, ordinary/Super Admin roles, no provider/downstream calls. Genuine
+  ITN route retains receipt persistence and all validation outside maintenance.
+- Actual local component preview verifies activation/reload/expiry, one isolated
+  enquiry and focus-triggered reopening. Public/staff PNGs in private
+  local-evidence/operations. No Production preview route or maintenance activation.
+- Exact-source build passes: raw1310573/1320000,gzip319623/320000,
+  largest167462/170000. Typecheck passes. Full-file lint comparison recorded in
+  archive; no safeguard disabled. Only read-only service aggregate migration
+  20261221220000 is required; installation/live release evidence to follow.
+- Superseding quiet window:60 consecutive seconds zero detected public/other
+  staff, excluding only Kaden's single verified monitoring session. Temporary
+  local arm-maintenance-once.mjs prepared NOT RUN; explicit authorisation flag
+  and secure Super Admin session required, fail-closed evidence/revision checks.
+  It only enables existing staff+public(full) modes once; never rotates/reopens.
+- NOT READY FOR ROTATION: local pending preparations do not establish provider
+  outcome. Latest read-only reconciliation cohorts and exact changeover/runbook
+  in existing PayFast archive. Need PayFast transaction evidence/delayed signing
+  confirmation and a fresh verified existing R2 backup before credential change.
+  Target10-15minutes downtime only after these blockers are resolved beforehand.
+- Present public/staff previews for Kaden approval before arming maintenance.
+  No new credentials, real payments, emails or financial record writes permitted.
+
+---
+
 # Platform Operations And PayFast Rotation Readiness - 21 December 2026
 
 STATUS: LOCAL CHANGES PREPARED / NOT DEPLOYED / ROTATION NOT READY
