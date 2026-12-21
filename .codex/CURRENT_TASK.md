@@ -1,6 +1,23 @@
 # Platform Operations Continuation - 21 December 2026
 
-STATUS: VERIFIED LOCALLY / AUTHORISED APPLICATION RELEASE IN PROGRESS / MAINTENANCE OFF
+STATUS: PRODUCTION RELEASE VERIFIED / MAINTENANCE OFF / ROTATION NOT READY
+
+- Released e7ea98e3d4953cddb5b915c2654f3f9559e6ac17 (includes f115c31).
+  GitHub Vercel status completed19:56:04UTC21December; live /admin and /book
+  both identify READY deployment dpl_79x1QdXFwe76b7DcPFPsjdqiUARq.
+  Read-only verification19:56:39UTC:Admin200,Booking200,maintenance200 with
+  approved copy/OFF/null activation,Operations401 without auth,ITNGET405.
+  No callback submitted; protected authenticated workflow proof uses fixtures,
+  not a live staff login. Whole-page request timings471/258ms are single samples,
+  not P95 or a no-regression performance certification.
+- Installed only20261221220000 read-only summary function and ledger at19:54:18UTC.
+  anon/authenticated EXECUTE false,service_role true. Maintenance revision2/hash
+  unchanged,both modesOFF. Summary0activewindows,25links,2023outstandingbookings,
+  1445expiredholds,24pendingpreparations24h,0receivedITNspending;provider counts
+  remain unknown. No booking/payment/seating/credential writer executed.
+- One-shot monitor7isolated simulated scenarios pass,including60second trigger,
+  activity reset,duplicate-owner rejection,incomplete data and uncertain activation.
+  It remains NOT ARMED. Local previews supplied for approval before activation.
 
 - Continue f115c31 in the same separate Production worktree. Latest explicit
   instruction authorises Operations deployment, not maintenance activation or
@@ -26,7 +43,7 @@ STATUS: VERIFIED LOCALLY / AUTHORISED APPLICATION RELEASE IN PROGRESS / MAINTENA
 - Exact-source build passes: raw1310573/1320000,gzip319623/320000,
   largest167462/170000. Typecheck passes. Full-file lint comparison recorded in
   archive; no safeguard disabled. Only read-only service aggregate migration
-  20261221220000 is required; installation/live release evidence to follow.
+  20261221220000 is installed; completed live release evidence appears above.
 - Superseding quiet window:60 consecutive seconds zero detected public/other
   staff, excluding only Kaden's single verified monitoring session. Temporary
   local arm-maintenance-once.mjs prepared NOT RUN; explicit authorisation flag

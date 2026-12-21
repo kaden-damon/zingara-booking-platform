@@ -2,7 +2,39 @@
 
 ## 21 December 2026 - Authorised Operations Continuation From f115c31
 
-STATUS: VERIFIED LOCALLY; APPLICATION RELEASE IN PROGRESS; MAINTENANCE OFF; ROTATION NOT READY
+STATUS: PRODUCTION RELEASE VERIFIED; MAINTENANCE OFF; ROTATION NOT READY
+
+### Final Release Evidence
+
+- Release e7ea98e3d4953cddb5b915c2654f3f9559e6ac17 includes localf115c31,
+  pushed through existingmain/Vercel workflow. Vercel completed19:56:04UTC,
+  21December2026. READY dpl_79x1QdXFwe76b7DcPFPsjdqiUARq matches live
+  https://book.zingara.co.za/admin and /book data-dpl-id.
+- Read-only live checks19:56:39UTC:Admin200(471ms),Booking200(258ms),
+  public maintenance status200(366ms) with exact approved copy,OFF,null enabledAt;
+  protected Operations401(257ms) unauthenticated;ITNGET405(402ms),not a maintenance
+  response. No ITNPOST or realpayment test performed. Single whole-response
+  timings are not P95/server latency or proof of broad performance regression.
+  Cloud completed the same build/financial/performance-budget gate; exact measured
+  byte totals above are local. No limits raised.
+- Installed only migration20261221220000 at19:54:18UTC. Function hash
+  829a13187d602c6659b0d62aea588d71;anon/authenticated EXECUTEfalse,service_role true.
+  Revision2/maintenance configuration hash unchanged before/after,staff/publicOFF.
+  Readback0activewindows,25links,2023outstandingbookings,1445expiredholds,
+  24positivependingpreparations24h,0receivedITNspending. Provider progress and
+  confirmation remain null/unknown;these dated counts are not rotation clearance.
+- Private migration-verification.json and production-verification.json retain
+  installation/live evidence. Actual authenticated Production Operations UI
+  session was unavailable; original handlers/guards were exercised with isolated
+  staff-equivalent transports and actual summary SQL installed/read back. Do not
+  misstate this as a genuine staff login or live maintenance activation.
+- Temporary monitor seven deterministic local simulations pass:60second trigger,
+  reset on activity,missingauthorisation,boundeddata,multipleowner sessions,
+  finalactivity and uncertainPUT without retry. Zero network calls;not armed.
+  local-evidence/operations/monitor-check.cjs/log. Owner must approve previews and
+  activation separately. No realpayment,email,financial,seat orcredential changes.
+- Final documentation closeout is retained as a local-only scoped commit per
+  README;do not push a redundant documentation-only Production deployment.
 
 This section supersedes the earlier deployment hold and ten-minute quiet-window
 proposal below. The latest owner instruction authorises this Operations release.
