@@ -40,7 +40,7 @@ export const defaultPlatformMaintenanceConfig: PlatformMaintenanceConfig = {
     enabledAt: null,
     enabledBy: null,
     message:
-      "The Zingara Admin platform is temporarily undergoing maintenance. Please try again shortly.",
+      "The Zingara Admin platform is temporarily unavailable while we carry out scheduled maintenance.",
   },
 };
 
@@ -94,7 +94,7 @@ export function normalizePlatformMaintenanceConfig(
       enabledAt: nullableText(staffValue.enabledAt),
       enabledBy: nullableText(staffValue.enabledBy),
       message: textOrDefault(
-        staffValue.message,
+        staffValue.message === "The Zingara Admin platform is temporarily undergoing maintenance. Please try again shortly." ? undefined : staffValue.message,
         defaultPlatformMaintenanceConfig.staff.message,
       ),
     },

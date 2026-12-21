@@ -19,6 +19,7 @@ test("maintenance defaults are operational and public contact is safe", () => {
     "bookings@zingara.co.za",
   );
   assert.equal(defaultPlatformMaintenanceConfig.public.heading, "We'll be back shortly!");
+  assert.equal(defaultPlatformMaintenanceConfig.staff.message, "The Zingara Admin platform is temporarily unavailable while we carry out scheduled maintenance.");
   assert.equal(
     defaultPlatformMaintenanceConfig.public.message,
     "We're carrying out scheduled maintenance to improve your booking experience.\n\nWe expect to be back online within 30 minutes.\n\nThank you for your patience.",
@@ -40,6 +41,8 @@ test("approved maintenance copy replaces only legacy defaults, retaining custom 
   const custom = normalizePlatformMaintenanceConfig({ public: { heading: "Custom heading", message: "Custom message" } });
   assert.equal(custom.public.heading, "Custom heading");
   assert.equal(custom.public.message, "Custom message");
+  assert.equal(normalizePlatformMaintenanceConfig({ staff: { message: "The Zingara Admin platform is temporarily undergoing maintenance. Please try again shortly." } }).staff.message, defaultPlatformMaintenanceConfig.staff.message);
+  assert.equal(normalizePlatformMaintenanceConfig({ staff: { message: "Custom staff message" } }).staff.message, "Custom staff message");
 });
 
 test("normalization fails optional state closed to OFF", () => {
@@ -153,6 +156,7 @@ test("maintenance enquiry is rate-limited and isolated from business ledgers", a
   const source = await read("src/app/api/maintenance-booking-enquiries/route.ts");
 
   assert.match(source, /checkRateLimit/);
+  assert.match(source, /!config\.public\.enquiryFormEnabled/);
   assert.match(source, /maintenance_booking_enquiries/);
   assert.doesNotMatch(source, /\.from\("bookings"\)/);
   assert.doesNotMatch(source, /\.from\("customers"\)/);
@@ -199,6 +203,8 @@ test("public maintenance page states enquiry is not a booking", async () => {
   assert.match(source, /Submitting this enquiry does not confirm a booking/);
   assert.match(config, /bookings@zingara\.co\.za/);
   assert.match(source, /Find My Booking/);
+  assert.match(source, /href="\/find-booking"/);
+  assert.match(source, /href="\/royal-decrees"/);
   assert.ok(source.indexOf("if (!response.ok) return;") < source.indexOf("setMaintenance(payload.public)"));
 });
 
@@ -218,4 +224,16 @@ test("Admin exposes dedicated staff maintenance and Super Admin recovery UI", as
   assert.match(source, /platformMaintenance\.staff\.enabled && !isSuperAdmin/);
   assert.match(source, /Staff Maintenance Active/);
   assert.match(source, /Open Operations/);
+  const maintenancePanel = source.slice(source.indexOf("if (platformMaintenance.staff.enabled && !isSuperAdmin)"), source.indexOf("if (platformMaintenance.staff.enabled && !isSuperAdmin)") + 1800);
+  assert.match(maintenancePanel, /Scheduled Maintenance/);
+  assert.match(maintenancePanel, /MaintenanceCountdown/);
+  assert.doesNotMatch(maintenancePanel, /Check Again|window\.location\.reload/);
+  assert.match(source, /startVisiblePolling\(refreshMaintenance, 30_000\)/);
+});
+
+test("countdown expiry is neutral and never changes maintenance configuration", async () => {
+  const source = await read("src/components/MaintenanceCountdown.tsx");
+  assert.match(source, /Maintenance is still in progress\. Please check back shortly\./);
+  assert.doesNotMatch(source, /Bookings will reopen|fetch\(|setPlatformMaintenance|setMaintenance/);
+  assert.match(source, /maintenanceSecondsRemaining\(enabledAt, now\)/);
 });

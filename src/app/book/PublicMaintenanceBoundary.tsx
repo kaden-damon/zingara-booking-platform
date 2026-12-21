@@ -117,41 +117,41 @@ export default function PublicMaintenanceBoundary({
   ] as const;
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-black px-4 py-8 text-white sm:px-6 sm:py-14">
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+    <main className="flex min-h-screen items-center justify-center overflow-x-hidden bg-black px-4 py-6 text-white sm:px-6">
+      <div className="mx-auto w-full max-w-2xl space-y-4">
         <section
           aria-labelledby="public-maintenance-heading"
-          className="rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-5 shadow-[0_0_60px_rgba(216,195,106,0.14)] sm:p-8"
+          className="rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-5 text-center shadow-[0_0_60px_rgba(216,195,106,0.14)] sm:p-6"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8C36A]">
-            <img src="/brand/zingara-logo-landing.svg" alt="Zingara — The Royal Countess" style={{ height: 96, width: "auto", maxWidth: "100%", margin: "0 auto" }} />
+            <img src="/brand/zingara-logo-landing.svg" alt="Zingara — The Royal Countess" style={{ height: 128, width: "auto", maxWidth: "100%", margin: "0 auto" }} />
           </p>
           <h1
             id="public-maintenance-heading"
-            className="mt-3 text-3xl font-bold leading-tight sm:text-5xl"
+            className="mt-2 text-3xl font-bold leading-tight sm:text-4xl"
           >
             {maintenance.heading}
           </h1>
-          <p className="mt-5 whitespace-pre-line text-base leading-7 text-zinc-300 sm:text-lg">
+          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-zinc-300 sm:text-base">
             {maintenance.message}
           </p>
           <MaintenanceCountdown enabledAt={maintenance.enabledAt} />
           <a
             href={`mailto:${maintenance.contactEmail}`}
-            className="mt-5 inline-flex min-h-12 items-center text-sm font-semibold text-[#F2D66C] underline decoration-[#D8C36A]/40 underline-offset-4"
+            className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-[#F2D66C] underline decoration-[#D8C36A]/40 underline-offset-4"
           >
             {maintenance.contactEmail}
           </a>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Link
               href="/find-booking"
-              className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#D8C36A] px-6 py-3 text-sm font-bold text-black transition hover:bg-[#F2D66C]"
+              className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#D8C36A] px-5 py-2 text-sm font-bold text-black transition hover:bg-[#F2D66C]"
             >
               Find My Booking
             </Link>
             <Link
               href="/royal-decrees"
-              className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/15 px-6 py-3 text-sm font-semibold text-zinc-200 transition hover:bg-white hover:text-black"
+              className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/15 px-5 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-white hover:text-black"
             >
               Legal Centre
             </Link>

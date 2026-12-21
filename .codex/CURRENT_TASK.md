@@ -1,5 +1,42 @@
 # Platform Operations Continuation - 21 December 2026
 
+## Maintenance Page Refinements - Subsequent Owner Instruction
+
+STATUS: VERIFIED / AUTHORISED RELEASE IN PROGRESS / BOTH MAINTENANCE MODES OFF
+
+- Continue Productione7ea98e3, same separate worktree; no isolated changes.
+  Reused PublicMaintenanceBoundary, existing Admin maintenance branch, shared
+  countdown and saved maintenance preference. Relevant Next component guide read.
+- Staff: compact centred panel/logo, Scheduled Maintenance heading, exact approved
+  scheduled-maintenance message, countdown; removed Check Again and customer copy.
+  Public: centred compact panel, larger logo, smaller heading, prominent countdown,
+  unchanged approved public paragraphs/email/FindMyBooking/LegalCentre.
+- Both expiry states use exactly: Maintenance is still in progress. Please check
+  back shortly. Expiry never changes configuration. Existing30s staff/60s public
+  visible polling restores access automatically; no extra requests/permissions.
+- Explicitly authorised configuration saved21December20:15:30UTC through existing
+  atomic saver:enquiryFormEnabled false, approved staff message, revision2->3.
+  Both modes remainOFF, enabledAt valuesnull. Truthful Codex owner-authorised
+  system actor, no impersonated staff authentication; append-only audit
+  5191c2be-1585-421f-bada-0298348c7385 retains full before/after. No financial or
+  booking data changed. Existing enquiry UI/API remain available for future use.
+-170financial/capacity/maintenance regressions pass. Actual API isolated fixtures:
+  12staff guard cases,12payment guard cases,disabled-enquiry409 before writes.
+  Browser uses actual public component and actual staff branch/status effect:
+  timer survives reload, both expiry states stay closed, timed polling restores
+  both, failed status stays closed, enquiry toggle can restore future form.
+  Browser virtual clock installed before mount; an initial fixture timing failure
+  was corrected in harness only, not hidden by an application change.
+- Typecheck/changed-module lint pass; existing unrelated Admin lint findings
+  retained. Exact-source build mandatory125financial checks and unchanged budgets:
+  raw1310403/1320000,gzip319580/320000,largest167413/170000.
+- Updated private previews:local-evidence/operations/public-maintenance-refined.png,
+  staff-maintenance-refined.png,public-maintenance-expired.png. No Production
+  maintenance activation, real payment/email or credential change.60secondmonitor
+  remainsUNARMED. Live release/link evidence to append after deployment.
+
+---
+
 STATUS: PRODUCTION RELEASE VERIFIED / MAINTENANCE OFF / ROTATION NOT READY
 
 - Released e7ea98e3d4953cddb5b915c2654f3f9559e6ac17 (includes f115c31).

@@ -1,5 +1,53 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Maintenance Page Refinements After e7ea98e3
+
+STATUS: VERIFIED LOCALLY; AUTHORISED RELEASE IN PROGRESS; MAINTENANCE OFF
+
+- This supersedes earlier preview styling/staff copy/expiry text only. Public
+  approved wording, activation-based30minute estimate, safe status handling,
+  permissions, payment guards, genuine ITN processing and rotation holds remain.
+- Reused existing components and polling, no new infrastructure/migration. Staff
+  existing branch now compact/centred, Scheduled Maintenance heading and exact
+  approved message. Check Again removed. Shared countdown contains no customer
+  wording and both pages expire to exactly: Maintenance is still in progress.
+  Please check back shortly. No timer path disables maintenance.
+- Public panel centred, reduced heading/padding, logo96->128px, countdown enlarged.
+  Existing email and both links retained, enquiry conditional/control/API intact.
+  Only exact legacy staff default normalizes to approved message; custom messages
+  still retained. Configurable enquiry default remains unchanged for future use.
+- Owner explicitly authorised upcoming-window enquiry OFF and approved staff
+  message. Existing save_system_maintenance_atomic invoked by privileged support
+  transaction with revision/row-lock checks and both modesOFF assertions. This
+  was an owner-authorised configuration write, not an authenticated staff API test.
+  No staff identity impersonated:actual actorCodex(owner-authorised support),
+  roleSystem,nullstaff/auth IDs,requestmaintenance-refinements-20261221.
+  Append-only audit5191c2be-1585-421f-bada-0298348c7385 records before/after.
+  Revision2->3 at20:15:30.529796UTC,both enabledfalse/activationnull. No financial,
+  booking,seating,ticket orcredential changes. No migration or permanent automation.
+-170combinedfinancial/capacity/maintenance/countdown tests pass. Isolated actual
+  staff/payment handlers retain12+12guard cases,0downstream/provider calls; actual
+  enquiryPOST409 with disabled flag before anywrite. Existing ticket/find-booking
+  routes retain normal privacy/verification, outside public booking boundary.
+- Browser actual PublicMaintenanceBoundary and exact extracted Admin branch plus
+  actual refresh effect:reload preservesactivation,countdownexpiry staysclosed
+  onboth,30/60second timedpolling restores normal views,503never falselyopens,
+  enquiryhidden andcanbeenabledforfutureuse,link targets retained. Fixtures only,
+  no Productionactivation/customerverification/payment/callback sent.
+  Corrected harness clock installation order(beforemount) after initial virtual
+  polling timeout; no unrelated application polling change or test suppression.
+- Typecheck/changedmoduleslintpass. FullAdmin baseline lint issue remains as
+  documented earlier,not changed/suppressed. Build passesfinancial125 and unchanged
+  raw1,310,403/1,320,000;gzip319,580/320,000;largest167,413/170,000.
+  All three metrics slightly belowe7ea98e3; no claim of a runtimeP95 benchmark.
+- Private updated previews/fixture/logs remain local-evidence/operations:
+  public-maintenance-refined.png,staff-maintenance-refined.png,
+  public-maintenance-expired.png,refinements-preview.cjs/log,
+  refinements-regressions.log,refinements-guards.log,window-configuration.json.
+- Maintenance staysOFF,60secondmonitorUNARMED,PayFastcredentialsunchanged.
+  Deployment/live link verification appended at completion. Rotation NOT READY
+  pending existing provider/reconciliation/backup evidence and separate approval.
+
 ## 21 December 2026 - Authorised Operations Continuation From f115c31
 
 STATUS: PRODUCTION RELEASE VERIFIED; MAINTENANCE OFF; ROTATION NOT READY

@@ -23874,28 +23874,21 @@ export default function AdminDashboardPage({
 
   if (platformMaintenance.staff.enabled && !isSuperAdmin) {
     return (
-      <main className="grid min-h-screen place-items-center overflow-x-hidden bg-black px-4 py-10 text-white">
+      <main className="grid min-h-screen place-items-center overflow-x-hidden bg-black px-4 py-6 text-white">
         <section
           aria-labelledby="staff-maintenance-heading"
-          className="w-full max-w-2xl rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-6 text-center shadow-[0_0_70px_rgba(216,195,106,0.15)] sm:p-10"
+          className="w-full max-w-md rounded-3xl border border-[#D8C36A]/45 bg-zinc-950 p-5 text-center shadow-[0_0_70px_rgba(216,195,106,0.15)] sm:p-6"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#D8C36A]">
             <img src="/brand/zingara-logo-landing.svg" alt="Zingara — The Royal Countess" style={{ height: 96, width: "auto", maxWidth: "100%", margin: "0 auto" }} />
           </p>
-          <h1 id="staff-maintenance-heading" className="mt-3 text-3xl font-bold sm:text-5xl">
-            Zingara Admin is temporarily unavailable
+          <h1 id="staff-maintenance-heading" className="mt-2 text-xl font-bold normal-case sm:text-2xl">
+            Scheduled Maintenance
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300">
+          <p className="mx-auto mt-3 text-sm leading-6 text-zinc-300">
             {platformMaintenance.staff.message}
           </p>
           <MaintenanceCountdown enabledAt={platformMaintenance.staff.enabledAt} />
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-7 min-h-12 rounded-full bg-[#D8C36A] px-7 py-3 text-sm font-bold text-black transition hover:bg-[#F2D66C]"
-          >
-            Check Again
-          </button>
         </section>
       </main>
     );
