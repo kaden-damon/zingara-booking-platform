@@ -2,7 +2,39 @@
 
 ## 21 December 2026 - Font-Only Release And Conditional Rotation Preparation
 
-STATUS: VERIFIED LOCALLY; FRESH BACKUP RUNNING; PAYMENT READINESS NOT ESTABLISHED
+STATUS: FONT RELEASE AND FRESH BACKUP VERIFIED; PAYMENT READINESS NOT ESTABLISHED
+
+### Final Verification And Safe Hold
+
+- Production release de8186608b9d5a61dc97cc70bd82f21444f90865 completed
+  20:35:16UTC21December. READY dpl_G4XGLETH59RzhrZ1gXx7Hz7QXRwX matches
+  live /admin and /book(200)at20:36:02UTC. Maintenance status200 with approved
+  copy,OFF,enquiryfalse. Privatecountdown-production-verification.json.
+- FreshProduction backup SUCCESS:existingworkflow run50830654003 attempt2,
+  job157091471853,20:30:48->20:33:33UTC(22:33:33SASTcompletion).
+  Dumpkey production/2026/12/21/zingara-production-2026-12-21T20-31-01Z.dump;
+  manifest sameprefix/namewith.manifest.json;size179,930,906bytes.
+  SHA256 e6daa0b7f9f777c7a778af1c8c86a4952687ff1cf0a4b4586f8261e60c653e49.
+  Existingread-onlydump,pg_restore--list,manifest/R2size/metadata,full dump and
+  manifestdownload/SHA256comparisons all passed. Exactjoblogs inspected forsafe
+  metadata only,no dumpcontents/secrets printed. Workflow matchescurrent source,
+  SHA2560b9c102a398de23a90676b87dafccd3f0ea3c2cfd23a8c7d60c3129994016ce5.
+  Privatefresh-backup-verification.json,originalbackups/retentionunchanged.
+  Verification link:https://github.com/kaden-damon/zingara-booking-platform/actions/runs/50830654003/attempts/2
+- Read-only20:36:06UTC config:revision3,staff/publicOFF,activationnull,enquiryfalse.
+  No new configuration/migration/financialbookingwrites in this phase.
+- Currentprovidertransactionexport/signing/session-validity/recovery confirmation
+  unavailable. Local82processedITNs/0pendingreceivedreceipts do NOT reconcile
+  provider-side sessions or unreceivedcallbacks. Preparation incomplete:NO-GO.
+  No monitor armed,no modesactivated,no activationemail,no credentialaction.
+  Kaden must NOT generate credentials yet. Next owner action:provide authoritative
+  export and providerdelayed-ITNanswer;recheck all readiness/backupfreshness before
+  existing60secondmonitor,then notify/pause only after verifiedsafeactivation.
+- Existingforward-recovery/changeoverprocedure retained. Target10-15minutes
+  begins only after evidence clears beforehand;do not put platform into maintenance
+  while waiting forprovider. No uninformed timeout/drain assumption introduced.
+- Finalrecords committed locally only per README to avoid another documentation-
+  only deployment. Isolatedworktrees/services/data untouched.
 
 - Latest owner instruction permits existing60secondquiet monitor/maintenance only
   after preparation and payment risk clearance. Do not arm based solely on quiet
@@ -22,7 +54,7 @@ STATUS: VERIFIED LOCALLY; FRESH BACKUP RUNNING; PAYMENT READINESS NOT ESTABLISHE
   rerun50830654003 attempt2/job157091471853,started20:30:48UTC. Sourceworkflow
   still990adccc but dump reads currentProduction including current migration
   ledger;workflowfile identical oncurrentmain. No app deployment for backup.
-  Await successful dump/list/manifest/R2download size+SHA256 before declaring done.
+  Successful dump/list/manifest/R2download size+SHA256 now verified above.
 - Current20:31:17UTC read-onlyevidence:1activepaymentwindow,25activelinks,
   2029outstandingbookings,26positivependingpreparations24h,0pendingreceivedITNs,
   82processedreceiptsin24h,0providerreconciliationimports;both modesOFF/revision3.

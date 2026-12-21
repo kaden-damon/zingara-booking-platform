@@ -2,7 +2,22 @@
 
 ## Countdown Font And Conditional Rotation Preparation
 
-STATUS: FONT RELEASE VERIFIED LOCALLY / FRESH BACKUP RUNNING / ROTATION BLOCKED
+STATUS: FONT RELEASE VERIFIED IN PRODUCTION / FRESH BACKUP VERIFIED / ROTATION BLOCKED
+
+- Application de8186608b9d5a61dc97cc70bd82f21444f90865 deployed20:35:16UTC
+  21December. READY dpl_G4XGLETH59RzhrZ1gXx7Hz7QXRwX matches liveAdmin/
+  Booking20:36:02UTC,both200. Publicmaintenance200/OFF/enquiryfalse/approvedcopy.
+  Read-only20:36:06UTC confirmsrevision3,bothmodesOFF,activationnull. No migration.
+- Freshbackup verified:run50830654003 attempt2/job157091471853 succeeded
+  20:33:33UTC(22:33:33SAST),dump snapshot20:31:01UTC,size179930906bytes,
+  R2dump/manifest downloaded and checked by unchanged existing workflow.
+  SHA256 e6daa0b7f9f777c7a778af1c8c86a4952687ff1cf0a4b4586f8261e60c653e49.
+  Fullobjectkeys/sourceworkflowhash in existingPayFastarchive/privateverification.
+- NO activation:provider outcomes/delayed signing/recovery remain unconfirmed.
+  Conditionalreadinessfailed,so no monitor armed,no maintenance,no activation
+  email sent,no credentials generated/invalidated. Owner must NOT generate new
+  credentials yet. Currentproviderexport and provideranswer remain required.
+  Revalidate backup freshness/readiness immediately before eventual changeover.
 
 - Continue a4eed07f. Only application delta: shared countdown digits use gold
   medium14px staff/16px public, existing Admin instance passesstaff. No copy,
@@ -18,7 +33,7 @@ STATUS: FONT RELEASE VERIFIED LOCALLY / FRESH BACKUP RUNNING / ROTATION BLOCKED
 - Fresh backup explicitly authorised. Existing backup-only Actions job rerun:
   run50830654003 attempt2,job157091471853,started20:30:48UTC21December.
   Existing pinned ECR/read-onlydump/R2readback integrity workflow unchanged.
-  Completion,size,hash/readback evidence pending;no backup claimed verified yet.
+  Completion,size,hash/readback evidence now verified above;no restore performed.
 - Read-only20:31:17UTC:bothmaintenanceOFF/revision3;1activepaymentwindow,
   25links,2029outstandingbookings,26positivependingpreparations24h,
   0receivedITNspending;82processedreceipts24h.0providerreconciliationimports.
@@ -36,7 +51,8 @@ STATUS: FONT RELEASE VERIFIED LOCALLY / FRESH BACKUP RUNNING / ROTATION BLOCKED
   reconciliation for verified provider evidence,never replay callbacks or fabricate
   payments. Existing changeover/runbook/forward recovery remains in PayFast archive.
 - No realpayment,email,credential,maintenance or isolatedenvironment change.
-  Finalrelease/freshbackup/live checks to append after completion.
+  Finalrelease/freshbackup/live checks recorded above. Documentation closeout
+  retained local-only per README,not pushed for a redundant deployment.
 
 ---
 
