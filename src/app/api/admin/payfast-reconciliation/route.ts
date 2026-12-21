@@ -4,6 +4,8 @@ import {
   requireActiveStaff,
 } from "@/lib/supabase/serverAdmin";
 import { sendStaffPushNotification } from "@/lib/supabase/staffPush";
+import { recoverPayFastItnReceipt } from "@/lib/payfast/receiptRecovery";
+import { POST as processPayFastItn } from "@/app/api/payfast/itn/route";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,6 +51,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (request.headers.get("content-type")?.includes("application/json")) {
+      const body = await request.json() as { action?: string; receiptId?: string };
+      if (body.action !== "recover-itn" || typeof body.receiptId !== "string" || !auth.user) {
+        return Response.json({ error: "Choose a retained notification to recover." }, { status: 400 });
+      }
+      return await recoverPayFastItnReceipt(auth.serviceClient, body.receiptId, auth.staffProfile, auth.user, processPayFastItn);
+    }
     const form = await request.formData();
     const upload = form.get("file");
     if (!(upload instanceof File) || upload.size <= 0 || upload.size > 5_000_000) {

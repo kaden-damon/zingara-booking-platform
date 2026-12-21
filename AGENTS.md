@@ -301,3 +301,37 @@ src/lib/bookingFinancialDocumentFeature.ts until explicit reactivation authority
 from Kaden. The hold covers customer/Admin actions, generation, email, direct
 API access and historical retrieval links. Preserve issued documents, numbering,
 financial records, existing Quotes & Invoices and all Xero functionality.
+
+## PayFast Transition And Retained-Notification Recovery (21 December 2026)
+
+All outbound PayFast operations use the shared server configuration. The optional
+PAYFAST_CURRENT_PASSPHRASE is authoritative when present; an empty value must fail
+closed, never silently use the old secret. Without that binding, the existing
+PAYFAST_PASSPHRASE remains current. During an explicitly bounded transition only,
+the unchanged sealed legacy secret may validate matching pre-cutover checkouts.
+Require PAYFAST_ROTATION_CUTOFF_AT and PAYFAST_PREVIOUS_PASSPHRASE_EXPIRES_AT;
+there is no implicit or indefinite previous-key window. The owner approved
+60 minutes from verified maintenance activation for this changeover only.
+
+Never export/copy a write-only secret, expose it in client code/logs/docs, retain
+an old Merchant Key unnecessarily, or bypass signature, merchant, source, amount,
+provider-server validation, provider-ID deduplication or ticket uniqueness.
+Ambiguous legacy attempts remain uncredited, even if amounts are equal.
+
+Retain supported original notification bodies only in the service-role-protected
+receipt evidence, excluding credential-bearing/ambiguous/oversized payloads.
+Recovery uses the original body hash, stored identity/IP, existing reconciliation
+permission, active authenticated identity and booking venue scope. Re-enter the
+same ITN confirmation/ticket workflow; never accept replacement financial amounts
+or blindly replay historical receipts. Signature/provider verification failures
+remain uncredited and recoverable; do not acknowledge them as completed.
+
+The mandatory financial gate includes both-passphrase, expiry/cutoff, tampering,
+permission/venue, wrong amount/source/merchant/provider, duplicate-body/provider,
+and post-financial-commit ticket recovery regressions. Preserve these checks.
+Before retirement reconcile pre-cutover attempts and retained genuine receipts
+against authoritative provider evidence; pending preparations are not payments.
+After verified new-credential operation and recovery, delete the legacy
+PAYFAST_PASSPHRASE plus transition timestamps, keep the new CURRENT binding, deploy
+and verify previous-key validation is inactive. Expiry disables validation, not
+maintenance; never reopen or rotate automatically on timer expiry.

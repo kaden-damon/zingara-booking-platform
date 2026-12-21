@@ -24,7 +24,7 @@ test("ITN receipts are durable before validation and transient failures request 
   assert.match(migration, /attempt_count = public\.payfast_itn_receipts\.attempt_count \+ 1/);
 });
 
-test("invalid notifications remain non-retryable while provider payments stay idempotent", async () => {
+test("unverified signatures stay unpaid and recoverable while provider payments stay idempotent", async () => {
   const [route, migration] = await Promise.all([
     readFile(routeUrl, "utf8"),
     readFile(migrationUrl, "utf8"),
@@ -33,6 +33,8 @@ test("invalid notifications remain non-retryable while provider payments stay id
   assert.match(route, /"invalid_signature"/);
   assert.match(route, /"invalid_source"/);
   assert.match(route, /"invalid_merchant"/);
+  assert.match(route, /processingStatus: !signatureValid \? "retryable_failure" : "rejected"/);
+  assert.match(route, /status: !signatureValid \? 503 : 200/);
   assert.match(migration, /payments_payfast_provider_transaction_uidx|provider_transaction_id/);
   assert.match(migration, /status','already_reconciled'/);
   assert.doesNotMatch(migration, /insert into public\.communications/);

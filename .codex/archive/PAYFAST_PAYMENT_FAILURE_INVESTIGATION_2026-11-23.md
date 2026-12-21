@@ -1,5 +1,169 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Preparation-Only Closeout Instruction
+
+STATUS: AUTHORISED APPLICATION RELEASE IN PROGRESS / NO ACTIVATION TONIGHT
+
+The latest owner instruction supersedes the conditional activation steps below.
+Complete the current implementation, verification and authorised release, then
+stop. Both maintenance modes must remain OFF, the 60-second monitor UNARMED,
+normal bookings operational and all PayFast credentials/bindings unchanged.
+No activation notice, scheduled follow-up or credential generation is authorised.
+
+Resume on 22 December evening with fresh payment-readiness checks and a newly
+verified Production offsite backup before arming anything. Recheck current
+notifications, pending preparations, provider evidence, locks, active payment
+windows, real session activity, live release and configuration. Existing dated
+snapshots and the earlier verified R2 backup must not substitute for fresh checks.
+The 60-minute fallback window starts only at verified future maintenance activation.
+
+Final affected-workflow cohort: 269/269 passed; mandatory financial/recovery gate:
+170/170. The local Production build, TypeScript and scoped ESLint passed (two
+pre-existing unused-variable warnings); Admin bundle sizes remain unchanged.
+Release and final OFF-state verification are recorded below once completed.
+
+Final review found and corrected the legacy no-checkout-ID continuation after
+financial commit but failed ticket issuance. Recovery first checks the exact
+existing provider-bound payment; only otherwise may it use one unique pending
+pre-cutover attempt. Both venues now have a regression for that post-commit
+failure and subsequent one-ticket recovery without another payment. The fixture
+transport honours query filters; old-key recovery retains the NEW current binding
+so it genuinely exercises bounded previous-key validation. A TypeScript nullable
+client capture was corrected and the exact final build passed before release.
+
+Pre-release read-only checks at 21:31-21:32 UTC confirm revision 3, both modes OFF,
+null activation timestamps, and no temporary monitor process. Vercel metadata
+shows original Merchant ID/Key/Passphrase secret timestamps unchanged and no
+CURRENT/cutoff/expiry variables. No settings were written.
+
+Recovery limitations remain explicit: old receipts without an original retained
+body, ambiguous legacy attempts and provider-rejected evidence are not credited.
+There is no guarantee of a provider retry, bank settlement or provider acceptance
+after rotation. Retained originals can be rechecked through the protected existing
+workflow; unsupported cases require authoritative provider evidence and existing
+audited reconciliation. No actual historical replay or financial amendment run.
+
+## 21 December 2026 - Permanent Delayed-ITN Correction
+
+STATUS: IMPLEMENTED AND VERIFIED LOCALLY; AUTHORISED RELEASE IN PROGRESS; ACTIVATION ON HOLD
+
+### Smallest Reused Correction
+
+- ExistingITNroute/record_payfast_itn_receipt/mark_payfast_itn_receipt,
+  confirm_payfast_payment_core_v2,persistedbooking/paymentreload,ensureTicket,
+  payment-emailclaims,late-capacityguards and deferredcommunications retained.
+  No financialSQL/migration/capacity/permissions/UIchange.
+- Privateexistingreceiptevidence nowstores exactoriginalformbody for hash-bound
+  recovery. Credential-bearingkeys,duplicatekeys and bodiesover64KiB are not
+  retained forautomatedrecovery;ordinaryprocessing stillrequiresallvalidations.
+  ExistingRLS/service-onlyaccess remains,no publicpayloadreader/raw logging.
+- AuthenticatedJSON POST /api/admin/payfast-reconciliation:
+  {action:"recover-itn",receiptId:"UUID"}. Existingreconcilepermissionchecked
+  beforedispatch and helper independentlyrequiresactiveprofile/userbinding and
+  samevenue(allvenueapproval honoured). Originalreceipt/booking/provideridentity,
+  rawhash andstoredIP only;bodycannotreplaceamounts. Auditsactualrequestactor,
+  then invokesexistingITNPOST withallchecks andsameatomic/ticketworkflow.
+- Signaturefailures nowdurableretryable503,not unrecoverable200. Independent
+  providerINVALID/unavailable staysuncredited/recoverable503. Incorrectsource/
+  merchant/amount remainblocked. No provider retry is required becauseauthorised
+  recovery can explicitlyre-evaluate retainedoriginals. No historicalbackfill run.
+
+### Scoped Two-Passphrase Handling Without Extracting Secrets
+
+- getPayFastConfig uses PAYFAST_CURRENT_PASSPHRASE when present,elselegacy
+  PAYFAST_PASSPHRASE. BlankCURRENT failsconfigurationclosed. Alloutboundcheckout/
+  API integrations use sharedconfiguration;no oldkeyoutboundfallback.
+- Keep existinglegacysealedpassphrase intact;newcurrentpassphrase is entered
+  separately asProductionSecret onlywhenKadenisready. This avoidsreading/copying
+  orrenaming Vercelwrite-onlysecrets. Vercelcurrentdocs prohibitSecretrename/read:
+  https://vercel.com/docs/environment-variables/sensitive-environment-variables
+  Read-onlymetadata verifiedexistinglegacySensitive;CLIstandardauthrefresh
+  restoredaccess,not a permissionsbypass. No secretvaluesprinted/storedinrecords.
+- Previoussignature mayverifyonlywithnewCURRENTpresent,existinglegacyvalue,
+  explicitvalid PAYFAST_ROTATION_CUTOFF_AT and
+  PAYFAST_PREVIOUS_PASSPHRASE_EXPIRES_AT. No defaultwindow;ownerapproved
+  60minutesfromverifiedmaintenanceactivation. Current-keynormalpath addsnoquery.
+- Previousbranch binds exactbooking/checkout/precutovercreation/providerID and
+  internallyconsistent positivebookedamount/gross/fee. LegacywithoutcheckoutUUID
+  requiresoneuniqueprecutover pendinggrossmatch. Multiplematches,evenequalamounts,
+  remainuncredited. Source/merchant/amount and PayFastserverVALID stillrequired.
+  Failedproviderconfirmation cannotbeoverridden byeitherkey.
+- APIhistory/query documented byPayFast independently ofmerchantdashboard:
+  https://developers.payfast.co.za/api . Existingserverconfirmation itselftakes
+  originalparameters/validationURL,notMerchantKey/passphrase;no assumption about
+  whichkeyPayFastusesfordelayedcallbacks is needed forboundedlocalkeyvalidation.
+  Do not convert a providerINVALID response into money based on an uploadedCSV.
+
+### Regression And Safety Evidence
+
+- Mandatoryfinancialgate nowincludes credentialTransition.test.ts,
+  credentialTransition.integration.test.cjs,receiptRecovery.test.ts.168pass.
+  Actual ITNhandler/signer/helper andactualprotectedrecoveryhelper compose with
+  isolatedSQL/DNS/provider/notificationtransports. Bothvenues,old/newkeys,
+  legacyunique/ambiguous,deadline/postcutoff,invalididentity/source/amount/provider,
+  exactduplicate/changedpayloadsameproviderID,retainedold/newrecovery,
+  financialcommitfollowedbyticketfailure thenrecovery:onepayment/oneticket.
+- Permissions independentlytested:inactive/differentuser/no-reconcile,
+  out-of-venue deniedbeforehandler/audit;tamperedhash/provideridentity denied;
+  alreadyprocessed skip. No replacementmoneyinput orrealemails/networkpayment.
+  ExistinginstalledSQL/providerunique guards unchanged;transporttests are not
+  actualbank/provider settlementproof. Broaderexistingaffectedcohort258passed,
+  exactfinalbuild/cohort evidence appended atrelease.
+- Stale manualEftIntegrity assertion required directincludes(bookings:reconcile).
+  Approved0dc73d40(9December)usescanAmendBookingFinancials instead. Assertionnow
+  checksrealgate plus retainedreconcile/namedoperationalauthority branches;
+  allbankevidence/confirmation/SQL/privacyguards unchanged. Not a newpermission.
+- Safetyreview rejected initialimplicitrecoveryboundary/ambiguousmatching proposal.
+  Finalhelperexplicitlycheckspermission,activeidentity,venuescope;legacyselection
+  requiresuniqueness. Rejected variants notretained. No test weakened to pass.
+- Build/typecheck/scopedlintpass;2pre-existingITNunused-variablewarnings unchanged.
+  Bundleexactlyunchanged:raw1,310,457,gzip319,618,largest167,420bytes within
+  existing1,320,000/320,000/170,000limits. No normalpathpolling/queryaddition.
+
+### Controlled Operator Procedure And Removal
+
+1. Release/verifyexactREADYsource/livealias. RefreshcurrentProductionbackup using
+   existingR2workflow/readbackchecks. Preserve oldbackups/retention,neverrestore.
+2. VerifyexistingsealedlegacyProductionpassphrase remainsSecret;do not overwrite,
+   export,renameordowngrade. NewCURRENT mustnotalreadycontain an unexplainedvalue.
+   ExistingMerchantID/URLs/mode unchanged;newMerchantKeywillreplaceoldonlywhenready.
+3. Armexistingtemporary60secondmonitor onlyaftergates. Temporaryoperatortransport
+   usesexistingatomicmaintenancesaver,verifiesboundactiveowner/SuperAdmin andpinned
+   Productionproject,checks actualactivity/locks/checkout/evidencerevision. Operator
+   isCodexunderexplicitownerauthority,not aforgedKadenlogin. Monitorhealthcontract
+   correctedtorealplatform.activeBookingLocks;7simulationcasespass. No permanent
+   automation/newstaffcontrol. ModesstayOFF untilqualifyingquietandfinalchecks.
+4. VerifybothmodesON/fullscope,actualsafeinvalidcheckoutrequests503beforeproviders,
+   ITNmethodavailability/source andunchangedvalidation. Refreshpending-attempt
+   snapshotafteractivation toclosepreparationraces. Setnonsecretcutofftofinal
+   snapshotUTC,expirytorecordedactivation+60minutes. DoNOTgeneratecredentials.
+5. NotifyKadenonlyafterverifiedactivation/readiness:exactsubject
+   Zingara — Maintenance Mode Activated,to kaden@kaden.co.za,actualUTC/SASTtime,
+   readiness/expiry andsecurehandover. PauseforKaden. No falseactivationnotice.
+6. Kaden generatesnewcredentials onlywhenready. SecureProductionentry:
+   replacePAYFAST_MERCHANT_KEY;addPAYFAST_CURRENT_PASSPHRASE asSecret.
+   LEAVEPAYFAST_PASSPHRASEUNCHANGED asboundedprevioussecret. No values inchat,
+   arguments,logs,clipboardexports,Git orMarkdown. Redeploysameverifiedsource,
+   verifynewcurrentbinding/activeboundedtransition throughsecret-freeHealthdata.
+7. Reconcilecapturedattempts andretainedgenuinewindowreceipts againstauthoritative
+   providerhistory onceaccessreturns. Pendingisnotpaid. Callprotectedrecover-itn
+   onlyforverifiedcandidateIDs;it re-runsalloriginalvalidations/core/tickets.
+   Ambiguouslegacy/missingoriginalreceipts remainmanualverifiedreconciliation,
+   not guessedpayments. No bulkhistoricalreplay,auto-refundorsilentcapacitychanges.
+8. Afterverifiednewoperation/reconciliation,deletelegacyPAYFAST_PASSPHRASE plus
+   cutoff/expiry variables;keepCURRENT andnewMerchantKey. Deployandverifyold
+   validationinactive. Review/retiretransitiondeployments throughnormalprotected
+   deploymentretention;never promoteoldinvalidcredentialbindings. Expiryfails
+   closedautomatically;do not extendwithoutownerauthority.
+9. Reopeningexplicitownerapproval onlyafterfinancial/provider/ticketchecks.
+   AnyfailureBEFOREcredentialgeneration:restorebothmodesOFF viaexistingaudited
+   saver aftercheckingstate;neverleaveunnecessarymaintenance. Afterimmediate
+   invalidation,correctforward withnewvalidbindings;oldkeyrollbacknotassumed.
+
+Currentgates areverifiedlocally,notyetliveproof atthischeckpoint. No maintenance,
+credentialchange,realpayment/refund orrecoveryoperation performed. Isolated
+Frontend2/FloorStudio untouched. Release/backup/activationevidence appended later.
+
 ## 21 December 2026 - Mandatory Security Update Clarification And Recovery Assessment
 
 STATUS: EVIDENCE PRESERVED; ALTERNATIVE TESTED AT VALIDATION/COMPARISON LEVEL ONLY; NO-GO

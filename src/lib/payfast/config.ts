@@ -40,7 +40,10 @@ export function getPayFastConfig(
   const mode = normalizeMode(env.PAYFAST_MODE);
   const merchantId = readEnvValue(env, "PAYFAST_MERCHANT_ID");
   const merchantKey = readEnvValue(env, "PAYFAST_MERCHANT_KEY");
-  const passphrase = readEnvValue(env, "PAYFAST_PASSPHRASE");
+  const passphrase = readEnvValue(
+    env,
+    env.PAYFAST_CURRENT_PASSPHRASE === undefined ? "PAYFAST_PASSPHRASE" : "PAYFAST_CURRENT_PASSPHRASE",
+  );
   const returnUrl = readEnvValue(env, "PAYFAST_RETURN_URL");
   const cancelUrl = readEnvValue(env, "PAYFAST_CANCEL_URL");
   const notifyUrl = readEnvValue(env, "PAYFAST_NOTIFY_URL");

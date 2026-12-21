@@ -29,3 +29,6 @@ for (const file of [
   "guestDepositPaymentLink",
   "standardPaymentPolicy",
 ]) require(`../src/lib/${file}.test.ts`);
+require("../src/lib/payfast/credentialTransition.test.ts");
+require("../src/lib/payfast/credentialTransition.integration.test.cjs");
+require("../src/lib/payfast/receiptRecovery.test.ts");

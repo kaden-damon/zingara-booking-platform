@@ -71,7 +71,10 @@ test("EFT recording keeps structured bank evidence and the existing non-operatio
   assert.match(sql, /p_received_on::timestamp at time zone 'Africa\/Johannesburg'/);
   assert.match(sql, /MANUAL_EFT_EXCEEDS_OUTSTANDING/);
   assert.match(sql, /MANUAL_EFT_REFERENCE_DUPLICATE/);
-  assert.match(route, /includes\("bookings:reconcile"\)/);
+  assert.match(route, /canAmendBookingFinancials\(auth\.staffProfile, getRolePermissions\(role\)\)/);
+  const authority = await source("src/lib/bookingOperationalAuthority.ts");
+  assert.match(authority, /permissions\.includes\("bookings:reconcile"\)/);
+  assert.match(authority, /permissions\.includes\("bookings:manage"\) && hasBookingOperationalAuthority\(staff\)/);
   assert.match(route, /amountReceived/);
   assert.match(route, /bankReference/);
   assert.match(route, /receivedOn/);

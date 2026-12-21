@@ -1,5 +1,92 @@
 # Platform Operations Continuation - 21 December 2026
 
+## Superseding Owner Hold - Resume 22 December Evening
+
+STATUS: AUTHORISED CODE RELEASE IN PROGRESS / ACTIVATION AND ROTATION ON HOLD
+
+- Complete and verify the delayed-ITN implementation and authorised release only.
+  Do NOT arm the monitor, activate either maintenance mode, change credential
+  bindings or rotate credentials tonight. Normal bookings must remain available.
+- This instruction supersedes every earlier conditional instruction to activate
+  maintenance automatically after release. The temporary monitor remains UNARMED;
+  no maintenance-activation email or automatic follow-up is authorised tonight.
+- Resume on 22 December evening only with fresh payment-readiness checks and a
+  newly verified Production backup. Tonight's snapshots and backup are dated
+  evidence, not tomorrow's readiness approval. Recheck live release, settings,
+  genuine retained notifications, locks, active payment windows and provider
+  reconciliation limitations before considering the existing 60-second monitor.
+- Previous-passphrase support remains inactive without the new current binding
+  and explicit cutoff/expiry. The approved window is 60 minutes from verified
+  future maintenance activation, not from this code deployment or tonight.
+- Final affected-workflow cohort: 269/269 passed, including the mandatory
+  170 financial/recovery tests. Local Production build passed with unchanged
+  Admin bundle bytes. Exact READY/live release and OFF-state evidence follow.
+- Final review extended legacy recovery to an exact existing provider-bound
+  payment after financial commit/ticket failure. It never selects an arbitrary
+  pending attempt. Both-venue regression fixtures reproduce and recover that
+  failure without another payment. A strict TypeScript closure-narrowing error
+  was corrected before release; the exact final build then passed.
+- Read-only pre-release checks at 21:31-21:32 UTC: maintenance revision 3,
+  both modes OFF, both activation times null; no running temporary monitor.
+  Vercel metadata confirms the original three PayFast secrets remain present
+  with unchanged update timestamps and no CURRENT/cutoff/expiry variables.
+- Historical notifications without their original recoverable body, ambiguous
+  attempts, and provider-rejected evidence cannot be automatically credited.
+  Post-access provider reconciliation remains required; pending preparations
+  are not proof of payment. No actual historical recovery has been run.
+
+---
+
+## Delayed ITN Correction And Controlled Changeover
+
+STATUS: IMPLEMENTED / VERIFIED LOCALLY / RELEASE IN PROGRESS; ACTIVATION SUPERSEDED BY HOLD ABOVE
+
+- Continue de818660 in separateProductionworktree. NoUI/FloorStudio/Frontend2
+  changes. ExistingITNPOST,receiptledger,confirmationcorev2,ticket/communication
+  claims and reconciliationAPI reused. No migration/newpaymentwriter.
+- Exactrecoverableformbody is stored privately in existingreceipt evidence with
+  hash;credential-field/duplicate-key/64KiBoversize payloads not retained for
+  automatedrecovery. No public/rawpayload endpoint orcredentialcopy/log.
+- Newcurrentserverbinding PAYFAST_CURRENT_PASSPHRASE avoids exporting or renaming
+  Vercel's write-only existing PAYFAST_PASSPHRASE. Originalsealedvalue stays
+  unchanged;only eligibleprecutover old-signature callbacks mayuseit whenexplicit
+  cutoff/expiry are configured. Ownerapproved60minutesfromverifiedactivation.
+  Emptynewcurrentvalue failsclosed. No oldMerchantKey retained forcallbacks.
+- Previouskey requires exactbooking/attempt/provideridentity,savedcomponent
+  consistency/precutovercreation. LegacywithoutUUID needsoneuniquematchingattempt;
+  ambiguoussameamount stillquarantines. Signature/source/merchant/amount/provider
+  confirmation and existingatomic replay/late-capacity protections unchanged.
+- Unverifiedsignature/providerconfirmation returns503 withdurableretryablereceipt,
+  not silentHTTP200. No credit untilallchecks pass. RecoveryJSONactionrecover-itn
+  onexistingadmin/payfast-reconciliation requiresbookings:reconcile,activebounduser
+  and venue. Originalhash/identity/IP only;no suppliedamount. Existing ITNPOST
+  completes payment/booking/tickets and deferredduplicate-protectedcommunications.
+- Permanent financialgate extended:168financial/recovery tests currentlypass,
+  broaderaffectedcohort258passed before latestadditionalcomposedrecovery cases.
+  Bothvenues,old/new/expiry/cutoff,wrongsource/merchant/amount/provider,
+  exact/variantduplicates,recovery aftersignaturemismatch andpost-commit ticket
+  failure;permission/venue/tamper denials. SQL/DNS/provider/mail transportsisolated;
+  actualroute/helperlogic runs. No realcallback/payment/customeremail.
+- Stale EFTsourceassertion predates task:mark-paid moved to approvedsharedauthority
+  gate0dc73d40(9December). Correctedassertion checksactualsharedgate,retains
+  reconcilepermission plus namedbooking-authority checks;noauthority expanded.
+- Typecheck/scopedlintpasses(2pre-existingITNunused warnings);runtimebuild unchanged
+  raw1310457/1320000,gzip319618/320000,largest167420/170000. Cloudgate required.
+- Safetyreview rejected initialinsufficientlyexplicitrecovery scope and ambiguous
+  equal-allocation matching;both resolved withhelper-levelpermission/venue binding
+  and unique-onlylegacyselection. No rejectedunsafevariant retained/released.
+- Temporarymonitor fixedactualhealthcontractplatform.activeBookingLocks;7fixture
+  scenarios pass. Owner-authorisedCLItransport checksactiveboundSuperAdminowner,
+  exactProductionprojectref,existing3minpresence/checkoutstage source,locks/window
+  and atomicrevision. Truthfulsystemoperatoraudit,no staffimpersonation.
+  Readonlypreflight:3public,0otherstaff,0checkout/windows/locks;modeOFF.
+- LegitimateVercelCLIrefresh restoredmetadataaccess(no secretvalues). Existing
+  legacyProductionpassphrase isSensitive/Secret; cannotread/rename by policy.
+  Newbinding solves retentionwithoutdowngrading/extractingthatsecret. No actual
+  credentials changed/generated ormonitorarmed atthischeckpoint.
+
+---
+
 ## Mandatory PayFast Update - Owner Clarification And Alternative Assessment
 
 STATUS: PREPARATION EVIDENCE SAVED / RECOVERY GAP UNRESOLVED / MAINTENANCE OFF

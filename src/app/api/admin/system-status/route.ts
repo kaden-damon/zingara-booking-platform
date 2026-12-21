@@ -1,4 +1,5 @@
 import { getPayFastConfig } from "@/lib/payfast/config";
+import { getPayFastCredentialTransition } from "@/lib/payfast/credentialTransition";
 import { platformOwner, platformVersion } from "@/lib/platformIdentity";
 import { requireActiveStaff } from "@/lib/supabase/serverAdmin";
 
@@ -293,6 +294,7 @@ export async function GET(request: Request) {
     .select("id", { count: "exact", head: true })
     .is("released_at", null);
   const generatedAt = new Date().toISOString();
+  const transition = getPayFastCredentialTransition();
 
   if (didCriticalHealthChecksPass(checks, environment)) {
     lastSuccessfulCriticalHealthCheck = generatedAt;
@@ -303,6 +305,13 @@ export async function GET(request: Request) {
     generatedAt,
     overallStatus: getOverallStatus(checks),
     platform: {
+      payfastCredentialTransition: {
+        sealedLegacyPassphraseAvailable: Boolean(process.env.PAYFAST_PASSPHRASE?.trim()),
+        currentPassphraseConfigured: Boolean(process.env.PAYFAST_CURRENT_PASSPHRASE?.trim()),
+        active: Boolean(transition),
+        cutoffAt: transition ? new Date(transition.cutoff).toISOString() : null,
+        expiresAt: transition ? new Date(transition.expires).toISOString() : null,
+      },
       activeBookingLocks: activeLockCount ?? 0,
       build: getBuildLabel(),
       currentDatabase: getDatabaseLabel(),

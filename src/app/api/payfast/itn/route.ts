@@ -32,6 +32,11 @@ import {
   type PayFastItnData,
 } from "@/lib/payfast/itn";
 import { createHash } from "node:crypto";
+import {
+  getPayFastCredentialTransition,
+  getRecoverableItnPayload,
+  isPreRotationAttempt,
+} from "@/lib/payfast/credentialTransition";
 import { after } from "next/server";
 import { recordPlatformEventBestEffort } from "@/lib/platformTelemetry";
 import { getServiceClient } from "@/lib/supabase/serverAdmin";
@@ -207,7 +212,7 @@ async function recordItnReceipt(
       p_amount_fee: getOptionalAmount(data.amount_fee),
       p_amount_gross: getOptionalAmount(data.amount_gross),
       p_amount_net: getOptionalAmount(data.amount_net),
-      p_evidence: getReceiptEvidence(data),
+      p_evidence: { ...getReceiptEvidence(data), recoveryPayload: getRecoverableItnPayload(rawBody) },
       p_merchant_id: data.merchant_id ?? null,
       p_merchant_payment_id: getBookingReference(data) ?? null,
       p_payment_status: data.payment_status ?? null,
@@ -1174,6 +1179,13 @@ export async function POST(request: Request) {
     if (receipt.processing_status === "processed") {
       return Response.json({ duplicate: true, ok: true }, { status: 200 });
     }
+    if (!config.configured) {
+      await markItnReceipt(supabase, receiptId, {
+        failureCode: "payment_configuration_unavailable",
+        processingStatus: "retryable_failure",
+      });
+      return Response.json({ ok: false }, { status: 503 });
+    }
 
     await markItnReceipt(supabase, receiptId, {
       processingStatus: "processing",
@@ -1213,12 +1225,47 @@ export async function POST(request: Request) {
     }
 
     const pfParamString = createPayFastItnParamString(entries);
-    const signatureValid = verifyPayFastItnSignature(
+    let signatureValid = verifyPayFastItnSignature(
       data,
       pfParamString,
       config.passphrase || undefined,
     );
     const merchantValid = data.merchant_id === config.merchantId;
+    const transition = getPayFastCredentialTransition();
+    let previousTransaction: PayFastTransactionAmounts | null = null;
+    let resolvedPreviousPaymentId: string | null = null;
+    const checkoutPaymentId = getCheckoutPaymentId(data);
+
+    if (!signatureValid && merchantValid && transition &&
+        verifyPayFastItnSignature(data, pfParamString, transition.previousPassphrase)) {
+      const previousPaymentClient = supabase;
+      const previousPaymentQuery = () => previousPaymentClient.from("payments")
+        .select("id,booking_id,created_at,amount,provider_gross_amount,transaction_fee_amount,provider_transaction_id,payment_status")
+        .eq("booking_id", bookingRow.id);
+      let attempt;
+      if (checkoutPaymentId) {
+        const result = await previousPaymentQuery().eq("id", checkoutPaymentId).maybeSingle();
+        if (result.error) throw result.error;
+        attempt = result.data;
+      } else if (data.pf_payment_id?.trim()) {
+        // A committed legacy payment must still allow ticket recovery.
+        const bound = await previousPaymentQuery().eq("provider_transaction_id", data.pf_payment_id).limit(2);
+        if (bound.error) throw bound.error;
+        if (bound.data?.length === 1) {
+          attempt = bound.data[0];
+        } else if (!bound.data?.length) {
+          const pending = await previousPaymentQuery().eq("payment_status", "pending_payment").is("provider_transaction_id", null)
+            .eq("provider_gross_amount", getPaymentAmount(data)).lte("created_at", new Date(transition.cutoff).toISOString()).limit(2);
+          if (pending.error) throw pending.error;
+          attempt = pending.data?.length === 1 ? pending.data[0] : null;
+        }
+      }
+      if (attempt && isPreRotationAttempt(attempt, bookingRow.id, checkoutPaymentId ?? attempt.id, data.pf_payment_id, transition.cutoff)) {
+        signatureValid = true;
+        previousTransaction = toStoredTransactionAmounts(attempt as PaymentAmountRow);
+        resolvedPreviousPaymentId = attempt.id;
+      }
+    }
 
     if (!signatureValid || !merchantValid) {
       await recordFailedItn(
@@ -1229,16 +1276,16 @@ export async function POST(request: Request) {
       await markItnReceipt(supabase, receiptId, {
         failureCode: !signatureValid ? "invalid_signature" : "invalid_merchant",
         merchantValid,
-        processingStatus: "rejected",
+        processingStatus: !signatureValid ? "retryable_failure" : "rejected",
         signatureValid,
       });
-      return Response.json({ ok: false }, { status: 200 });
+      return Response.json({ ok: false }, { status: !signatureValid ? 503 : 200 });
     }
 
     const [sourceIpValid, expectedTransaction, serverValidationValid] =
       await Promise.all([
         verifyPayFastSourceIp(requestIp),
-        getExpectedPayFastAmounts(supabase, data, booking, bookingRow),
+        previousTransaction ?? getExpectedPayFastAmounts(supabase, data, booking, bookingRow),
         verifyPayFastServerConfirmation(config, pfParamString),
       ]);
 
@@ -1291,12 +1338,12 @@ export async function POST(request: Request) {
           ? "amount_mismatch"
           : "provider_validation_rejected",
         merchantValid,
-        processingStatus: "rejected",
+        processingStatus: !serverValidationValid && paymentAmountValid ? "retryable_failure" : "rejected",
         serverValidationValid,
         signatureValid,
         sourceValid: sourceIpValid,
       });
-      return Response.json({ ok: false, validation }, { status: 200 });
+      return Response.json({ ok: false, validation }, { status: !serverValidationValid && paymentAmountValid ? 503 : 200 });
     }
 
     if (data.payment_status !== "COMPLETE") {
@@ -1326,7 +1373,7 @@ export async function POST(request: Request) {
       supabase,
       bookingRow,
       booking,
-      data,
+      resolvedPreviousPaymentId ? { ...data, custom_str3: resolvedPreviousPaymentId } : data,
       expectedTransaction,
     );
 
