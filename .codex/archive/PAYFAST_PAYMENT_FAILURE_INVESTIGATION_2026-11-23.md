@@ -1,5 +1,89 @@
 # PayFast Payment And Fulfilment Investigation
 
+## 21 December 2026 - Mandatory Security Update Clarification And Recovery Assessment
+
+STATUS: EVIDENCE PRESERVED; ALTERNATIVE TESTED AT VALIDATION/COMPARISON LEVEL ONLY; NO-GO
+
+### Superseding Authority And Provider Evidence
+
+Owner says dashboard access is unavailable until mandatory rotation and PayFast
+has not confirmed delayed signing. Pre-rotation export is therefore unavailable;
+owner explicitly permits recording attempts now/reconciling once access returns.
+This supersedes requiring a pre-rotation dashboard export as the only path.
+It does not permit weaker verification or claiming a recovery path complete.
+Conditional maintenance authority applies only after a safe changeover exists.
+No credential generation/invalidation is authorised automatically.
+
+### Protected Outstanding-Attempt Snapshot
+
+- Repeatable-read/read-only snapshot21December20:41:00.268054UTC:
+  5937pendingrecords,1900positive-value,4037zero-value,allmethodplatform.
+  These are locally prepared records,not5937providercharges orlivecheckouts.
+  Includes archived/inactive/paidbookings and allsources so none silently dropped.
+  Captures exactpayment/bookingIDs,references,created/processedtime,savedbooking/
+  gross/feeamounts,providerIDs,bookingrevision/status/total/paid/balance,show/venue,
+  holdexpiry plus82recent/unresolvedreceiptcheckpoints. No customercontacts,
+  passphrase,merchantkey,receipt-signature orunredactedfinancialnotes exported.
+- Directory local-evidence/operations/rotation-snapshots mode0700,file0600:
+  pending-attempts-20261221T2041002680540000.json. Manifest latest-manifest.json.
+  SHA256 f2049dcf36a383ed90873925281c4cf0323f3e5f1ead7a0b0013a97af91660dd.
+  All1900positivehavegross/feevalues;88repeatedbooking/grossgroups but0groups
+  disagree on savedbookingamount/fee. Multipleattempts are not multiplecharges.
+- Actualinstalled partialunique indexpayments_payfast_provider_transaction_uidx
+  enforces providerID uniqueness for methodpayfast/non-null IDs. Installed
+  reconcile_verified_payfast_payment_atomic hash4cee86579bb9dcdb09d36c692e408234.
+  No financialrecord/receipt/booking/seat/ticket/auditwrite orcallbackreplay.
+  Capture again after futuremaintenanceactivation/beforecutover to include races.
+
+### Tested Fail-Closed Contingency And Its Limits
+
+- Existingactual ITNPOSThandler,signature/encoding/IP/servervalidationhelpers
+  exercised with fictitiousold/newsecrets. Nine cases pass:four configured-vs-
+  signing combinations,wrongmerchant/source/amount,providerINVALID/unavailable.
+  Acceptedpath preserves exact550booking+10feefixture;duplicate processedreceipt
+  skips thecoreagain. Other-keycallback isdurablyrejected200,nofinancialcredit;
+  transientproviderfailure503/retryable. SQL/DNS/provider/notifications simulated;
+  no realcallback/payment/customeremail. Deferrednotificationsneverexecuted.
+  local-evidence/operations/rotation-itn-matrix.cjs/json/log.
+- Temporarycompare-rotation-history.cjs reuses existingparsePayFastHistoryCsv.
+  It is read-only handover tooling,not a new Admin or automatedpaymentworkflow.
+  Exactsavedcomponentmatches flagged forfreshlive/providerreview;ambiguous/missing/
+  inconsistentallocation rejected,reversalsreviewed,duplicateevidence de-duped,
+  conflictingprovideridentity flagged,processedreceiptsnotaddedagain. Unmatched
+  doesNOTmeanfailed/cancelled/unpaid. Nineisolatedcasespass;fix caught by first
+  conflicting-reference test retained. No actualproviderexportwasavailable/run.
+  Future command:node local-evidence/operations/compare-rotation-history.cjs
+  <protected-snapshot.json> <authenticated-PayFast-export.csv>. Outputprivate0600;
+  never blindlyapplyit or extrapolatebanksettlement.
+- Existing serverconfirmation calls validationendpoint without MerchantKey or
+  passphrase arguments;addinganotherlocalsignaturematch alone cannot guarantee
+  providerVALID afterrotation. All merchant/source/amount/server checks muststay.
+  No global two-key acceptance,oldkeyoutbound use orarbitrarycallbackreplay added.
+
+### Specific Unresolved Integrity And Recovery Gap
+
+- Old-signedafternewdeployment(ornew-signedbeforeupdateddeployment) callback
+  currently gets durableREJECTED/HTTP200 and cannot be assumed retried.
+  recordItnReceipt stores rawbodyHASH plus selected evidence,not completeordered
+  signatureparameters;the original signedrequest cannot be reconstructed from
+  that receipt alone for independent old/new verification. Recording a rejection
+  is not automatic fulfilment/recovery.
+- ExistingPOST /api/admin/payfast-reconciliation imports authoritativeCSV and
+  flagsreviewactions;it does NOT call reconcile_verified_payfast_payment_atomic,
+  creditpaymentorcomplete ticket/lifecycle recovery. Search found only migration
+  definitions for the service-only recoveryfunction,no applicableAdmin caller.
+  Its database/hash/index existence is not end-to-end postrotationrecovery proof.
+- A secure evidence/quarantine/comparison contingency has been prepared/tested,
+  but a fully verifiedold/newacceptance-and-recovery path is NOT established.
+  Validpaidbookings can remainuncredited/unticketed afteralternate-signature200,
+  pending manualauthoritative reconciliation/operationalreview. Treat this as
+  a real blocker rather than asserting a15-minute recovery guarantee.
+- ThereforeNOmaintenanceactivation,NOmonitorarming,NOactivationemail,NOcredential
+  rotation. Owner explicitly requested genuine blockers before proceeding.
+  Do not askforunavailablepre-rotationdashboardaccess;resolve/test the scoped
+  transition/recoverygap before declaring safe. Freshbackup/fontrelease verified
+  above remain intact. Noadditionalappchanges/deployment for this assessment.
+
 ## 21 December 2026 - Font-Only Release And Conditional Rotation Preparation
 
 STATUS: FONT RELEASE AND FRESH BACKUP VERIFIED; PAYMENT READINESS NOT ESTABLISHED

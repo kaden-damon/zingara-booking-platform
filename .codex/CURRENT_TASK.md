@@ -1,5 +1,52 @@
 # Platform Operations Continuation - 21 December 2026
 
+## Mandatory PayFast Update - Owner Clarification And Alternative Assessment
+
+STATUS: PREPARATION EVIDENCE SAVED / RECOVERY GAP UNRESOLVED / MAINTENANCE OFF
+
+- Superseding owner fact:PayFastdashboard inaccessible until mandatory credential
+  update;provider has not confirmed delayedITNsigning. Do NOT require an impossible
+  pre-rotationdashboardexport as the only possible path. Owner permits preparation
+  of a secure old/new contingency and post-access reconciliation,but explicitly
+  requires reporting genuine integrity blockers before activation/rotation.
+- Existing receipt/callback/reconciliation sources traced. No blanket old-key
+  acceptance or security/duplicate-check weakening. Current-key signature/source/
+  merchant/amount/server validation stays mandatory;other-key callbacks remain
+  durable rejectedHTTP200. Provider retry cannot be assumed. Receipt stores hash/
+  summary/signature,not full ordered parameters,so cannot reconstruct the original
+  signed request for independent old/new verification from that receipt alone.
+- Read-only repeatable snapshot20:41:00UTC:5937pendingpaymentrecords,1900positive,
+  4037zero-value;allmethodplatform,not proven5937livePayFast sessions/charges.
+  All1900positive have savedgross/transactionfees;88repeatedbooking/grossgroups,
+  no conflicting amount/fee allocation groups. No missing amounts invented.
+  Also82receiptcheckpoints and actual installed provider-ID unique-index definition.
+  Protected localrotation-snapshots directory0700/snapshot0600;no customercontact/
+  credential/signature export. SnapshotSHA256
+  f2049dcf36a383ed90873925281c4cf0323f3e5f1ead7a0b0013a97af91660dd.
+  Refresh again after futuremaintenanceactivation/beforeactualcutover to close races.
+- Actual ITNhandler/signer/helper9fixture cases pass:old/new configured/signing
+  matrix,wrongmerchant/source/amount,providerINVALID/unavailable,duplicatecallback.
+  SQL/provider/DNS/notification transports simulated,no genuinecalls/writes/emails.
+  Valid current-key path reaches protectedcore,duplicate skipsagain;alternate-key
+  stayscaptured/rejected/no financialcredit. Not liveSQL/recovery completion proof.
+- Prepared temporaryread-only compare-rotation-history.cjs using existing CSV
+  parser;9casespass(exactmatch,ambiguous/missing/conflicting allocation,duplicate
+  provider evidence,reversal,alreadyreceived,unmatched). No financialwrite path;
+  unmatchednever meanscancelled/unpaid. Failed initialhelperdedupe test caught
+  conflictingbookingreference loss;helperfixed,assertionretainedandpasses.
+- Specific NO-GO:secure full end-to-end recovery of other-key callbacks not yet
+  established. Existing CSVimport only createsreviewactions;the service-only
+  atomicrecoveryfunction has no applicable Admin caller/ticketcompletion path.
+  Currentoriginalpayload is not retained for secure later verification/replay.
+  Snapshot/quarantine protects evidence but does not itself complete validpaid
+  bookings/tickets. Do not call this a fully tested dual-key/recovery solution.
+- No additionalapplication/credential/configuration change or deployment in this
+  assessment. Fontrelease de818660 and verifiedfreshR2backup remain complete.
+  Conditionalactivation not taken;monitorUNARMED,modesOFF,noactivationemail.
+  Genuine blocker reported before proceeding,as explicitly requested.
+
+---
+
 ## Countdown Font And Conditional Rotation Preparation
 
 STATUS: FONT RELEASE VERIFIED IN PRODUCTION / FRESH BACKUP VERIFIED / ROTATION BLOCKED
