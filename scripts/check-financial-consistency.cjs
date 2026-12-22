@@ -32,3 +32,4 @@ for (const file of [
 require("../src/lib/payfast/credentialTransition.test.ts");
 require("../src/lib/payfast/credentialTransition.integration.test.cjs");
 require("../src/lib/payfast/receiptRecovery.test.ts");
+require("../src/lib/workflows/nyePreShowReminder.test.ts");

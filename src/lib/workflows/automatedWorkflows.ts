@@ -522,7 +522,8 @@ function getReminderTemplateVariables(
   show: ShowRow,
   venueSettings: DemoVenueSettings,
 ): Record<string, string> | null {
-  const experienceTimes = getReminderExperienceTimes(show, venueSettings);
+  const experienceTimes = getNewYearsEvePreShowContent(show)?.times ??
+    getReminderExperienceTimes(show, venueSettings);
   if (!experienceTimes) return null;
 
   return {
@@ -569,6 +570,33 @@ function getPreShowVenueInclusions(show: WorkflowShowTemplateContext) {
   return getGuestVenueInclusions(getExperienceLocation(show.venue));
 }
 
+// Exact 21 December approved copy, scoped to these performances only.
+function getNewYearsEvePreShowContent(show: WorkflowShowTemplateContext) {
+  const location = getExperienceLocation(show.venue);
+  if (show.date !== "2026-12-31" || !location) return null;
+  return {
+    times: {
+      groundsOpen: "18:00", guestSeating: "19:00", showStarts: "20:00",
+      ...(location === "cape-town" ? { canapesServed: "18:00 to 19:00" } : {}),
+    } satisfies CustomerExperienceTimes,
+    schedule: [
+      "Ground open 6pm", "Guests seated 7pm", "Show starts 8pm",
+      "Countdown to midnight", "Party ends at 2 am",
+    ],
+    inclusions: location === "cape-town" ? [
+      "A welcome drink with fresh oysters and canapès on arrival.(canapès served between 6 and 7pm)",
+      "Sit down 3 course served dinner and 2 1/2 hour show",
+      "Countdown to midnight with bubbly served to see the new year in.",
+      "DJ's till 2am",
+    ] : [
+      "A welcome drink with fresh oysters on arrival.",
+      "Sit down 4 course served dinner and 2 1/2 hour show",
+      "Countdown to midnight with bubbly served tosee the new year in",
+      "D.J's till 2 am",
+    ],
+  };
+}
+
 function getPreShowPaymentNotices(booking: WorkflowBookingTemplateContext, showDate?: string) {
   const metadata = parseBookingMetadata(booking.notes ?? null);
   return getGuestPaymentDisclosures({
@@ -592,22 +620,23 @@ function renderPreShowDetails(input: {
   show: WorkflowShowTemplateContext;
   venueSettings?: DemoVenueSettings;
 }) {
-  const reminderTimes = input.venueSettings
+  const nye = getNewYearsEvePreShowContent(input.show);
+  const reminderTimes = nye?.times ?? (input.venueSettings
     ? getReminderExperienceTimes(input.show, input.venueSettings)
-    : null;
+    : null);
   const details = [
     ["Booking reference", input.booking.booking_reference],
     ["Performance", `${formatDate(input.show)} at ${reminderTimes?.showStarts ?? formatTime(input.show)}`],
     ["Venue", getLocationLabel(input.show)],
     ["Guests", input.booking.guest_count],
     ["Seating zone", input.booking.section ?? "Not recorded"],
-    ...(reminderTimes
+    ...(reminderTimes && !nye
       ? [
           ...getCustomerExperienceScheduleRows(reminderTimes),
         ]
       : []),
   ];
-  const inclusions = getPreShowVenueInclusions(input.show);
+  const inclusions = nye?.inclusions ?? getPreShowVenueInclusions(input.show);
   const paymentNotices = getPreShowPaymentNotices(input.booking, input.show.date);
   const location = getExperienceLocation(input.show.venue);
   const christmasHospital = input.show.date >= "2026-12-04" && input.show.date <= "2026-12-23"
@@ -632,7 +661,8 @@ function renderPreShowDetails(input: {
     .join("");
   const html = `<div style="margin:0 0 20px;padding:16px;border:1px solid #4f4525;border-radius:12px;background:#0e0c0a;">
     <div style="margin:0 0 8px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR BOOKING</div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${detailRows}</table>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${detailRows}</table>${nye ? `
+    <div style="margin-top:14px;color:#f2d66c;font-size:13px;font-weight:700;">NYE opening times:</div><ul style="margin:8px 0 0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(nye.schedule)}</ul>` : ""}
     <div style="margin-top:14px;">${createZingaraEmailCta("OPEN DIGITAL TICKET", ticketUrl)}</div>
   </div>
   ${inclusions.length ? `<div style="margin:0 0 20px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR EXPERIENCE INCLUDES</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(inclusions)}</ul></div>` : ""}
@@ -641,6 +671,7 @@ function renderPreShowDetails(input: {
   const message = [
     "YOUR BOOKING",
     ...details.map(([label, value]) => `${label}: ${value}`),
+    ...(nye ? ["NYE opening times:", ...nye.schedule] : []),
     `Digital ticket: ${ticketUrl}`,
     ...(inclusions.length ? ["YOUR EXPERIENCE INCLUDES", ...inclusions] : []),
     standardPaymentAndGratuity.heading,

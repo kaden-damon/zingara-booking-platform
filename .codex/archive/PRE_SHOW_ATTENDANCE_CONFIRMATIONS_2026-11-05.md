@@ -293,3 +293,135 @@ STATUS: RELEASED / READY / AUTHENTICATED PREVIEW AND SIX TEST EMAILS VERIFIED
   commits25447b0,4db2149,06f2285 included in the authorised application push.
   Closeout documentation retained as a local commit for next authorised release,
   not pushed separately because Main automatically triggers a new deployment.
+
+## NYE Pre-Show Notification - 22 December 2026
+
+STATUS: IMPLEMENTED / VERIFIED / TWO APPROVAL EMAILS RECEIVED / NOT DEPLOYED
+
+### Authority And Source Evidence
+
+- Separate worktree `.worktrees/production-nye-pre-show`, branch
+  `codex/production-nye-pre-show`, based on verified latest main
+  `9a7941d68e8fc4b13540dd2067bb775b47afee65`. Prepared PayFast worktree and
+  isolated Frontend 2.0/Floor Studio remain untouched. Explicit hold: Kaden
+  must approve BOTH test emails before any push, deployment or activation.
+- Original Outlook emails, not quoted assumptions: Fatima, "NYE notification",
+  21 December 10:30:04 SAST, Internet Message-ID
+  `<JN3P275MB3006577803895FA4E68BE0DF93592@JN3P275MB3006.ZAFP275.PROD.OUTLOOK.COM>`;
+  Nicky-Anne, "Re: NYE notification", 21 December 11:41:02 SAST, Message-ID
+  `<JN1P275MB1127ED0E73BFD4F4B4F96CB9CB592@JN1P275MB1127.ZAFP275.PROD.OUTLOOK.COM>`.
+  Full source bodies retained privately in `local-evidence/nye-source-emails.json`.
+- Exact approved shared copy:
+
+  ```text
+  NYE opening times:
+  Ground open 6pm
+  Guests seated 7pm
+  Show starts 8pm
+  Countdown to midnight
+  Party ends at 2 am
+  ```
+
+- Exact Cape Town inclusions (source spelling/punctuation retained):
+
+  ```text
+  A welcome drink with fresh oysters and canapès on arrival.(canapès served between 6 and 7pm)
+  Sit down 3 course served dinner and 2 1/2 hour show
+  Countdown to midnight with bubbly served to see the new year in.
+  DJ's till 2am
+  ```
+
+- Exact Johannesburg inclusions:
+
+  ```text
+  A welcome drink with fresh oysters on arrival.
+  Sit down 4 course served dinner and 2 1/2 hour show
+  Countdown to midnight with bubbly served tosee the new year in
+  D.J's till 2 am
+  ```
+
+### Implementation And Unchanged Boundaries
+
+- Existing shared `src/lib/workflows/automatedWorkflows.ts` renderer is extended
+  in place. Actual `show.date === "2026-12-31"` plus recognised venue selects
+  approved times/inclusions for HTML, plain text and saved template variables.
+  Send date is irrelevant. No separate campaign or new settings/API/migration.
+- Saved subject/welcome, attendance actions, booking details, digital-ticket
+  links, age/legal text, state-aware payment/gratuity disclosures and financial
+  rules preserved. Other dates/years and post-show reviews remain unchanged.
+- User explicitly forbids schedule changes: `getPreShowReminderDueAt`, cron,
+  eligible recipients, atomic claims and enabled recheck untouched. Read-only
+  Production configuration is enabled, offset 1 day. Both NYE reminders remain
+  due 30 December at 19:30 SAST (17:30 UTC), using existing configured Show
+  Starts 19:30; email event display is correctly 20:00. These are deliberately
+  distinct. No show/configuration row rewritten. Rebecca's website work separate.
+
+### Verification
+
+- Mandatory financial gate extended with `nyePreShowReminder.test.ts`: 179/179
+  pass. Existing affected reminder/attendance/customer-sender/communications
+  integrity cohort: 232/232 pass. Isolated transports; no real customer mail.
+- Ten pre-change SHA256 fixtures in `nyePreShowBaseline.json` prove both-venue
+  HTML/plain/subject/sender byte identity for pre-show 23/30 December, 1 January,
+  next-year NYE and NYE post-show reviews, except dynamic copyright year.
+  Exact NYE HTML/plain strings, venue exclusions, display variables, unchanged
+  due times, unknown venue, send-clock independence, prepaid/Corporate disclosures,
+  before/on/after eligible recipients, cancelled/unpaid/archived/no-email exclusions,
+  already-sent exclusion and organisation OFF tested through actual dry-run path.
+- Two existing NYE experience assertions updated only for explicitly approved
+  inclusions. No-extra-payment-rule assertion now targets Payment and gratuity
+  rather than rejecting approved experience text containing "new year". Retain
+  all financial assertions; no safeguards weakened to obtain passing checks.
+- Scoped ESLint, TypeScript, diff checks and full Next 16.3.4 Turbopack build pass.
+  Baseline/final Admin bytes identical: raw 1,310,457/1,320,000; gzip
+  319,618/320,000; largest gzip chunk 167,420/170,000. No budget increase.
+  Initial out-of-worktree node_modules symlink rejected by Turbopack; reused
+  dependencies via local APFS clone only. No package/lockfile change or server
+  restart. Successful final build rerun required local compiler-port permission.
+- Actual saved-config renderer HTML visually reviewed at both venues 700px and
+  Cape Town 390px. All approved content visible; no horizontal overflow; existing
+  branding, attendance/ticket CTAs and disclosure/legal sections preserved.
+
+### Exactly Two Approval Emails
+
+- Sent through actual shared renderer and existing application SMTP, using saved
+  Production workflow/venue configuration and actual NYE show date/venue only.
+  Fictional Taylor Morgan, 4 guests, TEST-NYE-CT / TEST-NYE-JHB, harmless existing
+  attendance preview tokens; no genuine booking/customer/ticket/attendance writes.
+  From: Zingara Bookings <bookings@zingara.co.za>. Sole recipient for each:
+  kaden@kaden.co.za; CC/BCC empty. Guarded transport enforced exact recipient,
+  sender, subject and at most two sends, recording intent before SMTP.
+- Separate existing QA delivery key `pre-show-nye-approval-test` with event keys
+  `nye-approval-2026-12-22:cape-town` / `:johannesburg`; no genuine reminder claim
+  consumed/changed. Both new custom_message Communications rows have null
+  booking/customer/show IDs and no broadcast batch. Test records only.
+- Cape Town subject: `TEST — Cape Town — NYE pre-show notification`.
+  SMTP accepted owner only at 20:25:05 SAST; Message-ID
+  `<d5a54c54-3d9b-adf8-6cf7-d707c747ebd1@zingara.co.za>`;
+  Communications `e90118b7-a81a-41ff-8ac0-92e077ff8840`, claim
+  `9b484eec-d4e3-4278-b9e0-e1ddab031469`.
+- Johannesburg subject: `TEST — Johannesburg — NYE pre-show notification`.
+  SMTP accepted owner only at 20:25:07 SAST; Message-ID
+  `<00423c25-9dd3-17ca-f780-c8bf63bdab34@zingara.co.za>`;
+  Communications `8a5bdba2-00e1-4736-af06-34b26a79f98c`, claim
+  `ac9a137d-21d5-4f75-b68e-634c4f3c04f0`.
+- Readback at 20:25:27 SAST: both claims/Communications sent, attempt_count=1,
+  no CC, original workflow configuration unchanged. Actual Outlook receipt
+  verified at 20:25:16 CPT / 20:25:17 JHB; full received bodies contain exact
+  venue-specific copy/times and correct To/From with empty CC/BCC. This establishes
+  mailbox receipt, not that Kaden has read or approved either message. No resend.
+- Private evidence: `local-evidence/nye-approval-{preflight,smtp-intents,smtp-results,
+  outcomes,verification}.json`, rendered HTML/screenshots, source emails and
+  build/test logs. Do not commit private runner, source emails or environment.
+
+### Approval And Release Hold
+
+- Outstanding owner action: explicit approval of BOTH received test emails.
+  Local-only source/documentation checkpoint; NO push/deployment/activation.
+  Existing Production release continues ordinary reminders until approved release.
+  No maintenance activation, monitor arming, credential action, campaign, website
+  change or isolated-environment modification. No genuine delivery record altered.
+- After approval, recheck latest main/live release and saved configuration;
+  release only this scoped renderer/tests under existing gates, verify exact READY
+  deployment/alias and read-only Production rendering without additional test mail.
+  Rollback is this scoped renderer/test reversal; no business-data rollback needed.

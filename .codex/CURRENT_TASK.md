@@ -1,3 +1,68 @@
+# NYE Pre-Show Notification - 22 December 2026
+
+STATUS: IMPLEMENTED / VERIFIED / TWO PREVIEWS RECEIVED / DEPLOYMENT AWAITING OWNER APPROVAL
+
+- Separate worktree `.worktrees/production-nye-pre-show`, branch
+  `codex/production-nye-pre-show`, from verified latest main 9a7941d6. Prepared
+  PayFast worktree and both isolated environments remain untouched. No push,
+  deployment, maintenance activation or credential change is authorised here.
+- Recovered original 21 December emails from Fatima (10:30:04 SAST) and
+  Nicky-Anne (11:41:02 SAST). Exact body evidence is private under local-evidence;
+  source identifiers and approved copy are recorded in the existing pre-show
+  archive. Preserve canapès, arrival.(canapès, tosee, DJ's / D.J's as supplied.
+- Existing path: src/lib/workflows/automatedWorkflows.ts,
+  renderConfiguredWorkflowEmail / renderPreShowDetails, shared by scheduled
+  delivery and Admin preview; existing branded renderer, SMTP and test logs.
+  Gap: ordinary venue times/inclusions were used for 31 December too.
+- Surgical correction: exact 2026-12-31 AND recognised performance venue select
+  the approved NYE display times and inclusions. No send-date selection, new
+  campaign, website change, new endpoint, setting, migration or dependency.
+  Preserve saved editable subject/welcome, booking/attendance/ticket links,
+  payment/gratuity rules, age/legal information and all non-NYE output.
+- Schedule deliberately unchanged: current saved Production workflow enabled,
+  offset 1 day. Both NYE reminders remain due 30 December at 19:30 SAST under
+  existing configured Show Starts, while NYE email display correctly states
+  20:00. getPreShowReminderDueAt, cron, eligibility, atomic claims, dispatch
+  enable recheck and genuine delivery records are not changed.
+- New permanent tests are in the existing mandatory financial gate: 179/179
+  pass. Affected reminder/attendance/sender/communications fixtures: 232/232
+  pass. Ten pre-change HTML/plain/subject/sender fingerprints prove non-NYE
+  dates and post-show reviews unchanged (only dynamic copyright year normalised).
+  Both venues, before/on/after dates, other year/unknown venue, contractual and
+  prepaid gratuity, current-clock independence and real dry-run eligibility tested.
+- Two existing NYE tests updated only for expressly approved experience copy;
+  financial assertions remain, including the no-extra-payment-logic assertion
+  scoped to Payment and gratuity rather than newly approved experience wording.
+  No regression assertion weakened to bypass an unapproved behaviour change.
+- Exactly TWO previews are authorised, solely to kaden@kaden.co.za, no CC/BCC,
+  fictional Taylor Morgan / TEST-NYE-CT and TEST-NYE-JHB, existing harmless
+  attendance preview links. Actual new renderer uses saved Production workflow,
+  venue settings and 31 December performance dates/venues, then existing SMTP.
+  A private transport guard enforces recipient/From/count and records SMTP intent
+  before sending. Separate idempotent preview-only delivery keys and custom_message
+  Communications have null customer/booking/show IDs; never consume genuine
+  reminder claims. Stop after uncertain delivery; no blind resend.
+- Final Next 16.3.4 Production build, TypeScript, scoped ESLint and diff checks
+  pass. Admin bytes unchanged from baseline: raw 1,310,457/1,320,000;
+  gzip 319,618/320,000; largest gzip 167,420/170,000. Three actual-renderer
+  browser previews (both venues at 700px, Cape Town at 390px) passed text and
+  overflow checks and visual review. No public server or campaign activated.
+- Exactly two SMTP sends completed once on 22 December at 20:25 SAST. Both
+  accepted solely kaden@kaden.co.za; no rejected recipients or CC/BCC. Separate
+  preview claims read back sent, attempt_count=1; both Communications rows
+  sent with null genuine booking/customer/show IDs. Saved workflow unchanged.
+  Outlook confirms BOTH received at 20:25:16/17 SAST, from Zingara Bookings
+  <bookings@zingara.co.za>, To owner only, CC/BCC empty; full received bodies
+  contain exact approved venue copy and times. Receipt is not owner approval.
+- Pause for Kaden's explicit approval of BOTH emails before any push/deployment
+  or activation. No push, deployment, customer reminder, website change,
+  genuine delivery-record amendment, PayFast action or isolated change made.
+  Scoped local-only checkpoint retained for the next explicitly approved release;
+  source evidence, SMTP intents/results, readbacks and build/preview logs remain
+  private under this worktree's local-evidence. Do not resend the previews.
+
+---
+
 # Platform Operations Continuation - 21 December 2026
 
 ## Superseding Owner Hold - Resume 22 December Evening

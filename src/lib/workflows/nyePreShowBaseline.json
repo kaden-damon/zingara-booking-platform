@@ -1,0 +1,85 @@
+{
+  "sourceCommit": "9a7941d68e8fc4b13540dd2067bb775b47afee65",
+  "booking": {
+    "amount_paid": 5500,
+    "archived_at": null,
+    "balance_outstanding": 0,
+    "booking_reference": "TEST-NYE-PREVIEW",
+    "booking_status": "confirmed",
+    "customer_id": null,
+    "guest_count": 4,
+    "id": "workflow-preview",
+    "payment_status": "fully_paid",
+    "section": "Golden Circle",
+    "service_fee": 0,
+    "show_id": "workflow-preview",
+    "table_id": null,
+    "total_amount": 5500,
+    "booking_origin": "customer_public",
+    "booking_source": "online",
+    "notes": "__zingara_booking_meta__:{\"source\":\"online\",\"bookingOrigin\":\"customer_public\",\"paymentOption\":\"full\",\"gratuityPolicy\":\"pay-at-venue\"}"
+  },
+  "recipientName": "Taylor Morgan",
+  "cases": [
+    {
+      "venue": "cape-town",
+      "date": "2026-12-23",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "a8bbbe7fbe0af8299935e440745648ead46920a7f1593ff57a47e962ffe2f15a"
+    },
+    {
+      "venue": "cape-town",
+      "date": "2026-12-30",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "1f26ce72c4cf329a53137e65458d4b9c4455667e076fd955da7b65c357a83a67"
+    },
+    {
+      "venue": "cape-town",
+      "date": "2027-01-01",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "b71a48c8250e25c31d83e6bdcda17978ad803e762a898ad246bd7e7815a54a25"
+    },
+    {
+      "venue": "cape-town",
+      "date": "2027-12-31",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "f89dbc38a52d018be2281f98df5d967e895f193ff1f854a4baabc03ea5c6dc68"
+    },
+    {
+      "venue": "cape-town",
+      "date": "2026-12-31",
+      "workflowKey": "post_show_review",
+      "sha256": "4e212d9826c33cb012f40d95ad146ea8ffdcd709d18b1c5540ccd2e375a7614b"
+    },
+    {
+      "venue": "johannesburg",
+      "date": "2026-12-23",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "1abb8d971b871004c1e07b789a4ce504eb5e3564a3b997665bf3ff7f429ac6ba"
+    },
+    {
+      "venue": "johannesburg",
+      "date": "2026-12-30",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "128d585b3fa4523dd626b0e93245fe29e8e4218443ad485b5c77e448b3449b65"
+    },
+    {
+      "venue": "johannesburg",
+      "date": "2027-01-01",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "153e93c95d9afc4b77c6ab089c862c4222ef19d447fa230f566a5d607bc4ff46"
+    },
+    {
+      "venue": "johannesburg",
+      "date": "2027-12-31",
+      "workflowKey": "pre_show_reminder",
+      "sha256": "b1a6317cfbfea6ab58b9f49797d9f1859092bbffcf5c75f87044d697b08e74fa"
+    },
+    {
+      "venue": "johannesburg",
+      "date": "2026-12-31",
+      "workflowKey": "post_show_review",
+      "sha256": "4e212d9826c33cb012f40d95ad146ea8ffdcd709d18b1c5540ccd2e375a7614b"
+    }
+  ]
+}
