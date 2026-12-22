@@ -236,7 +236,7 @@ test("Johannesburg Corporate deposit and agreed six-plus wording retains contrac
   });
 
   assert.match(email.html, /A welcome drink with fresh oysters on arrival\./);
-  assert.match(email.html, /Sit down 4 course served dinner and 2 1\/2 hour show/);
+  assert.match(email.html, /Sit-down four-course dinner and 2½-hour show/);
   assert.doesNotMatch(email.html, /canapés|A decadent 3 course dinner/);
   assert.match(
     email.html,
@@ -266,7 +266,9 @@ test("New Year's Eve reminder reflects fully paid evidence without adding specia
   );
   assert.doesNotMatch(email.html, /outstanding ticket balance/);
   assert.match(email.html, /includes prepaid dinner gratuity/);
-  assert.doesNotMatch(email.html.slice(email.html.indexOf("Payment and gratuity:")), /New Year|upfront|up-front/i);
+  const paymentHeading = email.html.indexOf("PAYMENT AND GRATUITY");
+  assert.ok(paymentHeading > 0);
+  assert.doesNotMatch(email.html.slice(paymentHeading), /New Year|upfront|up-front/i);
 });
 
 test("Admin preview and Production test delivery use the shared attendance renderer", async () => {

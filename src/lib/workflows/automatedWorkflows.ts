@@ -570,7 +570,7 @@ function getPreShowVenueInclusions(show: WorkflowShowTemplateContext) {
   return getGuestVenueInclusions(getExperienceLocation(show.venue));
 }
 
-// Exact 21 December approved copy, scoped to these performances only.
+// 21 December copy with the owner's approved grammar corrections, NYE only.
 function getNewYearsEvePreShowContent(show: WorkflowShowTemplateContext) {
   const location = getExperienceLocation(show.venue);
   if (show.date !== "2026-12-31" || !location) return null;
@@ -580,19 +580,19 @@ function getNewYearsEvePreShowContent(show: WorkflowShowTemplateContext) {
       ...(location === "cape-town" ? { canapesServed: "18:00 to 19:00" } : {}),
     } satisfies CustomerExperienceTimes,
     schedule: [
-      "Ground open 6pm", "Guests seated 7pm", "Show starts 8pm",
+      "Grounds open at 6pm", "Guests seated at 7pm", "Show starts at 8pm",
       "Countdown to midnight", "Party ends at 2 am",
     ],
     inclusions: location === "cape-town" ? [
-      "A welcome drink with fresh oysters and canapès on arrival.(canapès served between 6 and 7pm)",
-      "Sit down 3 course served dinner and 2 1/2 hour show",
-      "Countdown to midnight with bubbly served to see the new year in.",
-      "DJ's till 2am",
+      "A welcome drink with fresh oysters and canapés on arrival. (canapés served between 6 and 7pm)",
+      "Sit-down three-course dinner and 2½-hour show",
+      "Countdown to midnight with bubbly served to see the New Year in.",
+      "DJs until 2am",
     ] : [
       "A welcome drink with fresh oysters on arrival.",
-      "Sit down 4 course served dinner and 2 1/2 hour show",
-      "Countdown to midnight with bubbly served tosee the new year in",
-      "D.J's till 2 am",
+      "Sit-down four-course dinner and 2½-hour show",
+      "Countdown to midnight with bubbly served to see the New Year in",
+      "DJs until 2am",
     ],
   };
 }
@@ -638,6 +638,7 @@ function renderPreShowDetails(input: {
   ];
   const inclusions = nye?.inclusions ?? getPreShowVenueInclusions(input.show);
   const paymentNotices = getPreShowPaymentNotices(input.booking, input.show.date);
+  const paymentHeading = nye ? "PAYMENT AND GRATUITY" : standardPaymentAndGratuity.heading;
   const location = getExperienceLocation(input.show.venue);
   const christmasHospital = input.show.date >= "2026-12-04" && input.show.date <= "2026-12-23"
     ? location === "cape-town"
@@ -662,19 +663,19 @@ function renderPreShowDetails(input: {
   const html = `<div style="margin:0 0 20px;padding:16px;border:1px solid #4f4525;border-radius:12px;background:#0e0c0a;">
     <div style="margin:0 0 8px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR BOOKING</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${detailRows}</table>${nye ? `
-    <div style="margin-top:14px;color:#f2d66c;font-size:13px;font-weight:700;">NYE opening times:</div><ul style="margin:8px 0 0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(nye.schedule)}</ul>` : ""}
+    <div style="margin-top:14px;color:#f2d66c;font-size:13px;font-weight:700;">NYE OPENING TIMES</div><ul style="margin:8px 0 0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(nye.schedule)}</ul>` : ""}
     <div style="margin-top:14px;">${createZingaraEmailCta("OPEN DIGITAL TICKET", ticketUrl)}</div>
   </div>
   ${inclusions.length ? `<div style="margin:0 0 20px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">YOUR EXPERIENCE INCLUDES</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(inclusions)}</ul></div>` : ""}
-  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">${standardPaymentAndGratuity.heading}</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>
+  <div style="margin:0 0 10px;"><div style="margin:0 0 10px;color:#f2d66c;font-size:12px;font-weight:700;letter-spacing:1.5px;line-height:1.4;">${paymentHeading}</div><ul style="margin:0;padding-left:20px;color:#fffaf0;font-size:14px;line-height:1.6;">${list(paymentNotices)}</ul></div>
   ${christmasHospital ? `<div style="margin:20px 0 0;padding:16px;border:1px solid #4f4525;border-radius:12px;background:#0e0c0a;"><h2 style="margin:0 0 10px;color:#f2d66c;font-size:18px;line-height:1.4;">A Little Christmas Magic</h2>${christmasParagraphs.map((paragraph) => `<p style="margin:0 0 10px;color:#fffaf0;font-size:14px;line-height:1.6;">${escapeWorkflowEmailHtml(paragraph)}</p>`).join("")}</div>` : ""}`;
   const message = [
     "YOUR BOOKING",
     ...details.map(([label, value]) => `${label}: ${value}`),
-    ...(nye ? ["NYE opening times:", ...nye.schedule] : []),
+    ...(nye ? ["NYE OPENING TIMES", ...nye.schedule] : []),
     `Digital ticket: ${ticketUrl}`,
     ...(inclusions.length ? ["YOUR EXPERIENCE INCLUDES", ...inclusions] : []),
-    standardPaymentAndGratuity.heading,
+    paymentHeading,
     ...paymentNotices,
     ...(christmasHospital ? ["", "A Little Christmas Magic", ...christmasParagraphs] : []),
   ].join("\n");

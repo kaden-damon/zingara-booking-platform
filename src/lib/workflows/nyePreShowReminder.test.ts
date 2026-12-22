@@ -12,17 +12,17 @@ import {
 } from "./automatedWorkflows";
 
 const configuration = defaultWorkflowConfigurations.find(c => c.workflowKey === "pre_show_reminder")!;
-const schedule = ["Ground open 6pm", "Guests seated 7pm", "Show starts 8pm", "Countdown to midnight", "Party ends at 2 am"];
+const schedule = ["Grounds open at 6pm", "Guests seated at 7pm", "Show starts at 8pm", "Countdown to midnight", "Party ends at 2 am"];
 const inclusions = {
   "cape-town": [
-    "A welcome drink with fresh oysters and canapès on arrival.(canapès served between 6 and 7pm)",
-    "Sit down 3 course served dinner and 2 1/2 hour show",
-    "Countdown to midnight with bubbly served to see the new year in.", "DJ's till 2am",
+    "A welcome drink with fresh oysters and canapés on arrival. (canapés served between 6 and 7pm)",
+    "Sit-down three-course dinner and 2½-hour show",
+    "Countdown to midnight with bubbly served to see the New Year in.", "DJs until 2am",
   ],
   johannesburg: [
     "A welcome drink with fresh oysters on arrival.",
-    "Sit down 4 course served dinner and 2 1/2 hour show",
-    "Countdown to midnight with bubbly served tosee the new year in", "D.J's till 2 am",
+    "Sit-down four-course dinner and 2½-hour show",
+    "Countdown to midnight with bubbly served to see the New Year in", "DJs until 2am",
   ],
 };
 const show = { date: "2026-12-31", id: "workflow-preview", name: "The Royal Countess", status: "active", time: "18:00:00", venue: "cape-town" };
@@ -44,6 +44,11 @@ for (const venue of ["cape-town", "johannesburg"] as const) {
     assert.doesNotMatch(email.message, /Grounds Open: 17:00|Guest Seating: 18:30|Show Starts: 19:30|Canapés served: 17:30/);
     assert.doesNotMatch(email.message, /A decadent|2½-hour performance|A Little Christmas Magic/);
     assert.ok(email.message.includes(standardPaymentAndGratuity.nye));
+    assert.ok(email.html.includes(">NYE OPENING TIMES<"));
+    assert.ok(email.html.includes(">PAYMENT AND GRATUITY<"));
+    assert.ok(email.message.includes("\nNYE OPENING TIMES\n"));
+    assert.ok(email.message.includes("\nPAYMENT AND GRATUITY\n"));
+    assert.doesNotMatch(email.message, /canapès|tosee|Sit down|DJ's|D\.J's|2 1\/2|the new year|Ground open|NYE opening times:/);
     assert.ok(email.html.includes(baseline.booking.booking_reference));
     assert.ok(email.html.includes("OPEN DIGITAL TICKET"));
     assert.ok(email.message.includes("/ticket/" + baseline.booking.booking_reference));
@@ -51,8 +56,8 @@ for (const venue of ["cape-town", "johannesburg"] as const) {
     assert.ok(email.message.includes(links.declinedUrl));
     assert.match(email.html, /YES - ATTENDING|NO - NOT ATTENDING/);
     assert.equal(email.from.address, "bookings@zingara.co.za");
-    if (venue === "johannesburg") assert.doesNotMatch(email.message, /canap[èé]s|3 course/);
-    else assert.doesNotMatch(email.message, /4 course|D\.J's/);
+    if (venue === "johannesburg") assert.doesNotMatch(email.message, /canap[èé]s|three-course/);
+    else assert.doesNotMatch(email.message, /four-course|D\.J's/);
   });
 
   test(`${venue} dates before and after NYE, and reviews, remain byte-for-byte unchanged`, async () => {
@@ -66,7 +71,7 @@ for (const venue of ["cape-town", "johannesburg"] as const) {
       const digest = createHash("sha256").update(JSON.stringify({ subject: email.subject, from: email.from,
         html: email.html.replace(/© \d{4}/g, "© YEAR"), message: email.message.replace(/© \d{4}/g, "© YEAR") })).digest("hex");
       assert.equal(digest, c.sha256, `${c.workflowKey} ${c.date}`);
-      assert.doesNotMatch(email.message, /NYE opening times:|fresh oysters|Party ends at 2 am/);
+      assert.doesNotMatch(email.message, /NYE OPENING TIMES|PAYMENT AND GRATUITY|fresh oysters|Party ends at 2 am/);
     }
   });
 
@@ -87,8 +92,8 @@ test("NYE selection depends on performance date and venue, never the current sen
   const second = await render("cape-town");
   assert.equal(first.html, second.html);
   assert.equal(first.message, second.message);
-  assert.doesNotMatch((await render("cape-town", "2027-01-01")).message, /NYE opening times:/);
-  assert.doesNotMatch((await render("unknown")).message, /NYE opening times:|oysters|Countdown to midnight/);
+  assert.doesNotMatch((await render("cape-town", "2027-01-01")).message, /NYE OPENING TIMES/);
+  assert.doesNotMatch((await render("unknown")).message, /NYE OPENING TIMES|oysters|Countdown to midnight/);
 });
 
 test("NYE preserves prepaid gratuity and Corporate contractual payment disclosures", async () => {
@@ -99,7 +104,7 @@ test("NYE preserves prepaid gratuity and Corporate contractual payment disclosur
           ...(corporate ? { booking_source: "corporate-direct", booking_origin: "corporate", balance_outstanding: 3300, payment_status: "deposit_paid" } : {}) },
         configuration, recipientName: baseline.recipientName, show: { ...show, venue }, venueSettings: defaultVenueSettings,
       });
-      assert.ok(email.message.includes("NYE opening times:"));
+      assert.ok(email.message.includes("NYE OPENING TIMES"));
       if (corporate) assert.ok(email.message.includes("Your outstanding ticket balance remains payable through your secure payment link or agreed payment arrangement."));
       else assert.ok(email.message.includes(standardPaymentAndGratuity.prepaid));
     }

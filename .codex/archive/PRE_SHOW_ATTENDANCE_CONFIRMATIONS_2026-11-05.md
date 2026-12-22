@@ -425,3 +425,60 @@ STATUS: IMPLEMENTED / VERIFIED / TWO APPROVAL EMAILS RECEIVED / NOT DEPLOYED
   release only this scoped renderer/tests under existing gates, verify exact READY
   deployment/alias and read-only Production rendering without additional test mail.
   Rollback is this scoped renderer/test reversal; no business-data rollback needed.
+
+## NYE Owner Approval And Corrected Release - 22 December 2026
+
+STATUS: APPROVED / FINAL CHECKS PASS / PRODUCTION RELEASE IN PROGRESS
+
+- Kaden approved BOTH received test emails from checkpoint b5f5895c with the
+  explicitly listed grammar/format corrections, and authorised deployment. This
+  supersedes the prior approval hold; the original source and preview spellings
+  above remain historical evidence, not the final approved copy.
+- Final shared schedule text: `NYE OPENING TIMES`, `Grounds open at 6pm`,
+  `Guests seated at 7pm`, `Show starts at 8pm`, `Countdown to midnight`,
+  `Party ends at 2 am`. Final Cape Town inclusions:
+
+  ```text
+  A welcome drink with fresh oysters and canapés on arrival. (canapés served between 6 and 7pm)
+  Sit-down three-course dinner and 2½-hour show
+  Countdown to midnight with bubbly served to see the New Year in.
+  DJs until 2am
+  ```
+
+- Final Johannesburg inclusions:
+
+  ```text
+  A welcome drink with fresh oysters on arrival.
+  Sit-down four-course dinner and 2½-hour show
+  Countdown to midnight with bubbly served to see the New Year in
+  DJs until 2am
+  ```
+
+- `PAYMENT AND GRATUITY` uppercased only for these NYE emails; all actual payment
+  and gratuity sentences unchanged, including the exact approved "discretional"
+  NYE wording. Shared guestDisclosures constants untouched. No invented last-line
+  punctuation, new experience inclusion or broader notification wording change.
+- Mandatory financial gate 179/179 and affected pre-show/attendance/customer-email/
+  communications-integrity cohort 232/232 pass. Tests protect both-venue exact
+  corrected HTML/plain text/headings, absent old typos, payment/contractual rules,
+  attendance and ticket links, before/on/after/other-year/unknown-venue exclusions,
+  unchanged 10 baseline fingerprints, scheduling/recipients/duplicate exclusions.
+  Existing NYE payment-section assertion explicitly requires the uppercase heading
+  before slicing, preventing a missing-heading false positive. No weakened test.
+- Scoped ESLint, TypeScript and full Next 16.3.4 Production build pass. Admin
+  bytes unchanged: raw 1,310,457/1,320,000; gzip 319,618/320,000; largest gzip
+  167,420/170,000. No dependencies, runtime queries, scheduling or budget change.
+- At 21:00 SAST read-only final render check used actual saved Production workflow,
+  venue settings and both NYE shows, with synthetic booking details. Original
+  Nicky-Anne source cross-reference passes; final HTML is EXACTLY each original
+  received approval email after only authorised grammar/heading substitutions.
+  This also proves payment paragraphs, welcome, details, attendance/ticket URLs
+  and footer unchanged. Settings/configuration equal prior readback; due time
+  still 30 December 19:30 SAST. Non-GET Production calls and SMTP prohibited by
+  verifier. Evidence: `local-evidence/nye-final-render-verification.json` and
+  final rendered HTML, affected/lint/build logs. No new test/customer email.
+- Remote main verified 9a7941d6; pre-release live alias READY
+  dpl_4tbq8eEUvPkzNQoRDT7UgZQhYyv4. Release only approved NYE renderer/tests
+  and task records through existing Git-triggered Production workflow. No
+  immediate workflow run, campaign, config write, website, PayFast or isolated
+  environment modification. Final release/verification evidence follows.

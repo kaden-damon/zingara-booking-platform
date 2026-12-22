@@ -1,6 +1,36 @@
 # NYE Pre-Show Notification - 22 December 2026
 
-STATUS: IMPLEMENTED / VERIFIED / TWO PREVIEWS RECEIVED / DEPLOYMENT AWAITING OWNER APPROVAL
+STATUS: APPROVED CORRECTIONS VERIFIED / PRODUCTION RELEASE IN PROGRESS
+
+## Superseding Approval - 22 December 2026
+
+- Kaden explicitly approved both received emails and release from checkpoint
+  b5f5895c, subject only to listed grammar/formatting corrections. This supersedes
+  the deployment hold below; the source emails and original preview evidence
+  remain historical evidence, not permission to preserve the corrected typos.
+- Reuse the existing NYE-only helper: Grounds open at 6pm, Guests seated at 7pm,
+  Show starts at 8pm; Sit-down three/four-course dinner and 2½-hour show;
+  to see, New Year, DJs until 2am; canapés punctuation/spacing. Uppercase NYE
+  OPENING TIMES and PAYMENT AND GRATUITY only within these NYE notifications.
+  Payment/gratuity sentences and every non-NYE byte must remain unchanged.
+- No further test/customer emails, immediate dispatch, setting/schedule edits,
+  website change, PayFast action or isolated modification. Essential affected
+  regressions, build/budgets, existing Git-triggered release and actual read-only
+  Production verification required before marking complete.
+- Final verification: affected cohort 232/232 and mandatory gate 179/179 pass;
+  scoped ESLint, TypeScript and full Next build pass. Final Admin bundle bytes
+  remain exactly raw 1,310,457, gzip 319,618, largest gzip 167,420.
+- Read-only saved Production configuration/settings and both NYE shows rechecked
+  at 21:00 SAST. Final HTML equals each received approval email byte-for-byte
+  after ONLY the explicitly authorised text replacements. Original Nicky-Anne
+  email cross-reference passes. Disclosures, links and saved configuration match;
+  existing due time remains 30 December 19:30 SAST. Verifier blocks database
+  mutations and SMTP. No additional emails sent or delivery records altered.
+- Remote main remains 9a7941d6. Pre-release live alias book.zingara.co.za is
+  READY deployment dpl_4tbq8eEUvPkzNQoRDT7UgZQhYyv4. Use existing Git-triggered
+  release only; verify final commit, READY alias and safe live reads afterward.
+
+## Original Checkpoint Evidence
 
 - Separate worktree `.worktrees/production-nye-pre-show`, branch
   `codex/production-nye-pre-show`, from verified latest main 9a7941d6. Prepared
