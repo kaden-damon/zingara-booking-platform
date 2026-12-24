@@ -49,9 +49,9 @@ reference, although each authoritative booking row had a valid reference.
 - Rollback: `bdf34d07`
 - Business-data delta: none. Production data was audited read-only.
 
-## Booking Filter Audit - 23 December 2026
+## Booking Filter Audit - 24 December 2026
 
-STATUS: VERIFIED LOCALLY AND SQL APPLIED / APPLICATION RELEASE PENDING
+STATUS: COMPLETE / VERIFIED PRODUCTION RELEASE / 24 DECEMBER 2026
 
 - Owner identified 10 January All Shows calendar and explicitly approved removing
   that duplicate control. Original JHB query legacy ID returned 0 vs UUID 19.
@@ -123,3 +123,35 @@ STATUS: VERIFIED LOCALLY AND SQL APPLIED / APPLICATION RELEASE PENDING
   PayFast rotation/maintenance OFF, new credential bindings, NYE and isolated
   environments unchanged. Rollback: reverse scoped app commit, restore captured
   previous function definition (retain financial data/history). No secret changes.
+
+### Verified Release - 24 December 2026
+
+- Date correction: this filter audit/release took place on24December2026;
+  initial working heading used23December from the preceding incident context.
+  Migration version20261223183000 is its identifier, not an asserted execution date.
+- Application0f58b89b4cc483c33a77093e4921b3e08d5aab55 pushed to main through
+  existing Git-triggered release. READY dpl_VSmNWdBNKtdWXseweCxsvXPKQKSk,
+  book.zingara.co.za verified exact SHA24December11:16:28UTC. Cloud184/184,
+  TypeScript/build and unchanged budgets pass: raw1,310,324,gzip319,493,
+  largest167,277. No credential/maintenance/notification configuration changes.
+- Authenticated existing owner session in a separate temporary Chrome tab:
+  original JHB10January deep link populated visible date/location, no All Shows.
+  Active Standard14 results across two pages; Richard+date+venue returned1.
+  Clear Filters cleared all visible predicates/search. Corporate bookings loaded,
+  Vineyard company search returned3 including ZNG-KW456Q. Existing original tab
+  retained and temporary verification tab closed. Existing tabs need refresh.
+- Actual filtered Excel download completed via unchanged staff export action:
+ 14rows,26columns,Export Info result14. Reopened with ExcelJS and all references
+  exactly matched independent raw Production SQL, including second-page rows.
+  One normal export audit event is expected; no financial/customer/booking writes.
+  >10k continuation verified with10889-ID safe fixtures, NOT a needless full
+  Production customer-data download. No login impersonation or customer sends.
+- Both maintenance modes read backOFF. Public Booking/Admin HTTP200; PayFast/NYE
+  source untouched. Source/fixture coverage is not a claim that every staff account
+  was individually logged into, every unbounded input tested, or a statistically
+  controlled performance benchmark completed. Full-page baseline lint errors
+  remain separately documented, not hidden or suppressed.
+- Final private evidence: cloud-build-final.log, release-verification.json,
+  live-workbook-verification.json and downloaded owner workbook. Documentation
+  close-out committed locally only under next-authorised-release exception;
+  no redundant deployment for Markdown. Isolated environments untouched.

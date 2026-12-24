@@ -1,6 +1,6 @@
-# Booking Search And Filter Audit - 23 December 2026
+# Booking Search And Filter Audit - 24 December 2026
 
-STATUS: VERIFIED / SQL APPLIED / APPLICATION RELEASE PENDING
+STATUS: COMPLETE / SQL AND APPLICATION RELEASED / PRODUCTION VERIFIED
 
 - Separate Production worktree production-booking-filters from remote ecb303db;
   live credential rotation uses same source, final READY dpl_3Xprxcy4kEPZWHjvYM5qvwhwrP8U.
@@ -22,6 +22,10 @@ STATUS: VERIFIED / SQL APPLIED / APPLICATION RELEASE PENDING
   66,008 SQL fixture checks, 144 Production comparisons, 230 affected checks and
   exact build/budgets pass. Mandatory184; scoped lint passes, two unchanged Admin
   baseline effect errors documented. Migration20261223183000 applied; no data edits.
+- Released0f58b89b, READY dpl_VSmNWdBNKtdWXseweCxsvXPKQKSk on24December.
+  Cloud184/184 and budgets pass; authenticated Standard/Corporate/filter-reset,
+  pagination/search and actual14-row Excel export verified against raw SQL.
+  Exact release evidence/limitations appended to the existing search archive.
 
 ---
 
