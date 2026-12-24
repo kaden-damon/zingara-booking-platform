@@ -1,3 +1,30 @@
+# Booking Search And Filter Audit - 23 December 2026
+
+STATUS: VERIFIED / SQL APPLIED / APPLICATION RELEASE PENDING
+
+- Separate Production worktree production-booking-filters from remote ecb303db;
+  live credential rotation uses same source, final READY dpl_3Xprxcy4kEPZWHjvYM5qvwhwrP8U.
+  Do not deploy deferred Admin or isolated work. Credentials remain unchanged.
+- User identifies 10 January All Shows calendar, approves removal of duplicate
+  control while retaining Show Date/location/ranges. JHB has 19 bookings but
+  legacy show-johannesburg-2027-01-10-1700 fails UUID-only SQL predicate.
+  47 shows differ. Linked company names also absent from search (47 differing
+  booking/company rows). Existing query/export, permissions, AND semantics,
+  financial values and performance budgets retained. No booking/data changes.
+- Existing paths: admin/page.tsx, adminBookingList.ts, get_admin_booking_page,
+  bookings/export/route.ts. Surgical predicate extension, duplicate calendar
+  removal, stale show constraint clearing. Test original failure before changes,
+  actual Production read-only parity matrix plus targeted fixtures/build/release.
+- Superseding complete findings/coverage and limitations are appended to existing
+  P0_CORPORATE_BOOKING_SEARCH_CRASH_COMPLETE_2026-10-26 archive. Four defects:
+  legacy show IDs, linked company search, exact-reference export policy, >10k
+  export truncation. Duplicate calendar/state fully removed by explicit approval.
+  66,008 SQL fixture checks, 144 Production comparisons, 230 affected checks and
+  exact build/budgets pass. Mandatory184; scoped lint passes, two unchanged Admin
+  baseline effect errors documented. Migration20261223183000 applied; no data edits.
+
+---
+
 # NYE Pre-Show Notification - 22 December 2026
 
 STATUS: APPROVED CORRECTIONS VERIFIED / PRODUCTION RELEASE IN PROGRESS

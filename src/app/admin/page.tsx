@@ -5207,7 +5207,6 @@ export default function AdminDashboardPage({
   const [bookingArchiveStatus, setBookingArchiveStatus] = useState("");
   const [isBookingArchiveSubmitting, setIsBookingArchiveSubmitting] =
     useState(false);
-  const [bookingShowFilter, setBookingShowFilter] = useState("all");
   const [bookingLocationFilter, setBookingLocationFilter] =
     useState<BookingLocationFilter>("all");
   const [bookingDateFilter, setBookingDateFilter] = useState("all");
@@ -7872,12 +7871,12 @@ export default function AdminDashboardPage({
   }
 
   function selectBookingShow(showId: string) {
+    const show = getShowByIdentity(showId);
     setBookingSearch("");
-    setBookingLocationFilter("all");
-    setBookingDateFilter("all");
+    setBookingLocationFilter(normalizeShowLocation(show?.location ?? show?.venueName) ?? "all");
+    setBookingDateFilter(show?.date ?? "all");
     setBookingPerformanceFrom("");
     setBookingPerformanceTo("");
-    setBookingShowFilter(showId);
     setBookingPage(1);
     setBookingFiltersExpanded(true);
   }
@@ -20447,13 +20446,6 @@ export default function AdminDashboardPage({
       }
     }
 
-    if (
-      bookingShowFilter !== "all" &&
-      !bookingBelongsToShow(booking, getShowByIdentity(bookingShowFilter))
-    ) {
-      return false;
-    }
-
     const bookingShow = getBookingShow(booking);
 
     if (
@@ -20560,12 +20552,7 @@ export default function AdminDashboardPage({
   }
 
   function getBookingArchiveFilterSummary() {
-    const selectedShow =
-      bookingShowFilter === "all"
-        ? "All shows"
-        : getShowLabel(
-            getShowByIdentity(bookingShowFilter),
-          );
+    const selectedShow = bookingDateFilter === "all" ? "All dates" : bookingDateFilter;
     const selectedStatus =
       bookingStatusFilter === "all"
         ? "All statuses"
@@ -20849,7 +20836,7 @@ export default function AdminDashboardPage({
       promo: bookingPromoFilter,
       search: bookingSearch,
       seatingZone: bookingZoneFilter,
-      show: bookingShowFilter,
+      show: "all",
       sortDirection: compactBookingSortDirection,
       sortKey: compactBookingSortKey,
       source: bookingSourceFilter,
@@ -20885,7 +20872,6 @@ export default function AdminDashboardPage({
     bookingPerformanceTo,
     bookingPromoFilter,
     bookingSearch,
-    bookingShowFilter,
     isBuyoutReviewMode,
     bookingSourceFilter,
     bookingStatusFilter,
@@ -20900,7 +20886,6 @@ export default function AdminDashboardPage({
   ]);
   const activeSecondaryBookingFilterCount = [
     bookingAddonFilter.length > 0,
-    bookingShowFilter !== "all",
     bookingLocationFilter !== "all",
     bookingSourceFilter !== "all",
     bookingCreatedByFilter !== "all",
@@ -38162,25 +38147,6 @@ export default function AdminDashboardPage({
                     ))}
                   </div>
                 </details>
-                <div className="relative block min-w-0">
-                    <span className="sr-only">Filter bookings by show</span>
-                    <PerformanceCalendarSelector
-                      allowAllShows
-                      allLabel="All Shows"
-                      buttonClassName="h-11 w-full truncate rounded-full border border-white/15 bg-black/35 py-2 pl-4 pr-8 text-left text-sm font-semibold text-zinc-300 outline-none transition hover:border-[#D8C36A]/50 focus:border-[#D8C36A]/70 focus:outline-none"
-                      emptyLabel="All Shows"
-                      label="Booking Performance"
-                      onSelect={(showId) => {
-                        setBookingShowFilter(showId);
-                        setBookingPage(1);
-                      }}
-                      selectedShowId={bookingShowFilter}
-                      shows={shows}
-                    />
-                  <span className="pointer-events-none absolute right-3 top-[1.38rem] -translate-y-1/2 text-[0.6rem] text-zinc-500">
-                    ▾
-                  </span>
-                </div>
 
                 <label className="relative block min-w-0">
                   <span className="sr-only">Filter bookings by location</span>
@@ -38716,7 +38682,6 @@ export default function AdminDashboardPage({
                 type="button"
                 disabled={
                   !bookingSearch &&
-                  bookingShowFilter === "all" &&
                   bookingLocationFilter === "all" &&
                   bookingSourceFilter === "all" &&
                   bookingCreatedByFilter === "all" &&
@@ -38734,7 +38699,6 @@ export default function AdminDashboardPage({
                 }
                 onClick={() => {
                   setBookingSearch("");
-                  setBookingShowFilter("all");
                   setBookingLocationFilter("all");
                   setBookingPromoFilter("all");
                   setBookingAddonFilter([]);

@@ -79,10 +79,10 @@ test("booking show links clear conflicting search, venue and date filters", () =
   const f = fixture();
   f.handle("/admin?section=bookings&show=db-jhb-dec-2-evening");
   assert.equal(f.state.activeAdminTab, "bookings");
-  assert.equal(f.state.bookingShowFilter, "db-jhb-dec-2-evening");
   assert.equal(f.state.bookingSearch, "");
-  assert.equal(f.state.bookingDateFilter, "all");
-  assert.equal(f.state.bookingLocationFilter, "all");
+  assert.equal(f.state.bookingDateFilter, "2026-12-02");
+  assert.equal(f.state.bookingLocationFilter, "johannesburg");
+  assert.doesNotMatch(source, /\b(?:bookingShowFilter|setBookingShowFilter)\b/);
   assert.equal(f.state.bookingPerformanceFrom, "");
   assert.equal(f.state.bookingPerformanceTo, "");
 });

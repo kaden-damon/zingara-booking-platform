@@ -56,7 +56,7 @@ test("Standard and Corporate bookings share location filters and reset without c
   );
   assert.match(page, /bookingMatchesLocation\(/);
   assert.match(page, /<option value="all">All Locations<\/option>/);
-  assert.match(page, /setBookingShowFilter\("all"\)/);
+  assert.doesNotMatch(page, /\b(?:bookingShowFilter|setBookingShowFilter)\b/);
   assert.match(page, /setBookingLocationFilter\("all"\)/);
   assert.match(page, /setBookingSourceFilter\("all"\)/);
   assert.match(page, /setBookingStatusFilter\("all"\)/);

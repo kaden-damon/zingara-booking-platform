@@ -38,7 +38,8 @@ test("both booking lists and complete Excel export pass add-ons to the existing 
   const exported = await readFile(new URL("../app/api/admin/bookings/export/route.ts", import.meta.url), "utf8");
   const page = await readFile(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
   assert.match(route, /addons = expandBookingAddonFilter/);
-  assert.match(exported, /addons: expandBookingAddonFilter\(body.filters.addons\)/);
+  assert.match(exported, /const filters = body.filters/);
+  assert.match(exported, /addons: expandBookingAddonFilter\(filters.addons\)/);
   for (const source of [route, exported]) {
     assert.match(source, /get_admin_booking_page/);
     assert.match(source, /p_authorized_venues/);

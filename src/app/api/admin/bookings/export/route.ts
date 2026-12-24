@@ -8,7 +8,9 @@ import { tryRecordAuditEvent } from "@/lib/supabase/serverAudit";
 import { resolveBookingCreatedWindow } from "@/lib/bookingSalesFilters";
 import { normalizeStaffVenueScope } from "@/lib/staffLocations";
 import type { AdminBookingListFilters } from "@/lib/adminBookingList";
+import { adminBookingListSearchParams } from "@/lib/adminBookingList";
 import { expandBookingAddonFilter } from "@/lib/bookingAddons";
+import { collectBookingFilterIds } from "@/lib/exports/bookingFilterPages";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +56,8 @@ export async function POST(request: Request) {
     let references = parseReferences(body.references);
 
     if (body.filters) {
+      const filters = body.filters;
+      const listParams = adminBookingListSearchParams(body.filters);
       const createdWindow = resolveBookingCreatedWindow({
         filter: body.filters.bookingCreatedDateFilter,
         from: body.filters.bookingCreatedFrom,
@@ -64,46 +68,50 @@ export async function POST(request: Request) {
         return Response.json({ error: createdWindow.error }, { status: 400 });
       }
 
-      const { data, error } = await auth.serviceClient.rpc(
+      const serviceClient = auth.serviceClient;
+      const ids = await collectBookingFilterIds(async (page) => {
+      const { data, error } = await serviceClient.rpc(
         "get_admin_booking_page",
         {
           p_authorized_venues: normalizeStaffVenueScope(
             auth.staffProfile.venue_scope ?? [],
           ),
           p_filters: {
-            addons: expandBookingAddonFilter(body.filters.addons),
-            archive: body.filters.archive,
-            attendance: body.filters.attendance,
-            bookingDate: body.filters.bookingDate,
-            bookingStatus: body.filters.bookingStatus,
-            createdBy: body.filters.createdBy,
+            addons: expandBookingAddonFilter(filters.addons),
+            archive: listParams.get("archive"),
+            attendance: filters.attendance,
+            bookingDate: filters.bookingDate,
+            bookingStatus: filters.bookingStatus,
+            createdBy: filters.createdBy,
             createdFrom: createdWindow.startMs === null
               ? ""
               : new Date(createdWindow.startMs).toISOString(),
             createdToExclusive: createdWindow.endExclusiveMs === null
               ? ""
               : new Date(createdWindow.endExclusiveMs).toISOString(),
-            hideCancelled: body.filters.hideCancelled,
-            kind: body.filters.kind,
-            location: body.filters.location,
-            paymentStatus: body.filters.paymentStatus,
-            performanceFrom: body.filters.performanceFrom,
-            performanceTo: body.filters.performanceTo,
-            promo: body.filters.promo,
-            search: body.filters.search,
-            seatingZone: body.filters.seatingZone,
-            show: body.filters.show,
-            sortDirection: body.filters.sortDirection,
-            sortKey: body.filters.sortKey,
-            source: body.filters.source,
+            hideCancelled: listParams.get("hideCancelled") === "1",
+            kind: filters.kind,
+            location: filters.location,
+            paymentStatus: filters.paymentStatus,
+            performanceFrom: filters.performanceFrom,
+            performanceTo: filters.performanceTo,
+            promo: filters.promo,
+            search: filters.search,
+            seatingZone: filters.seatingZone,
+            show: filters.show,
+            sortDirection: filters.sortDirection,
+            sortKey: filters.sortKey,
+            source: filters.source,
           },
-          p_page: 1,
+          p_page: page,
           p_page_size: 10000,
         },
       );
       if (error) throw error;
-      references = ((data as { ids?: string[] } | null)?.ids ?? []).length > 0
-        ? await resolveBookingReferences(auth.serviceClient, (data as { ids: string[] }).ids)
+      return { ids: (data as { ids?: string[] })?.ids ?? [], total: Number((data as { total?: number })?.total ?? 0) };
+      });
+      references = ids.length > 0
+        ? await resolveBookingReferences(serviceClient, ids)
         : [];
     }
     if (references.length === 0) {
