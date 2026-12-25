@@ -30,9 +30,9 @@ test("All Matching and disabled download conditions retain their existing contra
 
 test("permanent doctrine mandates existing branded design system reuse", () => {
   const agents = readFileSync(new URL("../../AGENTS.md", import.meta.url), "utf8");
-  assert.match(agents, /Every UI change MUST reuse Zingara's existing design system/);
-  assert.match(agents, /generic browser styling or duplicate components/);
-  assert.match(agents, /checkboxes must be circular with gold selected states/);
+  assert.match(agents, /Reuse Zingara's gold\/black components/);
+  assert.match(agents, /No generic substitutes[\s\S]{0,80}duplicate components/);
+  assert.match(agents, /circular gold[\s\S]{0,30}checkboxes/);
 });
 
 test("final cleanup keeps concise display-only labels, round controls and one-line pagination", () => {

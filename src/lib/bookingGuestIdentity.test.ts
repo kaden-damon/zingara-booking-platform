@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { canAmendBookingFinancials } from "./bookingOperationalAuthority";
 import fs from "node:fs";
 import test from "node:test";
 import ts from "typescript";
@@ -113,7 +114,7 @@ test("actual attendee metadata save keeps purchaser, financials and ticket ident
       maybeSingle: async () => ({ data: update ? { id: before.id, updated_at: update.updated_at } : table === "bookings" ? before : { date: "2026-12-01", time: "18:00", venue: "cape-town" }, error: null }) };
     return chain;
   } };
-  const context = { Response, bookingSelect: "id", normalizeAttendingGuestName, calculateBookingAddonFinancialUpdate, getBookingAddonTotal,
+  const context = { Response, bookingSelect: "id", canAmendBookingFinancials, normalizeAttendingGuestName, calculateBookingAddonFinancialUpdate, getBookingAddonTotal,
     requireActiveStaff: async () => ({ serviceClient: client, staffProfile: { id: "staff", roles: { name: "Super Admin" }, venue_scope: ["all"] }, user: { id: "auth" }, error: null }),
     getAdminRoleFromName: () => "super-admin", rolePermissions: { "super-admin": ["bookings:manage"] },
     normalizeShowLocation: (value: string) => value, normalizeStaffVenueScope: (value: string[]) => value,

@@ -45,13 +45,13 @@ export function projectBookingVerification(input: {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(input.now ?? new Date());
   const part = (type: string) => day.find(p => p.type === type)?.value;
   const today = `${part("year")}-${part("month")}-${part("day")}`;
-  if (b.archived_at || terminal.has(b.booking_status) || terminal.has(b.payment_status) ||
+  if (terminal.has(b.booking_status) || terminal.has(b.payment_status) ||
       (validDate && input.performanceDate < today)) {
     return { ...base, state: "ineligible", heading: "Not Eligible for Admission", admission: "ineligible", ticket: used ? "used" : "invalid", message: "This booking is not currently eligible for admission. Please contact Box Office." };
   }
   const knownBooking = ["confirmed", "checked_in", "completed", "no_show", "waitlisted", "pending_payment", "new", "pending"];
   const knownPayment = ["fully_paid", "deposit_paid", "partially_paid", "unpaid", "pending_payment", "comp_vip", "paid"];
-  if (invalidMoney || input.paymentReview || !knownBooking.includes(b.booking_status) || !knownPayment.includes(b.payment_status) || !validDate) return base;
+  if (b.archived_at || invalidMoney || input.paymentReview || !knownBooking.includes(b.booking_status) || !knownPayment.includes(b.payment_status) || !validDate) return base;
   if (b.total_amount > 0 && b.amount_paid === 0 && b.balance_outstanding === 0 && b.payment_status !== "comp_vip") return base;
   const entranceState = getBookingTicketState({
     status: b.booking_status.replaceAll("_", "-") as DemoBooking["status"],

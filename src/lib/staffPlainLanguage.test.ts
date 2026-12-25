@@ -11,7 +11,7 @@ test("Edit Guest Count does not expose developer-only financial wording", async 
     source("../app/admin/BookingReconciliationModal.tsx"),
     source("../app/api/admin/bookings/reconciliation/route.ts"),
   ]);
-  const visibleCopy = `${modal}\n${route}`;
+  const visibleCopy = `${modal}\n${route}`.replaceAll("&apos;", "'");
 
   for (const phrase of [
     "not authoritative",

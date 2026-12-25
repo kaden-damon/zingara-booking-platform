@@ -90,7 +90,7 @@ test("the endpoint keeps authentication and authoritative outcome guidance at th
   const { route } = await sources();
 
   assert.match(route, /requireActiveStaff\(request\)/);
-  assert.match(route, /getRolePermissions\(role\)\.includes\("bookings:reconcile"\)/);
+  assert.match(route, /canAmendBookingFinancials\(auth.staffProfile, getRolePermissions\(role\)\)/);
   assert.match(route, /normalizeStaffVenueScope/);
   assert.match(route, /record_manual_eft_payment_fee_aware_atomic/);
   assert.match(route, /BOOKING_REVISION_CHANGED/);

@@ -51,8 +51,11 @@ test("management feature control hides public prompts and blocks direct submissi
   assert.match(adminRoute, /secret_guest_list\.feature_status_updated/);
   assert.match(adminRoute, /Cache-Control.*private, no-store/);
   assert.match(control, /cache: "no-store"/);
-  assert.match(control, /border-emerald-300 bg-emerald-600/);
-  assert.match(control, /border-zinc-400 bg-zinc-600/);
+  assert.match(control, /AdminOnOffSwitch/);
+  const toggle = await source("../app/admin/AdminOnOffSwitch.tsx");
+  assert.match(toggle, /border-emerald-300 bg-emerald-600/);
+  assert.match(toggle, /border-zinc-400 bg-zinc-600/);
+  assert.match(toggle, /aria-checked=\{checked\}/);
   assert.match(control, /The saved setting has been restored/);
   assert.match(control, /setFeature\(await requestFeatureState\(\)\)/);
   assert.match(migration, /'secret_guest_list_feature',[\s\S]*false/);

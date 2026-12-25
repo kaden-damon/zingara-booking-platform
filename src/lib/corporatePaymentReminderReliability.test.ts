@@ -74,7 +74,7 @@ test("delivery uses the existing branded Zingara mailer with operational content
 
 test("the hourly Production scheduler still invokes the Corporate reminder pathway", () => {
   assert.match(runner, /runCorporatePaymentHolds\(serviceClient\)/);
-  assert.match(runner, /process\.env\.CRON_SECRET/);
+  assert.match(runner, /isAuthorisedWorkflowCronRequest/);
 });
 
 test("Booking Details exposes payment follow-up and truthful reminder metadata", () => {

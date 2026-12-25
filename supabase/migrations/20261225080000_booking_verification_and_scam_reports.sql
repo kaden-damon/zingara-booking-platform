@@ -82,8 +82,9 @@ create table public.scam_case_access (
 insert into public.scam_case_access(staff_profile_id) values
  ('e8598359-54a0-4e1f-a635-1ec8ae02cb78'),('3ac09b59-fc3f-4c6d-9bb3-8dd47a077188');
 create table public.scam_reports (
+  report_number bigint generated always as identity unique,
   id uuid primary key default gen_random_uuid(),
-  reference text not null unique default ('SCAM-'||upper(replace(gen_random_uuid()::text,'-',''))),
+  reference text generated always as ('SCAM-'||case when report_number<1000000 then lpad(report_number::text,6,'0') else report_number::text end) stored unique,
   submission_key uuid not null unique,
   submission_fingerprint text not null,
   dataset text not null check(dataset in ('live','preview')),

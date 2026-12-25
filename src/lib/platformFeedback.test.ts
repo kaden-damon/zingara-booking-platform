@@ -156,7 +156,7 @@ test("email management is isolated, default-off, editable, and approval-gated", 
   assert.match(settings, /Booking Experience Feedback/);
   assert.match(editor, /Edit Email/);
   assert.match(editor, /Send Test Email/);
-  assert.match(editor, /Send Campaign/);
+  assert.match(editor, /Queue Campaign/);
   assert.match(approval, /recipientStaffProfileIds/);
   assert.match(approval, /template: campaign\.template/);
   assert.match(mailer, /input\.template\?\.subject/);

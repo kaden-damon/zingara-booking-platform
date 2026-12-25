@@ -15,7 +15,7 @@ test("public booking loads shows and venue settings from public endpoints", asyn
     page,
     /getPublicShows\(\{ operational: Boolean\(calendarBookingContext\) \}\)/,
   );
-  assert.match(page, /getPublicVenueSettings\(\)/);
+  assert.match(page, /getPublicBookingSettings\(\)/);
   assert.match(
     shows,
     /if \(options\.operational\)[\s\S]+fetchSupabaseApi<[\s\S]+\/api\/shows\?scope=operational/,
@@ -73,6 +73,6 @@ test("Retry reissues the show inventory request", async () => {
   assert.match(page, /setShowLoadRetryToken\(\(currentToken\) => currentToken \+ 1\)/);
   assert.match(
     page,
-    /\}, \[calendarBookingContext, showLoadRetryToken\]\);/,
+    /\}, \[calendarBookingContext, guidedTrainingModuleId, showLoadRetryToken\]\);/,
   );
 });

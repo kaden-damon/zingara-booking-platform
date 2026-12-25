@@ -24,10 +24,10 @@ const bookingFilterSource = adminSource.slice(
 );
 
 test("shared Zingara calendar exposes visible previous and next month controls", () => {
-  assert.match(pickerSource, /Previous \$\{label\.toLowerCase\(\)\} month/);
-  assert.match(pickerSource, /Next \$\{label\.toLowerCase\(\)\} month/);
-  assert.match(pickerSource, /changeMonth\(-1\)/);
-  assert.match(pickerSource, /changeMonth\(1\)/);
+  assert.match(pickerSource, /Previous \$\{label\.toLowerCase\(\)\} \$\{selectionMode === "month" \? "year" : "month"\}/);
+  assert.match(pickerSource, /Next \$\{label\.toLowerCase\(\)\} \$\{selectionMode === "month" \? "year" : "month"\}/);
+  assert.match(pickerSource, /changeMonth\(selectionMode === "month" \? -12 : -1\)/);
+  assert.match(pickerSource, /changeMonth\(selectionMode === "month" \? 12 : 1\)/);
 });
 
 test("Show Date and Booking Created use the same calendar without native date inputs", () => {
@@ -37,7 +37,7 @@ test("Show Date and Booking Created use the same calendar without native date in
   assert.match(bookingFilterSource, /label="Booking Created To"/);
   assert.equal(
     bookingFilterSource.match(/<ZingaraDatePicker/g)?.length,
-    4,
+    6,
   );
   assert.doesNotMatch(bookingFilterSource, /type="date"/);
 });

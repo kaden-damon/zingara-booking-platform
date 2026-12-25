@@ -102,7 +102,7 @@ test("individual release falls back atomically when remaining tables under-seat 
 test("per-table release is authenticated, stale-safe, audited, and financially isolated", () => {
   assert.match(
     route,
-    /action\?: "assign" \| "create" \| "release" \| "release-table"/,
+    /"assign" \| "assign-buyout-zone" \| "create" \| "release" \| "release-table"/,
   );
   assert.match(route, /release_corporate_booking_table_atomic/);
   assert.match(migration, /security definer/);

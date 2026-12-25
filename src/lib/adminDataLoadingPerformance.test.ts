@@ -66,7 +66,9 @@ test("Admin payment rows are bounded to the visible booking population", async (
   assert.match(paymentClient, /searchParams\.append\("reference", reference\)/);
   assert.match(paymentClient, /\.slice\(0, 100\)/);
   assert.match(paymentRoute, /getAll\("reference"\)/);
-  assert.match(paymentRoute, /paymentsQuery\.in\("reference", references\)/);
+  assert.match(paymentRoute, /\.in\("reference", references\)/);
+  assert.match(paymentRoute, /\.in\("booking_id", bookingIds\)/);
+  assert.match(paymentRoute, /rows\.set\(payment.id, payment\)/);
   assert.match(paymentRoute, /requireActiveStaff\(request\)/);
 });
 
@@ -147,11 +149,11 @@ test("customer CRM hydration is deferred until the authenticated Customers works
 
   assert.match(
     page,
-    /activeAdminTab !== "customers"[\s\S]{0,220}customerDataLoadStatus !== "idle"[\s\S]{0,220}refreshLiveCustomerRecords\(\)/,
+    /activeAdminTab === "customers" && canViewCustomerWorkspace/,
   );
   assert.match(
     page,
-    /activeAdminTab === "customers"[\s\S]{0,180}activeSettingsTab === "workflows"[\s\S]{0,360}hydrateBookingHistories\(\)/,
+    /requiresBookingHistories =\s*activeAdminTab === "customers" && crmDirectoryView === "customers"/,
   );
 });
 

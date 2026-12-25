@@ -68,6 +68,7 @@ test("source provenance is preserved and parsed independently of physical identi
     fingerprint: "source-fingerprint",
     paymentState: "Paid in full plus gratuity (R32 100)",
     sourceFile: "Cape Town Enquiries.xlsx",
+    sourceChecksum: "",
     sourceRow: 19,
     sourceSheet: "Corporate Booking enquiries",
   });
@@ -83,7 +84,7 @@ test("reconciliation route is permissioned, scoped, concurrent, audited and muta
     ),
   ]);
 
-  assert.match(route, /bookings:reconcile/);
+  assert.match(route, /canAmendBookingFinancials/);
   assert.match(route, /outside your assigned location/);
   assert.match(route, /p_expected_updated_at: expectedUpdatedAt/);
   assert.match(migration, /for update/);
@@ -115,7 +116,8 @@ test("conversion consumes persisted evidence and rejects a stale review", async 
   assert.match(bookingRoute, /Historical payment evidence requires Corporate financial reconciliation access/);
   assert.match(bookingRoute, /historicalMethod \?\?/);
   assert.match(migration, /historicalPaymentMethod/);
-  assert.match(modal, /Authoritative Historical Reconciliation/);
+  assert.match(modal, /Imported payment details/);
+  assert.match(modal, /financialEvidence.ticketObligation.toFixed\(2\)/);
   assert.match(modal, /Financial values are locked to/);
 });
 

@@ -133,7 +133,7 @@ test("Corporate hold, later reconciliation and managed payment links remain avai
 
   assert.match(holdMigration, /booking_source <> 'corporate-direct'/);
   assert.match(holdMigration, /corporate_payment_deadline/);
-  assert.match(reconciliation, /reconcile_booking_financials_atomic/);
+  assert.match(reconciliation, /reconcile_booking_financials_and_links_atomic/);
   assert.match(paymentLink, /getOutstandingAmount\(authoritativeBooking\)/);
 });
 

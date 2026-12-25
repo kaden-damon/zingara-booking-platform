@@ -94,8 +94,12 @@ test("Admin hydrates promo evidence once and applies one cohort to every booking
   assert.match(route, /promo_code:promo_codes\(code\)/);
   assert.match(page, /getPersistedBookingPromoCode\(booking\)/);
   assert.match(page, /bookingMatchesPromoFilter\(booking, bookingPromoFilter\)/);
-  assert.match(page, /const filteredBookings = useMemo/);
-  assert.match(page, /sortCompactBookingRows\([\s\S]{0,180}filteredBookings\.map/);
+  assert.match(page, /const filteredBookings = isBookingManagementWorkspace \? bookings : \[\]/);
+  assert.match(page, /getBookingsPage\(getActiveBookingListFilters\(\),/);
+  assert.match(page, /promo: bookingPromoFilter/);
+  assert.match(page, /const compactSortedBookings = filteredBookings/);
+  assert.match(page, /sortDirection: compactBookingSortDirection/);
+  assert.match(page, /sortKey: compactBookingSortKey/);
   assert.match(page, /paginatedBookings\.map\(\(booking\) =>/);
   assert.match(page, /All Promo Codes/);
   assert.match(page, /No Promo Code/);

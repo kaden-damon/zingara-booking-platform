@@ -46,7 +46,7 @@ test("Booking Details uses a local multi-zone editor and leaves Standard booking
     source("../app/admin/page.tsx"),
   ]);
   assert.match(component, /useState<CorporateZoneEntitlementDraft\[\]>\(initialDraft\)/);
-  assert.match(component, /Allocated \{allocatedPax\} \/ \{totalPax\}/);
+  assert.match(component, /Allocated \$\{allocatedPax\} \/ \$\{totalPax\}/);
   assert.match(component, /Remaining \{totalPax - allocatedPax\}/);
   assert.match(component, /SAVE SEATING ALLOCATION/);
   assert.match(component, /inFlightRef\.current/);

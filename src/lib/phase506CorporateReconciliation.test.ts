@@ -97,6 +97,8 @@ test("Critical Booking Details actions remain present", async () => {
     "Comp Booking",
     "Refund Booking",
     "Move to Another Show",
-    "Booking Timeline",
+    "Timeline",
   ]) assert.match(page, new RegExp(action));
+  assert.match(page, /setBookingActivityReference\(booking.reference\)/);
+  assert.match(page, /<BookingActivityTimelineModal/);
 });

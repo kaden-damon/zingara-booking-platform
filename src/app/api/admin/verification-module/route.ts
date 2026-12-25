@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (auth.error || !auth.serviceClient) return auth.error;
   if (new URL(request.url).searchParams.get("templates") === "true") {
     const messages = [{ subject: "Your Zingara verification code", message: verificationCodeMessage("123456"), heading: "Your Verification Code" },
-      { ...scamAlertContent("SCAM-" + "A".repeat(32)), heading: "New Scam Report" }];
+      { ...scamAlertContent("SCAM-000001"), heading: "New Scam Report" }];
     const templates = [];
     for (const message of messages) {
       const rendered = await createBrandedCustomerEmail({ ...message, includeAgePolicy: false, includeSecurityNotice: false, includePrimaryCta: false });

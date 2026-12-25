@@ -51,6 +51,7 @@ async function run() {
     const key=randomUUID(); const submitValues=[key,"fingerprint","token","preview",kaden,JSON.stringify(input)];
     const submit = "select submit_scam_report($1,$2,$3,$4,$5,$6::jsonb) r";
     const first = (await query(submit,submitValues))[0].r;
+    assert.match(first.reference, /^SCAM-\d{6}$/); checks++;
     equals((await query(submit,submitValues))[0].r,first);
     equals((await query("select count(*)::int n from scam_report_activity where action='report-submitted'"))[0].n,1);
     await rejects(submit,[key,"changed","token","preview",kaden,JSON.stringify(input)],/SUBMISSION_CHANGED/);
@@ -85,6 +86,9 @@ async function run() {
     await query(configure,[kaden,ownerUser,false,other,false]); await rejects(search,[other,otherUser,"preview","","",1],/FRAUD_CASE_ACCESS_REQUIRED/);
     equals((await query("select count(*)::int n from bookings"))[0].n,0);
     assert.notEqual(first.id, live.id); checks++;
+    await db.exec("alter sequence scam_reports_report_number_seq restart with 1000000");
+    const million = (await query(submit,[randomUUID(),"million","token","preview",kaden,JSON.stringify(input)]))[0].r;
+    equals(million.reference, "SCAM-1000000");
     console.log(`PASS: ${checks} PostgreSQL constraints, grants, access, replay, concurrency, idempotency and dataset checks.`);
   } finally { await db.close(); }
 }

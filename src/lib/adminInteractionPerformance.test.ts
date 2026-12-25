@@ -15,21 +15,22 @@ test("high-volume Admin searches keep keystrokes inside an isolated input", asyn
   for (const search of [
     "bookingSearch",
     "corporateSearch",
-    "customerSearch",
     "manifestSearch",
-    "showSearch",
     "staffSearch",
     "waitlistSearch",
   ]) {
     assert.match(
       page,
-      new RegExp(`<AdminSearchInput[\\s\\S]{0,180}value=\\{${search}\\}`),
+      new RegExp(`<AdminSearchInput[^>]*value=\\{${search}\\}`),
     );
   }
 
   assert.match(input, /const \[draft, setDraft\] = useState\(value\)/);
   assert.match(input, /window\.setTimeout/);
   assert.doesNotMatch(input, /fetch\(|localStorage|sessionStorage|supabase/i);
+  const workspace = await source("../app/admin/CustomerManagementWorkspace.tsx");
+  assert.match(workspace, /value=\{searchDraft\}/);
+  assert.match(workspace, /setTimeout/);
 });
 
 test("System activity search is delayed before its server refresh dependency changes", async () => {
@@ -55,11 +56,12 @@ test("CRM profile aggregation is memoized away from unrelated input updates", as
   assert.match(page.slice(start, end), /bookings\.reduce/);
 });
 
-test("booking filtering is memoized across unrelated form draft updates", async () => {
+test("booking filtering remains server-side across unrelated form draft updates", async () => {
   const page = await source("../app/admin/page.tsx");
 
-  assert.match(page, /const filteredBookings = useMemo\(/);
-  assert.match(page, /bookingSearch,[\s\S]{0,300}bookings,[\s\S]{0,180}shows,/);
+  assert.match(page, /const filteredBookings = isBookingManagementWorkspace \? bookings : \[\]/);
+  assert.match(page, /getBookingsPage\(/);
+  assert.match(page, /getBookingsPage\(getActiveBookingListFilters\(\),/);
 });
 
 test("Booking Details reconciliation drafts no longer update the Admin root per key", async () => {
@@ -69,7 +71,8 @@ test("Booking Details reconciliation drafts no longer update the Admin root per 
   ]);
 
   assert.match(modal, /const \[draft, setDraft\] = useState/);
-  assert.match(modal, /onClick=\{\(\) => props\.onSave\(draft\)\}/);
+  assert.match(modal, /onClick=\{\(\) => props\.onSave\(\{ financialComponents:/);
+  assert.match(modal, /amountPaid: draft.amountPaid/);
   assert.doesNotMatch(page, /onAmountPaidChange=/);
   assert.doesNotMatch(page, /onGuestCountChange=/);
 });

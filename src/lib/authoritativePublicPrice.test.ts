@@ -46,11 +46,11 @@ test("promo discounts remain a separate pricing step", async () => {
 
   assert.match(
     pricingSource,
-    /const discountAmount = Math\.min\(input\.promo\?\.discountAmount \?\? 0, subtotal\)/,
+    /Math\.min\(input\.promo\?\.discountAmount \?\? 0, subtotal\)/,
   );
   assert.match(
     pricingSource,
-    /const discountedSubtotal = Math\.max\(subtotal - discountAmount, 0\)/,
+    /const discountedSubtotal = toCurrencyAmount\(\s*Math\.max\(subtotal - discountAmount, 0\)/,
   );
 });
 

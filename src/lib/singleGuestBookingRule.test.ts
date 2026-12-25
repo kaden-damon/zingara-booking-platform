@@ -30,8 +30,9 @@ test("authoritative booking and waitlist boundaries accept only positive whole g
     bookingValidation,
     /!Number\.isInteger\(input\.partySize\) \|\| input\.partySize < 1/,
   );
-  assert.match(waitlistRoute, /!Number\.isInteger\(entry\.partySize\)/);
-  assert.match(waitlistRoute, /entry\.partySize < 1/);
+  assert.match(waitlistRoute, /!Number\.isInteger\(entryInput\.partySize\)/);
+  assert.match(waitlistRoute, /entryInput\.partySize < 1/);
+  assert.match(waitlistRoute, /entryInput\.partySize >= 20/);
 });
 
 test("per-guest ticket reconciliation supports one current identity", async () => {
@@ -51,7 +52,7 @@ test("table occupancy and show-status protections remain independent", async () 
     source("./publicShowSales.ts"),
   ]);
 
-  assert.match(floorAllocator, /pax < minimumOccupancy/);
+  assert.match(floorAllocator, /booking\.pax < getMinimumOccupancy\(table, tablesById\)/);
   assert.match(statusRules, /return status === "active"/);
   assert.match(statusRules, /status === "special_event"/);
 });

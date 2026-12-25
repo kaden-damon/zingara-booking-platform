@@ -130,7 +130,7 @@ test("Booking Details, legal terms and Academy show the same operational policy"
   const [details, legal, admin] = await Promise.all([
     source("../app/admin/BookingMetadataDraftEditor.tsx"),
     source("./royalDecrees.ts"),
-    source("../app/admin/page.tsx"),
+    source("../app/admin/academyContent.ts"),
   ]);
 
   assert.match(details, /<AgeRestrictionNotice/);

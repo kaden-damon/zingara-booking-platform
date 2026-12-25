@@ -117,7 +117,9 @@ test("Booking Details uses explicit preview and confirmation instead of status d
   const page = await source("src/app/admin/page.tsx");
   assert.match(page, /Reinstate Booking/);
   assert.match(page, /Record Late EFT/);
-  assert.match(page, /Record Late Corporate EFT/);
+  const modal = await source("src/app/admin/BookingReconciliationModal.tsx");
+  assert.match(page, /<ManualEftPaymentModal/);
+  assert.match(modal, /Record Late Corporate EFT/);
   assert.match(page, /action: "preview"/);
   assert.match(page, /action: "reinstate"/);
   assert.match(page, /disabled=\{bookingIsReadOnly \|\| isReinstatementCandidate\}/);
@@ -127,7 +129,8 @@ test("Booking Details uses explicit preview and confirmation instead of status d
 test("expired payment does not send guest communications before reinstatement", async () => {
   const page = await source("src/app/admin/page.tsx");
   assert.match(page, /response\.result\.booking_status !== "cancelled"/);
-  assert.match(page, /Recording this EFT payment does not restore booking entitlement/);
+  const modal = await source("src/app/admin/BookingReconciliationModal.tsx");
+  assert.match(modal, /Recording this EFT payment does not restore booking entitlement/);
 });
 
 test("all future manual EFT payments use the structured evidence-backed RPC", async () => {

@@ -21,7 +21,8 @@ test("public booking bundle does not contain or fall back to a promo library", (
   assert.doesNotMatch(bookingPage, /COUNTESS10|ROYAL500|STAGE15/);
   assert.doesNotMatch(pricingSource, /COUNTESS10|ROYAL500|STAGE15/);
   assert.match(bookingPage, /promoValidationPreview\?\.status === "valid"/);
-  assert.match(bookingPage, /:\s*0;\s*const discountedSubtotal/);
+  assert.match(bookingPage, /promoValidationPreview\.discountAmount\s*:\s*0\)/);
+  assert.match(bookingPage, /Math.max\(subtotal - discountAmount, 0\)/);
 });
 
 test("public validation returns one generic invalid response", () => {

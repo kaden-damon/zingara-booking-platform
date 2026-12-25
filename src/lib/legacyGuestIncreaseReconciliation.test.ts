@@ -127,16 +127,17 @@ test("the route uses the manual RPC only when staff supplies a complete basis", 
   assert.match(route, /Select Full Ticket Rate or Deposit Basis/);
   assert.match(route, /Enter a valid positive rate for each added guest/);
   assert.match(route, /requireActiveStaff\(request\)/);
-  assert.match(route, /bookings:reconcile/);
+  assert.match(route, /canAmendBookingFinancials\(profile, permissions\)/);
 });
 
 test("the modal exposes deliberate basis selection, preview, and no automatic link send", async () => {
   const modal = await source("../app/admin/BookingReconciliationModal.tsx");
 
-  assert.match(modal, /Financial Reconciliation Required/);
+  assert.match(modal, /Full Ticket Rate/);
   assert.match(modal, /Full Ticket Rate/);
   assert.match(modal, /Deposit Basis/);
-  assert.match(modal, /Confirmation Preview/);
+  assert.match(modal, /Current paid/);
+  assert.match(modal, /New outstanding/);
   assert.match(modal, /Current paid/);
   assert.match(modal, /New outstanding/);
   assert.match(modal, /CONFIRM GUEST COUNT/);

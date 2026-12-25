@@ -17,7 +17,11 @@ test("payment completion retains the existing owner-verified shared billing and 
   const book = readFileSync(new URL("../app/book/page.tsx", import.meta.url), "utf8");
   assert.equal((book.match(/<BookingFinancialDocuments verification=\{\{ reference: bookingReference, email: customerInfo.email \}\} \/>/g) ?? []).length, 2);
   const lookup = readFileSync(new URL("../app/api/find-booking/route.ts", import.meta.url), "utf8");
-  assert.ok(lookup.indexOf("if (!isVerified(") < lookup.indexOf("documentToken: customerEmail"));
+  const verification = lookup.indexOf("if (!isVerified(");
+  const token = lookup.indexOf("documentToken: bookingFinancialDocumentsEnabled && customerEmail");
+  assert.ok(verification >= 0 && token > verification);
+  const hold = readFileSync(new URL("./bookingFinancialDocumentFeature.ts", import.meta.url), "utf8");
+  assert.match(hold, /bookingFinancialDocumentsEnabled: boolean = false/);
 });
 test("compact ticket retains QR identity, original actions and venue schedule components", () => {
   assert.match(ticket, /minmax\(0,1fr\)_240px/);

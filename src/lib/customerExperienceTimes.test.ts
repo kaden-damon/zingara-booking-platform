@@ -86,7 +86,8 @@ test("public Corporate submission enforces the 20 guest boundary", async () => {
   const page = await source("../app/corporate/page.tsx");
   const route = await source("../app/api/corporate-requests/route.ts");
   assert.match(page, /min=\{corporatePartySizeThreshold\}/);
-  assert.match(page, /use Standard Booking/);
+  assert.match(page, /guests, use\{" "\}/);
+  assert.match(page, /<Link href="\/book"[\s\S]{0,150}Standard Booking/);
   assert.match(route, /corporateRequest\.guestCount < corporatePartySizeThreshold/);
 });
 

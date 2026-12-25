@@ -35,7 +35,7 @@ test("System submenu uses the established Settings visual treatment", () => {
 
 test("System labels are simplified without changing state behavior", () => {
   assert.match(admin, /id: "operations", label: "Platform"/);
-  assert.match(admin, /id: "dineplan", label: "Dineplan"/);
+  assert.match(admin, /sourceFormat === "dineplan-legacy"/);
   assert.match(admin, /id: "issues", label: "Issues"/);
   assert.match(admin, /id: "preferences", label: "Preferences"/);
   assert.match(admin, /onClick=\{\(\) => setActiveSystemTab\(tab\.id\)\}/);

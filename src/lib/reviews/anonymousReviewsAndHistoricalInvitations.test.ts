@@ -180,7 +180,8 @@ test("Reviews uses bounded list data and loads selected history on demand", asyn
   assert.match(workspace, /new AbortController\(\)/);
   assert.match(workspace, /setDebouncedSearch/);
   assert.match(workspace, /pageSize: "10"/);
-  assert.match(workspace, /Page \{page\} of \{pageCount\}/);
+  assert.match(workspace, /id="reviews-page-count">of \{pageCount\}/);
+  assert.match(workspace, /navigateToPage\(pageCount\)/);
   assert.match(workspace, /\{result\.total\} matching review/);
   assert.match(workspace, />\s*Previous\s*</);
   assert.match(workspace, />\s*Next\s*</);

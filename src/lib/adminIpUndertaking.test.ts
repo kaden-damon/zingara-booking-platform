@@ -119,7 +119,7 @@ test("Admin loads current acceptance before dashboard datasets", async () => {
   const page = await source("../app/admin/page.tsx");
   const apiClient = await source("./supabase/apiClient.ts");
   const undertakingCheck = page.indexOf('"/api/admin/ip-undertaking"');
-  const customerLoad = page.indexOf("const customerRecordsRequest = refreshLiveCustomerRecords()", undertakingCheck);
+  const customerLoad = page.indexOf("const showShellRequest = Promise.all", undertakingCheck);
 
   assert.ok(undertakingCheck >= 0 && undertakingCheck < customerLoad);
   assert.match(page, /adminUndertakingState === "checking"/);
@@ -164,7 +164,7 @@ test("unresolved or failed status never hydrates privileged datasets", async () 
   );
   const failureReturn = page.indexOf("return;", page.indexOf("catch (undertakingError)", acceptanceFetch));
   const datasetLoad = page.indexOf(
-    "const customerRecordsRequest = refreshLiveCustomerRecords()",
+    "const showShellRequest = Promise.all",
     acceptanceFetch,
   );
 

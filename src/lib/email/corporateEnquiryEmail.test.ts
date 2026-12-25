@@ -102,7 +102,7 @@ test("public submission delivers server-side through the shared branded shell", 
   ]);
 
   assert.match(route, /sendCorporateEnquiryEmails/);
-  assert.match(route, /loadCorporateRequestRecord/);
+  assert.match(route, /const createdRequest = persistedRequests.find/);
   assert.match(email, /createBrandedCustomerEmail/);
   assert.match(email, /insertCommunicationPayload/);
   assert.match(email, /hasMatchingCommunication/);
@@ -120,18 +120,23 @@ test("enquiry persistence remains authoritative when notification delivery fails
   assert.ok(persistenceIndex >= 0);
   assert.ok(notificationIndex > persistenceIndex);
   assert.match(route, /Corporate enquiry notifications could not start/);
-  assert.match(route, /return Response\.json\(\{ requests: persistedRequests \}\)/);
+  assert.match(route, /request: createdRequest \?\? corporateRequest/);
+  assert.match(route, /status: 201/);
 });
 
-test("existing request IDs do not trigger duplicate notifications", async () => {
+test("public input cannot update existing IDs and notification delivery is duplicate-protected", async () => {
   const route = await readFile(
     new URL("../../app/api/corporate-requests/route.ts", import.meta.url),
     "utf8",
   );
 
-  assert.match(route, /loadCorporateRequestRecord/);
-  assert.match(route, /const createdRequests = requests\.filter/);
-  assert.match(route, /!existingRequests\[index\]/);
+  assert.match(route, /!submittedRequest \|\| body.requests/);
+  assert.match(route, /id: `CORP-\$\{crypto.randomUUID\(\)\}`/);
+  const email = await readFile(new URL("./corporateEnquiryEmail.ts", import.meta.url), "utf8");
+  assert.match(email, /claimStaffEmailDelivery/);
+  assert.match(email, /eventKey: request.id/);
+  assert.match(email, /if \(deliveryId\)/);
+  assert.match(email, /hasMatchingCommunication/);
 });
 
 test("public venue settings do not expose internal Corporate inboxes", async () => {

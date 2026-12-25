@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { prepareScamEvidence, scamEvidenceMaxBytes } from "./scamEvidence";
 import { scamAlertContent, verificationCodeMessage } from "./verificationEmailContent";
@@ -12,9 +13,19 @@ test("evidence is bounded and re-encoded without active content or original name
     await assert.rejects(prepareScamEvidence(bytes,"evidence",type));
 });
 test("notification content cannot receive evidence, contact claims or HTML", () => {
-  const alert=scamAlertContent("SCAM-"+"A".repeat(32));
+  const alert=scamAlertContent("SCAM-000001");
   assert.match(alert.message,/allegation, not a finding of fraud/);
   assert.doesNotMatch(alert.message,/amount|phone|receipt|screenshot/i);
   assert.throws(()=>scamAlertContent("<script>"));assert.throws(()=>verificationCodeMessage("<script>"));
   assert.match(verificationCodeMessage("123456"),/Only enter it at https:\/\/book.zingara.co.za\/verify/);
+});
+test("case references and operational controls keep the approved plain-language presentation", () => {
+  const ui = readFileSync(new URL("../app/admin/FraudReportsWorkspace.tsx", import.meta.url), "utf8");
+  for (const label of ["Amount reported", "Website", "Download report", "Save Changes", "History", "Advanced Options", "Keep this report and evidence"]) assert.ok(ui.includes(label), label);
+  assert.doesNotMatch(ui, /Claimed paid|Reported URL|Not supplied|Export case|Save case|Activity history/);
+  assert.match(ui, /font-sans[^"]*tabular-nums/);
+  assert.match(ui, /<details[^>]*><summary[^>]*>Advanced Options/);
+  assert.doesNotMatch(ui, /<details[^>]*open[^>]*><summary[^>]*>Advanced Options/);
+  assert.match(ui, /legalHold: hold/);
+  assert.match(scamAlertContent("SCAM-1000000").subject, /SCAM-1000000/);
 });

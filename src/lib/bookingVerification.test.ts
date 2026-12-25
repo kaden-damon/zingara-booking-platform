@@ -13,6 +13,13 @@ test("fully paid and complimentary records do not need an invented provider rece
   assert.equal(project({ payment_status: "fully_paid", amount_paid: 3000, balance_outstanding: 0 }).state, "verified");
   assert.equal(project({ payment_status: "comp_vip", total_amount: 0, amount_paid: 0, balance_outstanding: 0 }).admission, "eligible");
 });
+test("archiving alone is not evidence of cancellation or an invalid ticket", () => {
+  const result = project({ archived_at: "2026-12-24T12:00:00Z", payment_status: "fully_paid", amount_paid: 3000, balance_outstanding: 0 });
+  assert.equal(result.state, "review");
+  assert.equal(result.admission, "box-office");
+  assert.equal(result.ticket, "valid");
+  assert.equal(result.recordedPaid, 3000);
+});
 for (const status of ["cancelled", "refunded", "completed", "no_show", "waitlisted", "pending_payment", "new"]) test(`${status} never becomes an eligible entrance ticket`, () => assert.notEqual(project({ booking_status: status }).admission, "eligible"));
 for (const status of ["cancelled", "refunded", "void", "expired"]) test(`terminal ${status} tickets are not reconstructed`, () => assert.notEqual(project({}, [{ ticket_status: status }]).admission, "eligible"));
 test("usage, no issued ticket, unknown money and reversal review fail safely", () => {

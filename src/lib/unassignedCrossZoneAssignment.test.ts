@@ -68,8 +68,9 @@ test("cross-zone assignment moves one entitlement without changing total pax", (
     /jsonb_build_object\([\s\S]*'zoneId', v_target_zone,[\s\S]*'pax', v_booking\.guest_count/,
   );
   assert.doesNotMatch(assignmentMigration, /set guest_count\s*=/);
-  assert.match(capacitySource, /getEffectiveOperationalZoneCapacity/);
-  assert.match(capacitySource, /query = query\.neq\("id", existing\.id\)/);
+  assert.match(capacitySource, /"booking_capacity_zone_state"/);
+  assert.match(capacitySource, /Number\(state.active_entitlement_pax\) - currentBookingEntitlement/);
+  assert.match(capacitySource, /existing.show_id === input.showId && existingZoneId === zoneId/);
 });
 
 test("assigned reallocation and Release Table pathways remain intact", () => {
@@ -78,7 +79,7 @@ test("assigned reallocation and Release Table pathways remain intact", () => {
     /else\s+v_mapping_result := public\.map_booking_physical_table_atomic\(/s,
   );
   assert.match(adminPage, /releaseOperationalTable/);
-  assert.match(adminPage, /RELEASE TABLE/);
+  assert.match(adminPage, /REMOVE TABLE ASSIGNMENT/);
   assert.match(adminPage, /selectedShowFloorAssignmentBookings/);
 });
 

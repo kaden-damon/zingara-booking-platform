@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { getPhysicalTableDefinition, getTableBookingMaximum } from "./physicalTables";
 
 async function source(path: string) {
   return readFile(new URL(path, import.meta.url), "utf8");
@@ -39,13 +40,16 @@ test("public reservation creates one booking entitlement without choosing tables
 });
 
 test("individual booth fit is 4 to 8 and entitlement pax is counted once", async () => {
-  const physicalTables = await source("./physicalTables.ts");
   const adminPage = await source("../app/admin/page.tsx");
-
-  assert.match(
-    physicalTables,
-    /createDefinitions\(\s*"royal-booths",[\s\S]*?\n\s*4,\s*\n\s*8,\s*\n\s*6,/,
-  );
+  const booth = getPhysicalTableDefinition("royal-booths", "21")!;
+  assert.equal(booth.minimumCapacity, 4);
+  assert.equal(booth.defaultCapacity, 6);
+  assert.equal(booth.maximumCapacity, 6);
+  const table = { zoneId: booth.zoneId, tableNumber: booth.code, seatCapacity: 6, physicalTable: true };
+  assert.equal(getTableBookingMaximum(table), 8);
+  assert.equal(getTableBookingMaximum({ ...table, isOverride: true }), 6);
+  assert.equal(getTableBookingMaximum({ ...table, capacityConfigured: false }), 6);
+  assert.equal(getTableBookingMaximum({ ...table, mergedFrom: ["20"] }), 6);
   assert.match(adminPage, /booking pax counted once/);
   assert.match(
     adminPage,

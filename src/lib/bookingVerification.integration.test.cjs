@@ -98,7 +98,7 @@ test("scam notifications require approval, never send previews and never retry a
   for(const mode of ["disabled","unapproved","preview","route-off","success","failure"]){
     let sends=0,claims=0,logs=0;const claimed=new Set(),completed=[];
     const client={from(table){let payload;return {select(){return this;},eq(){return this;},upsert(value){payload=value;return this;},
-      single:async()=>({data:table==="verification_module_settings"?{notification_templates_approved:mode!=="unapproved"}:{id:"report",reference:"SCAM-"+"A".repeat(32),dataset:mode==="preview"?"preview":"live"},error:null}),
+      single:async()=>({data:table==="verification_module_settings"?{notification_templates_approved:mode!=="unapproved"}:{id:"report",reference:"SCAM-000001",dataset:mode==="preview"?"preview":"live"},error:null}),
       maybeSingle:async()=>{if(claimed.has(payload.event_key))return {data:null,error:null};claimed.add(payload.event_key);claims++;return {data:{id:"delivery"},error:null};}};}};
     const route={enabled:mode!=="route-off",to:[{id:"tracy",email:"tracy@example.invalid"},{id:"fatima",email:"fatima@example.invalid"}],cc:[{id:"kaden",email:"kaden@example.invalid"}]};
     const content=require("./verificationEmailContent.ts");

@@ -8,7 +8,7 @@ async function source(path: string) {
 
 test("System has concise Operations, Issues and Preferences destinations", async () => {
   const admin = await source("../app/admin/page.tsx");
-  assert.match(admin, /type SystemTab = "dineplan" \| "issues" \| "operations" \| "preferences"/);
+  assert.match(admin, /type SystemTab = "issues" \| "operations" \| "preferences"/);
   assert.match(admin, /aria-label="System sections"/);
   assert.match(admin, /activeSystemTab === "preferences"/);
 });
@@ -68,6 +68,7 @@ test("public advertising runtime is isolated behind explicit consent", async () 
   assert.match(tracking, /dataLayer\?\.push\(arguments\)/);
   assert.doesNotMatch(tracking, /dataLayer\?\.push\(args\)/);
   assert.match(tracking, /if \(consent\.analytics \|\| consent\.marketing\)/);
-  assert.match(tracking, /if \(consent\.marketing\)/);
+  assert.match(tracking, /if \(consent.marketing && ensureMetaPixel\(\)\)/);
+  assert.match(tracking, /else if \(window.__zingaraMetaInitialized\)[\s\S]*?"consent", "revoke"/);
   assert.match(tracking, /window\.fbq\?\.\("consent", "revoke"\)/);
 });

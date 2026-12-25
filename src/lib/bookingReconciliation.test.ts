@@ -70,14 +70,14 @@ test("server route enforces reconciliation permission and active staff auth", as
   const route = await source("../app/api/admin/bookings/reconciliation/route.ts");
 
   assert.match(route, /requireActiveStaff\(request\)/);
-  assert.match(route, /includes\("bookings:reconcile"\)/);
+  assert.match(route, /canAmendBookingFinancials\(profile, permissions\)/);
   assert.match(route, /status: 403/);
 });
 
 test("approved active Box Office identities can amend without a role-wide accounting grant", async () => {
   const { default: ts } = await import("typescript");
   const { runInNewContext } = await import("node:vm");
-  const { bookingOperationalStaffIds, hasBookingOperationalAuthority } = await import("./bookingOperationalAuthority.ts");
+  const { bookingOperationalStaffIds, hasBookingOperationalAuthority, canAmendBookingFinancials } = await import("./bookingOperationalAuthority.ts");
   const route = await source("../app/api/admin/bookings/reconciliation/route.ts");
   const ast = ts.createSourceFile("route.ts", route, ts.ScriptTarget.Latest, true);
   const declaration = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "canReconcile");
@@ -85,6 +85,7 @@ test("approved active Box Office identities can amend without a role-wide accoun
   const context = {
     exports: {} as { allowed: (profile: unknown) => boolean },
     hasBookingOperationalAuthority,
+    canAmendBookingFinancials,
     getRolePermissions: (role: { permissions: string[] }) => role.permissions,
   };
   runInNewContext(ts.transpileModule(`${declaration.getText(ast)}\nexports.allowed=canReconcile;`, {
@@ -143,7 +144,7 @@ test("payment link remains bounded to corrected authoritative outstanding", asyn
   ]);
 
   assert.match(helper, /calculateOutstandingAmount\([\s\S]*row\.total_amount,[\s\S]*row\.amount_paid/);
-  assert.match(route, /permissions\.includes\("bookings:reconcile"\)/);
+  assert.match(route, /canAmendBookingFinancials\(staffProfile, permissions\)/);
 });
 
 test("guest-count edit relies on normal capacity enforcement", async () => {

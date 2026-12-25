@@ -2,7 +2,145 @@
 
 STATUS: LOCAL CANDIDATE / NOT RELEASED / VALIDATION OPEN / REGRESSION BLOCKERS
 
+## Superseding Immediate Continuation From c11ac3b
+
+Kaden explicitly waives the12-hour minimum for the private preview ONLY. This
+supersedes the waiting-window instructions below, not failed-test, security,
+permission, performance, legal or public-activation safeguards. Redundant thread
+heartbeat7e750e46-67c5-4b28-9057-aa55e7f2872a is PAUSED (tool-confirmed).
+Continue immediately; no scheduled interval or elapsed-time readiness claim.
+Public verification/intake, notifications, complaints and automatic evidence
+deletion remain OFF. All65 baseline failures require individual reconciliation.
+
 ## Authority And Boundaries
+
+### Baseline Regression Reconciliation - Immediate Continuation
+
+Original failure inventory:65 failures/45files on both untouched0f58b89b and
+c11ac3b. Source logs remain private; the complete per-assertion inventory below
+is retained here. Final candidate full suite:2528/2528 PASS, zero skipped or
+cancelled (local-evidence/reconciled-final-regressions.log). Earlier2526 included
+the same65 baseline failures, not newly introduced failures. Two new feature
+regressions cover archived-record handling and approved operational UI wording.
+
+Classification:62 stale assertion/location/representation expectations;2 fixture
+environment omissions;1 genuine platform presentation defect (three uncatalogued
+Timeline actions, also two falsely matched diagnostic paths). No financial,
+payment, capacity or permission rule was changed to satisfy an old test.
+The earlier JSON import-loader failure was an additional runner problem, outside
+these65, fixed before this inventory. No test was removed or skipped.
+
+Authority/source key:
+- A: AGENTS26November operational authority and9December financial consistency;
+  BOX_OFFICE_OPERATIONAL_AUTHORITY_2026-11-26, including later amendments.
+- B:24December server-filter release0f58b89b and
+  P0_CORPORATE_BOOKING_SEARCH_CRASH_COMPLETE_2026-10-26 superseding follow-up:
+  whole-dataset SQL filters/sort/export, not client-page filtering.
+- C: approved shared Admin controls/local draft components/performance budgets;
+  source paths in each row. Relocation is not removal of the control.
+- D: AGENTS7December arrival and16December payment/add-on approval;
+  PHASE_64_DIETARY_ADDONS_TABLE_PLAN_CORRECTIONS and60e85c22.
+- E:61d15649 approved six-chair physical booth baseline/four-guest minimum and
+  eight-guest booking fit;826e0eff authoritative SQL capacity state. No automatic
+  additional capacity, splitting or renumbering introduced here.
+- F:867685ac Production security phase: public Corporate intake accepts one
+  enquiry with server-generated identity; it cannot update client-supplied IDs.
+- G:8December self-service financial-document hold; component/token guards stay OFF.
+- H: existing configurable notification routing/outbox, cron auth helper and
+  consent-gated advertising; no new routing, schedule or consent rule here.
+
+Test paths below are under src/lib unless stated. Row numbers preserve original
+failure order; descriptions identify the original assertion, not a newly hidden test.
+
+| # | Original Test / File | Verified Cause And Retained Protection |
+|---|---|---|
+|1|adminDataLoadingPerformance: payment rows bounded|Stale variable-specific ref pattern; assert bounded reference and booking-ID queries plus Map deduplication. C|
+|2|adminDataLoadingPerformance: CRM deferred|CRM loaded through authorised Customers workspace rather than root customerRows request; retained deferred history condition and access gate. C|
+|3|adminInteractionPerformance: isolated search|Removed showSearch no longer exists in Shows calendar; customer search draft moved to CustomerManagementWorkspace. Retained debounce/no-network isolated input and every existing root search. C|
+|4|adminInteractionPerformance: memoised filtering|Superseded by server whole-dataset filters. Assert getActiveBookingListFilters/getBookingsPage and no root filtering rebuild. B|
+|5|adminInteractionPerformance: reconciliation draft|onSave now includes additional amountPaid and gratuity data; retained local draft and no root per-key setters. A/C|
+|6|adminIpUndertaking: acceptance before loading|Privileged request boundary renamed showShellRequest; actual acceptance-before-load ordering retained. C|
+|7|adminIpUndertaking: unresolved status|Same renamed boundary; deny/failure early returns still tested before privileged hydration. C|
+|8|ageRestrictionPolicy: Academy wording|Exact approved copy moved into academyContent.ts; still tested with Booking Details and legal terms, no policy rewrite. C|
+|9|atomicMarkPaid: permission|Role-only string replaced by canAmendBookingFinancials(auth.staffProfile,...). Existing auth, scope, outcome and payment evidence checks retained. A|
+|10|authoritativePublicPrice: discount|Existing currency normalization wraps the same bounded separate discount arithmetic; assert both wrapper and calculation, not a new formula. A|
+|11|bookingActivityTimeline: action catalogue|GENUINE: labels absent for booking.amendment-failed, booking.guest-deposit-link-created and corporate.buyout.pricing_reconciled. Added plain labels. Excluded only booking.show.date/venue diagnostic property paths, not actions. Audit records unchanged.|
+|12|bookingAgreedComponentEditing: override marker|Object now includes gratuityAcceptance after explicit agreedFinancialEdit marker; retained server authority/component guards. A/D|
+|13|bookingDateCalendarUx: month controls|Calendar supports month-selection mode with year jumps; test both actual +/-12 vs +/-1 expressions and accessible labels. C|
+|14|bookingDateCalendarUx: picker count|Six pickers after approved Performance From/To additions, not four. Same calendar/state/date-range assertions retained. B|
+|15|bookingGuestIdentity: real metadata save|FIXTURE: missing canAmendBookingFinancials dependency caused caught ReferenceError/400. Inject actual helper; original purchaser/payment/ticket identities and stale-save checks now pass. A|
+|16|bookingReconciliation: permission|Role-only assertion predates named operational bindings; assert shared helper and active auth. A|
+|17|bookingReconciliation: identity access|FIXTURE: VM omitted newly extracted shared authority helper. Actual ten bindings and unrelated/inactive/manage-only negative cases retained. A|
+|18|bookingReconciliation: payment link|Same shared authority extraction, not removal of permission. Outstanding calculation guards retained. A|
+|19|cookieConsentArchitecture: System tabs|Dineplan moved from System tabs to existing data-portability flow; retained concise current destinations and control. C|
+|20|cookieConsentArchitecture: advertising|Actual marketing gate is compound consent AND initialization, with revoke branch. Assert both; no consent bypass. H|
+|21|corporateInvoicePayments: reconciliation|Atomic wrapper now *_and_links_atomic to invalidate stale links. Existing hold and managed-link assertions retained. A|
+|22|corporateLatePaymentReinstatement: controls|Manual EFT modal extracted to BookingReconciliationModal; verify caller and actual modal title plus preview/reinstate/status guards. C|
+|23|corporateLatePaymentReinstatement: no premature mail|Warning moved to same modal. Still assert cancelled outcome suppresses guest communication and EFT does not restore entitlement. C|
+|24|corporateMultiTableFloorState: action union|Approved assign-buyout-zone action added to union. Release action, stale/permission/atomic/financial-isolation checks remain. A|
+|25|corporateNoAutoExpiry: internal route|Hardcoded internal recipient helper superseded by saved corporate-enquiry management route. No new recipient or expiry change. H|
+|26|corporatePaymentReminderReliability: scheduler auth|CRON_SECRET logic extracted to isAuthorisedWorkflowCronRequest. Scheduler and reminder invocation tests retained. H|
+|27|corporatePaymentTransactionPreparation: bar tab|Old custom/per-person fixture conflicts with approved catalogue one-total bar tab.22xR500 represented as oneR11000 amount; same11000 total/22guests/deposit assertions retained. D|
+|28|corporatePaymentTransactionPreparation: save/link|Persistence helper acquired optional args and savedBooking variable. Duplicate-click locks and persisted amounts still checked. A/D|
+|29|corporateZoneEntitlementEditing: allocation label|Same allocated/total values rendered in template literal, not separate JSX expressions; financial/zone workflow assertions retained. C|
+|30|customerCrmPhase503A: bounded directory|Server directory uses RPC page/page_size not local .range; ten-row names-only contract retained. C|
+|31|customerExperienceTimes: Corporate boundary|JSX Link separates use from Standard Booking. Both actual text/link and20guest server validation retained. No threshold change. C|
+|32|customerExportPresentation: doctrine|Doctrine condensed into numbered rules. Assert actual gold/black reuse, no duplicate/generic controls and circular gold checkbox requirements. C|
+|33|email/corporateEnquiryEmail: server send|Obsolete loader replaced by persisted createdRequest selection; shared branded renderer/Communications and server-only dispatch retained. F/H|
+|34|email/corporateEnquiryEmail: delivery failure|Single request201 response replaces old requests-array response. Persistence still precedes guarded send; notification failure does not roll back enquiry. F|
+|35|email/corporateEnquiryEmail: duplicate IDs|Old public batch-upsert assumption contradicted867685ac security approval. Assert refusal of bulk input, new server UUID, durable request-ID delivery claim and Communications duplicate check. New submissions are not falsely promised to deduplicate across distinct requests. F/H|
+|36|email/secretGuestListAcknowledgementEmail: claim|configurationKey variable renamed from workflowKey. Configuration/claim-before-send guards retained. H|
+|37|importedCorporateFinancialReconciliation: provenance|Evidence shape adds empty sourceChecksum when absent; no fabricated checksum. Existing source file/row/payment-state values retained. A|
+|38|importedCorporateFinancialReconciliation: permission|Named authority helper replaces role-only string; scope/stale/SQL locking/mutation boundaries retained. A|
+|39|importedCorporateFinancialReconciliation: conversion|Technical heading changed to Imported payment details. Assert displayed saved ticket evidence and locked financial values; stale reviewed amounts remain enforced. A/C|
+|40|internalShowBookingIntegration: approval UI|Approved plain label Exception reason replaces Management approval reason; management guard remains for non-operational users. Named direct-save authority preserved. A/C|
+|41|largeGroupMultiTableBooking: booths|Old createDefinitions signature/8 physical seats obsolete. Replaced regex with actual table21 baseline6/min4/bookingmax8 and override/merged/unconfigured negatives. Pax still counted once. E|
+|42|legacyGuestIncreaseReconciliation: manual basis|Same shared identity authority extraction. Complete manual basis RPC, no invented historical components retained. A|
+|43|legacyGuestIncreaseReconciliation: preview|Confirmation Preview heading removed, actual Current paid/New outstanding preview remains. Basis selection/no automatic send retained. A/C|
+|44|liveTicketDocumentUi: token order|Token now additionally gated by document hold; verify proof-before-token with explicit false hold. Never reactivate documents. G|
+|45|navigationUx: System labels|Dineplan data portability moved out of System union; tab state/deep-link and existing data flow preserved. C|
+|46|phase506CorporateReconciliation: Admin labels|FAILED ADMIN LABEL TEST RETAINED: Timeline replaces Booking Timeline; actual setBookingActivityReference and modal verified alongside all other actions. No missing Timeline function, no deletion of assertion. C|
+|47|phase515PerformanceCertification: build script|Mandatory financial/module guards now precede Next; test preserves Next followed by exact budget verifier rather than requiring the old entire script. Limits unchanged. A/C|
+|48|platformFeedback: campaign label|Queue Campaign accurately describes existing queued delivery; default-OFF/approval/isolated campaign assertions retained. H/C|
+|49|promoBookingSearch: cohort/sort|Server filters/sort now apply before pagination; no old client useMemo/sortCompactBookingRows. Assert shared page cohort, promo and sort parameters; SQL/export combination suite unchanged. B|
+|50|promoSecurity: discount preview|Authoritative promo validation expression is nested in currency normalization; preserve no public promo library and bounded validated discount. A|
+|51|publicBookingAvailability: settings|getPublicBookingSettings replaces old venue helper, retaining public-only settings and show endpoints. C|
+|52|publicBookingAvailability: Retry|Dependency now also includes guidedTraining; inventory retry token/dependencies still asserted. C|
+|53|reviews/anonymousReviewsAndHistoricalInvitations: pages|Bounded on-demand list now uses page-count control and navigateToPage; no literal Page x of y JSX. History remains on selection only. C|
+|54|secretGuestList: switches|Inline classes moved to shared AdminOnOffSwitch. Verify caller plus actual ON/OFF colours/aria state in shared control; direct-submit feature gate unchanged. C/H|
+|55|secretPassword: merged settings|Body variable now configurationBody; one-venue merge and concurrent current settings behaviour retained. C|
+|56|serverPaginatedBookings: page|getBookingsPage now receives options as second arg. Bound100rows, full export batching and count/offset assertions retained. B|
+|57|serverPaginatedBookings: Floor confirmation|Old optional-confirmation function removed by approved direct-save authority. Assert actual async assign function, manage/lock/inflight guards, one-table stale-safe atomic RPC and refresh; server permission checked. A|
+|58|singleGuestBookingRule: waitlist bounds|entryInput replaces entry. Positive integer and1..19 bounds both asserted. No rule change. C|
+|59|singleGuestBookingRule: occupancy|Minimum now resolved per table with merged-unit context through getMinimumOccupancy. Same below-minimum rejection and public show-state guard retained. E|
+|60|staffPlainLanguage: apostrophe|JSX &apos; versus visible apostrophe; decode that entity before exact copy assertion. No customer/staff wording rewrite. C|
+|61|standardBookingAmendments: meals|Old all-CPT prohibition superseded by internal both-venue catalogue. Public CPT remains unavailable; authorised internal custom pricing tested separately. D|
+|62|standardBookingAmendments: balance link|Existing function now supports optional added-guest deposits. Assert deposit-vs-outstanding branch and no sending/PayFast call; amounts remain server-authoritative. D|
+|63|unassignedCrossZoneAssignment: capacity|Capacity calculation moved to installed booking_capacity_zone_state RPC; excludes current entitlement arithmetically only in same bucket, not old query .neq. Existing SQL total-pax unchanged assertions retained. E|
+|64|unassignedCrossZoneAssignment: release label|Current REMOVE TABLE ASSIGNMENT label/actual releaseOperationalTable handler replaces obsolete RELEASE TABLE. Existing assigned fallback and queue checks retained. C|
+|65|venueEventTimes: arrival schedule|Approved7December CPT canapés17:30-18:30 missing from old expected object/rows. JHB no canapés remains distinct. D|
+
+Additional new-module correction: archive metadata alone does not prove a
+cancellation. Read-only verification now returns review/Box Office, preserves
+the saved ticket/paid values and never labels an otherwise valid archived ticket
+cancelled. Existing archive/seating/scanner rules remain unchanged.
+
+Candidate evidence:184financial +36module checks, SQL144; full2528; actual
+Next/Auth-transport/SQL/browser24booking fixtures PASS including save/reopen,
+failed-save retention,200+409 concurrent revisions, image upload/hash export,
+default-OFF routes and denied unrelated SuperAdmin. Build raw1310242,
+gzip319641,largest167424 at unchanged1320000/320000/170000 limits.
+Hosted Supabase/Vercel verification remains required; local transport is not
+claimed to prove hosted storage or authentication. No live business data edits.
+
+Pre-release: remote main and actual READY alias reverified0f58b89b,
+dpl_VSmNWdBNKtdWXseweCxsvXPKQKSk. Fresh existing backup workflow51746724665,
+job159970022453 succeeded, including custom dump validation, manifest and R2
+upload/download/size/hash integrity. Retention unchanged. Supabase read-only
+preflight confirms new schema absent, existing show time/owner dependencies
+present. All three new environment gates absent. Scoped ESLint and whitespace
+checks pass. Private release requires only preview gate true; public/notification
+gates stay absent/false. Do not describe preflight as a completed deployment.
 
 Owner relays Tracy's approval25December2026. New /verify, scam intake and compact
 Admin case workspace authorised; activation remains explicitly held for Kaden's

@@ -58,7 +58,7 @@ test("Kaden is added only through internal operational mail paths", () => {
   assert.match(recipients, /kaden@kaden\.co\.za/);
   assert.match(recipients, /staff_profiles/);
   assert.match(recipients, /\.eq\("active", true\)/);
-  assert.match(corporateEnquiry, /resolveInternalOperationalRecipients/);
+  assert.match(corporateEnquiry, /loadManagementEmailRoute\(supabase, "corporate-enquiry"\)/);
   assert.doesNotMatch(customerMailer, /internalOperationalRecipients|kaden@kaden\.co\.za/);
 });
 

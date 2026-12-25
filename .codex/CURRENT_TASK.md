@@ -4,6 +4,27 @@ STATUS: IMPLEMENTATION / PRODUCTION ACTIVATION AND NOTIFICATIONS ON HOLD
 
 ## Latest Checkpoint - Private Management Preview
 
+- Superseding owner instruction from c11ac3b: private-preview 12-hour minimum
+  expressly waived; all security, regression, performance and release gates
+  retained. No passive waiting. Scheduled validation heartbeat
+  7e750e46-67c5-4b28-9057-aa55e7f2872a PAUSED by tool readback.
+  Earlier window/heartbeat statements below are historical, not active controls.
+- Auditing all65 original baseline failures individually; reconciling stale source
+  assertions against approved later workflows, preserving negative guards.
+  Confirmed missing Timeline labels corrected without changing activity records.
+  Short SCAM references and requested plain-language workspace refinements in
+  progress. No push, migration or release yet; do not claim hosted verification.
+- Final pre-release gates: full2528/2528, financial184/184, module36/36,
+  SQL144 and actual local browser cohort PASS. Scoped ESLint/diff check PASS.
+  Build raw1310242/gzip319641/largest167424, unchanged limits. Complete65-row
+  failure classification retained in the existing phase archive. Prior failures
+  below are superseded evidence, not remaining blockers.
+- Fresh offsite backup workflow51746724665, job159970022453 PASS including
+  dump/manifest and R2 upload/download/hash checks. Main and actual READY alias
+  reverified0f58b89b. Migration still unapplied and feature gates absent at
+  preflight. Proceed with private-only schema/gate release; hosted verification
+  and public-OFF readback still required before completion.
+
 - Latest owner instruction permits a private authenticated preview release ONLY
   after all mandatory checks pass. Public /verify and scam intake remain default
   OFF through environment AND saved owner-controlled settings; no public rollout

@@ -14,15 +14,15 @@ test("R500 per guest bar tab remains an add-on and does not replace the deposit"
   const [barTab] = normalizeInternalBookingAddons(
     [
       {
-        id: "custom-bar-tab",
-        kind: "custom",
+        id: "corporate-bar-tab",
+        kind: "catalogue",
         name: "Bar tab",
         price: 11_000,
-        quantity: 22,
-        unitPrice: 500,
+        quantity: 1,
+        unitPrice: 11_000,
       },
     ],
-    { allowCustomPricing: true, location: "johannesburg" },
+    { allowCustomPricing: true, allowCorporateBarTab: true, allowCorporateBarTabPricing: true, location: "johannesburg" },
   );
   const pricing = calculatePublicBookingPricing({
     addons: [barTab],
@@ -70,7 +70,7 @@ test("customer uniqueness conflicts return a safe actionable reason", async () =
 test("Pay Now and payment-link creation share booking persistence and lock duplicate clicks", async () => {
   const page = await source("../app/book/page.tsx");
 
-  assert.match(page, /await persistPendingCheckoutBooking\(reference\)/);
+  assert.match(page, /const persistedBooking = await persistPendingCheckoutBooking\(/);
   assert.match(page, /if \(isPayFastRedirecting\)/);
   assert.match(page, /isManualPaymentLinkCreating \|\|/);
   assert.match(page, /PREPARING PAYMENT\.\.\./);

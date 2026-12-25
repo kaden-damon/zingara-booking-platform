@@ -124,7 +124,7 @@ test("venue settings API merges one Secret Password venue into current authorita
   const route = readFileSync("src/app/api/admin/venue-settings/route.ts", "utf8");
   const client = readFileSync("src/lib/supabase/venueSettings.ts", "utf8");
   const admin = readFileSync("src/app/admin/page.tsx", "utf8");
-  assert.match(route, /body\.secretPasswordExperience/);
+  assert.match(route, /configurationBody\.secretPasswordExperience/);
   assert.match(route, /const currentSettings = await loadVenueSettings\(\)/);
   assert.match(route, /mergeSecretPasswordVenueConfiguration\([\s\S]*currentSettings,[\s\S]*venueLocation,[\s\S]*configuration/);
   assert.match(client, /body: \{ secretPasswordExperience: \{ configuration, venueLocation \} \}/);

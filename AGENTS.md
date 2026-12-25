@@ -305,9 +305,10 @@ financial records, existing Quotes & Invoices and all Xero functionality.
 ## Booking Verification And Scam Reports (25 December 2026)
 
 Public activation is NOT approved. Both public verification and scam intake must
-remain server-disabled by default. Private management preview release requires
-the existing release gates and the expressly required minimum 12-hour substantive
-validation window; elapsed time alone never passes it. Recover the current phase
+remain server-disabled by default. Kaden's superseding checkpoint c11ac3b
+instruction waives the 12-hour minimum ONLY for the private management preview.
+All other release gates remain mandatory; public activation has no waiver.
+Readiness requires actual evidence, never elapsed time or test counts. Recover the current phase
 archive before changing flags, permissions, routing, retention or preview data.
 
 Initial case access is explicitly bound to Kaden and Fatima, not every Super

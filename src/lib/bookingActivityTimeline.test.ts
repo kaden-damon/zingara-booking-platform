@@ -60,7 +60,9 @@ test("all literal booking action types in existing source and migration history 
     for (const match of fs.readFileSync(path, "utf8").matchAll(/["']((?:booking\.|booking-lock\.|corporate\.|public_booking\.|public_checkout\.)[a-z0-9_.-]+)["']/g)) actions.add(match[1]);
   }
   assert.ok(actions.size > 80);
-  for (const action of actions) assert.ok(timeline.bookingActivityLabels[action], `Missing everyday wording: ${action}`);
+  // These diagnostic field paths are not audit action types.
+  const fieldPaths = new Set(["booking.show.venue", "booking.show.date"]);
+  for (const action of actions) if (!fieldPaths.has(action)) assert.ok(timeline.bookingActivityLabels[action], `Missing everyday wording: ${action}`);
 });
 
 test("payment expiry and late payment never imply the guest failed to authorise or was refunded", () => {

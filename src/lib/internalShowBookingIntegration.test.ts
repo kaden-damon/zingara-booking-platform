@@ -27,7 +27,9 @@ test("calendar creation, Corporate conversion and transfers share approval polic
   assert.match(adminRoute, /booking\.restricted-show-transfer-approved/);
   assert.match(conversionRoute, /\["active", "blackout", "inactive", "special_event", "sold_out"\]/);
   assert.match(conversionRoute, /restrictedShowApprovalReason/);
-  assert.match(bookingPage, /Management approval reason/);
+  assert.match(bookingPage, /Exception reason/);
+  assert.match(bookingPage, /!operationalAuthority && internalShowDecision.label/);
+  assert.match(bookingPage, /Authorised management approval is required/);
   assert.match(adminPage, /CLOSED — INTERNAL BOOKINGS ALLOWED|internalShowDecision|selectedTransferDecision/);
 });
 

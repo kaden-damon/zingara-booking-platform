@@ -44,7 +44,7 @@ test("automatic acknowledgement is disabled by configuration and claimed before 
     source("../../../supabase/migrations/20261030223000_phase_67_customer_acknowledgement.sql"),
   ]);
 
-  assert.match(email, /workflow_key", workflowKey/);
+  assert.match(email, /workflow_key", configurationKey/);
   assert.match(email, /if \(!configuration\?\.enabled\) return \{ status: "disabled"/);
   assert.ok(
     email.indexOf("claimOneTimeEmailCommunication") <

@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   calculateBookingAddonFinancialUpdate,
   getBookingAddonCatalogue,
+  getPublicDietaryAddonCatalogue,
   normalizeInternalBookingAddons,
 } from "./bookingAddons.ts";
 
@@ -44,21 +45,18 @@ test("dietary quantity is independent from booking pax", () => {
   assert.equal(kosher.price, 1_000);
 });
 
-test("Cape Town cannot inherit or craft Johannesburg dietary prices", () => {
-  const capeTownIds = getBookingAddonCatalogue("cape-town").map(
+test("Cape Town public meals stay unavailable while staff retain approved internal options", () => {
+  const capeTownIds = getPublicDietaryAddonCatalogue("cape-town").map(
     (item) => item.id,
   );
 
   assert.equal(capeTownIds.includes("dietary-strictly-halaal"), false);
   assert.equal(capeTownIds.includes("dietary-kosher"), false);
-  assert.throws(
-    () =>
-      normalizeInternalBookingAddons(
+  assert.equal(getBookingAddonCatalogue("cape-town").some(a => a.id === "dietary-kosher"), true);
+  assert.equal(normalizeInternalBookingAddons(
         [{ id: "dietary-kosher", name: "Kosher", quantity: 1, unitPrice: 1 }],
         { allowCustomPricing: true, location: "cape-town" },
-      ),
-    /not configured for the booking venue/,
-  );
+      )[0].unitPrice, 1);
 });
 
 test("priced amendments preserve historical financial basis and paid amount", () => {
@@ -176,7 +174,8 @@ test("managed balance link creation uses authoritative outstanding without sendi
     /async function createOutstandingPaymentLink[\s\S]*?\n  async function sendCustomerPaymentLink/,
   )?.[0] ?? "";
 
-  assert.match(createHandler, /action: "create-outstanding"/);
+  assert.match(createHandler, /action: depositGuests === undefined \? "create-outstanding" : "create-deposit"/);
+  assert.match(createHandler, /depositGuests,/);
   assert.match(createHandler, /Creating secure payment link/);
   assert.match(createHandler, /LINK READY ✓/);
   assert.doesNotMatch(createHandler, /sendOperationalCustomerEmail|PayFast/);

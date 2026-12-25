@@ -28,7 +28,8 @@ test("customer directory stays at ten names-only server rows", () => {
   assert.match(customerWorkspace, /const pageSize = 10/);
   assert.match(customerRoute, /customerListFields/);
   assert.match(customerRoute, /count: "exact"/);
-  assert.match(customerRoute, /\.range\(\(page - 1\) \* pageSize, page \* pageSize - 1\)/);
+  assert.match(customerRoute, /p_page_size: pageSize/);
+  assert.match(customerRoute, /p_page: page/);
   assert.doesNotMatch(
     customerWorkspace,
     /customer\.email, customer\.mobile[\s\S]{0,120}No contact details/,

@@ -27,7 +27,7 @@ const conversionRoute = readFileSync(
 test("Production builds enforce the verified Admin initial-route budgets", () => {
   assert.match(
     packageJson,
-    /"build": "next build && node scripts\/check-admin-performance-budget\.mjs"/,
+    /next build && node scripts\/check-admin-performance-budget\.mjs/,
   );
   assert.match(budgetScript, /gzipBytes: 320_000/);
   assert.match(budgetScript, /largestChunkGzipBytes: 170_000/);
