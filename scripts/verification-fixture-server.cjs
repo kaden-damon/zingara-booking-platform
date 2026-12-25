@@ -28,14 +28,15 @@ async function start(){
   await query("insert into platform_owner_bindings values($1,$2,'platform-owner')",[ids.owner,users.owner]);
   await query("insert into platform_preferences values('system_maintenance',$1::jsonb,1)",[JSON.stringify({staff:{enabled:false},public:{enabled:false}})]);
   await db.exec(fs.readFileSync("supabase/migrations/20261225080000_booking_verification_and_scam_reports.sql","utf8"));
-  const allowed=new Set(["staff_profiles","admin_policy_acceptances","platform_preferences","management_email_notification_routes","booking_verification_preview_records","booking_verification_challenges","booking_verification_sessions","verification_module_settings","verification_module_activity","scam_case_access","scam_reports","scam_report_evidence","scam_report_activity"]);
-  const rpc=new Set(["consume_booking_verification_code","submit_scam_report","reserve_scam_evidence","configure_verification_module","search_scam_reports","update_scam_report_atomic"]);
+  await db.exec(fs.readFileSync("supabase/migrations/20261225100000_scam_register_review_and_preview_access.sql","utf8"));
+  const allowed=new Set(["staff_profiles","admin_policy_acceptances","platform_preferences","management_email_notification_routes","booking_verification_preview_records","booking_verification_challenges","booking_verification_sessions","verification_module_settings","verification_module_activity","verification_preview_access","scam_case_access","scam_reports","scam_report_evidence","scam_report_activity"]);
+  const rpc=new Set(["consume_booking_verification_code","submit_scam_report","reserve_scam_evidence","configure_verification_module","configure_verification_preview_access","verification_staff_access","search_scam_reports","update_scam_report_atomic","review_scam_report_atomic"]);
   const server=http.createServer(async(req,res)=>{
     requests++; const url=new URL(req.url,`http://127.0.0.1:${port}`);
     function send(data,status=200){res.writeHead(status,{"Content-Type":"application/json","Access-Control-Allow-Origin":"http://127.0.0.1:4197","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Expose-Headers":"content-range","Cache-Control":"no-store"});res.end(JSON.stringify(data));}
     try{
       if(req.method==="OPTIONS"){send({});return;}
-      if(url.pathname==="/_fixture/fail-next-update"){failNextRpc="update_scam_report_atomic";return send({armed:true});}
+      if(url.pathname==="/_fixture/fail-next-update"){failNextRpc="review_scam_report_atomic";return send({armed:true});}
       if(url.pathname==="/_fixture/session"){
         const key=url.searchParams.get("reviewer")||"owner";if(!users[key])return send({},404);
         return send({access_token:tokens[key],refresh_token:"fictional-refresh-token",expires_at:Math.floor(Date.now()/1000)+86400,expires_in:86400,token_type:"bearer",user:{id:users[key],email:`${key}@example.invalid`,app_metadata:{},user_metadata:{}}});
@@ -88,6 +89,9 @@ async function start(){
         rows=await query(`select * from ${identifier(endpoint)}${where}${sort} limit ${limit} offset ${offset}`,args);
         res.setHeader("Content-Range",`${offset}-${offset+rows.length-1}/${count}`);
         if(endpoint==="scam_report_activity")rows=rows.map(r=>({...r,actor:r.actor_id?{full_name:"Fictional authorised reviewer"}:null}));
+        if(endpoint==="scam_report_evidence" && url.searchParams.get("select")?.includes("report:")) {
+          for(const row of rows) row.report=(await query("select dataset from scam_reports where id=$1",[row.report_id]))[0];
+        }
       }
       if(req.headers.accept?.includes("application/vnd.pgrst.object+json"))return rows.length===1?send(rows[0]):send({code:"PGRST116",details:`The result contains ${rows.length} rows`,message:"JSON object requested, multiple (or no) rows returned"},406);
       return send(rows);

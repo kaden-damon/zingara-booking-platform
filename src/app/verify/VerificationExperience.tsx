@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import type { VerificationResult } from "@/lib/bookingVerification";
+import type { VerificationBadge, VerificationResult } from "@/lib/bookingVerification";
+import { ActionIcon } from "../admin/ReviewWorkspaceControls";
 import { officialBoxOffice, officialBookingUrl } from "@/lib/bookingVerification";
 import { scamAcknowledgement, scamPrivacyNotice } from "@/lib/scamReports";
 import styles from "./verification.module.css";
 
-type Result = VerificationResult & { reference: string; date: string; time: string; venue: string };
+type Result = VerificationResult & { reference: string; date: string; time: string; venue: string; badges: VerificationBadge[]; complimentary: boolean; ticketChecked: boolean };
 export type VerificationFixture = { key: string; reference: string; email: string; ticket: string; venue: string };
 async function requestJson(path: string, body: unknown, preview: boolean) {
   if (preview) {
@@ -19,6 +20,10 @@ async function requestJson(path: string, body: unknown, preview: boolean) {
   return data;
 }
 const money = (value: number | null) => value === null ? "Requires review" : new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(value);
+function StatusBadge({ badge }: { badge: VerificationBadge }) {
+  return <span className={`${styles.badge} ${styles[badge.tone]}`} data-verification-badge={badge.label}
+    title={badge.label === "Payment Verified" ? "Matched to Zingara's saved payment evidence." : undefined}><ActionIcon name={badge.icon} />{badge.label}</span>;
+}
 export default function VerificationExperience({ preview = false, fixtures = [] }: { preview?: boolean; fixtures?: VerificationFixture[] }) {
   const [reference, setReference] = useState(""); const [email, setEmail] = useState(""); const [code, setCode] = useState("");
   const [challenge, setChallenge] = useState(""); const [previewCode, setPreviewCode] = useState(""); const [ticket, setTicket] = useState("");
@@ -39,39 +44,46 @@ export default function VerificationExperience({ preview = false, fixtures = [] 
     finally { setBusy(false); }
   }
   return <div className={styles.experience}>
-    <h1>Verify Your Booking</h1>
-    <p>Check your booking, ticket and recorded payment status.</p>
-    {preview && <label>Fictional booking<select value={reference} onChange={e => {
+    {preview && <details className={styles.previewTools}><summary>Fictional booking</summary><label>Fictional booking<select value={reference} onChange={e => {
       const f = fixtures.find(f => f.reference === e.target.value); if (!f) return;
       challengeRequest.current = ""; setReference(f.reference); setEmail(f.email); setTicket(f.ticket); setChallenge(""); setResult(null); setVerified(false); setMessage(""); setError(""); setPreviewCode("");
-    }}><option value="">Select a booking</option>{fixtures.map(f => <option key={f.key} value={f.reference}>{f.venue === "cape-town" ? "Cape Town" : "Johannesburg"} · {f.key.replace("preview-", "")}</option>)}</select></label>}
-    {!verified && <form onSubmit={e => void act(challenge ? "confirm-code" : "request-code", e)}>
-      {!challenge ? <><label>Booking reference<input required autoComplete="off" maxLength={100} value={reference} onChange={e => setReference(e.target.value)} /></label>
-        <label>Booking email<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <p className={styles.small}>We’ll send a code to the email saved on your booking. No access to that email? Contact Box Office.</p></>
-      : <><label>Verification code<input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value)} /></label>
-        {previewCode && <p className={styles.notice}>Private preview code: <strong>{previewCode}</strong>. No email was sent.</p>}
-        <button className={styles.link} type="button" disabled={busy} onClick={() => { challengeRequest.current = ""; setChallenge(""); setCode(""); setPreviewCode(""); setMessage(""); }}>Use different details or request a new code</button></>}
-      <button disabled={busy} type="submit">{busy ? "Checking…" : challenge ? "Verify booking" : "Send code"}</button>
-    </form>}
-    <p role="status">{message}</p><p className={styles.error} role="alert">{error}</p>
-    {result && <section className={styles.result} aria-live="polite" data-state={result.state}>
-      <h2>{result.heading}</h2><strong>{result.reference}</strong><p>{result.message}</p>
-      <dl><dt>Performance</dt><dd>{result.venue === "cape-town" ? "Cape Town" : result.venue === "johannesburg" ? "Johannesburg" : "Venue requires confirmation"} · {result.date} · {result.time}</dd>
-        <dt>Recorded payments</dt><dd>{money(result.recordedPaid)}</dd><dt>Outstanding</dt><dd>{money(result.outstanding)}</dd>
-        <dt>Ticket</dt><dd>{({ valid: "Valid", invalid: "Not currently valid", used: "Previously used", "not-issued": "Not issued" })[result.ticket]}</dd>
-        <dt>Admission</dt><dd>{({ eligible: "Eligible under existing terms", used: "Already used", ineligible: "Not eligible", "box-office": "Contact Box Office" })[result.admission]}</dd></dl>
-      <form onSubmit={e => void act("verify", e)}><label>Ticket code (optional)<input value={ticket} maxLength={500} autoComplete="off" onChange={e => setTicket(e.target.value)} /></label><button disabled={busy}>Check ticket</button></form>
-      <p className={styles.small}>Verification does not check you in or collect payment. Screenshots and uploaded receipts are not proof of payment received.</p>
-      <button className={styles.link} disabled={busy} type="button" onClick={async () => {
-        setBusy(true); setError(""); try { await requestJson(endpoint, { action: "clear" }, preview); challengeRequest.current = "";
-          setResult(null); setVerified(false); setChallenge(""); setReference(""); setEmail(""); setTicket(""); setMessage("");
-        } catch { setError("Verification could not be cleared. Please try again."); } finally { setBusy(false); }
-      }}>Clear verification</button>
-    </section>}
-    <section className={styles.secondary}><button type="button" className={styles.link} aria-expanded={reportOpen} onClick={() => setReportOpen(!reportOpen)}>{reportOpen ? "Close report form" : "Report a Scam"}</button>
-      {reportOpen && <ScamReportForm preview={preview} />}</section>
-    <footer><p>Official bookings: <a href={officialBookingUrl}>book.zingara.co.za</a></p><p><a href={`mailto:${officialBoxOffice.email}`}>{officialBoxOffice.email}</a> · <a href="tel:+27218910448">{officialBoxOffice.phone}</a></p><Link href="/legal">Legal Centre</Link></footer>
+    }}><option value="">Select a booking</option>{fixtures.map(f => <option key={f.key} value={f.reference}>{f.venue === "cape-town" ? "Cape Town" : "Johannesburg"} · {f.key.replace("preview-", "")}</option>)}</select></label></details>}
+    <div className={styles.panel} data-guest-verification>
+      <h1>{reportOpen ? "Report a Scam" : "Verify Your Booking"}</h1>
+      <div hidden={reportOpen}>
+        {!verified && <form onSubmit={e => void act(challenge ? "confirm-code" : "request-code", e)}>
+          {!challenge ? <><label>Booking reference<input required autoComplete="off" maxLength={100} value={reference} onChange={e => { challengeRequest.current = ""; setReference(e.target.value); }} /></label>
+            <label>Booking email<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={e => { challengeRequest.current = ""; setEmail(e.target.value); }} /></label>
+            <p className={styles.small}>Use the email saved on your booking. We will request a code to confirm it is yours.</p></>
+            : <><label>Verification code<input className={styles.codeInput} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value)} /></label>
+              {previewCode && <p className={styles.notice}>Private preview code: <strong>{previewCode}</strong>. No email was sent.</p>}</>}
+          <button disabled={busy} type="submit">{busy ? "Checking..." : challenge ? "Verify booking" : "Send code"}</button>
+          {challenge && <button className={styles.link} type="button" disabled={busy} onClick={() => { challengeRequest.current = ""; setChallenge(""); setCode(""); setPreviewCode(""); setMessage(""); setError(""); }}>Use different details</button>}
+        </form>}
+        {message && !verified && <p role="status" className={styles.small}>{message}</p>}
+        {error && <div role="alert" className={styles.error}><StatusBadge badge={{ label: "Unable to Verify", tone: "amber", icon: "notice" }} /><p>{error}</p></div>}
+        {verified && !result && <button disabled={busy} onClick={() => void act("verify")}>{busy ? "Checking..." : "Retry verification"}</button>}
+        {result && <section className={styles.result} aria-live="polite" data-state={result.state}>
+          <h2 className={styles.srOnly}>{result.heading}</h2>
+          <div className={styles.badges}>{(result.badges ?? []).map(badge => <StatusBadge key={badge.label} badge={badge} />)}</div>
+          <p className={styles.reference}>{result.reference}</p>
+          <p className={styles.performance}>{result.venue === "cape-town" ? "Cape Town" : result.venue === "johannesburg" ? "Johannesburg" : "Venue requires confirmation"} · {result.date} · {result.time}</p>
+          {result.complimentary && <p className={styles.notice}>Complimentary booking.</p>}
+          {result.state !== "verified" && <p className={styles.guidance}>{result.message}</p>}
+          <dl><div><dt>Recorded payments</dt><dd>{money(result.recordedPaid)}</dd></div><div><dt>Outstanding</dt><dd>{money(result.outstanding)}</dd></div></dl>
+          <p className={styles.small}>Admission: {({ eligible: "Subject to existing terms and entrance checks.", used: "This ticket cannot be used again.", ineligible: "Not currently eligible. Contact Box Office.", "box-office": "Box Office can confirm your admission arrangements." })[result.admission]}</p>
+          <details className={styles.ticketCheck}><summary>{result.ticketChecked ? "Check another ticket" : "Check a ticket"}</summary><form onSubmit={e => void act("verify", e)}><label>Ticket code<input value={ticket} maxLength={500} autoComplete="off" onChange={e => setTicket(e.target.value)} /></label><button disabled={busy}>Check ticket</button></form></details>
+          <button className={styles.link} disabled={busy} type="button" onClick={async () => {
+            setBusy(true); setError(""); try { await requestJson(endpoint, { action: "clear" }, preview); challengeRequest.current = "";
+              setResult(null); setVerified(false); setChallenge(""); setReference(""); setEmail(""); setTicket(""); setMessage("");
+            } catch { setError("Verification could not be cleared. Please try again."); } finally { setBusy(false); }
+          }}>Start again</button>
+        </section>}
+      </div>
+      <section className={styles.secondary}><button type="button" className={styles.link} aria-expanded={reportOpen} onClick={() => setReportOpen(!reportOpen)}>{reportOpen ? "Back to verification" : "Report a Scam"}</button>
+        {reportOpen && <ScamReportForm preview={preview} />}</section>
+      <footer><p>Official bookings: <a href={officialBookingUrl}>book.zingara.co.za</a></p><p><a href={`mailto:${officialBoxOffice.email}`}>{officialBoxOffice.email}</a> · <a href="tel:+27218910448">{officialBoxOffice.phone}</a></p><Link href="/legal">Legal Centre</Link></footer>
+    </div>
   </div>;
 }
 function ScamReportForm({ preview }: { preview: boolean }) {
@@ -106,9 +118,9 @@ function ScamReportForm({ preview }: { preview: boolean }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Your report could not be saved. Please try again."); }
     finally { setBusy(false); }
   }
-  if (complete && saved) return <section role="status"><h2>Report Received</h2><strong>{saved.reference}</strong><p>{scamAcknowledgement}</p></section>;
+  if (complete && saved) return <section role="status"><h2 className={styles.srOnly}>Report Received</h2><StatusBadge badge={{ label: "Report Received", tone: "green", icon: "check" }} /><p className={styles.reference}>{saved.reference}</p><p>{scamAcknowledgement}</p></section>;
   return <form onSubmit={submit} className={styles.scamForm}>
-    <h2>Report a Scam</h2><p>{scamPrivacyNotice}</p><p className={styles.small}>Your email and a description are required for follow-up. Other information is optional. <Link href="/royal-decrees/privacy-policy">Privacy Policy</Link></p>
+    <p className={styles.small}>{scamPrivacyNotice}</p><p className={styles.small}>Your email and a description are required. Other details are optional. <Link href="/royal-decrees/privacy-policy">Privacy Policy</Link></p>
     {!saved && <><div className={styles.columns}><label>Your name<input name="contactName" maxLength={120} autoComplete="name" /></label><label>Your email<input name="contactEmail" type="email" required maxLength={254} autoComplete="email" /></label></div>
       <label>What happened?<textarea required name="description" maxLength={3000} rows={4} /></label>
       <details><summary>Reported listing, contact or payment details</summary>

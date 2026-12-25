@@ -1,17 +1,18 @@
 import { createHash } from "node:crypto";
-import { requireScamCaseAccess } from "@/lib/scamCaseAccess";
+import { canAccessScamDataset, requireScamCaseAccess } from "@/lib/scamCaseAccess";
 import { scamEvidenceBucket } from "@/lib/scamEvidence";
 import { privateVerificationResponse as reply } from "@/lib/verificationSecurity";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
-  const auth = await requireScamCaseAccess(request);
+  const auth = await requireScamCaseAccess(request, "either");
   if (auth.error || !auth.serviceClient || !auth.staffProfile) return auth.error;
   const client = auth.serviceClient; const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return reply({ error: "Case not found." }, 404);
   try {
-    const { data: r, error } = await client.from("scam_reports").select("id,reference,dataset,status,contact_name,contact_email,description,website,reported_phone,reported_email,amount_paid,payment_method,created_at,closed_at,legal_hold").eq("id", id).maybeSingle();
+    const { data: r, error } = await client.from("scam_reports").select("id,reference,dataset,status,reviewed_at,reviewed_by,contact_name,contact_email,description,website,reported_phone,reported_email,amount_paid,payment_method,created_at,closed_at,legal_hold").eq("id", id).maybeSingle();
     if (error) throw error;
     if (!r) return reply({ error: "Case not found." }, 404);
+    if (!canAccessScamDataset(auth, r.dataset)) return reply({ error: "You do not have access to this report." }, 403);
     const { data: files, error: ee } = await client.from("scam_report_evidence").select("id,storage_path,preview_path,sha256,original_filename").eq("report_id", id).eq("status", "ready");
     if (ee) throw ee;
     const { default: JSZip } = await import("jszip"); const zip = new JSZip();

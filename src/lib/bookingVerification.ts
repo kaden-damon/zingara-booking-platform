@@ -12,6 +12,20 @@ export type VerificationResult = {
   ticket: "valid" | "used" | "invalid" | "not-issued";
   recordedPaid: number | null; outstanding: number | null;
 };
+export type VerificationBadge = { label: string; tone: "green" | "amber" | "red"; icon: "check" | "notice" | "cross" };
+export function bookingVerificationBadges(result: VerificationResult, paymentEvidenceVerified = false, cancelled = false, ticketChecked = true): VerificationBadge[] {
+  const badges: VerificationBadge[] = [{ label: "Booking Verified", tone: "green", icon: "check" }];
+  if (ticketChecked && result.ticket === "valid" && ["verified", "outstanding"].includes(result.state))
+    badges.push({ label: "Ticket Verified", tone: "green", icon: "check" });
+  if (paymentEvidenceVerified && result.recordedPaid !== null && result.recordedPaid > 0)
+    badges.push({ label: "Payment Verified", tone: "green", icon: "check" });
+  if (result.state === "outstanding" && result.outstanding !== null && result.outstanding > 0)
+    badges.push({ label: "Balance Outstanding", tone: "amber", icon: "notice" });
+  if (result.admission === "used") badges.push({ label: "Ticket Already Used", tone: "red", icon: "cross" });
+  else if (result.state === "ineligible") badges.push({ label: cancelled ? ticketChecked ? "Ticket Cancelled" : "Booking Cancelled" : "Unable to Verify", tone: "red", icon: "cross" });
+  else if (result.state === "review") badges.push({ label: "Unable to Verify", tone: "amber", icon: "notice" });
+  return badges;
+}
 
 export const unableToVerify = "We could not verify those details. Please check them or contact Box Office. This does not mean a booking is fraudulent.";
 export const officialBookingUrl = "https://book.zingara.co.za";
@@ -58,7 +72,8 @@ export function projectBookingVerification(input: {
     paymentStatus: b.payment_status.replaceAll("_", "-") as DemoBooking["paymentStatus"],
     totalPrice: b.total_amount, balanceDue: b.balance_outstanding,
   });
-  if (used || entranceState === "Checked In") return { ...base, heading: "Ticket Already Used", ticket: "used", admission: "used", message: "This ticket has already been used. It cannot be used for another admission." };
+  if (used) return { ...base, heading: "Ticket Already Used", ticket: "used", admission: "used", message: "This ticket has already been used. It cannot be used for another admission." };
+  if (entranceState === "Checked In") return { ...base, message: "This booking has recorded entry. Please contact Box Office to confirm this ticket's admission arrangements." };
   if (input.suppliedTicket === null || (input.suppliedTicket && terminal.has(input.suppliedTicket.ticket_status)))
     return { ...base, state: "ineligible", heading: "Unable to Verify Ticket", admission: "ineligible", message: "We could not confirm this ticket as valid for your booking. Please contact Box Office." };
   if (b.balance_outstanding > 0 && ["confirmed", "new", "pending_payment", "pending"].includes(b.booking_status))

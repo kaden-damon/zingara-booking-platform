@@ -28,6 +28,7 @@ for (const file of [
   "bookingFinancialDocumentFeature", "bookingFeeFinancialIntegrity", "xero/bookingInvoice",
   "guestDepositPaymentLink",
   "standardPaymentPolicy",
+  "bookingVerificationPayments",
 ]) require(`../src/lib/${file}.test.ts`);
 require("../src/lib/payfast/credentialTransition.test.ts");
 require("../src/lib/payfast/credentialTransition.integration.test.cjs");

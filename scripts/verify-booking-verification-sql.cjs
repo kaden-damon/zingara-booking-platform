@@ -89,6 +89,51 @@ async function run() {
     await db.exec("alter sequence scam_reports_report_number_seq restart with 1000000");
     const million = (await query(submit,[randomUUID(),"million","token","preview",kaden,JSON.stringify(input)]))[0].r;
     equals(million.reference, "SCAM-1000000");
+    await db.exec(fs.readFileSync("supabase/migrations/20261225100000_scam_register_review_and_preview_access.sql", "utf8"));
+    equals((await query("select status,reviewed_at,reviewed_by from scam_reports where id=$1",[first.id]))[0],{status:"reviewing",reviewed_at:null,reviewed_by:null});
+    equals((await query("select relrowsecurity from pg_class where oid='verification_preview_access'::regclass"))[0].relrowsecurity,true);
+    for(const role of ["anon","authenticated"]) for(const privilege of ["SELECT","INSERT","UPDATE","DELETE"])
+      equals((await query("select has_table_privilege($1,'verification_preview_access',$2) allowed",[role,privilege]))[0].allowed,false);
+    for(const signature of ["scam_dataset_access(uuid,uuid,text)","verification_staff_access(uuid,uuid)","configure_verification_preview_access(uuid,uuid,uuid,boolean)","review_scam_report_atomic(uuid,uuid,uuid,integer,text,boolean,boolean)"])
+      for(const role of ["anon","authenticated"]) equals((await query("select has_function_privilege($1,$2,'EXECUTE') allowed",[role,signature]))[0].allowed,false);
+    const previewAccess="select configure_verification_preview_access($1,$2,$3,$4)";
+    const rights="select verification_staff_access($1,$2) r";
+    await rejects(previewAccess,[fatima,staffUser,other,true],/OWNER_REQUIRED/);
+    await rejects(previewAccess,[kaden,ownerUser,kaden,false],/OWNER_ACCESS_PROTECTED/);
+    await query(previewAccess,[kaden,ownerUser,other,true]);
+    equals((await query(rights,[other,otherUser]))[0].r,{canPreview:true,canManageLive:false});
+    equals((await query(rights,[other,ownerUser]))[0].r,{canPreview:false,canManageLive:false});
+    equals((await query(search,[other,otherUser,"preview","","",1]))[0].r.total,2);
+    await rejects(search,[other,otherUser,"live","","",1],/FRAUD_CASE_ACCESS_REQUIRED/);
+    const review="select review_scam_report_atomic($1,$2,$3,$4,$5,$6,$7) r";
+    await rejects(review,[live.id,other,otherUser,1,"not authorised",true,true],/FRAUD_CASE_ACCESS_REQUIRED/);
+    await rejects(update,[live.id,other,otherUser,1,"closed","not authorised",true],/FRAUD_CASE_ACCESS_REQUIRED/);
+    await query(review,[million.id,other,otherUser,1,"Reviewed fictional report",true,true]);
+    const reviewed=(await query("select status,reviewed_at,reviewed_by,closed_at,revision,legal_hold from scam_reports where id=$1",[million.id]))[0];
+    equals(reviewed.status,"new"); equals(reviewed.reviewed_by,other); assert.ok(reviewed.reviewed_at && reviewed.closed_at);checks++;
+    equals((await query(search,[other,otherUser,"preview","SCAM-1000000","new",1]))[0].r.total,0);
+    equals((await query(search,[other,otherUser,"preview","SCAM-1000000","reviewed",1]))[0].r.total,1);
+    await query(review,[million.id,other,otherUser,2,"Later note",false,false]);
+    equals((await query("select reviewed_at,closed_at from scam_reports where id=$1",[million.id]))[0],{reviewed_at:reviewed.reviewed_at,closed_at:reviewed.closed_at});
+    equals((await query("select count(*)::int n from scam_report_activity where report_id=$1 and action='report-reviewed'",[million.id]))[0].n,1);
+    await rejects(review,[million.id,other,otherUser,2,"stale",true,true],/STALE_CASE_REVISION/);
+    const closed=(await query(update,[first.id,kaden,ownerUser,3,"closed","Historic close",true]))[0].r;
+    await query(review,[first.id,other,otherUser,4,"Legacy note",true,true]);
+    equals((await query("select status,closed_at,reviewed_at from scam_reports where id=$1",[first.id]))[0],{status:"closed",closed_at:new Date(closed.closed_at),reviewed_at:null});
+    await query(previewAccess,[kaden,ownerUser,other,false]);
+    await rejects(search,[other,otherUser,"preview","","",1],/FRAUD_CASE_ACCESS_REQUIRED/);
+    await query(configure,[kaden,ownerUser,false,other,true]);
+    equals((await query(rights,[other,otherUser]))[0].r,{canPreview:false,canManageLive:true});
+    await rejects(submit,[randomUUID(),"preview-denied","token","preview",other,JSON.stringify(input)],/FRAUD_CASE_ACCESS_REQUIRED/);
+    await query(configure,[kaden,ownerUser,false,other,false]);
+    // Pagination and combined filters cover the entire cohort, not a loaded page.
+    for(let n=0;n<23;n++) await query(submit,[randomUUID(),"page-"+n,"token","preview",kaden,JSON.stringify({...input,contactName:"Page "+n,description:"Paging cohort"})]);
+    for(const [page,length]of [[1,10],[2,10],[3,3]]) {
+      const list=(await query(search,[kaden,ownerUser,"preview","Paging cohort","new",page]))[0].r;
+      equals(list.total,23);equals(list.rows.length,length);equals(list.pageSize,10);
+    }
+    equals((await query(search,[kaden,ownerUser,"preview","Paging cohort","reviewed",1]))[0].r.total,0);
+    equals((await query("select count(*)::int n from bookings"))[0].n,0);
     console.log(`PASS: ${checks} PostgreSQL constraints, grants, access, replay, concurrency, idempotency and dataset checks.`);
   } finally { await db.close(); }
 }

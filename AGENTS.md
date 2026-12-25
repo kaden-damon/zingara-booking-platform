@@ -318,6 +318,14 @@ until template approval. Notification authority does not grant case access.
 Proposed retention is 12 months after closure, subject to management/legal
 approval, with legal holds. Do not enable speculative evidence deletion.
 
+Private preview grants are separate from genuine scam-report/evidence authority.
+Kaden configures each explicitly in Platform Operations without role changes.
+Preview-only access must never permit genuine report reads, writes, images,
+exports or customer verification. Enforce the dataset boundary in server APIs
+and installed SQL, not only navigation. Scam Reports reuses Reviews controls and
+amber styling. New/Reviewed uses actual review evidence; retain legacy statuses,
+history and original closure times without fabricated retrospective review dates.
+
 Ownership proof precedes any booking, ticket or financial disclosure. Verification
 must read authoritative saved records without refreshing tickets, checking in,
 issuing tickets, initiating payment or changing financial records. Existing ticket
@@ -325,6 +333,10 @@ GET and scanning routes have side effects: do not use them as read-only readers.
 Never treat a submitted receipt or screenshot as proof of money received. Unknown
 or unmatched information is not a finding of fraud. Preserve current admission
 rules; the documented deposit/admission conflict needs separate resolution.
+Compact status badges must be server-derived: payment evidence must reconcile
+exactly to recorded receipts, a specific ticket needs its saved code checked, and
+COMP is not a payment. Booking authenticity is distinct from admission. A booking
+with some recorded entry does not establish that every individual ticket was used.
 
 Fictional preview bookings and simulated reports stay separate from genuine
 records. Preview access is authenticated and explicitly authorised; preview must

@@ -6,7 +6,7 @@ import { sendZingaraEmail } from "./email/smtp";
 import { createBrandedCustomerEmail } from "./email/customerEmail";
 import { verificationCodeMessage } from "./verificationEmailContent";
 import { normalizeTicketReference } from "./zingaraDemo";
-import { projectBookingVerification, unableToVerify } from "./bookingVerification";
+import { bookingVerificationBadges, projectBookingVerification, unableToVerify } from "./bookingVerification";
 import { loadVerificationRecord, loadVerificationContact } from "./bookingVerificationRecords";
 import { enforceVerificationLimit, hashVerificationCode, hashVerificationToken, newVerificationToken,
   privateVerificationResponse as reply, readBoundedBody, sameOriginRequest, verificationCookie, verificationEnabled } from "./verificationSecurity";
@@ -101,7 +101,10 @@ export async function handleBookingVerification(request: Request, previewActor?:
     const result = projectBookingVerification({ booking: record.booking, tickets: record.tickets,
       performanceDate: record.date, paymentReview: record.paymentReview,
       suppliedTicket: supplied ? record.tickets.find(t => normalizeTicketReference(t.ticket_code) === normalizeTicketReference(supplied)) ?? null : undefined });
-    return reply({ ...result, reference: record.reference, date: record.date, time: record.time, venue: record.venue });
+    return reply({ ...result, badges: bookingVerificationBadges(result, record.paymentEvidenceVerified === true, record.booking.booking_status === "cancelled", Boolean(supplied)),
+      ticketChecked: Boolean(supplied),
+      complimentary: record.booking.payment_status === "comp_vip" && record.booking.total_amount === 0 && record.booking.balance_outstanding === 0,
+      reference: record.reference, date: record.date, time: record.time, venue: record.venue });
   } catch { console.error("[Zingara verification] Request failed", { correlationId });
     return reply({ error: "Verification is temporarily unavailable. Please contact Box Office.", correlationId }, 503); }
 }

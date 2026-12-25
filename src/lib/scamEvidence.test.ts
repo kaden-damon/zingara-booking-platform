@@ -29,3 +29,20 @@ test("case references and operational controls keep the approved plain-language 
   assert.match(ui, /legalHold: hold/);
   assert.match(scamAlertContent("SCAM-1000000").subject, /SCAM-1000000/);
 });
+test("Scam Reports reuses Reviews controls and keeps evidence and advanced actions private", () => {
+  const root = new URL("../app/admin/", import.meta.url);
+  const ui = readFileSync(new URL("FraudReportsWorkspace.tsx", root), "utf8");
+  const reviews = readFileSync(new URL("ReviewsAdminWorkspace.tsx", root), "utf8");
+  for (const source of [ui,reviews]) assert.match(source, /import \{ ActionIcon, FilterSelect, pageButtonClass \} from ".\/ReviewWorkspaceControls"/);
+  assert.match(ui, />Scam Reports<\/h1>/);
+  assert.match(ui, /isScamReportReviewed/);
+  assert.match(ui, /\{selectedId && <div/);
+  assert.match(ui, /Mark as Reviewed/);
+  assert.doesNotMatch(ui, /nextStatus|Download image/);
+  assert.match(ui, /URL.revokeObjectURL/);
+  assert.match(ui, /Authorization:.*Bearer/);
+  assert.match(ui, /Submitted evidence/);
+  assert.match(ui, /text-amber-300/);
+  assert.ok(ui.indexOf(">Advanced Options<") < ui.indexOf(">Download report<"));
+  assert.match(ui, /getReviewPageCount/);
+});

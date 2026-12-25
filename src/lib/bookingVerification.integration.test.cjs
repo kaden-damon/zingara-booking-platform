@@ -8,9 +8,10 @@ function compile(file,resolve,extra={}) {
 function harness(venue="cape-town",envOverrides={}) {
   const env={BOOKING_VERIFICATION_ENABLED:"true",NEXT_PUBLIC_APP_URL:"https://fictional.invalid",SUPABASE_SERVICE_ROLE_KEY:"fictional-test-key-not-a-credential",...envOverrides};
   const tables={verification_module_settings:[{id:true,public_enabled:true}],bookings:[{id:"11111111-1111-4111-8111-111111111111",booking_reference:"ZNG-FICTION",customer_id:"customer",show_id:"show",booking_status:"confirmed",payment_status:"fully_paid",total_amount:3000,amount_paid:3000,balance_outstanding:0,archived_at:null}],customers:[{id:"customer",email:"avery@example.invalid"}],shows:[{id:"show",date:"2027-01-10",time:"18:00",venue}],tickets:[{id:"ticket",booking_id:"11111111-1111-4111-8111-111111111111",ticket_code:"ZNG-FICTION-T1",ticket_status:"valid"}],ticket_validations:[],payfast_reconciliation_actions:[],booking_verification_challenges:[],booking_verification_sessions:[]};
+  tables.payments=[{id:"payment",booking_id:tables.bookings[0].id,amount:3000,method:"payfast",payment_status:"fully_paid",payment_type:"full_payment",processed_at:"2026-12-25T00:00:00Z",provider_transaction_id:"fictional-provider",provider_gross_amount:3000,reference:"ZNG-FICTION",manualEvidence:[],reversals:[],refunds:[]}];
   const calls=[],mutations=[],outbox=[],deferred=[],jar=new Map();let rateMode="allowed",failedTable="";
   const client={from(table){calls.push(table);let filters=[],operation="read",payload,duplicate=false;
-    const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gt(k,v){filters.push(r=>r[k]>v);return q;},limit(){return q;},
+    const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){if(!k.includes("."))filters.push(r=>v.includes(r[k]));return q;},gt(k,v){filters.push(r=>r[k]>v);return q;},limit(){return q;},
       upsert(p){operation="insert";payload=p;duplicate=true;return q;},update(p){operation="update";payload=p;return q;},insert(p){operation="insert";payload=p;return q;},
       single(){return execute(true);},maybeSingle(){return execute(true);},then(resolve,reject){return execute(false).then(resolve,reject);}};
     async function execute(single){
@@ -89,7 +90,7 @@ test("expired sessions and preview challenges cannot cross the public boundary",
 });
 test("case manager access never follows Super Admin role alone",async()=>{
   for(const [id,allowed]of [["kaden",true],["fatima",true],["tracy",false],["unrelated-super-admin",false]]){
-    const auth={error:null,serviceClient:{from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:allowed?{staff_profile_id:id}:null,error:null})})},staffProfile:{id,active:true},user:{id:id+"-user"}};
+    const auth={error:null,serviceClient:{rpc:async(name,p)=>{assert.equal(name,"verification_staff_access");assert.equal(p.p_actor,id);assert.equal(p.p_user,id+"-user");return {data:{canManageLive:allowed,canPreview:allowed},error:null};}},staffProfile:{id,active:true},user:{id:id+"-user"}};
     const access=compile("src/lib/scamCaseAccess.ts",name=>name==="./supabase/serverAdmin"?{requireActiveStaff:async()=>auth}:name==="./platformOwnerAccess"?{hasPlatformOwnerBinding:()=>id==="kaden"}:name==="./verificationSecurity"?{privateVerificationResponse:(v,status)=>Response.json(v,{status})}:require(name),{process:{env:{BOOKING_VERIFICATION_PREVIEW_ENABLED:"true"}}});
     const result=await access.requireScamCaseAccess(new Request("https://fictional.invalid"));assert.equal(!result.error,allowed);if(!allowed)assert.equal(result.error.status,403);
   }
@@ -114,5 +115,19 @@ test("scam notifications require approval, never send previews and never retry a
     await notify.sendScamReportAlert(client,"report");
     const expected=["success","failure"].includes(mode)?1:0;assert.equal(sends,expected);assert.equal(claims,expected);assert.equal(logs,expected);
     if(expected)assert.deepEqual(completed,[mode==="failure"?"failed":"sent"]);
+  }
+});
+test("preview grants never imply genuine-case authority and either grant can be revoked independently",async()=>{
+  for(const flags of [{canPreview:true,canManageLive:false},{canPreview:false,canManageLive:true},{canPreview:true,canManageLive:true},{canPreview:false,canManageLive:false}]){
+    let unavailable=false;
+    const auth={error:null,serviceClient:{rpc:async(name,p)=>{assert.equal(name,"verification_staff_access");assert.deepEqual(JSON.parse(JSON.stringify(p)),{p_actor:"reviewer",p_user:"reviewer-user"});return {data:flags,error:unavailable?{message:"unavailable"}:null};}},staffProfile:{id:"reviewer",active:true},user:{id:"reviewer-user"}};
+    const access=compile("src/lib/scamCaseAccess.ts",name=>name==="./supabase/serverAdmin"?{requireActiveStaff:async()=>auth}:name==="./platformOwnerAccess"?{hasPlatformOwnerBinding:()=>false}:name==="./verificationSecurity"?{privateVerificationResponse:(v,status)=>Response.json(v,{status})}:require(name),{process:{env:{BOOKING_VERIFICATION_PREVIEW_ENABLED:"true"}}});
+    for(const dataset of ["preview","live","either"]){
+      const result=await access.requireScamCaseAccess(new Request("https://fictional.invalid"),dataset);
+      const expected=dataset==="either"?flags.canPreview||flags.canManageLive:dataset==="preview"?flags.canPreview:flags.canManageLive;
+      assert.equal(!result.error,expected);if(!expected)assert.equal(result.error.status,403);
+    }
+    assert.equal(access.canAccessScamDataset(flags,"unexpected"),false);
+    unavailable=true;assert.equal((await access.requireScamCaseAccess(new Request("https://fictional.invalid"),"either")).error.status,503);
   }
 });

@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { projectBookingVerification, savedVerificationAmount } from "./bookingVerification";
-import { parseScamReport } from "./scamReports";
+import { isScamReportReviewed, parseScamReport } from "./scamReports";
 const booking = { booking_status: "confirmed", payment_status: "deposit_paid", total_amount: 3000, amount_paid: 1100, balance_outstanding: 1900, archived_at: null };
 const valid = { ticket_status: "valid" };
 const project = (changes = {}, tickets = [valid]) => projectBookingVerification({ booking: { ...booking, ...changes }, tickets, performanceDate: "2027-01-10", now: new Date("2026-12-25T10:00:00Z") });
+test("simple review labels preserve legacy status values and require actual review evidence", () => {
+  for (const status of ["new", "reviewing", "awaiting-information"]) {
+    const record = { status, reviewed_at: null };
+    assert.equal(isScamReportReviewed(record), false); assert.equal(record.status, status);
+    assert.equal(isScamReportReviewed({ ...record, reviewed_at: "2026-12-25T10:00:00Z" }), true);
+  }
+  assert.equal(isScamReportReviewed({ status: "closed", reviewed_at: null }), true);
+});
 test("genuine deposits verify without overriding existing entrance balance policy", () => {
   assert.equal(project().admission, "box-office"); assert.equal(project().state, "outstanding");
   assert.equal(project().recordedPaid, 1100); assert.equal(booking.amount_paid, 1100);

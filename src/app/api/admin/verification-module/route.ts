@@ -5,8 +5,10 @@ import { createBrandedCustomerEmail } from "@/lib/email/customerEmail";
 import { scamAlertContent, verificationCodeMessage } from "@/lib/verificationEmailContent";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
-  const auth = await requireScamCaseAccess(request);
+  const auth = await requireScamCaseAccess(request, "either");
   if (auth.error || !auth.serviceClient) return auth.error;
+  if (new URL(request.url).searchParams.get("access") === "true")
+    return reply({ canPreview: auth.canPreview, canManageLive: auth.canManageLive });
   if (new URL(request.url).searchParams.get("templates") === "true") {
     const messages = [{ subject: "Your Zingara verification code", message: verificationCodeMessage("123456"), heading: "Your Verification Code" },
       { ...scamAlertContent("SCAM-000001"), heading: "New Scam Report" }];
@@ -29,14 +31,16 @@ export async function GET(request: Request) {
   if (error) return reply({ error: "Module settings could not be loaded." }, 503);
   const { data: access, error: ae } = auth.owner ? await auth.serviceClient.from("scam_case_access").select("staff_profile_id,granted_at,granted_by") : { data: [], error: null };
   if (ae) return reply({ error: "Access settings could not be loaded." }, 503);
-  return reply({ settings, access, owner: auth.owner, activationApproved: verificationEnabled(),
+  const { data: previewAccess, error: pe } = auth.owner ? await auth.serviceClient.from("verification_preview_access").select("staff_profile_id,granted_at,granted_by") : { data: [], error: null };
+  if (pe) return reply({ error: "Preview access could not be loaded." }, 503);
+  return reply({ settings, access, previewAccess, owner: auth.owner, activationApproved: verificationEnabled(),
     privacyNotice: scamPrivacyNotice, retentionProposal: scamRetentionProposal,
     notification: { enabled: false, subject: "New scam report: {{report_reference}}",
       message: "A new suspected scam report has been received: {{report_reference}}. Review it in the secure Zingara Admin workspace. A report is an allegation, not a finding of fraud.",
       to: ["tracy@zingara.co.za", "fatima@zingara.co.za"], cc: ["kaden@kaden.co.za"] } });
 }
 export async function PATCH(request: Request) {
-  const auth = await requireScamCaseAccess(request);
+  const auth = await requireScamCaseAccess(request, "either");
   if (auth.error || !auth.serviceClient || !auth.staffProfile || !auth.user) return auth.error;
   if (!auth.owner || !sameOriginRequest(request)) return reply({ error: "Only the platform owner can change activation or case access." }, 403);
   try {
@@ -51,8 +55,11 @@ export async function PATCH(request: Request) {
     const access = typeof body.target === "string" && /^[0-9a-f-]{36}$/i.test(body.target) && typeof body.grant === "boolean";
     if (!access && typeof body.publicEnabled !== "boolean") return reply({ error: "Please check the setting." }, 400);
     if (!access && body.publicEnabled && !verificationEnabled()) return reply({ error: "Public activation is locked until management sign-off and the verified release are approved." }, 403);
-    const { error } = await auth.serviceClient.rpc("configure_verification_module", { p_actor: auth.staffProfile.id, p_user: auth.user.id,
-      p_public: access ? false : body.publicEnabled, p_target: access ? body.target : null, p_grant: access ? body.grant : null });
+    if (access && body.scope !== undefined && !["preview", "live"].includes(body.scope)) return reply({ error: "Please select the access type." }, 400);
+    const { error } = access && body.scope === "preview"
+      ? await auth.serviceClient.rpc("configure_verification_preview_access", { p_actor: auth.staffProfile.id, p_user: auth.user.id, p_target: body.target, p_grant: body.grant })
+      : await auth.serviceClient.rpc("configure_verification_module", { p_actor: auth.staffProfile.id, p_user: auth.user.id,
+        p_public: access ? false : body.publicEnabled, p_target: access ? body.target : null, p_grant: access ? body.grant : null });
     if (error) return reply({ error: "The setting was not saved. Owner access and staff security remain protected." }, 409);
     return reply({ saved: true });
   } catch { return reply({ error: "Please check the setting." }, 400); }

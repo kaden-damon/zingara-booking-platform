@@ -4,6 +4,47 @@ STATUS: PRIVATE MANAGEMENT PREVIEW DEPLOYED AND VERIFIED / PUBLIC ACTIVATION ON 
 
 ## Latest Checkpoint - Private Management Preview
 
+### Current Continuation - Reviews-Aligned Scam Register
+
+- Final candidate gates PASS:2539 full regressions,192 financial,39 module,
+  SQL193, actual local register cohort plus36 guest-journey assertions and20
+  final-build desktop/mobile PNGs with gallery/ZIP. Build1310473raw/319721gzip/
+  167481largest, unchanged caps. Changed module lint0errors; full changed Admin
+  page retains exactly2 pre-existing set-state-in-effect errors, fingerprint
+  compared against3181f9e6, no suppressions. Production bounded GET-only reader
+  preflight passes both venues. Backup51752823385 integrity verified.
+- Release in progress: reviewed new migration20261225100000 and scoped app only.
+  Public/alerts/deletion remain OFF. Actual hosted role/grant/image/review/export
+  verification and exact READY alias/cloud budget evidence still required.
+
+- Additional owner priority: refine the SAME guest verification component, using
+  compact record-backed green/amber/red badges and Reviews gold. Capture actual
+  initial/code/paid/deposit/COMP/unable/cancelled-or-used/report/acknowledgement
+  states on desktop and mobile with fictional records. Public activation stays
+  OFF; same authenticated private preview and no real notifications.
+- Authenticity and admission stay distinct. Payment Verified requires matched
+  saved payment evidence, not merely a submitted receipt or positive amount.
+  Reuse verifiedDocumentPayments without generating/reactivating any documents.
+  Unknown evidence must not turn a genuine booking/deposit/COMP into fraud.
+
+- Owner authorises private-preview simplification from3181f9e6; public activation
+  and all notification/deletion holds remain. Main reverified3181f9e6; dedicated
+  worktree clean atffde98cb evidence checkpoint before edits.
+- Reuse ReviewsAdminWorkspace FilterSelect, amber-300 tokens, selection/list and
+  pagination styling/helpers. Current Scam Reports duplicates styling, has a
+  four-state investigation dropdown and download-only image presentation.
+- Confirmed permission gap: requireScamCaseAccess currently gates both preview
+  and genuine datasets. Add separately audited preview grants, enforce dataset
+  authority in API AND SQL, including evidence/export/update/submit. Existing
+  genuine grants and staff roles unchanged; no automatic grants to reviewers.
+- New/Reviewed display uses explicit review evidence, preserving stored legacy
+  statuses and history. Historical closed reports display Reviewed without
+  fabricated actor/time; other legacy states await explicit Mark as Reviewed.
+  Keep optional notes, legal hold, secure sanitised image previews, full export.
+- Verify all2528 baseline checks plus new SQL/permission/filter/pagination/image/
+  concurrency and responsive acceptance; private-only release and hosted checks.
+  Customer verification/admission, finances and isolated environments unchanged.
+
 - COMPLETE private-preview release3181f9e61067e225820a43b07aea7a8ae0885d66:
   READY dpl_HySg3PZKdKezMhnL3PdzcGQj78fS, exact live alias
   book.zingara.co.za verified. New migration20261225080000 applied and ledger

@@ -20,6 +20,7 @@ export type AdminNavigationItem = {
 
 type AdminNavigationAccess = {
   canManageScamCases?: boolean;
+  canPreviewVerification?: boolean;
   canManageCommunications: boolean;
   canManageSettings: boolean;
   canManageWaitlist: boolean;
@@ -46,7 +47,7 @@ export function getAdminNavigation(access: AdminNavigationAccess) {
   }
 
   const more: AdminNavigationItem[] = [];
-  if (access.canManageScamCases) more.push({ id: "fraud-reports", label: "Scam Reports" });
+  if (access.canManageScamCases || access.canPreviewVerification) more.push({ id: "fraud-reports", label: "Scam Reports" });
   if (access.canManageCommunications) {
     more.push({ id: "communications", label: "Communications" });
     more.push({ id: "reviews", label: "Reviews" });

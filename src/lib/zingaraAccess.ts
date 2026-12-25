@@ -22,6 +22,7 @@ export type Permission =
 
 export type StaffSession = {
   canManageScamCases?: boolean;
+  canPreviewVerification?: boolean;
   operationalAuthority?: boolean;
   staffProfileId?: string;
   email?: string;

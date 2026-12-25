@@ -6885,7 +6885,7 @@ export default function AdminDashboardPage({
         if (reportSection === "accounting") setAnalyticsWorkspace("accounting");
       } else if (section === "reviews") {
         setActiveAdminTab("reviews");
-      } else if (section === "fraud-reports" && staff.canManageScamCases) {
+      } else if (section === "fraud-reports" && (staff.canManageScamCases || staff.canPreviewVerification)) {
         setActiveAdminTab("fraud-reports");
       } else if (section === "settings") {
         setActiveAdminTab("settings");
@@ -8417,6 +8417,7 @@ export default function AdminDashboardPage({
   );
   const adminNavigation = getAdminNavigation({
     canManageScamCases: currentStaff?.canManageScamCases,
+    canPreviewVerification: currentStaff?.canPreviewVerification,
     canManageCommunications,
     canManageSettings,
     canManageWaitlist,
@@ -27915,7 +27916,7 @@ export default function AdminDashboardPage({
           </section>
         )}
 
-        {activeAdminTab === "fraud-reports" && currentStaff.canManageScamCases && <FraudReportsWorkspace />}
+        {activeAdminTab === "fraud-reports" && (currentStaff.canManageScamCases || currentStaff.canPreviewVerification) && <FraudReportsWorkspace />}
         {activeAdminTab === "reviews" && canManageCommunications && (
           <div className="mb-10">
             <ReviewsAdminWorkspace />
@@ -31541,7 +31542,7 @@ export default function AdminDashboardPage({
                   ))}
                 </div>
 
-                <SystemMaintenancePanel onStateChange={setPlatformMaintenance} verificationModuleAccess={Boolean(currentStaff.canManageScamCases)} />
+                <SystemMaintenancePanel onStateChange={setPlatformMaintenance} verificationModuleAccess={Boolean(currentStaff.canManageScamCases || currentStaff.canPreviewVerification)} />
                 <details className="border-t border-white/15 pt-3">
                   <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">Live Activity</summary>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
