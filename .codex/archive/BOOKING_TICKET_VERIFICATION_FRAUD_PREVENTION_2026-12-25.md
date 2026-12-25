@@ -4,6 +4,85 @@ STATUS: PRIVATE PREVIEW COMPLETE / DEPLOYED AND VERIFIED / PUBLIC ACTIVATION HEL
 
 ## Verified Private Release And Management Handover
 
+### Superseding Customer Journey Refinement From e7d3ab7a
+
+Owner authorises presentation/email refinement and private-only release. Starting
+main and READY alias both e7d3ab7a/dpl_42QsW9Xu7bQRAj5zZdnaE1zFi6dj; clean
+dedicated branch at2cbecb7a before changes. No isolated worktree/service edits.
+Reuse VerificationExperience, existing badge/result APIs, Reviews amber token,
+createBrandedCustomerEmail and sendZingaraEmail. No new authentication system,
+payment calculation, permission, database migration, polling or rollout control.
+
+Implemented: one step/scenario heading; initial Verify Your Booking, OTP Enter
+Verification Code/Verify, concise Back, Paid/Balance Due. Result headings distinguish
+authentic booking/deposit/COMP from cancelled/used/unverified admission. The same
+server badges remain authoritative; duplicate heading badge is omitted visually,
+not its evidence. Compact details, aligned amounts, smaller serif headings and
+sans operational information, grouped pill actions, consolidated footer, no
+unnecessary horizontal dividers. Reviewer-only Admin controls remain unchanged.
+Privacy notice/consent/upload restrictions remain exact; optional contact/payment,
+evidence and full privacy details are collapsible. Original acknowledgement stays
+byte-identical in API; UI omits only its repeated received sentence after heading.
+
+Navigation checks retain entered booking details but clear the previous scoped
+verification session and ticket on Back. New ticket reads hide stale results while
+in progress/failing, then reuse the existing authenticated recovery session. These
+are presentation state changes, never booking/ticket usage or finance mutations.
+No admission rule, record projection, balance/receipt arithmetic or staff authority
+changed. Existing deposit/admission contradiction remains a separate owner decision.
+
+PIN HTML reuses the SAME existing seal/brand/footer/legal renderer in public code
+delivery AND authenticated template preview. Six digits only, centred38px,10-minute
+request-based expiry matching SQL, do-not-share and official URL. Reviews colour
+measured from existing built CSS in Chrome: lab(86.4156,6.13147,78.3961) renders
+sRGB255/210/48, so email uses#ffd230; web retains --color-amber-300. No global
+brand-template or other communication change. Preview never dispatches email.
+
+Candidate evidence: full2545/2545 PASS retaining2539 prior tests;6 new permanent
+presentation/email tests, module45 PASS, financial192 PASS, SQL193 PASS. Full Next
+build/TypeScript/scoped lint/diff PASS. Initial standalone TypeScript check found
+four duplicate ignored generated .next/types/* 2.ts files (2 reported identifier
+conflicts); removed ONLY those generated copies, no tracked assertion/source
+suppression. Final build raw1310473/gzip319722/largest167481, unchanged budgets.
+Cloud exact release bytes still pending; do not substitute local budget evidence.
+
+Actual local Next/SQL/Auth-fixture browser acceptance: retained Admin selection,
+24combined-filter comparisons, pagination, notes/review/images/export, independent
+preview rights, concurrent200+409 and failed-save retention PASS. Customer416
+assertions PASS, all24 fictional states/types across both venues at desktop1440
+and mobile390, including Standard/Corporate/Buyout/COMP/Dineplan, deposit/unpaid/
+refund/past/cancelled/used/review, wrong OTP, unmatched ticket, Back/proof reset,
+retry after record-read failure, saved report/upload failure/retry exactly1image.
+Fictional Auth/storage transport is not hosted vendor evidence; prior unchanged
+hosted permission/storage evidence retained and new hosted UI verification pending.
+
+Desktop handover path:
+/Users/kadendamon/Desktop/Zingara Verification Preview - 25 December 2026.
+74 actual PNGs/37 paired states, index.html gallery, verification-code-email.html
+and Booking-Ticket-Verification-Preview.zip. ZIP independently verified77entries,
+all74PNGs present/nonblank and fictional only. Header pixel check confirms brand
+rendering on captured states. No real customer data or mail in local QA.
+
+Exactly ONE owner-authorised test dispatched through actual renderer/SMTP:
+25December09:14:12UTC, TO kaden@kaden.co.za, CC/BCC empty, From Zingara Bookings
+<bookings@zingara.co.za>, fictional123456 with NO real challenge/Auth record.
+Exclusive local claim journal prevents uncertain retries; SMTP accepted09:14:15UTC.
+Connected Kaden mailbox search returns exactly1 matching received message,
+received09:14:25UTC, InternetMessageId5572cbfa-3eff-9869-64ae-fee7569d5c0f@zingara.co.za.
+Observed From AND Sender both bookings@zingara.co.za / Zingara Bookings; no SMTP
+authentication identity exposed. Search CC/BCC fields unavailable, so no-CC/BCC
+evidence is explicit SMTP envelope, not an invented received-header assertion.
+Mailbox receipt is evidenced, not merely inferred from SMTP; no read/notification
+or customer delivery records changed, no additional email sent. Preview code image
+is explicitly fictional, not a recovered/redacted real authentication secret.
+
+Public verification/scam intake, real alerts, external complaints and automatic
+deletion remain OFF. Hosted final UI/OFF readback and exact READY alias/commit are
+required after authorised application push. No live Auth configuration changes;
+existing signed-in Chrome private-preview session identified for hosted acceptance,
+avoiding generation of new staff sessions or real customer OTPs. Rollback is prior
+verified app while retaining all existing private data and feature holds.
+
 ### Superseding Register Refinement
 
 #### Completed Hosted Acceptance And Handover

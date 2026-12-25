@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { getServiceClient } from "./supabase/serverAdmin";
 import { sendZingaraEmail } from "./email/smtp";
 import { createBrandedCustomerEmail } from "./email/customerEmail";
-import { verificationCodeMessage } from "./verificationEmailContent";
+import { verificationCodeHtml, verificationCodeMessage } from "./verificationEmailContent";
 import { normalizeTicketReference } from "./zingaraDemo";
 import { bookingVerificationBadges, projectBookingVerification, unableToVerify } from "./bookingVerification";
 import { loadVerificationRecord, loadVerificationContact } from "./bookingVerificationRecords";
@@ -56,7 +56,7 @@ export async function handleBookingVerification(request: Request, previewActor?:
         }, { onConflict: "id", ignoreDuplicates: true }).select("id");
         if (claimError) throw claimError;
         if (!claimed?.length) return;
-        const branded = preview ? null : await createBrandedCustomerEmail({ message: verificationCodeMessage(code), heading: "Your Verification Code", includeAgePolicy: false, includeSecurityNotice: false, includePrimaryCta: false });
+        const branded = preview ? null : await createBrandedCustomerEmail({ message: verificationCodeMessage(code), html: verificationCodeHtml(code), heading: "Your Verification Code", includeAgePolicy: false, includeSecurityNotice: false, includePrimaryCta: false });
         const sent = preview ? { ok: true } : await sendZingaraEmail({ to: record.contact,
           subject: "Your Zingara verification code", cc: null,
           message: verificationCodeMessage(code), html: branded?.html, attachments: branded?.attachments,

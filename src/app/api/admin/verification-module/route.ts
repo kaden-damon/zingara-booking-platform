@@ -2,7 +2,7 @@ import { requireScamCaseAccess } from "@/lib/scamCaseAccess";
 import { privateVerificationResponse as reply, readBoundedBody, sameOriginRequest, verificationEnabled } from "@/lib/verificationSecurity";
 import { scamPrivacyNotice, scamRetentionProposal } from "@/lib/scamReports";
 import { createBrandedCustomerEmail } from "@/lib/email/customerEmail";
-import { scamAlertContent, verificationCodeMessage } from "@/lib/verificationEmailContent";
+import { scamAlertContent, verificationCodeHtml, verificationCodeMessage } from "@/lib/verificationEmailContent";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await requireScamCaseAccess(request, "either");
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (new URL(request.url).searchParams.get("access") === "true")
     return reply({ canPreview: auth.canPreview, canManageLive: auth.canManageLive });
   if (new URL(request.url).searchParams.get("templates") === "true") {
-    const messages = [{ subject: "Your Zingara verification code", message: verificationCodeMessage("123456"), heading: "Your Verification Code" },
+    const messages = [{ subject: "Your Zingara verification code", message: verificationCodeMessage("123456"), html: verificationCodeHtml("123456"), heading: "Your Verification Code" },
       { ...scamAlertContent("SCAM-000001"), heading: "New Scam Report" }];
     const templates = [];
     for (const message of messages) {

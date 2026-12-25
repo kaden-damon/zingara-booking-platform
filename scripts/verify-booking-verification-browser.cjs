@@ -39,12 +39,12 @@ async function run(){
     await page.getByLabel("Fictional booking").selectOption("PREVIEW-PAID-CPT");
     await page.getByRole("button",{name:"Send code",exact:true}).click();
     const codeText=await page.getByText(/Private preview code:/).textContent();const code=codeText.match(/\b\d{6}\b/)[0];
-    await page.getByLabel("Verification code",{exact:true}).fill(code);await page.getByRole("button",{name:"Verify booking",exact:true}).click();
+    await page.getByLabel("Verification code",{exact:true}).fill(code);await page.getByRole("button",{name:"Verify",exact:true}).click();
     await page.getByRole("heading",{name:"Booking Verified",exact:true}).waitFor();
     assert.match(await page.locator('[data-state="verified"]').textContent(),/PREVIEW-PAID-CPT/);
     for(const [name,width,height] of [["desktop",1440,1000],["tablet",834,1112],["mobile",390,844]]){
       await page.setViewportSize({width,height});await page.evaluate(()=>{window.scrollTo(0,0);return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
-      assert.equal(await page.locator("main").count(),1);assert.equal(await page.getByRole("heading",{name:"Verify Your Booking",exact:true}).count(),1);
+      assert.equal(await page.locator("main").count(),1);assert.equal(await page.getByRole("heading",{name:"Booking Verified",exact:true}).count(),1);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.screenshot({path:path.join(output,`verification-${name}.png`),fullPage:true});
     }
@@ -53,10 +53,11 @@ async function run(){
     await page.getByLabel("Your name",{exact:true}).fill("Avery Example");await page.getByLabel("Your email",{exact:true}).fill("avery@example.invalid");
     await page.getByLabel("What happened?",{exact:true}).fill("Fictional private preview report. No real payment or complaint.");
     const image=path.join(output,"fictional-evidence.png");await sharp({create:{width:600,height:350,channels:3,background:"#202020"}}).png().toFile(image);
+    await page.locator("summary").filter({hasText:/^Supporting images \(optional\)$/}).click();
     await page.getByLabel("Supporting images (optional)").setInputFiles(image);
     await page.getByLabel("I understand that a report does not verify a booking, guarantee admission or establish fraud.").check();
     await page.getByRole("button",{name:"Submit report",exact:true}).click();await page.getByRole("heading",{name:"Report Received"}).waitFor();
-    const reference=(await page.getByRole("status").filter({has:page.getByRole("heading",{name:"Report Received"})}).textContent()).match(/SCAM-\d{6,}/)[0];
+    const reference=(await page.getByRole("status").filter({hasText:/SCAM-\d{6,}/}).textContent()).match(/SCAM-\d{6,}/)[0];
     await page.screenshot({path:path.join(output,"scam-acknowledgement.png"),fullPage:true});
     await page.getByRole("button",{name:"Back to reports",exact:true}).click();
     await page.getByLabel("Search reports",{exact:true}).fill(reference);

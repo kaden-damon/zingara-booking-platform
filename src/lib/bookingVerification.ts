@@ -13,6 +13,16 @@ export type VerificationResult = {
   recordedPaid: number | null; outstanding: number | null;
 };
 export type VerificationBadge = { label: string; tone: "green" | "amber" | "red"; icon: "check" | "notice" | "cross" };
+export function verificationPresentation(result: VerificationResult, badges: VerificationBadge[]) {
+  if (result.admission === "used") return { heading: "Ticket Already Used", tone: "red", icon: "cross", guidance: "This ticket cannot be used again. Contact Box Office." } as const;
+  if (badges.some(badge => badge.label === "Ticket Cancelled"))
+    return { heading: "Ticket Cancelled", tone: "red", icon: "cross", guidance: "Not valid for admission. Contact Box Office." } as const;
+  if (["verified", "outstanding"].includes(result.state)) return { heading: "Booking Verified", tone: "green", icon: "check",
+    guidance: result.admission === "eligible" ? "Admission is subject to your booking terms and entrance checks."
+      : "Your balance follows your booking agreement. Contact Box Office about admission." } as const;
+  return { heading: "Unable to Verify", tone: result.state === "ineligible" ? "red" : "amber", icon: "notice",
+    guidance: result.state === "ineligible" ? "Not currently valid for admission. Contact Box Office." : "Contact Box Office to confirm admission before travelling." } as const;
+}
 export function bookingVerificationBadges(result: VerificationResult, paymentEvidenceVerified = false, cancelled = false, ticketChecked = true): VerificationBadge[] {
   const badges: VerificationBadge[] = [{ label: "Booking Verified", tone: "green", icon: "check" }];
   if (ticketChecked && result.ticket === "valid" && ["verified", "outstanding"].includes(result.state))

@@ -1,4 +1,5 @@
-export const scamAcknowledgement = "Your report has been received. This does not confirm a booking, guarantee admission, establish fraud or guarantee recovery of money. Contact your bank or payment provider promptly, and consider reporting suspected criminal activity to the police.";
+export const scamReportDisclaimer = "This does not confirm a booking, guarantee admission, establish fraud or guarantee recovery of money. Contact your bank or payment provider promptly, and consider reporting suspected criminal activity to the police.";
+export const scamAcknowledgement = `Your report has been received. ${scamReportDisclaimer}`;
 export const scamPrivacyNotice = "We use the details and evidence you provide to investigate suspected scams and contact you. Access is restricted to authorised staff. Relevant evidence may be shared with providers or authorities only after authorised review. Do not include passwords, OTPs, card details or banking login information.";
 export const scamRetentionProposal = "Proposed: retain reports and evidence for 12 months after case closure, unless an authorised legal hold applies. Subject to management and legal approval.";
 export const scamStatuses = ["new", "reviewing", "awaiting-information", "closed"] as const;

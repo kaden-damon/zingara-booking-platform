@@ -1,8 +1,42 @@
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
-STATUS: REFINED PRIVATE PREVIEW COMPLETE / HOSTED VERIFIED / PUBLIC ACTIVATION HELD
+STATUS: CUSTOMER JOURNEY REFINEMENT IN PROGRESS / PUBLIC ACTIVATION HELD
 
 ## Latest Checkpoint - Private Management Preview
+
+### Superseding Customer Presentation Continuation
+
+- Final candidate2545/2545 regressions,192 financial,45 module,SQL193, TypeScript,
+  scoped lint and build PASS; no baseline test removed. Local bundle1310473raw/
+  319722gzip/167481largest, unchanged caps. Retained Admin/browser cohort PASS;
+  customer416assertions PASS across both venues/types, desktop/mobile and failure
+  recovery.74PNG gallery+ZIP saved on Desktop in Zingara Verification Preview -
+  25 December2026 (actual folder uses spaces); independent ZIP77entry verification.
+- Exactly1 fictional PIN email sent to kaden@kaden.co.za, no CC/BCC; SMTP accepted
+  09:14:15UTC and connected mailbox received09:14:25UTC. From/Sender both approved
+  bookings@zingara.co.za. No live challenge/Auth changes. Never resend this test.
+- Private-only release/hosted verification next. Existing signed-in Chrome preview
+  available; use it without generating new staff/customer Auth. No migration.
+  Public/alerts/external complaints/deletion OFF, admission/financial rules unchanged.
+
+- Owner continues from verified e7d3ab7a, READY live alias rechecked, remote main
+  unchanged. Dedicated worktree clean at2cbecb7a records checkpoint. Reuse existing
+  VerificationExperience/CSS, record-backed badges, ownership APIs and branded
+  customer email renderer. Gap: repeated initial heading/result instructions,
+  verbose navigation, dividers and plain-text PIN formatting. No new workflow.
+- Apply approved step/result headings, Back/Verify/Paid/Balance Due labels,
+  compact details/actions/footer and optional scam details with unchanged privacy,
+  consent/evidence safeguards. Preserve all API state/admission/receipt logic,
+  staff/preview authority and all OFF controls. No migration or auth configuration.
+- Extend same verification email's HTML via existing renderer; keep wax seal,
+  footer/legal, accurate SQL10-minute expiry and do-not-share warning. Exactly ONE
+  fictional-code test to kaden@kaden.co.za, no CC/BCC/customer mail or genuine code.
+  Do not retry uncertain SMTP delivery. Actual preview flows never send mail.
+- Full existing regression suite, SQL/security evidence, actual local both-venue
+  customer screens/navigation/auth/saved results/scam failure recovery, build and
+  cloud budgets, private-only release/hosted checks. Generate complete screenshot
+  gallery/ZIP on Desktop through approved filesystem access. Existing isolated
+  services/data untouched; public/legal/admission holds remain unchanged.
 
 ### Current Continuation - Reviews-Aligned Scam Register
 
