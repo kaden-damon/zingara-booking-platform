@@ -4,6 +4,76 @@ STATUS: PRIVATE PREVIEW COMPLETE / DEPLOYED AND VERIFIED / PUBLIC ACTIVATION HEL
 
 ## Verified Private Release And Management Handover
 
+### Management Review Integration - 25 December 2026
+
+Owner approval continues from b0256edc, remote main and READY alias verified before
+edits. Customer design/PIN email remain approved and unchanged. Dedicated worktree
+starts at local evidence checkpoint4689ced3; isolated worktrees/services untouched.
+
+Reuse/source map:FraudReportsWorkspace and VerificationExperience retain the
+existing guest/report workflows; existing verification_preview_access and
+scam_case_access plus owner-only audited configure RPCs retain separate authority.
+New VerificationAccessManagement is reused by Scam Reports Settings and existing
+Platform Operations; no roles/venue scopes/financial permissions change. Staff
+matrix is one bounded active-staff query with explicit staff_profile_id FK hints:
+the initial shorthand was ambiguous in real PostgREST and was corrected before
+release. Preview-only settings/staff/activation access fails403; actual SQL guards
+and genuine list/detail/image/export boundaries remain intact. Kaden owner recovery
+is preserved; Fatima's existing grants remain unchanged.
+
+Guest Experience, Scam Reports, Preview Gallery and Feedback are the four private
+sections. New gallery/feedback/access components load on demand, no new poll or
+background audit. Original Desktop approved77entry ZIP contains74PNGs, index,
+manifest and fictional PIN HTML; copied byte-for-byte into private/verification-
+preview, never public/. New8page ReportLab PDF uses actual unchanged screenshot
+pixels and existing brand/seal. All8 rendered pages inspected; PDF/index/hashes
+serve only through authenticated preview GET/HEAD with no-store/noindex/nosniff,
+strict filename allowlist and no secret URL parameters. Vercel tracing explicitly
+includes private files. Gallery loads ZIP once per visit, substitutes local blob
+images and preserves chronological HTML/style. Sandboxed same-origin is necessary
+to decode those images; allow-scripts is absent and CSP default-src none forbids
+scripts, forms and external requests. Original74images fully decode in browser;
+anchors and PDF/ZIP downloads verified. No74extra database requests are introduced.
+
+Feedback reuses existing append-only verification_module_activity rather than
+unrelated customer feedback campaigns or new schema. Server binds actual reviewer,
+SAST-display timestamp and four-section key; bounded comments/UUID idempotency,
+same-origin/rate guard and no notification/setting hooks.25rows/page; reviewer sees
+own feedback only, owner sees all. Concurrent/repeated same submission inserts once;
+different actor/payload reuse409, database failure503 retains the draft. No migration
+or evidence-deletion mechanism added. Fictional acceptance submissions local only
+at this pre-release checkpoint.
+
+Verification:2554/2554 full regressions (all2545 retained plus9),192financial,
+54module,193PostgreSQL fixture checks, TypeScript/scoped ESLint and build PASS.
+Local budgets1310473raw/319922gzip/167481largest versus unchanged caps1320000/
+320000/170000. No loading-speed guarantee inferred from bundle evidence. Retained
+actual browser cohort verifies24both-venue scenarios, ownership/replay, report
+selection/review/notes/image/export, concurrency/failure,24filter combinations,
+pagination and permissions. New management browser cohort verifies checkboxes,
+live/preview independence, protected resources,74decoded images/anchors/download
+hashes,4tabs, feedback persistence/failure/retry/idempotency/privacy/pagination and
+desktop/mobile. Evidence logs:local-evidence/management-{build,full-regressions,
+sql,retained-browser,browser}.log; screenshots:local-evidence/management-preview.
+Failed initial gallery decoding was corrected and rerun, not ignored. Test-only
+checkbox waiting follows actual asynchronous save; no financial/auth guard weakened.
+
+PDF: /Users/kadendamon/Desktop/Booking-Ticket-Verification.pdf, eight landscape
+pages, title Booking & Ticket Verification, only fictional customer examples.
+Reproducible generator:scripts/build-verification-management-guide.py; metadata
+private/verification-preview/resources.json. Original Desktop gallery remains intact.
+
+Release/hosted identity-grant checks pending at this checkpoint. Authorised active
+Tracy a021d26b-3a16-46b5-b184-6f33e58d1884 and Nicky-Anne
+eb6ce1ab-50c8-415a-a858-23ad58300ad8 must receive preview ONLY through existing
+configure RPC under Kaden's verified binding. Preserve2genuine grants, existing
+Kaden/Fatima preview grants and all staff roles/scopes. Verify actual READY alias,
+cloud budgets, protected hosted files/auth/feedback and all OFF controls. Rollback:
+revert only this application commit via existing Git release; revoke only the two
+new preview grants if expressly needed, retain append-only audit/feedback and all
+genuine records. No destructive schema rollback. Public/alerts/external complaints/
+automatic deletion remain OFF; admission rules and legal approvals unchanged.
+
 ### Superseding Customer Journey Refinement From e7d3ab7a
 
 #### Final Release And Hosted Handover

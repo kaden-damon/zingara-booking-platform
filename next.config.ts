@@ -34,12 +34,13 @@ const nextConfig: NextConfig = {
       { source: "/api/payment-links/:path*", headers: privateNoStoreHeaders },
       { source: "/api/payfast/:path*", headers: privateNoStoreHeaders },
       { source: "/api/tickets/:path*", headers: privateNoStoreHeaders },
-      ...["/api/verify", "/api/scam-reports", "/api/admin/scam-reports/:path*", "/api/admin/verification-preview", "/api/admin/verification-module"].map(source => ({ source, headers: [
+      ...["/api/verify", "/api/scam-reports", "/api/admin/scam-reports/:path*", "/api/admin/verification-preview", "/api/admin/verification-preview/:path*", "/api/admin/verification-module"].map(source => ({ source, headers: [
         ...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
       ] })),
     ];
   },
   outputFileTracingIncludes: {
+    "/api/admin/verification-preview/resources": ["private/verification-preview/*"],
     "/api/booking-documents": ["public/brand/wax-seal.png"],
     "/api/admin/tickets/[reference]/download-all": [
       "public/brand/tickets/*",

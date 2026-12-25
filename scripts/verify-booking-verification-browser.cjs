@@ -34,7 +34,7 @@ async function run(){
     page.on("pageerror",e=>errors.push(e.message));
     page.on("response",async response=>{if(response.url()===base+"/api/admin/scam-reports/submit"&&response.status()===200){submittedBody=JSON.parse(response.request().postData());submittedResult=await response.json();}});
     await page.goto(base+"/admin/verification-preview");
-    await page.getByRole("button",{name:"Verify a Booking",exact:true}).click();
+    await page.getByRole("button",{name:"Guest Experience",exact:true}).click();
     await page.locator("summary").filter({hasText:/^Fictional booking$/}).click();
     await page.getByLabel("Fictional booking").selectOption("PREVIEW-PAID-CPT");
     await page.getByRole("button",{name:"Send code",exact:true}).click();
@@ -59,7 +59,7 @@ async function run(){
     await page.getByRole("button",{name:"Submit report",exact:true}).click();await page.getByRole("heading",{name:"Report Received"}).waitFor();
     const reference=(await page.getByRole("status").filter({hasText:/SCAM-\d{6,}/}).textContent()).match(/SCAM-\d{6,}/)[0];
     await page.screenshot({path:path.join(output,"scam-acknowledgement.png"),fullPage:true});
-    await page.getByRole("button",{name:"Back to reports",exact:true}).click();
+    await page.getByRole("button",{name:"Scam Reports",exact:true}).click();
     await page.getByLabel("Search reports",{exact:true}).fill(reference);
     await page.getByRole("button").filter({hasText:reference}).click();
     const article=page.getByRole("region",{name:"Report details"});await article.getByLabel("Internal note").fill("Fictional review complete; legal hold protects evidence.");
@@ -141,7 +141,7 @@ async function run(){
     assert.equal((await api("/api/admin/verification-module","fatima",{method:"PATCH",body:JSON.stringify({target,scope:"preview",grant:true})})).status,403);
     assert.equal((await api("/api/admin/verification-module","owner",{method:"PATCH",body:JSON.stringify({target,scope:"preview",grant:true})})).status,200);
     assert.equal((await api("/api/admin/verification-preview","other")).status,200);
-    assert.deepEqual(await(await api("/api/admin/verification-module?access=true","other")).json(),{canPreview:true,canManageLive:false});
+    assert.deepEqual(await(await api("/api/admin/verification-module?access=true","other")).json(),{canPreview:true,canManageLive:false,owner:false});
     assert.equal((await api("/api/admin/scam-reports?dataset=live","other")).status,403);
     assert.equal((await api("/api/admin/scam-reports?dataset=live&id="+live.id,"other")).status,403);
     assert.equal((await api("/api/admin/scam-reports/export?id="+live.id,"other")).status,403);

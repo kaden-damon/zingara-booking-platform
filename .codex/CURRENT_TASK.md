@@ -1,8 +1,54 @@
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
-STATUS: CUSTOMER JOURNEY REFINEMENT COMPLETE / PRIVATE RELEASE VERIFIED / PUBLIC OFF
+STATUS: MANAGEMENT REVIEW INTEGRATION IN PROGRESS / PUBLIC OFF
 
 ## Latest Checkpoint - Private Management Preview
+
+### Superseding Management Review Continuation
+
+- Candidate gates PASS:2554/2554 full regressions (all2545 retained plus9 new),
+ 192 financial,54 module,193 installed-schema PostgreSQL fixture checks,
+  TypeScript and scoped ESLint. Final local build1310473raw/319922gzip/
+ 167481largest; original limits unchanged. Real Production read-only relationship
+  preflight exposed ambiguous access FKs; explicit staff_profile_id FK hints now
+  verified against the installed schema and protected by a regression assertion.
+- Actual local retained browser cohort PASS, plus new management cohort:owner
+  checkbox grant/revoke/save/reload, independent live/preview authority,74 original
+  images decoded, native gallery anchors, hash-matched PDF/ZIP downloads,4tabs,
+  feedback failure/draft/retry/idempotency/own-vs-owner visibility/pagination,
+  desktop/mobile screenshots and unchanged roles/bookings/reports/storage.
+  Iframe needs same-origin for authenticated blob images; scripts remain disabled,
+  CSP default none and original gallery source/hash fixed. Initial blocked-image
+  failure corrected, not suppressed. Checkbox test waits for actual async saves;
+  no optimistic success or permission bypass was added.
+- Branded8page guide visually inspected all pages; private API bundle and standalone
+  /Users/kadendamon/Desktop/Booking-Ticket-Verification.pdf match. Existing74PNGs/
+  index ZIP preserved byte-for-byte. No additional email or customer action.
+  Private-only release/hosted verification and authorised Tracy/Nicky grants NEXT;
+  do not mark those completed from local fixtures. No migration required.
+
+- Approved customer/PIN design stays unchanged. Verified main/READY alias remains
+  b0256edc; dedicated worktree clean at4689ced3 before this continuation. Reuse
+  existing preview/genuine grants and owner-only audited configure RPCs. Existing
+  active identities verified:Tracy a021d26b-3a16-46b5-b184-6f33e58d1884,
+  Nicky-Anne eb6ce1ab-50c8-415a-a858-23ad58300ad8. User explicitly grants ONLY
+  preview access; keep Kaden/Fatima, existing roles/venue scopes and genuine grants.
+- Add Access Management checkbox UI in Scam Reports Settings, reused in existing
+  Platform Operations instead of competing permissions. Four private sections:
+  Guest Experience, Scam Reports, Preview Gallery, Feedback. No new login/password.
+- Approved74PNG/index gallery reused byte-for-byte from existing Desktop ZIP.
+  Bundle outside public/ and serve via existing staff+preview guard, no-store/
+  noindex with strict resource allowlist. Fetch gallery ZIP once on demand, use
+  local blob image URLs in sandboxed approved HTML; no bearer tokens in URLs and
+  no74extra database/storage requests. Same protection for new branded8-page PDF.
+- Existing platform feedback is a customer campaign tied to bookings; do NOT
+  repurpose it. Reuse append-only verification_module_activity for lightweight
+  preview feedback (actor/date/section/comment, idempotent UUID), owner sees all,
+  reviewers own only. No notifications/settings/activation side effects; no new
+  database table or migration required. Server/API/SQL dataset boundaries retained.
+- Verify access grant/revoke/isolation/resources/feedback and desktop/mobile,
+  full regressions and unchanged budgets. Private-only release; all public/alert/
+  deletion/legal/admission holds remain. Preserve isolated environments.
 
 ### Superseding Customer Presentation Continuation
 

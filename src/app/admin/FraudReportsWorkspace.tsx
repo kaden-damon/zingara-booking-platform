@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { fetchSupabaseApi } from "@/lib/supabase/apiClient";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { clampReviewPage, getReviewPageCount } from "@/lib/reviews/reviewPagination";
@@ -8,6 +9,9 @@ import { isScamReportReviewed } from "@/lib/scamReports";
 import type { VerificationAccess } from "@/lib/scamCaseAccess";
 import { ActionIcon, FilterSelect, pageButtonClass } from "./ReviewWorkspaceControls";
 import VerificationExperience, { type VerificationFixture } from "../verify/VerificationExperience";
+const VerificationGallery = dynamic(() => import("./VerificationGallery"));
+const VerificationFeedback = dynamic(() => import("./VerificationFeedback"));
+const VerificationAccessManagement = dynamic(() => import("./VerificationAccessManagement"));
 
 type ReportRow = { id: string; reference: string; status: string; reviewed_at: string | null; created_at: string; contact_name: string; website_host: string; reported_phone: string; reported_email: string; related_count: number };
 type ReportDetails = {
@@ -50,8 +54,8 @@ function EvidencePreview({ id, number }: { id: string; number: number }) {
 }
 
 export default function FraudReportsWorkspace() {
-  const [access, setAccess] = useState<VerificationAccess | null>(null);
-  const [tab, setTab] = useState<"reports" | "verify">("reports");
+  const [access, setAccess] = useState<(VerificationAccess & { owner: boolean }) | null>(null);
+  const [tab, setTab] = useState<"reports" | "verify" | "gallery" | "feedback" | "settings">("reports");
   const [fixtures, setFixtures] = useState<VerificationFixture[] | null>(null);
   const [dataset, setDataset] = useState("preview"), [status, setStatus] = useState("new");
   const [search, setSearch] = useState(""), [debouncedSearch, setDebouncedSearch] = useState("");
@@ -66,7 +70,7 @@ export default function FraudReportsWorkspace() {
   const selectionRequest = useRef(0); const detailsRef = useRef<HTMLDivElement>(null);
   const clearSelection = useCallback(() => { selectionRequest.current++; setSelectedId(null); setDetails(null); setNote(""); setMessage(""); }, []);
   useEffect(() => { let active = true;
-    fetchSupabaseApi<VerificationAccess>("/api/admin/verification-module?access=true", { cache: "no-store" })
+    fetchSupabaseApi<VerificationAccess & { owner: boolean }>("/api/admin/verification-module?access=true", { cache: "no-store" })
       .then(data => { if (active) { setAccess(data); setDataset(data.canPreview ? "preview" : "live"); } })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
@@ -127,12 +131,20 @@ export default function FraudReportsWorkspace() {
   return <section className="space-y-5 font-sans text-zinc-200">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>{tab === "reports" && <h1 className="font-serif text-2xl font-semibold text-white">Scam Reports</h1>}{access && tab === "reports" && <p className="mt-1 text-xs text-amber-300">{dataset === "preview" ? "Simulated reports" : "Genuine reports"}</p>}</div>
-      <div className="flex gap-2">{tab === "verify" ? <button className={secondary} onClick={() => { setTab("reports"); setRefresh(n => n + 1); }}>Back to reports</button> : access?.canPreview && <button className={secondary} onClick={() => void showVerification()}>Verify a Booking</button>}<Link href="/admin" className={`inline-flex items-center ${secondary}`}>Admin</Link></div>
+      <div className="flex gap-2">{access?.owner && <button className={secondary} aria-pressed={tab === "settings"} onClick={() => { setTab("settings"); setError(""); setMessage(""); }}>Settings</button>}<Link href="/admin" className={`inline-flex items-center ${secondary}`}>Admin</Link></div>
     </header>
+    {access && <nav aria-label="Management preview" className="flex flex-wrap gap-1 border-b border-white/10 pb-3">{([
+      ["verify", "Guest Experience"], ["reports", "Scam Reports"], ["gallery", "Preview Gallery"], ["feedback", "Feedback"],
+    ] as const).filter(([key]) => key === "reports" || access.canPreview).map(([key, name]) => <button key={key} type="button" aria-pressed={tab === key} className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${tab === key ? "bg-amber-300 text-black" : "text-zinc-400 hover:text-white"}`} onClick={() => {
+      setError(""); setMessage(""); if (key === "verify") void showVerification(); else { setTab(key); if (key === "reports") setRefresh(n => n + 1); }
+    }}>{name}</button>)}</nav>}
     {error && <p role="alert" className="border-l-2 border-red-400 pl-3 text-sm text-red-200">{error}</p>}
     {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
     {!access ? <p className="text-sm text-zinc-500">{error ? "Sign in with an authorised staff account." : "Checking access..."}</p>
       : tab === "verify" && fixtures ? <VerificationExperience preview fixtures={fixtures} />
+      : tab === "gallery" && access.canPreview ? <VerificationGallery />
+      : tab === "feedback" && access.canPreview ? <VerificationFeedback />
+      : tab === "settings" && access.owner ? <section className="space-y-4"><h1 className="font-serif text-2xl text-white">Settings</h1><VerificationAccessManagement /></section>
       : <>
         <div className="flex flex-col gap-3 border-y border-white/10 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex overflow-x-auto rounded-xl border border-white/10 p-1" aria-label="Report status">{[["", "All"], ["new", "New"], ["reviewed", "Reviewed"]].map(([value, label]) => <button key={value} type="button" aria-pressed={status === value} className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] ${status === value ? "bg-amber-300 text-black" : "text-zinc-400 hover:text-white"}`} onClick={() => changeFilter(value)}>{label}</button>)}</div>

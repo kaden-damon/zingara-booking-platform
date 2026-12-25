@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const auth = await requireScamCaseAccess(request, "either");
   if (auth.error || !auth.serviceClient) return auth.error;
   if (new URL(request.url).searchParams.get("access") === "true")
-    return reply({ canPreview: auth.canPreview, canManageLive: auth.canManageLive });
+    return reply({ canPreview: auth.canPreview, canManageLive: auth.canManageLive, owner: auth.owner });
   if (new URL(request.url).searchParams.get("templates") === "true") {
     const messages = [{ subject: "Your Zingara verification code", message: verificationCodeMessage("123456"), html: verificationCodeHtml("123456"), heading: "Your Verification Code" },
       { ...scamAlertContent("SCAM-000001"), heading: "New Scam Report" }];
@@ -23,10 +23,12 @@ export async function GET(request: Request) {
   }
   if (new URL(request.url).searchParams.get("staff") === "true") {
     if (!auth.owner) return reply({ error: "Only the platform owner can configure case access." }, 403);
-    const { data, error } = await auth.serviceClient.from("staff_profiles").select("id,full_name").eq("active", true).order("full_name");
+    const { data, error } = await auth.serviceClient.from("staff_profiles").select("id,full_name,preview:verification_preview_access!verification_preview_access_staff_profile_id_fkey(staff_profile_id),live:scam_case_access!scam_case_access_staff_profile_id_fkey(staff_profile_id)").eq("active", true).order("full_name");
     if (error) return reply({ error: "Staff could not be loaded." }, 503);
-    return reply({ staff: (data ?? []).map(s => ({ id: s.id, name: s.full_name })) });
+    const granted = (value: unknown) => Array.isArray(value) ? value.length > 0 : Boolean(value);
+    return reply({ staff: (data ?? []).map(s => ({ id: s.id, name: s.full_name, canPreview: s.id === auth.staffProfile?.id || granted(s.preview), canManageLive: s.id === auth.staffProfile?.id || granted(s.live), owner: s.id === auth.staffProfile?.id })) });
   }
+  if (!auth.owner && !auth.canManageLive) return reply({ error: "Settings are restricted to authorised report managers." }, 403);
   const { data: settings, error } = await auth.serviceClient.from("verification_module_settings").select("public_enabled,retention_approved,retention_months,notification_templates_approved,updated_at").eq("id", true).single();
   if (error) return reply({ error: "Module settings could not be loaded." }, 503);
   const { data: access, error: ae } = auth.owner ? await auth.serviceClient.from("scam_case_access").select("staff_profile_id,granted_at,granted_by") : { data: [], error: null };

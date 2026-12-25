@@ -6,7 +6,7 @@ const serviceKey="fictional-local-fixture-service-key",anonKey="fictional-local-
 const ids={owner:"e8598359-54a0-4e1f-a635-1ec8ae02cb78",fatima:"3ac09b59-fc3f-4c6d-9bb3-8dd47a077188",other:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"};
 const users={owner:"11111111-1111-4111-8111-111111111111",fatima:"22222222-2222-4222-8222-222222222222",other:"33333333-3333-4333-8333-333333333333"};
 const tokens=Object.fromEntries(Object.entries(users).map(([key,sub])=>[key,[Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),Buffer.from(JSON.stringify({sub,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+86400,role:"authenticated"})).toString("base64url"),"fictional-local-test-signature"].join(".")]));
-const db=new PGlite(),objects=new Map();let requests=0,failNextRpc="";
+const db=new PGlite(),objects=new Map();let requests=0,failNextRpc="",failNextFeedback=false;
 async function body(req,max=5*1024*1024){const chunks=[];let n=0;for await(const b of req){n+=b.length;if(n>max)throw Error("FIXTURE_BODY_LIMIT");chunks.push(b);}return Buffer.concat(chunks);}
 const query=async(sql,args=[])=>(await db.query(sql,args)).rows;
 function identifier(s){if(!/^[a-z_][a-z0-9_]*$/.test(s))throw Error("FIXTURE_IDENTIFIER");return '"'+s+'"';}
@@ -37,6 +37,7 @@ async function start(){
     try{
       if(req.method==="OPTIONS"){send({});return;}
       if(url.pathname==="/_fixture/fail-next-update"){failNextRpc="review_scam_report_atomic";return send({armed:true});}
+      if(url.pathname==="/_fixture/fail-next-feedback"){failNextFeedback=true;return send({armed:true});}
       if(url.pathname==="/_fixture/session"){
         const key=url.searchParams.get("reviewer")||"owner";if(!users[key])return send({},404);
         return send({access_token:tokens[key],refresh_token:"fictional-refresh-token",expires_at:Math.floor(Date.now()/1000)+86400,expires_in:86400,token_type:"bearer",user:{id:users[key],email:`${key}@example.invalid`,app_metadata:{},user_metadata:{}}});
@@ -80,6 +81,7 @@ async function start(){
         rows=await query(`update ${identifier(endpoint)} set ${pairs.join(",")}${where} returning *`,args);
       }else if(req.method==="POST"){
         const data=JSON.parse(await body(req,32000));const keys=Object.keys(data);const values=keys.map(k=>typeof data[k]==="object"&&data[k]!==null?JSON.stringify(data[k]):data[k]);
+        if(endpoint==="verification_module_activity"&&data.action==="preview-feedback-submitted"&&failNextFeedback){failNextFeedback=false;throw Error("Fictional feedback database failure");}
         const conflict=req.headers.prefer?.includes("ignore-duplicates")?` on conflict (${(url.searchParams.get("on_conflict")||"id").split(",").map(identifier).join(",")}) do nothing`:"";
         rows=await query(`insert into ${identifier(endpoint)}(${keys.map(identifier).join(",")}) values(${keys.map((_,i)=>"$"+(i+1)).join(",")})${conflict} returning *`,values);
       }else{
@@ -89,6 +91,12 @@ async function start(){
         rows=await query(`select * from ${identifier(endpoint)}${where}${sort} limit ${limit} offset ${offset}`,args);
         res.setHeader("Content-Range",`${offset}-${offset+rows.length-1}/${count}`);
         if(endpoint==="scam_report_activity")rows=rows.map(r=>({...r,actor:r.actor_id?{full_name:"Fictional authorised reviewer"}:null}));
+        if(endpoint==="staff_profiles"&&url.searchParams.get("select")?.includes("preview:"))for(const row of rows){
+          row.preview=await query("select staff_profile_id from verification_preview_access where staff_profile_id=$1",[row.id]);
+          row.live=await query("select staff_profile_id from scam_case_access where staff_profile_id=$1",[row.id]);
+        }
+        if(endpoint==="verification_module_activity"&&url.searchParams.get("select")?.includes("reviewer:"))for(const row of rows)
+          row.reviewer=(await query("select full_name from staff_profiles where id=$1",[row.actor_id]))[0];
         if(endpoint==="scam_report_evidence" && url.searchParams.get("select")?.includes("report:")) {
           for(const row of rows) row.report=(await query("select dataset from scam_reports where id=$1",[row.report_id]))[0];
         }

@@ -320,6 +320,15 @@ approval, with legal holds. Do not enable speculative evidence deletion.
 
 Private preview grants are separate from genuine scam-report/evidence authority.
 Kaden configures each explicitly in Platform Operations without role changes.
+The same owner-only Access Management checkboxes are available in Scam Reports
+Settings. Preview Access and Manage Scam Reports are independent; reviewer access
+must never imply genuine-report or activation authority. Management gallery/PDF
+resources remain outside public/ and require normal staff authentication plus
+current preview authority on every request, including direct GET/HEAD access.
+Keep the approved gallery assets unchanged, scripts disabled and no bearer tokens
+in resource URLs. Management feedback is append-only, identity/time-bound and
+idempotent; reviewers see their own submissions and Kaden reviews all. Feedback
+must never activate settings or send communications.
 Preview-only access must never permit genuine report reads, writes, images,
 exports or customer verification. Enforce the dataset boundary in server APIs
 and installed SQL, not only navigation. Scam Reports reuses Reviews controls and
