@@ -7,6 +7,7 @@ export type AdminNavigationSection =
   | "customers"
   | "communications"
   | "reviews"
+  | "fraud-reports"
   | "analytics"
   | "platform-operations"
   | "settings"
@@ -18,6 +19,7 @@ export type AdminNavigationItem = {
 };
 
 type AdminNavigationAccess = {
+  canManageScamCases?: boolean;
   canManageCommunications: boolean;
   canManageSettings: boolean;
   canManageWaitlist: boolean;
@@ -44,6 +46,7 @@ export function getAdminNavigation(access: AdminNavigationAccess) {
   }
 
   const more: AdminNavigationItem[] = [];
+  if (access.canManageScamCases) more.push({ id: "fraud-reports", label: "Scam Reports" });
   if (access.canManageCommunications) {
     more.push({ id: "communications", label: "Communications" });
     more.push({ id: "reviews", label: "Reviews" });

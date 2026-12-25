@@ -8,6 +8,7 @@ test("personal subscriptions and management routing are separate", () => {
   assert.deepEqual(
     staffEmailNotificationRegistry.map(({ key, mode, routed }) => ({ key, mode, routed })),
     [
+      { key: "scam-report", mode: "management", routed: true },
       { key: "staff-issue-resolution", mode: "personal", routed: false },
       { key: "daily-booking-review", mode: "personal", routed: false },
       { key: "management-standard-booking-reviews", mode: "personal", routed: false },

@@ -30,7 +30,7 @@ export default function PublicAdvertisingTracking({
   }, [metaPixelId]);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin")) return;
+    if (pathname.startsWith("/admin") || pathname === "/verify") return;
 
     function handleConsent(event: Event) {
       const detail = (event as CustomEvent<Partial<ConsentDetail>>).detail;
@@ -50,7 +50,7 @@ export default function PublicAdvertisingTracking({
   }, [pathname]);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin")) return;
+    if (pathname.startsWith("/admin") || pathname === "/verify") return;
     trackAdvertisingPageView(pathname);
   }, [pathname]);
 

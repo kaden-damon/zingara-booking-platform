@@ -19,6 +19,7 @@ import {
   staffProfileToSession,
 } from "@/lib/supabase/serverAdmin";
 import { isPlatformOwnerStaffProfile } from "@/lib/supabase/platformOwner";
+import { hasScamCaseAccess } from "@/lib/scamCaseAccess";
 import {
   diffAuditFields,
   pickAuditFields,
@@ -194,7 +195,12 @@ export async function GET(request: Request) {
         : undefined;
       const session = await getOrCreateSession(serviceClient, user, fallback);
 
-      return Response.json({ session });
+      let canManageScamCases = false;
+      if (process.env.BOOKING_VERIFICATION_PREVIEW_ENABLED === "true" && session?.staffProfileId) {
+        try { canManageScamCases = await hasScamCaseAccess(serviceClient, session.staffProfileId); }
+        catch { console.error("[Verification access] Optional workspace unavailable", { actor: session.staffProfileId }); }
+      }
+      return Response.json({ session: session ? { ...session, canManageScamCases } : null });
     }
 
     const auth = await requireActiveStaff(request);

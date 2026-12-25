@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+const VerificationModuleControl = dynamic(() => import("./VerificationModuleControl"));
 import {
   defaultPlatformMaintenanceConfig,
   normalizePlatformMaintenanceConfig,
@@ -38,8 +40,10 @@ function statusLabel(status: MaintenanceEnquiryStatus) {
 
 export default function SystemMaintenancePanel({
   onStateChange,
+  verificationModuleAccess = false,
 }: {
   onStateChange?: (config: PlatformMaintenanceConfig) => void;
+  verificationModuleAccess?: boolean;
 }) {
   const [saved, setSaved] = useState(defaultPlatformMaintenanceConfig);
   const [draft, setDraft] = useState(defaultPlatformMaintenanceConfig);
@@ -174,6 +178,7 @@ export default function SystemMaintenancePanel({
   }
 
   return (
+    <>
     <section className="space-y-5 rounded-lg border border-[#D8C36A]/30 bg-zinc-950 p-4 sm:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -279,5 +284,7 @@ export default function SystemMaintenancePanel({
         </div>
       </section>
     </section>
+    {verificationModuleAccess && <VerificationModuleControl />}
+    </>
   );
 }

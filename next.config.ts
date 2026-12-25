@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: browserSecurityHeaders },
       { source: "/admin/:path*", headers: privateNoStoreHeaders },
       { source: "/find-booking", headers: privateNoStoreHeaders },
+      { source: "/verify", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] },
+      { source: "/admin/verification-preview", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] },
       { source: "/documents", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/booking-documents", headers: [...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/payment/:path*", headers: privateNoStoreHeaders },
@@ -32,6 +34,9 @@ const nextConfig: NextConfig = {
       { source: "/api/payment-links/:path*", headers: privateNoStoreHeaders },
       { source: "/api/payfast/:path*", headers: privateNoStoreHeaders },
       { source: "/api/tickets/:path*", headers: privateNoStoreHeaders },
+      ...["/api/verify", "/api/scam-reports", "/api/admin/scam-reports/:path*", "/api/admin/verification-preview", "/api/admin/verification-module"].map(source => ({ source, headers: [
+        ...privateNoStoreHeaders, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+      ] })),
     ];
   },
   outputFileTracingIncludes: {

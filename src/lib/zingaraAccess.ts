@@ -21,6 +21,7 @@ export type Permission =
   | "waitlist:manage";
 
 export type StaffSession = {
+  canManageScamCases?: boolean;
   operationalAuthority?: boolean;
   staffProfileId?: string;
   email?: string;

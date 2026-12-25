@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "npm run verify:financial && next build && node scripts/check-admin-performance-budget.mjs",
+    "build": "npm run verify:financial && node scripts/verify-booking-verification.cjs && next build && node scripts/check-admin-performance-budget.mjs",
     "verify:financial": "node scripts/check-financial-consistency.cjs",
+    "verify:verification": "npm run verify:financial && node scripts/verify-booking-verification.cjs",
     "start": "next start",
     "lint": "eslint",
     "performance:budget": "node scripts/check-admin-performance-budget.mjs"
@@ -26,6 +27,7 @@
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "sharp": "0.35.4",
     "web-push": "^3.6.7"
   },
   "devDependencies": {

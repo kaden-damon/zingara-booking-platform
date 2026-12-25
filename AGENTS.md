@@ -302,6 +302,40 @@ from Kaden. The hold covers customer/Admin actions, generation, email, direct
 API access and historical retrieval links. Preserve issued documents, numbering,
 financial records, existing Quotes & Invoices and all Xero functionality.
 
+## Booking Verification And Scam Reports (25 December 2026)
+
+Public activation is NOT approved. Both public verification and scam intake must
+remain server-disabled by default. Private management preview release requires
+the existing release gates and the expressly required minimum 12-hour substantive
+validation window; elapsed time alone never passes it. Recover the current phase
+archive before changing flags, permissions, routing, retention or preview data.
+
+Initial case access is explicitly bound to Kaden and Fatima, not every Super
+Admin. Further active staff require owner-configured, audited access. Preserve
+owner recovery access. Proposed alerts are TO Tracy/Fatima, CC Kaden, disabled
+until template approval. Notification authority does not grant case access.
+Proposed retention is 12 months after closure, subject to management/legal
+approval, with legal holds. Do not enable speculative evidence deletion.
+
+Ownership proof precedes any booking, ticket or financial disclosure. Verification
+must read authoritative saved records without refreshing tickets, checking in,
+issuing tickets, initiating payment or changing financial records. Existing ticket
+GET and scanning routes have side effects: do not use them as read-only readers.
+Never treat a submitted receipt or screenshot as proof of money received. Unknown
+or unmatched information is not a finding of fraud. Preserve current admission
+rules; the documented deposit/admission conflict needs separate resolution.
+
+Fictional preview bookings and simulated reports stay separate from genuine
+records. Preview access is authenticated and explicitly authorised; preview must
+never send real mail, make payments or submit external complaints. Evidence is
+private, bounded and validated, with authenticated audited access/export, no
+automatic visits to reported URLs, and no sensitive evidence in notifications.
+Run verify:financial, verify:verification, actual SQL/access/concurrency fixtures,
+affected authenticated browser checks and the full existing regression audit.
+Do not weaken failed assertions or claim unverified checks passed. Keep the
+isolated Frontend 2.0/Floor Studio environments untouched; later integration is
+a separate recorded requirement, not automatic merge/deployment authority.
+
 ## PayFast Transition And Retained-Notification Recovery (21 December 2026)
 
 All outbound PayFast operations use the shared server configuration. The optional

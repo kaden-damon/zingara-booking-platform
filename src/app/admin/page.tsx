@@ -232,6 +232,7 @@ const SystemMaintenancePanel = dynamic(
   () => import("./SystemMaintenancePanel"),
 );
 const SystemPreferences = dynamic(() => import("./SystemPreferences"));
+const FraudReportsWorkspace = dynamic(() => import("./FraudReportsWorkspace"));
 const TrainingRegister = dynamic(() => import("./TrainingRegister"));
 const TrainingAcknowledgementPrompt = dynamic(
   () => import("./TrainingAcknowledgementPrompt"),
@@ -1103,6 +1104,7 @@ type AdminTab =
   | "customers"
   | "communications"
   | "reviews"
+  | "fraud-reports"
   | "analytics"
   | "platform-operations"
   | "settings"
@@ -1803,6 +1805,7 @@ The Zingara Team`,
 ];
 
 const adminPresenceAreas: Record<AdminTab, string> = {
+  "fraud-reports": "Scam Reports",
   academy: "Dashboard",
   analytics: "Reports",
   bookings: "Bookings",
@@ -6882,6 +6885,8 @@ export default function AdminDashboardPage({
         if (reportSection === "accounting") setAnalyticsWorkspace("accounting");
       } else if (section === "reviews") {
         setActiveAdminTab("reviews");
+      } else if (section === "fraud-reports" && staff.canManageScamCases) {
+        setActiveAdminTab("fraud-reports");
       } else if (section === "settings") {
         setActiveAdminTab("settings");
         if (settingsSection === "integrations") setActiveSettingsTab("integrations");
@@ -8411,6 +8416,7 @@ export default function AdminDashboardPage({
       isFloorManager,
   );
   const adminNavigation = getAdminNavigation({
+    canManageScamCases: currentStaff?.canManageScamCases,
     canManageCommunications,
     canManageSettings,
     canManageWaitlist,
@@ -27909,6 +27915,7 @@ export default function AdminDashboardPage({
           </section>
         )}
 
+        {activeAdminTab === "fraud-reports" && currentStaff.canManageScamCases && <FraudReportsWorkspace />}
         {activeAdminTab === "reviews" && canManageCommunications && (
           <div className="mb-10">
             <ReviewsAdminWorkspace />
@@ -31534,7 +31541,7 @@ export default function AdminDashboardPage({
                   ))}
                 </div>
 
-                <SystemMaintenancePanel onStateChange={setPlatformMaintenance} />
+                <SystemMaintenancePanel onStateChange={setPlatformMaintenance} verificationModuleAccess={Boolean(currentStaff.canManageScamCases)} />
                 <details className="border-t border-white/15 pt-3">
                   <summary className="cursor-pointer text-lg font-semibold text-[#D8C36A]">Live Activity</summary>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">

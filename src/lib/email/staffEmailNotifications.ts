@@ -2,6 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const staffEmailNotificationRegistry = [
   {
+    description: "A reference-only alert for a suspected scam report. Requires template approval before activation.",
+    key: "scam-report",
+    label: "Scam Reports",
+    mode: "management",
+    routed: true,
+  },
+  {
     description: "A confirmation when an issue you reported has been fixed and verified.",
     key: "staff-issue-resolution",
     label: "Issue Resolutions",

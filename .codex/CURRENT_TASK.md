@@ -1,3 +1,64 @@
+# Booking And Ticket Verification / Fraud Prevention - 25 December 2026
+
+STATUS: IMPLEMENTATION / PRODUCTION ACTIVATION AND NOTIFICATIONS ON HOLD
+
+## Latest Checkpoint - Private Management Preview
+
+- Latest owner instruction permits a private authenticated preview release ONLY
+  after all mandatory checks pass. Public /verify and scam intake remain default
+  OFF through environment AND saved owner-controlled settings; no public rollout
+  without Kaden's explicit approval. No feature push/deployment/migration yet.
+- Implemented isolated fictional booking records, scoped one-use email proof,
+  read-only saved-record projection, private simulated scam reports/evidence,
+  case search/history/hold/export, explicit case access and a locked Platform
+  Operations rollout control. Existing shared auth, SMTP, branding, private
+  storage, outbox and routing reused; no competing booking/ticket system.
+- Actual Next/auth/SQL fixture browser workflow passes: ownership, result,
+  submit/image, save/reopen, failed-save retention, concurrent save conflict,
+  authenticated export and denied roles. Expanded 24-fixture/two-venue and
+  final-candidate checks now PASS for24fixtures,12states/types across both venues,
+  including Standard/Corporate/COMP/Buyout/Dineplan, unpaid/refunded/past cases.
+  Evidence is private local-evidence/. No Production workflow claimed verified.
+- Financial gate184 and module34 pass in the final candidate build. SQL142 checks
+  and scoped lint pass. Build budgets pass unchanged: raw1,310,242,
+  gzip319,643, largestgzip167,424 (fictional local build; not cloud evidence).
+- Full suite baseline comparison: initial ESM run66 failures identical to
+  untouched0f58b89b. One was a JSON-loader limitation; separate NYE9/9 passes
+  after fixing loader. Final native-module run2526checks:2461pass/65fail; original
+  source2500checks:2435pass/same65fail. Zero new failure names. Classification and
+  reconciliation of those65 failures is still required before release.
+  Do NOT suppress failures, weaken assertions or claim full suite green.
+- Minimum12-hour validation window NOT PASSED; formal candidate window not yet
+  started at this checkpoint; do not treat earlier coding time as validation.
+  Private preview is NOT deployed. Legal wording/templates/12-month
+  case-retention approval remain pending; automatic case/evidence deletion OFF.
+- No Production business writes, real mail, payments, maintenance/credential
+  changes or isolated environment modifications. See phase archive for details.
+
+- Management phase explicitly approved; separate booking-verification-fraud
+  worktree based on verified0f58b89b plus927c8129 documentation. Production,
+  prior worktrees, Frontend2 and Floor Studio untouched. No main push/deploy.
+- Read existing Find My Booking, ticket lookup/validation, Wallet, media, mailer,
+  legal and baseline records. Existing public ticket GET writes ticket state;
+  MUST NOT call it from read-only verification. Find My Booking uses contact
+  knowledge, not possession. Add a scoped email ownership challenge through
+  existing mailer/durable SQL and a minimal read-only projection of saved records.
+- Owner approves initial fraud case managers only existing Kaden/Fatima; verified
+  active profile IDs in new phase archive. Proposed alerts TO Tracy/Fatima,
+  CC Kaden, OFF pending template approval. No evidence in email. Configurable
+  explicit extra access, never role-wide booking authority. Proposed12months
+  after closure, legal hold exception, requires management/legal approval.
+- New public /verify and Report a Scam explicitly authorised. Reuse current
+  branded components, storage pattern, authentication, audit, SMTP/outbox/routes.
+  Separate private evidence from staff bugs (bug uploads can be emailed/broader).
+- Complete feature/test/previews before opening genuine >=12-hour validation
+  window; elapsed time alone never passes it. Full existing suite, negative,
+  permission/upload/concurrency/financial/maintenance and device matrix required.
+  Record failures unchanged; do not silently rewrite approved legal terms.
+- Archive: BOOKING_TICKET_VERIFICATION_FRAUD_PREVENTION_2026-12-25.md.
+
+---
+
 # Booking Search And Filter Audit - 24 December 2026
 
 STATUS: COMPLETE / SQL AND APPLICATION RELEASED / PRODUCTION VERIFIED
