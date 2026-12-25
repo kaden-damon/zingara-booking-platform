@@ -1,6 +1,6 @@
 # Booking And Ticket Verification / Fraud Prevention
 
-STATUS: IMPLEMENTATION / NOT RELEASED / VALIDATION WINDOW NOT YET STARTED
+STATUS: LOCAL CANDIDATE / NOT RELEASED / VALIDATION OPEN / REGRESSION BLOCKERS
 
 ## Authority And Boundaries
 
@@ -79,13 +79,15 @@ need the responsible party's review. No external terms silently rewritten.
 
 ## Validation And Release
 
-Window start: NOT STARTED. Earliest completion: NOT ESTABLISHED. Must have actual
+Initial window state was NOT STARTED; superseded by the candidate window below.
+Must have actual
 integrated implementation, representative fixtures, full suite baseline/final,
 both venues/types/roles, malicious uploads, concurrency/failures, read-only proof,
 maintenance/privacy/performance/device evidence. Record unresolved cases instead
 of weakening tests. No elapsed-time-only approval or automatic Production release.
 
-Production rollback plan and complete preview links remain pending implementation.
+Rollback procedure is recorded below. Verified Production preview links remain
+pending release gates and actual deployment verification.
 
 ## Implementation And Source Map
 
@@ -243,6 +245,30 @@ compliance certification. Existing approved Legal Centre text remains unchanged.
   real alerts and automatic case/evidence deletion remain OFF. Existing Production
   and unified isolated environments remain unchanged. A local feature checkpoint
   is not authorisation to release around the65failed regression checks.
+
+## Candidate Validation Window And Continuation
+
+Local source checkpoint c11ac3b, branch codex/booking-verification-fraud,25December
+2026. No push or deployment. Formal candidate window starts06:41:35UTC
+(08:41:35SAST); earliest12-hour boundary18:41:35UTC (20:41:35SAST). This is an
+OPEN validation period, NOT a pass or release promise. Investigate the65baseline
+failures, finish remaining role/security/failure/actual-provider review, and extend
+or restart affected validation if source corrections require it. A clock boundary
+alone never establishes readiness. Actual cloud checks remain pending authorised
+private release AFTER all prerequisite gates pass.
+
+Thread heartbeat7e750e46-67c5-4b28-9057-aa55e7f2872a is ACTIVE at30-minute
+intervals to continue this same task and record substantive evidence. Verified
+automation kind=heartbeat and target=current thread from its saved configuration;
+not a cron workaround, not the PayFast maintenance monitor, not a notification
+campaign. Pause it when complete or waiting for explicit public activation approval.
+
+The localhost HTTP fixture and preview processes are test-only. Stop those two
+owned sessions at this checkpoint; do not leave a fictional auth fixture exposed
+or disturb existing unified services. Restart from the committed scripts when
+needed; only generated fixture data is ephemeral. All private evidence/export files
+remain available, ignored by Git. Production and existing isolated saved data are
+not reset, rebuilt or modified.
 
 ## Confirmed Admission Policy Conflict
 

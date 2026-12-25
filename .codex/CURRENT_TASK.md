@@ -28,12 +28,17 @@ STATUS: IMPLEMENTATION / PRODUCTION ACTIVATION AND NOTIFICATIONS ON HOLD
   source2500checks:2435pass/same65fail. Zero new failure names. Classification and
   reconciliation of those65 failures is still required before release.
   Do NOT suppress failures, weaken assertions or claim full suite green.
-- Minimum12-hour validation window NOT PASSED; formal candidate window not yet
-  started at this checkpoint; do not treat earlier coding time as validation.
+- Minimum12-hour candidate validation window OPEN, not passed: c11ac3b frozen
+  source, start25December06:41:35UTC (08:41:35SAST); earliest18:41:35UTC
+  (20:41:35SAST). The65baseline failures remain release blockers; elapsed time
+  never waives them. Earlier coding time is not counted as validation.
   Private preview is NOT deployed. Legal wording/templates/12-month
   case-retention approval remain pending; automatic case/evidence deletion OFF.
 - No Production business writes, real mail, payments, maintenance/credential
   changes or isolated environment modifications. See phase archive for details.
+- Thread heartbeat7e750e46-67c5-4b28-9057-aa55e7f2872a schedules substantive
+  continuation every30minutes; this is development follow-up, NOT the PayFast
+  maintenance monitor. No public rollout, alerts or waiver of failed checks.
 
 - Management phase explicitly approved; separate booking-verification-fraud
   worktree based on verified0f58b89b plus927c8129 documentation. Production,
