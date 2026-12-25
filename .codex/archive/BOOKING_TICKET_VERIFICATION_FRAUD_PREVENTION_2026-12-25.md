@@ -6,6 +6,68 @@ STATUS: PRIVATE PREVIEW COMPLETE / DEPLOYED AND VERIFIED / PUBLIC ACTIVATION HEL
 
 ### Superseding Customer Journey Refinement From e7d3ab7a
 
+#### Final Release And Hosted Handover
+
+COMPLETE private refinement, superseding the pending-candidate wording below.
+Released b0256edcbfaac5e35e8bc7f7cb4408ce83b4aed0 through existing main/Git Vercel
+workflow; READY dpl_B19LXoPiuonZMQpJfG94bfkPzHNj and exact book.zingara.co.za alias
+verified. Cloud192financial/45module PASS; raw1311156/1320000,gzip319770/320000,
+largest167481/170000. Versus e7d3ab7a raw/largest unchanged,gzip+3bytes,230bytes
+gzip headroom. No limits raised or new queries/background polling. This is bundle
+gate evidence, not a statistically measured loading-speed guarantee.
+
+Actual hosted acceptance used the existing signed-in native Chrome staff session,
+not generated magic links, new staff sessions, real customer OTPs or Auth changes.
+After verified deployment reload, visible checks passed:
+- Initial Verify Your Booking, shorter fields/footer and real preview controls.
+- CPT PREVIEW-PAID-CPT request/Enter Verification Code/Verify and saved3000paid/
+ 0balance; one Booking Verified heading, correct ticket/payment badges, terms/
+  entrance guidance separate. Preview explicitly says no email sent.
+- JHB PREVIEW-DEPOSIT-JHB same proof,1100paid/1900due, amber Balance Outstanding,
+  saved booking agreement/admission guidance without a fraud label or scanner
+  policy change. Both flows used only fictional preview records/scoped sessions.
+- Report a Scam compact fields and collapsible optional/evidence/privacy details.
+  Original full privacy text visible when expanded; required acknowledgement intact.
+  One clearly simulated submission with example.invalid contact saved asSCAM-000005,
+  Report Received heading/reference and complete no-booking/admission/fraud/recovery
+  guarantee plus bank/provider/police guidance. No email or external complaint.
+- Back from acknowledgement returns the prior verified deposit result, then Back
+  restores initial fields and clears scoped verification; user details retained.
+  Back to reports showsSCAM-000005 in existing Admin New list, proving persistence.
+  Existing reporter/history records not edited; no review/notes/hold operation
+  performed on actual existing reports in this continuation.
+
+Final independent readback:public_enabled=false,retention_approved=false,
+templates_approved=false,scam route=false,alerts0,genuine reports/challenges0,
+preview/genuine grants2/2 unchanged.3total preview cases;newSCAM-000005 has its
+normal default legal_hold=false, automatic deletion remains OFF. Existing held
+evidence/history retained, originalSCAM-000001 remains reviewing. No migration or
+customer/financial/seating/ticket/Auth configuration changes. Public/verify404,
+verification/scam APIs503, unauth previewAPI401 confirmed after release.
+
+Coverage boundaries:all24fictional result/type/venue fixtures and complete desktop/
+mobile/error/upload/recovery cohort were freshly checked locally(416assertions).
+Hosted checks freshly exercise actual authorised UI, two venues, scoped code/result,
+scam write/ack/Admin persistence and disabled-control readback. Unchanged actual
+permission/private-storage/review/export coverage from e7d3ab7a is reused; the
+previous140hosted checks were NOT rerun or misrepresented as new. All2545 existing/
+new regressions pass; no failed test removed or suppressed. Generated duplicate
+type artefacts were removed only from ignored build output, not application code.
+
+Desktop deliverables:74PNGs in37desktop/mobile state pairs, browse index.html or
+Booking-Ticket-Verification-Preview.zip at the exact Desktop path below. ZIP77
+entries independently checked; all images fictional, branded header pixels checked.
+Email preview HTML is included; the one authorised actual SMTP test is independently
+evidenced in Kaden's connected mailbox below. No additional emails sent after it.
+
+Management URL https://book.zingara.co.za/admin/verification-preview; normal staff
+sign-in and existing explicit preview access required. Public activation, real
+alerts, external complaints and deletion remain OFF pending existing approvals.
+Admission policy remains unchanged. Owned local4197/4591 QA processes stopped;
+existing isolated Frontend2/Floor Studio services, data and worktrees untouched.
+Final Markdown-only completion evidence is a local commit for next authorised
+release per README, avoiding a redundant Production deployment.
+
 Owner authorises presentation/email refinement and private-only release. Starting
 main and READY alias both e7d3ab7a/dpl_42QsW9Xu7bQRAj5zZdnaE1zFi6dj; clean
 dedicated branch at2cbecb7a before changes. No isolated worktree/service edits.
