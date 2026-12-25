@@ -1,6 +1,78 @@
 # Booking And Ticket Verification / Fraud Prevention
 
-STATUS: LOCAL CANDIDATE / NOT RELEASED / VALIDATION OPEN / REGRESSION BLOCKERS
+STATUS: PRIVATE PREVIEW COMPLETE / DEPLOYED AND VERIFIED / PUBLIC ACTIVATION HELD
+
+## Verified Private Release And Management Handover
+
+Application3181f9e61067e225820a43b07aea7a8ae0885d66, Git main fast-forward from
+0f58b89b. Vercel dpl_HySg3PZKdKezMhnL3PdzcGQj78fS READY, exact commit and
+book.zingara.co.za alias verified. PayFast/NYE/filter releases preserved.
+Private gate BOOKING_VERIFICATION_PREVIEW_ENABLED=true added only to Production;
+public/notification gates remain absent/false. No maintenance or credential changes.
+
+Reviewed migration20261225080000 and matching ledger row committed in one
+transaction, after backup workflow51746724665/job159970022453 verified. No blind
+db push or historical ledger repair. Leading-comment CLI attempt was rejected by
+argument parser BEFORE execution; corrected invocation applied exact source and
+ledger atomically. New tables/fixtures/private bucket and disabled routing only.
+Installed readback: RLS/grants deny anon/authenticated direct cases and anon RPC;
+two explicitly bound managers,24 separate fictional records, private bucket.
+
+Cloud build: financial184/184, module36/36, TypeScript/build PASS; raw1310905,
+gzip319689, largest167424 versus caps1320000/320000/170000. Previous actual cloud
+0f58b89b was1310324/319493/167277: +581raw/+196gzip/+147largest, no budget increase.
+Remaining gzip headroom311bytes; do not treat this as unlimited future headroom.
+No new background polls; workspace stays lazy-loaded. This is measured bundle
+comparison, not a claim of a statistically significant end-user latency benchmark.
+
+Actual hosted acceptance50checks PASS (private local-evidence/hosted-private-preview.log):
+- Supabase issued temporary normal Auth sessions for existing Kaden/Fatima and
+  unrelated explicitly-denied staff; API/UI access granted only to managers.
+  Actual service signOut(local) completed for each temporary session. No passwords,
+  OTPs, Auth tokens or secret values logged/saved; generateLink sends no email.
+- Public404/API503, unauth401, unrelated staff403 and blocked owner public-enable
+  attempt403 verified. No index/no-store controls preserved.
+- Both venues' fictional saved records verified via hosted challenge/session and
+  current result route. Cross-reviewer proof rejected401, consumed proof replay400.
+  No SMTP, real payment, ticket generation or check-in performed.
+- Simulated SCAM-000001 (UUID0a49d8c0-338c-4154-bf00-d0efcbdacba2) retained in
+  preview dataset, never genuine reports. Actual image upload, private storage,
+  authorised image download, denied image access, duplicate same-submission replay,
+ 200+409 concurrent Kaden/Fatima save and evidence ZIP/source SHA256 verified.
+  Hold preserved. Source private object not public; raw PostgREST case reads denied.
+- Actual hosted browser rendered refined workspace and Verify Your Booking
+  authenticated, with fictional data only. Advanced Options collapsed by default.
+  Screenshots local-evidence/preview/hosted-private-workspace.png and
+  hosted-verification.png; no customer identities in screenshots.
+- Side-effect-free business reader separately exercised on one genuine current
+  confirmed booking per venue: schema/relationships/contact and saved financial
+  fields read successfully. Output contains only venue/pass/writes0, never guest
+  identities/amounts. No genuine code/challenge or business write.
+- Final installed readback public_enabled=false, templates_approved=false,
+  retention_approved=false, route enabled=false, genuine reports0/challenges0,
+  alert deliveries0; exactly1 simulated report/1 ready image. No external reporting.
+
+Management entry: normal staff sign-in https://book.zingara.co.za/admin, then
+https://book.zingara.co.za/admin/verification-preview or More > Scam Reports.
+Initial access Kaden/Fatima only; owner can explicitly grant/revoke further active
+staff through existing System module controls. Verify a Booking has24 fictional
+examples, read-only ownership results and Report a Scam form/acknowledgement.
+Scam Reports defaults to Simulated reports. Email/legal/retention proposals are
+available in System's Booking Verification & Scam Reports controls; no mail dispatch.
+
+PRIVATE-preview gates passed under explicit minimum-window exception, not a
+waiver for public release. Public activation still requires Kaden's management
+sign-off and legal/privacy/retention/template approval; deposit-paid entrance
+policy contradiction below remains a management decision. Existing scanner and
+contract/financial rules unchanged. No unconditional admission guarantee added.
+Images only (bounded JPEG/PNG/WebP); PDF receipts require screenshots. No antivirus
+certification or automatic external complaint is claimed.
+
+Heartbeat7e750e46-67c5-4b28-9057-aa55e7f2872a verified PAUSED in local automation
+record. Owned localhost4197/4591 fixtures stopped; existing Frontend2/Floor Studio
+services/data unchanged. Final hosted-evidence Markdown update retained in a
+local documentation-only commit for the next authorised app release, per README;
+do not push solely to trigger another unnecessary Production build.
 
 ## Superseding Immediate Continuation From c11ac3b
 

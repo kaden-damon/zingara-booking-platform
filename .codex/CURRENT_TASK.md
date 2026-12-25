@@ -1,8 +1,39 @@
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
-STATUS: IMPLEMENTATION / PRODUCTION ACTIVATION AND NOTIFICATIONS ON HOLD
+STATUS: PRIVATE MANAGEMENT PREVIEW DEPLOYED AND VERIFIED / PUBLIC ACTIVATION ON HOLD
 
 ## Latest Checkpoint - Private Management Preview
+
+- COMPLETE private-preview release3181f9e61067e225820a43b07aea7a8ae0885d66:
+  READY dpl_HySg3PZKdKezMhnL3PdzcGQj78fS, exact live alias
+  book.zingara.co.za verified. New migration20261225080000 applied and ledger
+  registered atomically after fresh verified offsite backup. Only server preview
+  environment gate true. Public/alerts/automatic evidence deletion remain OFF.
+- Hosted50checks PASS: actual Supabase Auth sessions Kaden/Fatima allowed,
+  unrelated staff denied; real hosted private storage/upload/download/hash ZIP,
+  idempotency, cross-reviewer proof rejection,200+409 concurrent saves and UI.
+  Temporary normal Auth sessions revoked; no emails sent. Both venues' saved
+  business-record reader independently passed read-only with no details disclosed.
+- One clearly simulated report SCAM-000001 plus one protected fictional image
+  retained in preview dataset with hold; genuine reports/challenges0, alerts0.
+  No booking/payment/ticket/seating records changed. No isolated changes.
+- Cloud financial184/module36 PASS, budgets1310905raw/319689gzip/167424largest;
+  unchanged limits. Full2528/2528, SQL144, lint and local actual-browser PASS.
+  The65baseline findings are fully itemised; retained Admin-label test passes.
+- Sign in normally at https://book.zingara.co.za/admin as Kaden or Fatima,
+  then https://book.zingara.co.za/admin/verification-preview (or More > Scam Reports).
+  Verify a Booking contains fictional records and Report a Scam; Scam Reports
+  contains separate simulated records. Existing System controls show email/legal/
+  retention previews. New access requires explicit owner grant.
+- Remaining PUBLIC activation decisions: management/legal privacy and12-month
+  retention approval, alert-template approval and deposit/admission-policy
+  conflict. No scanner/financial rules altered. No public activation authorised.
+  Redundant heartbeat remains PAUSED (automation.toml readback); owned localhost
+  fixtures stopped. Existing unified services left untouched.
+- Earlier checkpoint/window/preflight sections below are historical and
+  superseded by this verified release. Final evidence update is documentation-only:
+  retain local commit for next authorised application release under README,
+  avoiding a redundant Vercel deployment.
 
 - Superseding owner instruction from c11ac3b: private-preview 12-hour minimum
   expressly waived; all security, regression, performance and release gates
