@@ -1,10 +1,48 @@
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
-STATUS: PRIVATE MANAGEMENT PREVIEW DEPLOYED AND VERIFIED / PUBLIC ACTIVATION ON HOLD
+STATUS: REFINED PRIVATE PREVIEW COMPLETE / HOSTED VERIFIED / PUBLIC ACTIVATION HELD
 
 ## Latest Checkpoint - Private Management Preview
 
 ### Current Continuation - Reviews-Aligned Scam Register
+
+- COMPLETE superseding the in-progress checkpoints below:140 actual hosted
+  acceptance checks PASS, plus corrected3 hosted responsive screenshots after
+  image decode. Normal temporary Supabase sessions revoked. Owner-authenticated
+  Platform Operations grant/revoke verified for Tracy, including actual preview
+  access, denied genuine list/details and unchanged role/venue fields. Nicky-Anne
+  is present in the active staff selector. No permanent extra access granted.
+- Hosted both-venue paid/deposit/COMP/cancelled/used badges, ownership replay and
+  cross-reviewer denial PASS. Actual private image, hash-checked export, notes,
+  concurrent200+409 saves and Mark as Reviewed/reopen PASS. Stored legacy status
+  remains intact. Reviews reference UI compared desktop/tablet/mobile with ONLY
+  a fictional review API fixture; no genuine review actions/records changed.
+- Final readback:public/retention/templates OFF,2preview/2genuine grants, temporary
+  Tracy grant absent,0genuine reports/challenges. OriginalSCAM-000001 remains
+  reviewing/null reviewed_at. New clearly simulatedSCAM-000003 and private PNG
+  retained with hold;2total preview reports/2images. No customer mail, payment,
+  business record or isolated environment change. Post-release GET-only saved
+  reader passes both venues. No performance-budget increase or new background poll.
+- Review: https://book.zingara.co.za/admin/verification-preview after normal
+  authorised Admin sign-in. Platform Operations > Booking Verification & Scam
+  Reports > Staff access > Private preview only for additional explicit reviewers.
+  Do NOT choose Genuine reports and evidence merely to grant preview access.
+- Screenshots:local-evidence/guest-verification-preview/index.html and
+  Booking-Ticket-Verification-Preview.zip (20PNGs,10states,desktop/mobile);
+  hosted Admin screenshots under local-evidence/preview/hosted-scam-register-*.
+  All customer content fictional. Public activation/legal/privacy/retention/alert
+  templates and admission-policy decisions remain separate approvals. No12-hour
+  public validation waiver claimed. Owned fixtures stopped; heartbeat PAUSED.
+- Final evidence Markdown only is retained as a local commit for the next
+  authorised release under README; no redundant deployment for housekeeping.
+
+- Releasede7d3ab7a2cd56b001f61507ea772fc56e6975ebf; READY
+  dpl_42QsW9Xu7bQRAj5zZdnaE1zFi6dj and live book.zingara.co.za alias verified.
+  Cloud192 financial/39 module PASS;1311156raw/319767gzip/167481largest,
+  unchanged budgets. Schema20261225100000 and ledger applied atomically;
+  installed RLS/denied anon/Auth grants,2preview/2genuine managers, original
+  reviewing status and null review date verified. Public/alerts/deletion OFF.
+  Hosted acceptance still running; do not claim it complete from build evidence.
 
 - Final candidate gates PASS:2539 full regressions,192 financial,39 module,
   SQL193, actual local register cohort plus36 guest-journey assertions and20

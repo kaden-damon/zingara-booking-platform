@@ -6,6 +6,92 @@ STATUS: PRIVATE PREVIEW COMPLETE / DEPLOYED AND VERIFIED / PUBLIC ACTIVATION HEL
 
 ### Superseding Register Refinement
 
+#### Completed Hosted Acceptance And Handover
+
+The pending checkpoints below are superseded. Released private application
+e7d3ab7a is verified operational on the exact READY/live alias. Actual hosted
+acceptance140checks PASS, logged in local-evidence/hosted-register-guest-final.log:
+
+- Temporary normal Supabase Auth sessions for Kaden/Fatima/Tracy, generated
+  without emailing links; all revoked(local) successfully in finally blocks.
+  No credentials/tokens/customer details saved in output. Kaden/Fatima permitted,
+  unrelated staff initially denied and unauthenticated401. Public404/APIs503 and
+  owner public-enable403 remain server-enforced.
+- Actual scoped code/session/read-only results for paid/deposit/COMP/cancelled/
+  used fictional bookings at BOTH venues. Exact server badge arrays verified,
+  including amber balance and no payment badge for COMP; consumed-code replay400,
+  cross-reviewer proof401, no-store. No real email/payment/check-in/ticket action.
+- Owner-authenticated existing Platform Operations UI independently grants Tracy
+  preview-only access and revokes it. Tracy's authenticated hosted preview and
+  simulated register/images work; genuine list/details403, genuine access list
+  remains unchanged. Nicky-Anne's verified active ID appears in staff selector.
+  Existing role_id/active/venue_scope values are identical before/after. Temporary
+  grant removed, final2preview/2genuine bindings; no permanent reviewer grant.
+- Clearly simulatedSCAM-000003 (cb692793-121e-4449-aaf0-b0f57b70df6d) plus PNG
+  created in preview only. Duplicate submission reuses same record, actual private
+  storage hash/export verified, unauth/other-staff evidence denied, raw PostgREST
+  and public storage access denied. Concurrent owner/Fatima update200+409. Optional
+  note/hold/save preserved; hosted Mark as Reviewed persists actual reviewed_at/by
+  while legacy status stays new. Legal hold true; originalSCAM-000001 remains
+  reviewing/null reviewed_at with historical values/history intact.
+- Actual hosted desktop1440/tablet834/mobile390 register verified without overflow.
+  Reviews reference rendered through its actual existing UI with intercepted
+  fictional GET rows only; no moderation/reply/real-review writes. Shared controls,
+  amber selection, compact list/details/pagination and responsive layout compared.
+  Original capture after reopen caught image-loading placeholder; three final
+  captures now explicitly await authenticated PNG decode and fonts/reflow, PASS.
+  This was capture timing, not a waived image-render failure; earlier naturalWidth
+  assertion and final decode both pass. Final captures under local-evidence/preview.
+- Final readback public/retention/template flags false; genuine reports/challenges0,
+ 2simulated reports/2ready images, temporaryTracy grant absent. No live-report delta,
+  real mail, payment, external complaint or customer business record changes.
+  GET-only Production saved-reader repeated AFTER release at both venues, bounded
+  payment joins PASS without logging identities/amounts. Existing unified services
+  untouched; local owned Next/fixture services stopped, old heartbeat stays PAUSED.
+
+Management review: https://book.zingara.co.za/admin/verification-preview with normal
+authorised Admin sign-in. Verify a Booking opens the same guest component with
+collapsed fictional-record selector; new simulated reports appear in Scam Reports.
+Owner configuration: Platform Operations > Booking Verification & Scam Reports >
+Staff access > Private preview only, select existing active reviewer, Grant preview
+access. Genuine reports and evidence is a separate explicit authority, NOT needed
+for management preview. Reload the reviewer's page after granting access.
+
+Requested screenshot handover:20 actual final-candidate PNGs in
+local-evidence/guest-verification-preview,10states each desktop/mobile (cancelled
+and used separately), index.html gallery and Booking-Ticket-Verification-Preview.zip.
+ZIP independently checked:22entries including gallery/manifest; no real customer
+information.36guest browser assertions pass, including post-OTP transient failure
+retry using existing session. No claim of real public OTP delivery: public remains
+disabled and preview explicitly says no email sent.
+
+Private-preview requirements are complete under the specific minimum-window
+exception. Public rollout remains held for management sign-off, legal/privacy/
+retention/template approval and separately resolved deposit/admission conflict.
+No public12-hour exception, scanner-policy change, bank-settlement assertion or
+automatic deletion authorised. Preserve prior financial/document holds and all
+PayFast/NYE/filter functionality. Baseline2Admin lint errors remain documented,
+unchanged; all2539regressions pass. Final documentation-only evidence commit stays
+local for next authorised application release per README, avoiding another deploy.
+
+#### Refined Private Release
+
+Applicatione7d3ab7a2cd56b001f61507ea772fc56e6975ebf fast-forwarded main from
+3181f9e6 through existing Git-triggered Vercel flow. READY deployment
+dpl_42QsW9Xu7bQRAj5zZdnaE1zFi6dj, exact book.zingara.co.za alias verified.
+Cloud192 financial/39 module PASS, raw1311156/1320000, gzip319767/320000,
+largest167481/170000. Relative to3181f9e6 cloud:+251raw/+78gzip/+57largest;
+233gzip headroom remains. No limits changed; lazy loading retained, no new polls.
+This is bundle evidence, not a statistical end-user latency benchmark.
+
+Migration20261225100000 and canonical statements ledger row applied in one
+transaction after the verified backup below,5s lock/30s statement timeout.
+Readback:preview RLS true,anon table/Auth RPC denied,2preview/2genuine managers,
+24fictional records,0genuine reports, originalSCAM-000001 still reviewing with
+null reviewed_at. No role, customer, booking, payment, seating or ticket changes.
+Public/retention/template flags remain false. Hosted workflow acceptance is in
+progress; later evidence must explicitly supersede this pending checkpoint.
+
 #### Final Local Evidence And Release Contract
 
 Supersedes the earlier3181f9e6 presentation evidence below, not its security or
