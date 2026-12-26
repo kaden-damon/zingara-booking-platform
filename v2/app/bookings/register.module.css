@@ -1,9 +1,10 @@
 .wrap{width:min(94%,1420px);margin:32px auto}
-.heading,.filters,.check,.pager{display:flex;align-items:center;gap:12px}
-.heading span,.filters>a,.pager{color:var(--muted);font-weight:650}
+.heading,.filters,.check,.pager,.actions{display:flex;align-items:center;gap:12px}
+.heading span,.actions>a,.pager{color:var(--muted);font-weight:650}
 .filters{margin:24px 0 18px;gap:8px;flex-wrap:wrap}
-.filters select{max-width:190px;flex:1 1 148px;font-size:13px}
-.filters>a,.check{padding:10px 6px;font-size:13px;cursor:pointer}
+.filters select{max-width:190px;min-width:0;flex:1 1 136px;font-size:13px}
+.actions>a,.check{padding:10px 6px;font-size:13px;cursor:pointer}
+.actions{gap:8px}
 .check{gap:4px}
 .search{flex:1 1 210px;position:relative}
 .search input{padding-left:42px}
@@ -39,6 +40,7 @@
  .entry>:nth-child(even){text-align:right}
  .entry em{display:inline;font-style:normal}.entry>svg{display:none}
  .filters select{flex:1 1 45%;max-width:100%;min-width:0;font-size:16px}
+ .actions{flex:1 1 auto;justify-content:space-between}
  .search{flex-basis:100%}.wrap{margin:22px auto}.drawer>div{padding:22px}.pager{gap:6px}
 }
 .service p{overflow-wrap:anywhere;white-space:pre-wrap}

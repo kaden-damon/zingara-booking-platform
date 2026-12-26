@@ -30,8 +30,54 @@ test('combined filters cover the full register before bounded pages, including l
   assert.equal(register({q:'%'}).total,0);
   assert.equal(register({q:'Guest _'}).total,0);
   assert.equal(register({q:'zng-1070',archived:'1'}).total,1);
-  assert.equal(register({q:'zng-1070'}).total,0);
+  assert.equal(register({q:'zng-1070'}).total,1);
   assert.equal(lookup('ZNG-1070')?.booking.balance,81000);
+});
+
+test('exact references search both archives while partial references and names respect the selected archive',()=>{
+  const ids=(filter:Parameters<typeof register>[0])=>register(filter).rows.map(row=>row.id);
+  assert.equal(register({}).total,1069);
+  assert.deepEqual(ids({archived:'1'}),[1070]);
+  assert.deepEqual(ids({q:'  zng-1070  '}),[1070]);
+  assert.deepEqual(ids({q:'ZNG-1069',archived:'1'}),[1069]);
+  assert.deepEqual(ids({q:'ZNG-107'}),[107]);
+  assert.deepEqual(ids({q:'ZNG-107',archived:'1'}),[1070]);
+  assert.deepEqual(ids({q:'Guest One',archived:'1'}),[1070]);
+  assert.deepEqual(ids({q:'Guest Two',archived:'1'}),[]);
+  assert.deepEqual(ids({q:'ZNG-1070',venue:'cape-town'}),[]);
+  assert.deepEqual(ids({q:'ZNG-1070',payment:'deposit_paid'}),[]);
+  store.exec('SAVEPOINT ref_search');
+  try{
+    store.exec("UPDATE bookings SET ref='DP-AB-4',status='cancelled' WHERE id=1070");
+    assert.deepEqual(ids({q:'dp-ab-4'}),[1070]);
+    assert.deepEqual(ids({q:'dp-ab'}),[]);
+    assert.deepEqual(ids({q:'dp-ab',archived:'1'}),[1070]);
+  }finally{store.exec('ROLLBACK TO ref_search; RELEASE ref_search')}
+});
+
+test('kind follows booking source and primary or entitled seating matches once, including cancelled bookings',()=>{
+  store.exec('SAVEPOINT seating');
+  try{
+    const parts=[{zoneId:'middle-ring',pax:1},{zoneId:'royal-booths',pax:2}];
+    store.prepare("UPDATE bookings SET source='corporate-direct',guests=3,entitlements=? WHERE id=1001")
+      .run(JSON.stringify(parts));
+    store.exec(`UPDATE bookings SET source='corporate-direct',status='cancelled',payment='cancelled' WHERE id=1002;
+      UPDATE bookings SET details='{"origin":"corporate","corporate":true}',zone='royal-booths' WHERE id=1003`);
+    const common={venue:'johannesburg',payment:'deposit_paid',show:'2',zone:'royal-booths'};
+    assert.deepEqual(register(common).rows.map(row=>row.id),[1003,1001]);
+    assert.deepEqual(register({...common,kind:'standard'}).rows.map(row=>row.id),[1003]);
+    assert.deepEqual(register({...common,kind:'corporate'}).rows.map(row=>row.id),[1001]);
+    assert.equal(register({...common,kind:'corporate',zone:'middle-ring'}).total,1);
+    assert.equal(register({...common,kind:'corporate',show:'1'}).total,0);
+    assert.equal(register({...common,kind:'corporate',payment:'cancelled'}).total,0);
+    assert.equal(register({kind:'all'}).total,1069);
+    assert.equal(register({kind:'standard'}).total,1067);
+    assert.deepEqual(register({kind:'corporate'}).rows.map(row=>row.id),[1002,1001]);
+    assert.deepEqual(register({payment:'cancelled'}).rows.map(row=>row.id),[1002]);
+    assert.equal(register({q:'ZNG-1001',kind:'standard'}).total,0);
+    assert.deepEqual(lookup('ZNG-1001')?.entitlements,parts);
+    assert.deepEqual(lookup('ZNG-1003')?.entitlements,[]);
+  }finally{store.exec('ROLLBACK TO seating; RELEASE seating')}
 });
 
 test('no REST page cap, entitlement double counting or stale same-day sales',()=>{

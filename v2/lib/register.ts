@@ -1,3 +1,5 @@
+import {isExactBookingReferenceSearch,type AdminBookingListKind} from '@/lib/adminBookingList';
+import type {CorporateZoneEntitlement} from '@/lib/corporateZoneEntitlements';
 import {db} from './db';
 import {type Actor,type Venue,type Zone} from './common';
 
@@ -5,21 +7,34 @@ export const states = {
   deposit_paid:'Deposit paid', fully_paid:'Fully paid',pending_payment:'Pending payment',
   comp_vip:'COMP / VIP', cancelled:'Cancelled', refunded:'Refunded',
 };
-export type Filters={q?:string;venue?:string;show?:string;payment?:string;page?:string;selected?:string;archived?:string;zone?:string};
+export type Filters={q?:string;venue?:string;show?:string;payment?:string;page?:string;selected?:string;archived?:string;zone?:string;kind?:AdminBookingListKind};
 export type Result={id:number;name:string;ref:string;date:string;venue:Venue;guests:number;zone:Zone;
   payment:keyof typeof states;balance:number;status:string;show_id:number;total:number;paid:number;source:string;archived:number};
 const join=' FROM bookings b JOIN shows s ON b.show_id=s.id JOIN customers c ON b.customer_id=c.id ';
 const fields='b.id,c.name,b.ref,s.date,s.venue,b.guests,b.zone,b.payment,b.balance,b.status,b.show_id,b.total,b.paid,b.source,b.archived';
 export function register(filter:Filters){
-  const parameters:(number|string)[]=[filter.archived==='1'?1:0];
-  const clauses=['b.archived=?'];
-  const q=filter.q?.trim().slice(0,90);
+  const parameters:(number|string)[]=[];
+  const clauses:string[]=[];
+  const q=filter.q?.trim().slice(0,90)??'';
+  if(!isExactBookingReferenceSearch(q)){
+    clauses.push('b.archived=?');
+    parameters.push(filter.archived==='1'?1:0);
+  }
   if(q){
     const match='%'+q.replace(/[!_%]/g,'!$&')+'%';
     clauses.push("(b.ref LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!')");
     parameters.push(match,match);
   }
-  for(const [key,value] of [['s.venue',filter.venue],['b.payment',filter.payment],['b.show_id',filter.show],['b.zone',filter.zone]]){
+  // get_admin_booking_page distinguishes booking kind by source, independently of origin.
+  if(filter.kind==='corporate')clauses.push("b.source='corporate-direct'");
+  if(filter.kind==='standard')clauses.push("b.source<>'corporate-direct'");
+  if(filter.zone){
+    clauses.push(`(b.zone=? OR EXISTS (
+      SELECT 1 FROM json_each(b.entitlements) part WHERE json_extract(part.value,'$.zoneId')=?
+    ))`);
+    parameters.push(filter.zone,filter.zone);
+  }
+  for(const [key,value] of [['s.venue',filter.venue],['b.payment',filter.payment],['b.show_id',filter.show]]){
     if(value){clauses.push(key+'=?');parameters.push(value)}
   }
   const where=' WHERE '+clauses.join(' AND ');
@@ -36,12 +51,14 @@ export function register(filter:Filters){
 }
 
 export function lookup(reference:string){
-  const booking=db().prepare('SELECT '+fields+join+' WHERE b.ref=?').get(reference) as unknown as Result|undefined;
-  if(!booking)return;
+  const row=db().prepare('SELECT '+fields+',b.entitlements'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & {entitlements:string})|undefined;
+  if(!row)return;
+  const {entitlements:stored,...booking}=row;
+  const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);
   const receipts=db().prepare('SELECT status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(booking.id);
   const tickets=db().prepare('SELECT status,count(*) n FROM tickets WHERE booking_id=? GROUP BY status').all(booking.id);
   const tables=db().prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code').all(booking.show_id,booking.id);
-  return {booking,receipts,tickets,tables};
+  return {booking,entitlements,receipts,tickets,tables};
 }
 
 type Entry = {

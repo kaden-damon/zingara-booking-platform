@@ -93,7 +93,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','recovery','enquiries','floor','theme'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','recovery','enquiries','register','floor','theme'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -125,6 +125,10 @@ try{
       await timeline.getByText('Booking confirmed',{exact:true}).waitFor();
       assert.deepEqual(qa.prepare('SELECT total,paid,balance FROM bookings WHERE id=?').all(booked.id).map(b=>[b.total,b.paid,b.balance]),[[308000,110000,198000]]);
       console.log('Guest → saved receipt, tickets, Admin combined search, single table assignment and Admin readback passed');
+    }
+    if(task==='register'){
+      await (await import('./register.browser.mjs')).registerCheck(page,qa);
+      console.log('Corporate secondary seating, combined filters, excluded Standard and exact archived search passed');
     }
     if(task==='recovery'){
       await (await import('./guest.browser.mjs')).guestRecoveryCheck(page,qa);

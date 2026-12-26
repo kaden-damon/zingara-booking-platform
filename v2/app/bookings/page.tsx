@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Search} from 'lucide-react';
+import {getDisplayZoneTitle} from '@/lib/zingaraDemo';
 import {requireActor} from '../../lib/auth';
 import {shows} from '../../lib/availability';
 import {venues,zones,showDate,money} from '../../lib/common';
@@ -18,6 +19,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
     const value=params[key];
     if(value&&typeof value==='string')filter[key]=value.trim().slice(0,90);
   }
+  if(params.kind==='standard'||params.kind==='corporate')filter.kind=params.kind;
   const {page,pages,total,rows}=register(filter);
   const detail=filter.selected?lookup(filter.selected):undefined;
   function href(changes:Filters={}){
@@ -38,14 +40,19 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         {shows().reverse().map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
       <select className="field" name="zone" aria-label="Seating" defaultValue={filter.zone}><option value="">All areas</option>{options(zones)}<option value="buyout">Buyout</option></select>
       <select className="field" name="payment" aria-label="Payment" defaultValue={filter.payment}><option value="">All payments</option>{options(states)}</select>
-      <label className={s.check}><input type="checkbox" name="archived" value="1" defaultChecked={filter.archived==='1'}/> Archived</label>
-      <button className="primary" type="submit">Apply</button><Link prefetch={false} href="/bookings">Clear</Link>
+      <select className="field" name="kind" aria-label="Booking type" defaultValue={filter.kind??'all'}>
+        <option value="all">All types</option><option value="standard">Standard</option><option value="corporate">Corporate</option>
+      </select>
+      <div className={s.actions}>
+        <label className={s.check}><input type="checkbox" name="archived" value="1" defaultChecked={filter.archived==='1'}/> Archived</label>
+        <button className="primary" type="submit">Apply</button><Link prefetch={false} href="/bookings">Clear</Link>
+      </div>
     </form>
     {filter.selected&&!b&&<p role="alert">Booking unavailable.</p>}
     {rows.length?<div className={s.list}>
       <div className={s.head}><span>Guest</span><span>Performance</span><span>Guests</span><span>Seating</span><span>Payment</span><span>Balance</span></div>
       {rows.map(row=><Link className={s.entry} key={row.ref} prefetch={false} scroll={false} href={href({selected:row.ref})}>
-        <div><strong>{row.name}</strong><small>{row.ref}</small></div>
+        <div><strong>{row.name}</strong><small>{row.ref}</small>{!!row.archived&&<small>Archived</small>}</div>
         <div>{venues[row.venue]}<small>{showDate(row.date)}</small></div>
         <span>{row.guests}<em> guests</em></span>
         <span>{zones[row.zone]??label(row.zone)}</span>
@@ -65,6 +72,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <p>{venues[b.venue]} · {showDate(b.date)}</p>
       <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
+        {detail.entitlements.map(({zoneId,pax},index)=><div key={zoneId+index}>
+          <dt>{getDisplayZoneTitle(zoneId) || label(zoneId)}</dt><dd>{pax} {pax===1?'guest':'guests'}</dd>
+        </div>)}
         <dt>Tables</dt><dd>{detail.tables.map(t=>String(t.code)).join(', ')||'Unassigned'}</dd>
       </dl>
       <Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>
