@@ -14,6 +14,7 @@ export type GuestDraft = {
   phone: string;
   company: string;
   callback: boolean;
+  corporate?:import('./corporate-request').CorporateDraft;
   attending: string;
   requests: string;
   meals: Record<string, number>;
@@ -41,6 +42,7 @@ export type Summary = {
   balance: number;
 };
 export type GuestOrder = Summary & {
+  corporate?:import('./corporate-request').CorporatePreference;
   cancellation?:import('@/lib/bookingManagementPolicy').BookingCancellationPolicy;
   manageable?:boolean;
   balanceLink?:string;
@@ -64,6 +66,7 @@ export type Opening = {
 };
 export type GuestInfo = {
   secretGuestList: boolean;
+  corporateExtras:string[];
   venues: Record<Venue, Opening>;
   maxGuests: number;
   corporateThreshold: number;

@@ -102,3 +102,64 @@ export async function maintenanceCheck(page){
     }
   }
 }
+
+// Called by the isolated reviewer checks before any grant and again after
+// verified sign-in as a venue-scoped Box Office member.
+export async function staffMaintenanceCheck(owner,page,role){
+  assert.equal(process.env.Z2_QA,'1');
+  assert.ok(role==='staff'||role==='guest');
+  const post=(target,path,data)=>api(target.context(),path,{method:'POST',headers:{origin:'http://localhost:4270'},data});
+  const state=await api(owner.context(),'/api/maintenance');
+  assert.equal(state.status(),200);
+  const {config,revision}=await state.json();
+  assert.equal(config.staff.enabled,false);
+  assert.equal(config.public.enabled,false);
+  const save=(config,revision)=>post(owner,'/api/maintenance',{action:'save',config,revision,confirmed:true});
+  const paused=await save({...config,staff:{...config.staff,enabled:true}},revision);
+  assert.equal(paused.status(),200);
+  const main=page.getByRole('main');
+  const notice=main.getByRole('heading',{name:'Scheduled Maintenance',exact:true});
+  const visit=async path=>{
+    const opened=await page.goto(path);
+    assert.equal(opened.headers()['x-z2-qa'],'1');
+  };
+  try{
+    const status=await api(page.context(),'/api/maintenance/staff');
+    assert.equal((await api(page.context(),'/api/maintenance')).status(),403);
+    const mutation=await post(page,'/api/arrivals',{action:'inspect'});
+    if(role==='staff'){
+      assert.equal(status.status(),200);
+      const staff=await status.json();
+      assert.equal(staff.enabled,true);
+      assert.ok(!('enabledBy' in staff)&&!('enquiries' in staff));
+      assert.equal(mutation.status(),503);
+      assert.equal((await mutation.json()).code,'STAFF_MAINTENANCE');
+      await visit('/bookings');
+      await notice.waitFor();
+      await main.getByText('Estimated time remaining',{exact:true}).waitFor();
+      await main.getByText(config.staff.message,{exact:true}).waitFor();
+    }else{
+      assert.equal(status.status(),403);
+      assert.equal(mutation.status(),403);
+    }
+    await visit('/book?mine=1');
+    await main.getByRole('heading',{name:'My bookings',exact:true}).waitFor();
+    assert.equal(await notice.count(),0);
+    await visit('/book');
+    await main.getByRole('heading',{name:'Book your evening',exact:true}).waitFor();
+    assert.equal(await notice.count(),0);
+    await visit('/security');
+    assert.equal(await notice.count(),0);
+  }finally{
+    const restored=await save(config,revision+1);
+    assert.equal(restored.status(),200);
+    assert.deepEqual((await restored.json()).config,config);
+  }
+  if(role==='staff'){
+    await visit('/bookings');
+    assert.equal(await notice.count(),0);
+    assert.equal((await (await api(page.context(),'/api/maintenance/staff')).json()).enabled,false);
+    assert.notEqual((await post(page,'/api/arrivals',{action:'inspect'})).status(),503);
+  }
+  console.log('Maintenance checked with '+role+' access');
+}

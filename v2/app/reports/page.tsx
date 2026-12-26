@@ -31,6 +31,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   const back='/bookings?'+new URLSearchParams(filters);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Booking report</h1></div>
+      {analytics&&<Link className="secondary" href="/reports/tickets" prefetch={false}>Ticket Sales</Link>}
       {analytics&&<Link className="secondary" href="/reports/financial" prefetch={false}>Box Office financials</Link>}
       {analytics&&<Link className="secondary" href="/communications/reviews/report" prefetch={false}>Reviews</Link>}
       {manage&&<Link className="secondary" href={back} prefetch={false}>Edit booking filters</Link>}</div>

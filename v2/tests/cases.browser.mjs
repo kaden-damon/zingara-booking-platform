@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import JSZip from 'jszip';
 import {api} from './qa-browser.mjs';
 import {reportCheck} from './scam.browser.mjs';
+import {staffMaintenanceCheck} from './maintenance.browser.mjs';
 
 const root='/api/admin/scam-reports';
 const origin='http://localhost:4270';
@@ -148,6 +149,7 @@ async function reviewerAccess(owner,qa,id,evidence){
     assert.ok(session.ok());
     const open=()=>post(page,{action:'open',id});
     assert.equal((await open()).status(),403);
+    await staffMaintenanceCheck(owner,page,'guest');
     await owner.goto('/settings#scam-access');
     const toggle=async()=>{
       const saved=owner.waitForResponse(r=>r.url()===origin+root&&r.request().method()==='POST');
@@ -201,6 +203,7 @@ async function reviewerAccess(owner,qa,id,evidence){
     assert.equal((await post(page,{action:'inspect',show:foreign.show_id,entry:foreign.ref},'/api/arrivals')).status(),403);
     for(const path of ['/api/settings','/api/bookings/payment','/api/admin/scam-reports'])
       assert.equal((await post(page,{},path)).status(),403);
+    await staffMaintenanceCheck(owner,page,'staff');
     await permissions('');
     assert.equal((await post(page,{},'/api/arrivals')).status(),401);
     console.log('Scoped role grant, session revocation, immediate venue denial, separate financial and preview restrictions passed');

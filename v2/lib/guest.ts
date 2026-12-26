@@ -1,3 +1,5 @@
+import {corporateIntake,corporateExtras,limitCorporate} from './corporate-intake';
+import {barTerms,corporateTerms} from './corporate-request';
 import {performancePhrase} from './experience-phrase';
 import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
 import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
@@ -59,7 +61,7 @@ export function guestInfo(): GuestInfo {
     };
   }
   return {
-    secretGuestList:secretEnabled(),
+    secretGuestList:secretEnabled(),corporateExtras,
     venues: { 'cape-town': venueData('cape-town'), johannesburg: venueData('johannesburg') },
     maxGuests: getConfiguredVenueGuestCapacity(config), corporateThreshold: corporatePartySizeThreshold,
     policy: ageRestrictionPolicy, notices: standardPaymentAndGratuity,
@@ -79,7 +81,7 @@ function validateDraft(d: GuestDraft) {
   check(d.first.trim() && d.last.trim(), 'Enter your first and last name.');
   const customer = normalizeBookingCustomer({name:d.first + ' ' + d.last, email:d.email, phone:d.phone});
   const error = getFirstBookingCreateError(validateBookingCreate({
-    customer, isCreate:true, isTrustedStaff:false, partySize:d.guests, attendingGuestName:d.attending.trim() || undefined,
+    bookingSource:d.kind==='corporate'?'corporate-direct':undefined, customer, isCreate:true, isTrustedStaff:false, partySize:d.guests, attendingGuestName:d.attending.trim() || undefined,
   }));
   if (error) throw new GuestError(error);
   check(d.consent === true && d.ageVersion === ageRestrictionPolicy.version, 'Please accept the current age restriction and booking terms.');
@@ -150,12 +152,19 @@ function validateDraft(d: GuestDraft) {
       summary.balance = summary.total - summary.payment;
     }
   }
-  return {summary,customer,selected,promoRedemption};
+  check(d.kind==='corporate'||d.corporate===undefined,'Check the enquiry type.');
+  const corporate=d.kind==='corporate'?corporateIntake(d):undefined;
+  return {summary,customer,selected,promoRedemption,corporate};
 }
 
+function reviewVersion(draft:GuestDraft,checked:ReturnType<typeof validateDraft>){
+  const {summary,promoRedemption,corporate}=checked;
+  if(corporate)return digest([draft,summary,corporate,corporateTerms,barTerms]);
+  return digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary]);
+}
 export function reviewGuest(draft: GuestDraft) {
-  const {summary,promoRedemption} = validateDraft(draft);
-  return {summary, version:digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary])};
+  const checked=validateDraft(draft);
+  return {summary:checked.summary,corporate:checked.corporate,version:reviewVersion(draft,checked)};
 }
 
 export function ledger() {
@@ -197,14 +206,14 @@ export function ownOrders(actor: string) {
 export function ownOrder(actor: string, ref: string): GuestOrder {
   check(hasOrders(), 'No matching booking found.',404);
   const connection = db();
-  const row = connection.prepare(`SELECT o.summary,o.booking_id,b.status,b.total,b.paid,b.balance,b.gratuity,
+  const row = connection.prepare(`SELECT o.summary,o.booking_id,json_extract(o.enquiry,'$.corporate') corporate,b.status,b.total,b.paid,b.balance,b.gratuity,
       b.details,b.source,b.payment,b.archived,b.guests,b.zone,s.id AS showId,s.date,s.time,s.venue,
       (SELECT sum(r.fee) FROM receipts r WHERE r.booking_id=b.id AND r.status IN ('deposit_paid','fully_paid')) AS fee
     FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
     LEFT JOIN shows s ON s.id=b.show_id WHERE o.actor=? AND o.ref=?`).get(actor,ref);
   check(row, 'No matching booking found.', 404);
   const summary: Summary = JSON.parse(String(row.summary));
-  if (!row.booking_id) return {...summary, ref, status:'received',tickets:[],notice:'',schedule:[],inclusions:[],paymentHeading:''};
+  if (!row.booking_id) return {...summary,corporate:row.corporate?JSON.parse(String(row.corporate)):undefined, ref, status:'received',tickets:[],notice:'',schedule:[],inclusions:[],paymentHeading:''};
   check(row.showId && !row.archived && row.status!=='pending_payment', 'No matching booking found.',404);
   const venue = row.venue as Venue;
   const times = getCustomerExperienceTimes(settings(),venue);
@@ -253,9 +262,11 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
       check(previous.fingerprint === fingerprint, 'This request was already processed. Check My bookings.',409);
       return String(previous.ref);
     }
-    const {summary,customer,selected,promoRedemption} = validateDraft(draft);
-    check(version === digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary]), 'The price or details changed. Review your booking again.',409);
+    const checked=validateDraft(draft);
+    const {summary,customer,selected,promoRedemption,corporate}=checked;
+    check(version === reviewVersion(draft,checked), 'The price or details changed. Review your booking again.',409);
     if(draft.kind==='booking'&&summary.total>0)assertPublicAvailable('payment');
+    if(corporate)limitCorporate(actor,customer.email,customer.phone);
     const duplicate = draft.kind === 'waitlist' ? digest([actor,draft.showId,customer.email,customer.phone]) : null;
     if (duplicate) {
       const conflicts=connection.prepare(`SELECT ref,actor FROM guest_orders WHERE duplicate IS NOT NULL AND booking_id IS NULL
@@ -293,7 +304,8 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
       if(summary.total>0)holdOrder(bookingId,summary);
       else installCheckout();
     }
-    const enquiry = bookingId ? null : JSON.stringify({...details,customer,company:draft.company.trim(),callback:draft.callback===true});
+    const enquiry = bookingId ? null : JSON.stringify({...details,customer,company:draft.company.trim(),callback:draft.callback===true,
+      ...(corporate?{corporate,corporateTerms,barTerms,source:'Corporate Direct'}:{})});
     connection.prepare(`INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary,enquiry,duplicate)
       VALUES(?,?,?,?,?,?,?,?)`).run(actor,key,fingerprint,ref,bookingId,JSON.stringify(summary),enquiry,duplicate);
     if(bookingId!==null&&promoRedemption){
@@ -307,6 +319,11 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
           queue.run(row.topic,JSON.stringify({...summary,ref,revision:row.revision}));
       }else{
         queue.run(draft.kind+'-acknowledgement',JSON.stringify({...summary,ref}));
+        if(corporate){
+          const installed=connection.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='message_rules'").get();
+          const revision=installed?Number(connection.prepare("SELECT revision FROM message_rules WHERE topic='corporate-staff'").get()?.revision??0):0;
+          queue.run('corporate-staff',JSON.stringify({...summary,ref,revision}));
+        }
         if(draft.kind==='waitlist')queue.run('waitlist-staff',JSON.stringify({...summary,ref}));
       }
       audit(actor,draft.kind+'.created',ref,{show:summary.showId,guests:draft.guests,paid:summary.payment,fee:summary.fee});

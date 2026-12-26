@@ -9,6 +9,7 @@ import { placeGuest, reviewGuest } from '../lib/guest';
 import type { GuestDraft } from '../lib/guest-types';
 import type { Actor } from '../lib/common';
 
+import {blankCorporate} from '../lib/corporate-request';
 process.env.Z2_MEMORY='1';
 const owner: Actor = {id:'owner',role:'owner',name:'Owner'};
 const reviewer: Actor = {id:'reviewer',role:'reviewer',name:'Reviewer'};
@@ -40,8 +41,12 @@ test('saved customer submissions join the requested performance, combine filters
   };
   const send=(draft:GuestDraft)=>placeGuest(reviewer.id,draft,randomUUID(),reviewGuest(draft).version,true);
   const booking=send({...base,kind:'booking',guests:3,showId:3});
-  const first=send(base);
-  for(let i=0;i<20;i++)send({...base,company:'Guest company '+i});
+  const first=send({...base,corporate:blankCorporate('cape-town')});
+  for(let i=0;i<20;i++){
+    // Pagination with distinct originating accounts and contacts inside the release submission windows.
+    const next={...base,corporate:blankCorporate('cape-town'),company:'Guest company '+i,email:'company'+i+'@example.invalid'};
+    placeGuest('agent-'+i,next,randomUUID(),reviewGuest(next).version,true);
+  }
   const waitlist:GuestDraft={...base,kind:'waitlist',venue:'johannesburg',showId:2,zone:'',guests:4,company:'',callback:false,requests:''};
   const waiting=send(waitlist);
   assert.equal(send(waitlist).ref,waiting.ref);

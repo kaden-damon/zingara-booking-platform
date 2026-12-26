@@ -6,6 +6,7 @@ import type {Actor,Venue} from './common';
 
 const definitions={
   'waitlist-staff':['new-waitlist-enquiry','New Waitlist Enquiry'],
+  'corporate-staff':['corporate-enquiry','New Corporate Enquiries'],
   'secret-staff':['secret-guest-list','The Secret Guest List'],
   'daily-waitlist':['daily-waitlist-reminder','Daily Waitlist Reminder'],
 } as const;
@@ -35,7 +36,7 @@ export function noticeScope(user:Actor){
 }
 function allowed(user:Actor){
   const scope=noticeScope(user);
-  expectInput(scope.length,'Waitlist communications access required.',403);
+  expectInput(scope.length,'Enquiry communications access required.',403);
   return scope;
 }
 const exists=(table:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table);
@@ -68,6 +69,7 @@ export function saveNotice(access:Access,input:Record<string,unknown>){
     const changed='Settings changed. Refresh and review the recipients.';
     install();
     if(action==='subscription'){
+      expectInput(key!=='corporate-staff','Corporate enquiry routing is managed centrally.',403);
       const previous=preference(user,key);
       expectInput(previous.revision===revision,changed,409);
       expectInput(typeof enabled==='boolean','Choose a subscription.');
@@ -98,28 +100,47 @@ export function saveNotice(access:Access,input:Record<string,unknown>){
 }
 
 // Central Box Office records and personal copies are distinct. Only new events may produce copies.
-export function fileNotice(venue:string,topic:Key,event:string,delivery:number|null,now:number){
+export function prepareNotice(venue:string,topic:Key,event:string,delivery:number|null,now:number){
   if(!exists('staff_notice_routes'))return;
   expectInput(db().isTransaction,'Notification transaction required.',409);
   const current=route(venue,topic);
   if(!current.recipients.length||(delivery!==null&&delivery<=current.after_id))return;
+  if(db().prepare('SELECT 1 FROM staff_notice_copies WHERE venue=? AND topic=? AND event=? LIMIT 1').get(venue,topic,event))return;
   const people=recipients();
   const eligible=current.recipients.filter(r=>{
     const account=people.find(person=>person.id===r.id&&person.version===r.version&&person.venues.includes(venue as Venue));
-    return account&&preference(account,topic).enabled;
+    // corporate-enquiry is a management route in the release registry.
+    return account&&(topic==='corporate-staff'||preference(account,topic).enabled);
   });
   if(!eligible.some(r=>r.copy==='to')){
     audit('local-scheduler','notification.no-primary',event,{topic,venue,revision:current.revision});
     return;
   }
-  const add=db().prepare('INSERT INTO staff_notice_copies VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(venue,topic,actor,event) DO NOTHING');
-  for(const person of eligible)add.run(venue,topic,current.revision,person.id,person.copy,event,delivery,now);
+  return ()=>{
+    expectInput(db().isTransaction,'Notification transaction required.',409);
+    const add=db().prepare('INSERT INTO staff_notice_copies VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(venue,topic,actor,event) DO NOTHING');
+    for(const person of eligible)add.run(venue,topic,current.revision,person.id,person.copy,event,delivery,now);
+  };
+}
+export function fileNotice(venue:string,topic:Key,event:string,delivery:number|null,now:number){
+  prepareNotice(venue,topic,event,delivery,now)?.();
+}
+
+// Only the same active account generation can read a personal staff copy.
+const sameAccount=`EXISTS(SELECT 1 FROM staff_notice_routes r,json_each(r.recipients) p
+  JOIN auth_accounts a ON a.id=n.actor AND a.enabled=1 AND a.factor IS NOT NULL
+  WHERE r.venue=n.venue AND r.topic=n.topic AND r.revision=n.revision
+    AND json_extract(p.value,'$.id')=n.actor AND json_extract(p.value,'$.version')=a.version)`;
+export function corporateInbox(){
+  if(!exists('auth_accounts')||!exists('staff_notice_copies'))return null;
+  return `EXISTS(SELECT 1 FROM staff_notice_copies n JOIN shows s ON s.id=d.show_id AND s.venue=n.venue
+    WHERE n.topic='corporate-staff' AND n.event=d.ref AND n.actor=? AND n.delivery=d.outbox_id AND ${sameAccount})`;
 }
 export function staffNotices(user:Actor){
   const scope=allowed(user);
   install();
   const keys=Object.keys(definitions) as Key[];
-  const subscriptions=keys.map(topic=>preference(user,topic));
+  const subscriptions=keys.filter(topic=>topic!=='corporate-staff').map(topic=>preference(user,topic));
   const people=user.role==='owner'?recipients():[];
   const routes=user.role==='owner'?scope.flatMap(venue=>keys.map(topic=>{
     const rule=route(venue,topic);
@@ -134,7 +155,8 @@ export function staffNotices(user:Actor){
   const rows=db().prepare(`SELECT n.venue,n.topic,n.event,n.copy,n.at,
     ${hasDeliveries?"json_extract(d.body,'$.subject') subject,json_extract(d.body,'$.replyTo') replyTo":"NULL subject,NULL replyTo"}
     FROM staff_notice_copies n ${hasDeliveries?'LEFT JOIN message_deliveries d ON d.outbox_id=n.delivery':''}
-    WHERE n.actor=? AND n.venue IN (SELECT value FROM json_each(?)) ORDER BY n.at DESC,n.event DESC LIMIT 50`)
+    WHERE n.actor=? AND n.venue IN (SELECT value FROM json_each(?)) AND ${exists('auth_accounts')?sameAccount:'0'}
+    ORDER BY n.at DESC,n.event DESC LIMIT 50`)
     .all(user.id,JSON.stringify(scope));
   return {subscriptions,routes,history:rows.map(row=>({topic:row.topic as Key,venue:row.venue as Venue,event:String(row.event),copy:String(row.copy),
     replyTo:String(row.replyTo??''),at:Number(row.at),subject:String(row.subject??'Zingara Box Office — Your Daily Guest List')}))};

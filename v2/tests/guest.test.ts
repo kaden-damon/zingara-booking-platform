@@ -8,6 +8,7 @@ import { performanceById, shows } from '../lib/availability';
 import { db } from '../lib/db';
 import type { GuestDraft } from '../lib/guest-types';
 
+import {blankCorporate} from '../lib/corporate-request';
 process.env.Z2_MEMORY = '1';
 const connection = db();
 assert.equal(connection.prepare('PRAGMA database_list').get()?.file,'');
@@ -124,7 +125,7 @@ test('same Waitlist contact on one show deduplicates and Corporate enquiry creat
   const before = connection.prepare('SELECT count(*) n FROM bookings').get()?.n;
   const wait:GuestDraft = {...d,kind:'waitlist',showId:4,zone:''};
   assert.equal(submit(wait).ref,submit(wait).ref);
-  assert.equal(submit({...d,kind:'corporate',company:'Example',guests:20,showId:7}).status,'received');
+  assert.equal(submit({...d,kind:'corporate',company:'Example',corporate:blankCorporate('cape-town'),guests:20,showId:7}).status,'received');
   assert.equal(connection.prepare('SELECT count(*) n FROM bookings').get()?.n,before);
 });
 

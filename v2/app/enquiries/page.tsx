@@ -1,3 +1,4 @@
+import {showPreference} from '../../lib/corporate-request';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronDown, ChevronLeft, ChevronRight, PhoneIncoming, Search } from 'lucide-react';
@@ -100,6 +101,7 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
           <div><dt>Email</dt><dd>{item.email}</dd></div>
           <div><dt>Mobile</dt><dd>{item.phone}</dd></div>
           <div><dt>Received</dt><dd>{timestamp.format(new Date(item.created.replace(' ','T')+'Z'))} SAST</dd></div>
+          {item.corporate&&showPreference(JSON.parse(item.corporate)).map(([title,value])=><div key={title} className={s.requests}><dt>{title}</dt><dd>{value}</dd></div>)}
           {item.requests && <div className={s.requests}><dt>Requests</dt><dd>{item.requests}</dd></div>}
           {item.kind==='waitlist'&&<div><dt>Public seating</dt><dd>{item.availability}</dd></div>}
           {item.linked&&<div><dt>Linked booking</dt><dd><Link href={'/bookings?selected='+item.linked}>{item.linked}</Link></dd></div>}

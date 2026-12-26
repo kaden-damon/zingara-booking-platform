@@ -6,7 +6,7 @@ export function returnTo(candidate:unknown){
   if(!/^\/[a-z]+(?:\/[a-z]+){0,2}(?:\?|$)/.test(candidate))return '/';
   const target=new URL(candidate,'http://localhost:4270');
   const fields:Record<string,string[]>={
-    '/training':[],'/issues':['venue','id','status','page','mine'],'/audit':['venue','older','outcome'],'/reports/financial':['show','venue','from','to'],'/customers':['id','venue','page'],'/calendar':['month','venue','show'],'/floor':['show','booking'],'/complimentary':['show','ref'],'/bookings':['promo','show','selected','page','archived'],
+    '/training':[],'/issues':['venue','id','status','page','mine'],'/audit':['venue','older','outcome'],'/reports/tickets':['venue','from','to','bookingType','paymentStatus','performanceId','page'],'/reports/financial':['show','venue','from','to'],'/customers':['id','venue','page'],'/calendar':['month','venue','show'],'/floor':['show','booking'],'/complimentary':['show','ref'],'/bookings':['promo','show','selected','page','archived'],
     '/book/balance':['link'],'/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments':['ref'],'/payments/reviews':[],'/payments/reconciliation':['venue','id'],
     '/communications/reviews/guest':['invitation'], '/communications/reviews':['id'], '/communications/reviews/report':['month','venue','basis'],
     '/communications/staff':[],'/communications/compose':['ref'],'/communications/daily':[],'/communications':['mine','id','page','issues'],'/enquiries':['show'],'/enquiries/secret':[],'/reports':['show','promo'],

@@ -2,15 +2,18 @@
 
 import {useState} from 'react';
 import type {BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
+import type {TicketSalesFilters} from '@/lib/ticketSalesReport';
 import s from '../../desk.module.css';
 
-export function Download({filters}:{filters:BoxOfficeReportFilters}){
+type Props={filters:BoxOfficeReportFilters;kind?:'financial'}|{filters:TicketSalesFilters;kind:'tickets'};
+export function Download({filters,kind='financial'}:Props){
+  const ticketSales=kind==='tickets';
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function download(){
     setBusy(true);setError('');
     try{
-      const response=await fetch('/api/reports/financial',{method:'POST',headers:{'content-type':'application/json'},
+      const response=await fetch('/api/reports/'+kind,{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify(filters)});
       if(!response.ok){
         const result=await response.json().catch(()=>null);
@@ -19,14 +22,14 @@ export function Download({filters}:{filters:BoxOfficeReportFilters}){
       }
       const link=document.createElement('a');
       link.href=URL.createObjectURL(await response.blob());
-      link.download=response.headers.get('content-disposition')?.split('"')[1]||'Successful_Payments.xlsx';
+      link.download=response.headers.get('content-disposition')?.split('"')[1]||(ticketSales?'Zingara_Ticket_Sales.xlsx':'Successful_Payments.xlsx');
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{setError('Could not prepare the workbook. Try again.');}
     finally{setBusy(false);}
   }
   return <>
-    <button className="secondary" disabled={busy} onClick={download}>{busy?'Preparing…':'Successful payments (XLSX)'}</button>
+    <button className="secondary" type="button" disabled={busy} onClick={download}>{busy?'Preparing…':ticketSales?'Download Excel':'Successful payments (XLSX)'}</button>
     {error==='reauth'?<a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again to download</a>:
       error&&<p className={s.error} role="alert">{error}</p>}
   </>;

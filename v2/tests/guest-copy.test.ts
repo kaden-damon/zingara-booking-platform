@@ -20,6 +20,7 @@ import { reminderDue, renderGuestMessage, savedNotices } from '../lib/guest-copy
 import { ticketDocument } from '../lib/guest-documents';
 import { ticketDocumentRequest, type GuestDraft } from '../lib/guest-types';
 
+import {blankCorporate} from '../lib/corporate-request';
 process.env.Z2_MEMORY='1';
 const store = db();
 assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
@@ -210,7 +211,7 @@ test('both NYE reminder variants keep the final corrected wording, including the
 
 test('enquiry acknowledgements stay separate from financial bookings and escape stored contact content',()=>{
   const wait=create({kind:'waitlist',zone:''});
-  const corporate=create({kind:'corporate',guests:21,company:'Example'});
+  const corporate=create({kind:'corporate',guests:21,corporate:blankCorporate('cape-town'),company:'Example'});
   for (const output of outputs(renderGuestMessage(wait.ref,'waitlist-acknowledgement'))) {
     exact(output,["YOU'RE ON THE WAITLIST!",'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.']);
     assert.doesNotMatch(output,/R550|SECRET GUEST LIST|Table:|Your tickets/);
@@ -219,11 +220,19 @@ test('enquiry acknowledgements stay separate from financial bookings and escape 
     assert.match(output,/your corporate booking enquiry for 21 guests/);
     assert.doesNotMatch(output,/R550|Your tickets/);
   }
+  const staff=renderGuestMessage(corporate.ref,'corporate-staff');
+  assert.equal(staff.subject,'New Cape Town Corporate enquiry · '+corporate.ref);
+  assert.equal(staff.to,'Box Office · Cape Town');
+  assert.ok(staff.message.startsWith('A new Corporate booking enquiry has been submitted.\n\nEnquiry reference: '+corporate.ref+
+    '\nVenue: Cape Town\nContact: Mika Guest\nCompany: Example\nEmail: mika@example.invalid'));
+  assert.doesNotMatch(staff.message,/R550|Your tickets|booking is confirmed|https?:/);
+  assert.throws(()=>renderGuestMessage(wait.ref,'corporate-staff'));
   assert.throws(()=>renderGuestMessage(wait.ref,'booking-confirmation'));
   assert.throws(()=>renderGuestMessage(corporate.ref,'pre-show'));
   const paid=create();
   store.prepare("UPDATE bookings SET details=json_set(details,'$.customer.name',?) WHERE ref=?").run('<img src=x onerror=alert(1)>',paid.ref);
   const body=renderGuestMessage(paid.ref,'booking-confirmation');
+  assert.throws(()=>renderGuestMessage(paid.ref,'corporate-staff'));
   assert(!body.html.includes('<img'));
   assert(body.html.includes('&lt;img'));
   store.prepare("UPDATE bookings SET archived=1 WHERE ref=?").run(paid.ref);

@@ -1,5 +1,8 @@
 // Local, server-only correspondence. The inherited delivery modules also initialise
 // live clients and build Production links. Reuse their pure content sources only.
+import {createCorporateEnquiryNotificationMessage,resolveCorporateEnquiryLocation} from '@/lib/corporateEnquiryRouting';
+import {getCorporateDietarySummary} from '@/lib/corporateDietaryRequirements';
+import {type CorporatePreference} from './corporate-request';
 import {performancePhrase} from './experience-phrase';
 import { ageRestrictionPolicy } from '@/lib/ageRestrictionPolicy';
 import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@/lib/experienceTimes';
@@ -11,7 +14,7 @@ import { venues, zones, type Venue, type Zone } from './common';
 import { db } from './db';
 import type { Summary } from './guest-types';
 
-export type GuestMessageKind = 'waitlist-staff' | 'secret-acknowledgement' | 'secret-staff' | 'balance-link' | 'waitlist-promotion' | 'booking-transfer' | 'cancellation-refund' | 'booking-confirmation' | 'payment-received' | 'pre-show' | 'corporate-acknowledgement' | 'waitlist-acknowledgement';
+export type GuestMessageKind = 'corporate-staff' | 'waitlist-staff' | 'secret-acknowledgement' | 'secret-staff' | 'balance-link' | 'waitlist-promotion' | 'booking-transfer' | 'cancellation-refund' | 'booking-confirmation' | 'payment-received' | 'pre-show' | 'corporate-acknowledgement' | 'waitlist-acknowledgement';
 type SavedPayment = {details:string; source:string; payment:string; paid:number; balance:number; gratuity:number|null};
 type OrderRow = SavedPayment & {
   summary:string; enquiry:string|null; booking_id:number|null;
@@ -117,6 +120,28 @@ function staffListNotice(ref:string,summary:Summary,customer:DemoBooking['custom
     'Enquiry source: '+label,'Reference: '+ref,
   ],true),replyTo:customer.email};
 }
+function corporateNotice(ref:string,summary:Summary,row:OrderRow,customer:DemoBooking['customer']){
+  if(row.booking_id!==null||summary.kind!=='corporate'||!row.enquiry||!Object.hasOwn(venues,summary.venue))
+    throw Error('Corporate enquiry unavailable.');
+  const {corporate,company,requests,callback,source}=JSON.parse(row.enquiry) as {
+    corporate?:CorporatePreference;company:string;requests:string;callback:boolean;source:string;
+  };
+  const location=venues[summary.venue];
+  if(source!=='Corporate Direct'||typeof callback!=='boolean'||!corporate||corporate.location!==summary.venue||
+    resolveCorporateEnquiryLocation(location)!==summary.venue||!db().prepare(
+      'SELECT 1 FROM shows WHERE id=? AND venue=?').get(summary.showId,summary.venue))
+    throw Error('Corporate enquiry location unavailable.');
+  const dietary=getCorporateDietarySummary({dietaryRequirements:Object.keys(corporate.dietary),dietaryQuantities:corporate.dietary});
+  const message=createCorporateEnquiryNotificationMessage({
+    id:ref,requestType:callback?'agent-contact':'corporate-booking',locationAcknowledgement:location,
+    companyName:company,contactName:customer.name,email:customer.email,contactNumber:customer.phone,
+    guestCount:summary.guests,preferredDate:summary.date,alternativeDate:'',seatingPreference:summary.section,
+    occasion:'',barTab:corporate.bar,addons:corporate.extras,
+    dietaryRequirements:[dietary,corporate.other].filter(Boolean),notes:requests,
+    createdAt:row.created.includes('T')?row.created:row.created.replace(' ','T')+'Z',
+  });
+  return format('Box Office · '+location,'New '+location+' Corporate enquiry · '+ref,[message],true);
+}
 function waitlist(summary:Summary, customer:DemoBooking['customer']) {
   const performance = new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
     .format(new Date(summary.date+'T'+summary.time+'+02:00'));
@@ -143,6 +168,7 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
   const summary:Summary = JSON.parse(row.summary);
   const customer:DemoBooking['customer'] = JSON.parse(row.enquiry??row.details).customer;
   if (!customer?.name || !customer.email || /[\r\n]/.test(customer.email)) throw new Error('Recipient unavailable.');
+  if(kind==='corporate-staff')return corporateNotice(ref,summary,row,customer);
   const enquiry = summary.kind!=='booking';
   if(summary.kind==='waitlist'&&row.booking_id===null&&kind!=='waitlist-promotion'){
     if(kind===(summary.secret?'secret-staff':'waitlist-staff'))return staffListNotice(ref,summary,customer);

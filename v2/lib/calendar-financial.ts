@@ -2,17 +2,22 @@ import ExcelJS from 'exceljs';
 import {buildBoxOfficeFinancialReport,getBoxOfficeBookingType,type BoxOfficeBookingRow,
   type BoxOfficePaymentRow,type BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
 import {buildSuccessfulPaymentsWorkbook,successfulPaymentsFilename} from '@/lib/exports/successfulPaymentsWorkbook';
+import {getBookingAddonTotal} from '@/lib/bookingAddons';
 import {expectInput,todaySA,validDate,type Access} from './access';
 import {type Actor,type Venue} from './common';
 import {db,atomic} from './db';
 import {staffVenues,assertStaff,assertShow} from './staff';
 import {bookingNameSql} from './register-edits';
 import {generateReport} from './calendar-report';
+import {promoStateSql} from './register-promo';
+import {verifyZeroPromo} from './promotions';
 
 const fields=['from','to','bookingType','location','showId','paymentStatus','search'];
 const paymentStatuses=['all','deposit_paid','fully_paid'] as const;
-export const coverage='Isolated checkouts and verified EFTs only. Imported receipts without dated payment evidence are excluded.';
+export const coverage='Isolated checkouts, zero-value promotions and verified EFTs only. Imported receipts without dated payment evidence are excluded.';
 const stale='The payment evidence does not reconcile. Review the ledger before generating this report.';
+const nativeSales=`b.imported=0 AND b.source='online' AND (b.paid>0 OR
+  (b.paid=0 AND b.total=0 AND b.archived=0 AND b.status IN ('confirmed','checked_in') AND b.payment='fully_paid'))`;
 const parse=(actor:Actor,input:unknown)=>{
   assertStaff(actor,'analytics:read');
   expectInput(input&&typeof input==='object'&&!Array.isArray(input)&&Object.entries(input).every(([key,value])=>
@@ -45,7 +50,7 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
       json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') corporate,
       json_extract(b.details,'$.pricingProvenance.bookingFeeAmount') booking_fee
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
-    WHERE b.imported=0 AND b.source='online' AND b.paid>0 AND s.venue IN (SELECT value FROM json_each(?))
+    WHERE ${nativeSales} AND s.venue IN (SELECT value FROM json_each(?))
       AND (?='all' OR b.show_id=?) AND (?='all' OR b.payment=?) ORDER BY b.id`)
     .all(JSON.stringify(venues),filters.showId,filters.showId,filters.paymentStatus,filters.paymentStatus);
   const bookings:BoxOfficeBookingRow[]=[];
@@ -60,7 +65,7 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
     expectInput(row.created&&[row.total,row.paid,row.balance,row.gratuity,row.subtotal,row.addons,row.discount]
       .every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&row.booking_fee===0&&
       Number(row.paid)+Number(row.balance)===row.total&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
-      Number(row.subtotal)>=Number(row.addons)+Number(row.discount),stale,409);
+      Number(row.subtotal)>=Number(row.addons)&&Number(row.subtotal)>=Number(row.discount),stale,409);
     bookings.push({...info,id:String(row.id),customerName:name,customerId:String(row.customer_id),bookingReference:ref,
       showId:String(row.show_id),guestCount:Number(row.guests),location:row.venue as Venue,section:String(row.zone),
       createdAt:String(row.created),archivedAt:row.archived?'archived':null,
@@ -72,7 +77,42 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
   return bookings;
 }
 
-function readPayments(bookings:BoxOfficeBookingRow[]){
+// The released public calculator discounts the entire subtotal. A discount
+// can exceed the seating component only with a verified original redemption.
+// Keep both gross components and the one discount intact for the report.
+function verifyPromoSales(originals:Map<number,{id:number;amount:number;fee:number}>){
+  if(!originals.size)return;
+  const rows=db().prepare(`SELECT b.id,b.guests,b.subtotal,b.addons,b.discount,b.gratuity,b.total,b.show_id,
+      ${promoStateSql()} promo_state,json_extract(b.details,'$.promoRedemption.code') code,
+      json_extract(b.details,'$.pricingProvenance.agreedPricePerPerson') unit,
+      json_extract(b.details,'$.pricingProvenance.bookingFeeAmount') embedded,
+      json_extract(b.details,'$.addons') items,o.summary,json_extract(e.data,'$.receipt') receipt,
+      json_extract(e.data,'$.guests') guests_created
+    FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+    JOIN events e ON e.target=b.ref AND e.actor=o.actor AND e.action='booking.created'
+    WHERE b.id IN (SELECT value FROM json_each(?)) AND ${nativeSales}
+      AND json_extract(b.details,'$.bookingOrigin')='customer_public'
+      AND json_extract(b.details,'$.operationalFinancialAgreement') IS NULL
+      AND json_extract(b.details,'$.valueAllocation') IS NULL`).all(JSON.stringify([...originals.keys()]));
+  for(const row of rows){
+    const id=Number(row.id),receipt=originals.get(id);
+    const summary=JSON.parse(String(row.summary)),items=JSON.parse(String(row.items));
+    expectInput(receipt&&row.receipt===receipt.id&&row.promo_state==='confirmed'&&row.embedded===0&&row.gratuity===0&&
+      summary?.kind==='booking'&&summary.showId===row.show_id&&summary.guests===row.guests&&row.guests_created===row.guests&&
+      Number.isSafeInteger(summary.price)&&summary.price>0&&summary.price/100===row.unit&&summary.addons===row.addons&&
+      Array.isArray(items)&&items.every(a=>Number.isFinite(a?.price)&&a.price>=0&&Number.isSafeInteger(a.quantity)&&
+        a.quantity>=1&&a.quantity<=summary.guests&&Number.isFinite(a.unitPrice)&&a.unitPrice>=0&&
+        Math.round(a.unitPrice*100)*a.quantity===Math.round(a.price*100))&&getBookingAddonTotal(items)===summary.addons/100&&
+      summary.guests*summary.price+summary.addons===row.subtotal&&summary.total===row.total&&summary.discount===row.discount&&
+      summary.discount>0&&summary.total===Number(row.subtotal)-summary.discount&&summary.promoCode===row.code&&
+      summary.payment===receipt.amount&&summary.fee===receipt.fee&&summary.payment+summary.balance===summary.total,stale,409);
+    if(row.total===0)verifyZeroPromo(id);
+    originals.delete(id);
+  }
+  expectInput(!originals.size,stale,409);
+}
+
+export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'>[]){
   const payments:BoxOfficePaymentRow[]=[];
   if(!bookings.length)return payments;
   const store=db();
@@ -81,10 +121,12 @@ function readPayments(bookings:BoxOfficeBookingRow[]){
   expectInput(tables.has('checkout_decisions')&&tables.has('checkout_holds'),stale,409);
   const rows=store.prepare(`WITH evidence AS (
     SELECT target,action,json_extract(data,'$.receipt') AS receipt,json_extract(data,'$.paid') AS paid,
-      json_extract(data,'$.fee') AS fee,json_extract(data,'$.received') AS received
+      json_extract(data,'$.fee') AS fee,json_extract(data,'$.received') AS received,
+      json_extract(data,'$.discount') AS discount,strftime('%Y-%m-%dT%H:%M:%fZ',created) created
     FROM events WHERE action IN ('booking.created','booking.settled')
   )
   SELECT r.id,r.booking_id,r.status,r.amount,r.fee,e.action,e.paid,e.received,e.fee AS saved_fee,
+    b.total,b.discount,e.discount AS saved_discount,e.created,
     CASE WHEN e.action='booking.created' AND d.outcome='approved' AND d.gross=h.due+h.fee AND h.fee=r.fee
       AND h.due=r.amount AND d.decided>=h.started AND d.decided<h.expires THEN d.decided
     ${link?`WHEN e.action='booking.settled' AND a.action='pay' AND a.gross=r.amount+r.fee AND a.fee=r.fee
@@ -102,13 +144,25 @@ function readPayments(bookings:BoxOfficeBookingRow[]){
   ORDER BY r.id`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
   const sums=new Map<string,number>();
   const original=new Set<string>();
+  const promos=new Map<number,{id:number;amount:number;fee:number}>();
   for(const row of rows){
     const bookingId=String(row.booking_id),initial=row.action==='booking.created';
     const amount=Number(row.amount),fee=Number(row.fee),manual=row.eft!==null;
-    expectInput(Number.isSafeInteger(row.amount)&&amount>0&&Number.isSafeInteger(row.fee)&&fee>=0&&
+    const zero=initial&&row.total===0;
+    expectInput(Number.isSafeInteger(row.amount)&&(zero?amount===0:amount>0)&&Number.isSafeInteger(row.fee)&&fee>=0&&
       row.saved_fee===fee&&(!initial||!original.has(bookingId)),stale,409);
+    if(initial&&(zero||row.discount||row.saved_discount!==null)){
+      expectInput(Number.isSafeInteger(row.discount)&&Number(row.discount)>0&&row.saved_discount===row.discount&&
+        !manual&&tables.has('guest_orders'),stale,409);
+      promos.set(Number(row.booking_id),{id:Number(row.id),amount,fee});
+    }
     let date:string;
-    if(manual){
+    if(zero){
+      // The platform completes R0 orders in one transaction. Only the
+      // immutable creation event dates the receipt. No gateway is involved.
+      expectInput(row.status==='fully_paid'&&fee===0&&row.paid===0&&row.decision===null&&row.created,stale,409);
+      date=String(row.created);
+    }else if(manual){
       expectInput(!initial&&fee===0&&row.decision===null&&row.eft===row.received&&validDate(String(row.eft))&&
         (row.corrected??row.paid)===amount,stale,409);
       // EFT evidence only contains a SAST day. Use the same in-period marker
@@ -124,9 +178,10 @@ function readPayments(bookings:BoxOfficeBookingRow[]){
     payments.push({id:String(row.id),bookingId,createdAt:date,processedAt:date,paymentStatus:String(row.status),
       paymentType:initial?(row.status==='deposit_paid'?'deposit':'full_payment'):'balance',
       amount:amount/100,transactionFeeAmount:fee/100,providerGrossAmount:manual?0:(amount+fee)/100,
-      providerTransactionId:null,method:manual?'eft':'isolated'});
+      providerTransactionId:null,method:zero?'platform':manual?'eft':'isolated'});
   }
   for(const row of bookings)expectInput(original.has(row.id)&&sums.get(row.id)===Math.round(row.amountPaid*100),stale,409);
+  verifyPromoSales(promos);
   return payments;
 }
 
@@ -135,14 +190,18 @@ function snapshot(scope:ReturnType<typeof parse>){
   const payments=readPayments(bookings);
   // Accepted refunds require completed provider evidence. Neither a local
   // cancellation nor its review authorises a subtraction from receipts.
-  const report=buildBoxOfficeFinancialReport({bookings,payments,filters:scope.filters,refunds:[],audits:[]});
+  // The generic platform fallback flags a missing manual payment method.
+  // Verified R0 platform completions carry a known origin and no cash.
+  const report=buildBoxOfficeFinancialReport({bookings,payments:payments.map(p=>p.method==='platform'?{...p,method:'zero-value promotion'}:p),
+    filters:scope.filters,refunds:[],audits:[]});
   // The release treats every gateway gross as PayFast. These amounts are
   // local decisions and must never be represented as live PayFast receipts.
-  const method=(label:string)=>label==='PayFast / Online'?'Isolated checkout':label;
-  for(const item of report.paymentMethods)item.label=method(item.label);
+  const method=(label:string,amount:number)=>label==='PayFast / Online'?'Isolated checkout':
+    label==='Other'&&amount===0?'Zero-value promotion':label;
+  for(const item of report.paymentMethods)item.label=method(item.label,item.amount);
   const dates=new Map<string,string>();
   for(const row of report.receipts){
-    row.method=method(row.method);
+    row.method=method(row.method,row.grossCash);
     if(row.method==='EFT / Manual')row.date=row.date.slice(0,10);
     dates.set(row.id,row.date);
   }
@@ -155,7 +214,7 @@ export function financialReport(access:Access,input:unknown){
     const scope=parse(access.user,input);
     const shows=db().prepare(`SELECT id,date,time,venue FROM shows
       WHERE venue IN (SELECT value FROM json_each(?)) AND EXISTS(
-        SELECT 1 FROM bookings b WHERE b.show_id=shows.id AND b.imported=0 AND b.source='online' AND b.paid>0)
+        SELECT 1 FROM bookings b WHERE b.show_id=shows.id AND ${nativeSales})
       ORDER BY date DESC,time DESC,id DESC`).all(JSON.stringify(scope.permitted)).map(row=>({
         id:String(row.id),date:String(row.date),time:String(row.time),venue:row.venue as Venue
       }));

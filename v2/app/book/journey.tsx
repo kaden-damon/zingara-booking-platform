@@ -11,6 +11,8 @@ import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
   MapPin, Minus, Plus, Ticket, UsersRound, Utensils,
 } from 'lucide-react';
+import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
+import {CorporateFields,Preference} from './corporate';
 import {ManageBooking,Settlement} from './manage';
 import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
@@ -198,6 +200,7 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
     {order.secret&&<p>You&apos;re on the list. We&apos;ll be in touch if we can make a little magic happen.</p>}
     <p>{venues[order.venue]} · {showDate(order.date)}</p>
     <p>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
+    {order.corporate&&<Preference item={order.corporate}/>}
     {order.status==='cancelled'&&order.cancellation&&<Settlement policy={order.cancellation}/>}
     {order.kind==='booking'&&order.status!=='cancelled' && <>
       <Bill summary={order} paid/>
@@ -254,7 +257,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
   const [error,setError] = useState('');
   const [waiting,busy] = useState(false);
   const [duplicate,setDuplicate] = useState('');
-  const [quote,setQuote] = useState<{summary:Summary;version:string} | null>(null);
+  const [quote,setQuote] = useState<{summary:Summary;version:string;corporate?:CorporatePreference} | null>(null);
   const [accepted,accept] = useState(false);
   const key = useRef('');
   const preference = 'z2.venue.'+scope;
@@ -344,19 +347,19 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
     update({showId:show.id,kind:sold ? 'waitlist' : draft.guests >= info.corporateThreshold ? 'corporate' : 'booking',
       guests:sold?Math.min(19,Math.max(1,draft.guests)):draft.guests,secret:sold&&secret,
       ...(sold&&secret?{requests:'',company:'',callback:false,attending:''}:{}),
-      zone:'',meals:{},promoCode:'',consent:false});
+      zone:'',meals:{},promoCode:'',consent:false,corporate:undefined});
     move(sold ? 2 : 1);
   }
   function party(next:number) {
     const guests = Math.max(0,Math.min(next,limit));
     const kind = waitingList ? 'waitlist' : guests >= info.corporateThreshold ? 'corporate' : 'booking';
-    update({guests,kind,promoCode:kind==='booking'?draft.promoCode:'',meals:kind!=='booking'?{}:draft.meals,consent:false});
+    update({guests,kind,corporate:kind==='corporate'?draft.corporate:undefined,promoCode:kind==='booking'?draft.promoCode:'',meals:kind!=='booking'?{}:draft.meals,consent:false});
   }
   async function review(event:FormEvent) {
     event.preventDefault();
     setError(''); busy(true);
     try {
-      const response = await post<{summary:Summary;version:string}>({action:'review',draft});
+      const response = await post<{summary:Summary;version:string;corporate?:CorporatePreference}>({action:'review',draft});
       key.current ||= crypto.randomUUID();
       setQuote(response); move(3);
     } catch (err) {
@@ -504,6 +507,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
               <label>Dietary needs and other requests<textarea className="field" value={draft.requests} maxLength={2000} onChange={e=>update({requests:e.target.value})}/></label>
             </details>}
             {purchase&&<label>Promo Code<input className="field" value={draft.promoCode??''} maxLength={80} autoComplete="off" onChange={e=>update({promoCode:e.target.value})}/></label>}
+            {group&&<CorporateFields value={draft.corporate??blankCorporate()} venue={draft.venue} guests={draft.guests} extras={info.corporateExtras} onChange={corporate=>update({corporate})}/>}
             {group && <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>}
             <details className={s.fold}>
               <summary>{info.policy.explanationHeading}</summary>
@@ -517,6 +521,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
         </form>}
         {step===3 && quote && <>
           <p>{draft.first} {draft.last} · {draft.email}</p>
+          {group&&quote.corporate&&<Preference item={quote.corporate}/>}
           {purchase ? <>
             <Bill summary={quote.summary}/>
             <div className={s.terms}>

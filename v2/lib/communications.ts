@@ -1,4 +1,4 @@
-import {fileNotice} from './communications-staff';
+import {corporateInbox,fileNotice,prepareNotice} from './communications-staff';
 import {installDaily,runDaily} from './communications-daily';
 import {installPauses,pausedFor} from './communications-pauses';
 import type {OperationalCommunicationKind} from '@/lib/customerCommunicationPreferences';
@@ -19,7 +19,7 @@ export const topics:Record<MessageKind,string>={
   'post-show-review':'Review invitations','review-reply':'Review replies',
   'booking-confirmation':'Booking confirmations','payment-received':'Payment receipts',
   'secret-acknowledgement':'Secret Guest List acknowledgement','secret-staff':'Secret Guest List staff notifications',
-  'waitlist-staff':'Waitlist staff notifications',
+  'waitlist-staff':'Waitlist staff notifications','corporate-staff':'Corporate enquiry staff notifications',
   'daily-waitlist':'Daily Waitlist summary','waitlist-promotion':'Waitlist promotions',
   'waitlist-acknowledgement':'Waitlist','corporate-acknowledgement':'Corporate enquiries','pre-show':'Pre-show reminders'
 };
@@ -49,7 +49,7 @@ export function rules(){
   const saved=db().prepare('SELECT * FROM message_rules').all();
   return (Object.keys(topics) as MessageKind[]).filter(t=>t!=='review-reply').map(topic=>{
     const r=saved.find(v=>v.topic===topic);
-    return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist'].includes(topic),revision:Number(r?.revision??0),activation:Number(r?.activation??0)};
+    return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),revision:Number(r?.revision??0),activation:Number(r?.activation??0)};
   });
 }
 export function changeRule(access:Access,body:Record<string,unknown>){
@@ -108,10 +108,11 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
   const rule=config.find(r=>r.topic===topic);
   const payload=JSON.parse(row.payload);
   let state:'delivered'|'suppressed'|'failed'='delivered',reason=null,body=null;
+  let fileCorporate:ReturnType<typeof prepareNotice>;
   if(!rule?.enabled){state='suppressed';reason='Notification disabled.'}
   else if(row.booking_id!==null&&pausedFor(row.booking_id,kindByTopic[topic]??'booking_update',now)){
     state='suppressed';reason='Email operational updates are temporarily paused.';
-  }else if(topic.startsWith('secret-')&&payload.revision!==rule.revision){
+  }else if((topic.startsWith('secret-')||topic==='corporate-staff')&&payload.revision!==rule.revision){
     state='suppressed';reason='Notification settings changed.';
   }else if(topic==='balance-link'&&(!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='balance_links'").get()||
     !db().prepare("SELECT 1 FROM balance_links WHERE booking=? AND id=? AND status='active' AND amount=? AND expires>?")
@@ -137,7 +138,15 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     now<payload.due||now>=payload.due+windowMs)){
     state='suppressed';reason='Reminder is outside the eligible window.';
   }else{
-    try{
+    if(topic==='corporate-staff'){
+      const show=db().prepare('SELECT venue FROM shows WHERE id=?').get(show_id);
+      if(!row.booking_id&&show&&payload.kind==='corporate'&&show.venue===payload.venue&&payload.showId===show_id)
+        fileCorporate=prepareNotice(String(show.venue),topic,ref,id,now);
+      if(!fileCorporate){
+        state='suppressed';reason='No current Corporate enquiry route with an active primary recipient for this event.';
+      }
+    }
+    if(state==='delivered')try{
       body=JSON.stringify(renderGuestMessage(ref,topic,payload.receipt,payload.link));
     }catch{state='failed';reason='Check the order, contact and template before retrying.'}
   }
@@ -149,6 +158,7 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     show_id=CASE WHEN excluded.topic='pre-show' THEN message_deliveries.show_id ELSE excluded.show_id END
     WHERE message_deliveries.state='failed'`)
     .run(id,ref,topic,show_id,topic.endsWith('-staff')?'local-box-office':actor,state,body,now,reason);
+  if(state==='delivered')fileCorporate?.();
   if(state==='delivered'&&(topic==='waitlist-staff'||topic==='secret-staff')){
     const show=db().prepare('SELECT venue FROM shows WHERE id=?').get(show_id);
     if(show&&show.venue===payload.venue)fileNotice(String(show.venue),topic,ref,id,now);
@@ -204,10 +214,13 @@ export function mailbox(actor:Actor,filters:{q?:string;search?:string;show?:stri
     where.push('d.show_id IN (SELECT id FROM shows WHERE venue IN ('+scope.map(()=>'?').join(',')+'))');
     args.push(...scope);
     const waitScope=staffVenues(actor,'waitlist:manage').filter(v=>staffVenues(actor,'bookings:manage').includes(v));
-    where.push("(d.topic NOT IN ('secret-staff','waitlist-staff') OR d.show_id IN (SELECT id FROM shows WHERE venue IN (SELECT value FROM json_each(?))))");
+    where.push("(d.topic NOT IN ('secret-staff','waitlist-staff','corporate-staff') OR d.show_id IN (SELECT id FROM shows WHERE venue IN (SELECT value FROM json_each(?))))");
     args.push(JSON.stringify(waitScope));
+    const personalCopy=corporateInbox();
+    where.push("(d.topic<>'corporate-staff' OR "+(personalCopy??'0')+")");
+    if(personalCopy)args.push(actor.id);
   }
-  if(personal){where.push("d.topic NOT IN ('secret-staff','waitlist-staff') AND d.actor=? AND d.state='delivered'");args.push(actor.id)}
+  if(personal){where.push("d.topic NOT IN ('secret-staff','waitlist-staff','corporate-staff') AND d.actor=? AND d.state='delivered'");args.push(actor.id)}
   const shows=db().prepare('SELECT DISTINCT s.id,s.date,s.venue,s.time FROM message_deliveries d JOIN shows s ON s.id=d.show_id WHERE '+
     (where.join(' AND ')||'1')+' ORDER BY s.date DESC,s.time DESC,s.venue').all(...args) as unknown as {id:number;date:string;venue:Venue;time:string}[];
   if(filters.show){where.push('d.show_id=?');args.push(Number(filters.show)||-1)}

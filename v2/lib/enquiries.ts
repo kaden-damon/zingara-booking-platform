@@ -10,7 +10,7 @@ export type EnquiryFilters=Partial<Record<'q'|'kind'|'source'|'venue'|'show'|'pa
 type Performance={id:number;date:string;time:string;venue:Venue};
 export type Enquiry=Performance&{
   ref:string;created:string;kind:'corporate'|'waitlist';secret:number;guests:number;
-  section:string;name:string;company:string;callback:number;
+  corporate:string|null;section:string;name:string;company:string;callback:number;
   email:string;phone:string;requests:string;revision:number;status:string;archived:number;
   assigned:string|null;assignee:string|null;due:number|null;linked:string|null;availability:string;
   history:{action:string;staff:string;note:string;after_status:string;at:number;due:number|null}[];
@@ -84,7 +84,7 @@ function list(actor:Actor,filter:EnquiryFilters,print:boolean){
     json_extract(o.summary,'$.section') section,json_extract(o.enquiry,'$.customer.name') name,
     json_extract(o.enquiry,'$.customer.email') email,json_extract(o.enquiry,'$.customer.phone') phone,
     json_extract(o.enquiry,'$.company') company,json_extract(o.enquiry,'$.callback') callback,
-    json_extract(o.enquiry,'$.requests') requests
+    json_extract(o.enquiry,'$.requests') requests,json_extract(o.enquiry,'$.corporate') corporate
     ${where} ORDER BY `+(filter.follow==='due'&&cases?'c.due ASC,':'')+'o.created DESC,o.rowid DESC LIMIT ? OFFSET ?')
     .all(...args,print?-1:pageSize,print?0:(page-1)*pageSize) as unknown as Enquiry[];
   const refs=new Map(rows.map(row=>[row.ref,row]));

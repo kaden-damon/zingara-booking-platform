@@ -14,6 +14,7 @@ import {personFields,companyFields,projectionKey} from '../lib/customer-fields';
 import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
 import type {Actor} from '../lib/common';
+import {blankCorporate} from '../lib/corporate-request';
 process.env.Z2_MEMORY='1';
 const store=db();
 assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
@@ -118,7 +119,7 @@ test('customer export filters intersect selections, suppress unverified consent 
   await workbook.xlsx.load((await customerFile(access(box),{...selected,format:'xlsx'})).bytes.buffer);
   assert.equal(workbook.worksheets[0].getCell('A2').value,contact.name);
   assert.equal(workbook.worksheets[0].getCell('G2').value,Number(b.paid)/100);
-  const enquiry=buy({kind:'corporate',company:'Autumn',guests:21});
+  const enquiry=buy({kind:'corporate',company:'Autumn',corporate:blankCorporate('cape-town'),guests:21});
   assert.equal(customerExtract(access(),{...query,columns:['id'],scopes:['enquiries'],kind:'corporate'}).rows[0][0],'enquiry:'+enquiry.ref);
   assert.throws(()=>customerExtract(access(),{...query,scopes:['booked'],kind:'corporate'}),{status:404});
   assert.throws(()=>customerExtract(access(box),{...query,scopes:['enquiries']}),{status:404});
