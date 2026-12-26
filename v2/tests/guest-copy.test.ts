@@ -212,7 +212,24 @@ test('both NYE reminder variants keep the final corrected wording, including the
 test('enquiry acknowledgements stay separate from financial bookings and escape stored contact content',()=>{
   const wait=create({kind:'waitlist',zone:''});
   const corporate=create({kind:'corporate',guests:21,corporate:blankCorporate('cape-town','2099-02-15'),company:'Example'});
-  for (const output of outputs(renderGuestMessage(wait.ref,'waitlist-acknowledgement'))) {
+  const acknowledgement=renderGuestMessage(wait.ref,'waitlist-acknowledgement');
+  const performance=new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
+    .format(new Date('2099-02-05T18:00+02:00'));
+  assert.equal(acknowledgement.subject,"You're on Zingara's Waitlist!");
+  const lines=[
+    "YOU'RE ON THE WAITLIST!",'A little Zingara magic might still be on the way…','',
+    'Hello Mika Guest,','',
+    "We've received your Waitlist enquiry. Our Box Office team will contact you if suitable seating becomes available.",'',
+    'YOUR WAITLIST ENQUIRY','Performance: '+performance,'Venue: Cape Town','Number of guests: 2','',
+    'WHAT HAPPENS NEXT?','',
+    'Box Office will review your request and contact you using the details you provided if suitable seating becomes available.','',
+    'The Zingara Team','','LEGAL NOTICE',
+    'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.','',
+    'This is a transactional acknowledgement sent because a Waitlist enquiry was submitted to Zingara.',
+  ];
+  assert.equal(acknowledgement.message,lines.join('\n'));
+  assert.ok(acknowledgement.html.includes(lines.map(line=>line.replaceAll("'","&#39;")).join('<br>')));
+  for (const output of outputs(acknowledgement)) {
     exact(output,["YOU'RE ON THE WAITLIST!",'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.']);
     assert.doesNotMatch(output,/R550|SECRET GUEST LIST|Table:|Your tickets/);
   }

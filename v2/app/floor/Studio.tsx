@@ -85,14 +85,16 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
     if(scope==='claimed')return !!claims(p).length;
     if(scope==='partial')return partial(p);
     if(scope==='released')return p.released&&!claims(p).length;
-    if(scope==='seated')return !!claims(p).length&&!partial(p)&&!!(p.seating||p.contract||staged.has(p.id));
-    return !waiting(p)&&!p.contract&&!p.seating;
+    if(scope==='seated')return !!claims(p).length&&!partial(p)&&!!(p.seating||p.tableSet||p.contract||staged.has(p.id));
+    return !waiting(p)&&!p.contract&&!p.seating&&!p.tableSet;
   });
   const buttons = choices.filter(p=>(!zone||zone===p.zone||p.contract?.zones.some(a=>a.zone===zone))&&
     matches([p.name,p.ref,zones[p.zone as Zone],...Object.values(p.names??{}),...claims(p),...p.contract?.zones.map(a=>zones[a.zone])??[]].join(' ')));
-  const individual=(p:Party)=>p.seating&&<>
-    <button className="secondary" disabled={!configured}
-      onClick={()=>{preview(p.seating!.seats);setPanel({view:'seats',party:p});}}>Individual seating</button>
+  const placement=(p:Party)=><>
+    {p.seating&&<button className="secondary" disabled={!configured}
+      onClick={()=>{preview(p.seating!.seats);setPanel({view:'seats',party:p});}}>Individual seating</button>}
+    {p.tableSet&&<button className="secondary" disabled={!configured}
+      onClick={()=>setPanel({view:'zone-tables',party:p})}>Manual table set</button>}
     {p.zoneReview&&<button className="secondary" disabled={!configured}
       onClick={()=>setPanel({view:'move-zone',party:p})}>Change zone</button>}
   </>;
@@ -302,7 +304,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
           {assigned && <Link className={style.card} prefetch={false} href={'/bookings?selected='+encodeURIComponent(assigned.ref)}><b>{assigned.name} ↗</b><p>{assigned.ref} · {assigned.guests} guests</p></Link>}
           {plan.canSeat && assigned && <PartyDetail key={[plan.show,plan.revision,table.id,assigned.id,assigned.ref].join(':')}
             show={plan.show} revision={plan.revision} party={assigned}/>}
-          {assigned&&individual(assigned)}
+          {assigned&&placement(assigned)}
           {assigned&&agreement(assigned)}
           {canRelease(table,assigned) && <>
             {alternatives.length>0 && <label>Move booking<select disabled={locked} value="" onChange={e=>moveBooking(lookup(alternatives,+e.target.value))}>
@@ -362,7 +364,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
           <Link className="secondary" prefetch={false} href={'/bookings?selected='+encodeURIComponent(party.ref)}>Booking details ↗</Link>
           {plan.canSeat && <PartyDetail key={[plan.show,plan.revision,party.id,party.ref].join(':')}
             show={plan.show} revision={plan.revision} party={party}/>}
-          {individual(party)}
+          {placement(party)}
           {agreement(party)}
           {!waiting(party) ? <>
             {!party.contract&&<strong>{claims(party).length?'Tables · '+claims(party).join(', '):'Review booking before assignment'}</strong>}

@@ -29,6 +29,24 @@ export function installCustomers(){
     active INTEGER NOT NULL CHECK(active IN(0,1)),PRIMARY KEY(customer,company)
   );
   CREATE INDEX IF NOT EXISTS customer_company ON customer_links(company,active,customer);
+  CREATE TABLE IF NOT EXISTS booking_customer_changes(
+    event_id INTEGER PRIMARY KEY REFERENCES events(id),booking_id INTEGER NOT NULL REFERENCES bookings(id),
+    previous INTEGER NOT NULL REFERENCES customers(id),current INTEGER NOT NULL REFERENCES customers(id),
+    before_name TEXT NOT NULL,after_name TEXT NOT NULL,reason TEXT NOT NULL,request TEXT NOT NULL UNIQUE,
+    fingerprint TEXT NOT NULL,CHECK(previous<>current)
+  );
+  CREATE INDEX IF NOT EXISTS booking_customer_history ON booking_customer_changes(booking_id,event_id);
+  CREATE INDEX IF NOT EXISTS booking_customer_current ON booking_customer_changes(current,booking_id);
+  CREATE TRIGGER IF NOT EXISTS booking_customer_fixed BEFORE UPDATE ON booking_customer_changes
+    BEGIN SELECT RAISE(ABORT,'Customer link history is immutable'); END;
+  CREATE TRIGGER IF NOT EXISTS booking_customer_keep BEFORE DELETE ON booking_customer_changes
+    BEGIN SELECT RAISE(ABORT,'Customer link history is retained'); END;
+  CREATE VIEW IF NOT EXISTS crm_booking_owner AS
+    SELECT id booking_id,customer_id FROM bookings b
+    WHERE NOT EXISTS(SELECT 1 FROM booking_customer_changes x WHERE x.booking_id=b.id)
+    UNION ALL
+    SELECT booking_id,current FROM booking_customer_changes x WHERE event_id=(
+      SELECT max(event_id) FROM booking_customer_changes z WHERE z.booking_id=x.booking_id);
   CREATE TABLE IF NOT EXISTS customer_actions(
     id INTEGER PRIMARY KEY,request TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,subject TEXT NOT NULL,
     entity INTEGER NOT NULL,revision INTEGER NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,
@@ -64,7 +82,7 @@ function personSource(){
         WHERE b.customer_id=c.id AND b.imported=0 AND s.venue IN ${allowed} ORDER BY b.id LIMIT 1)`:"''";
     return `coalesce(json_extract(p.data,'$.${key}'),${fallback},'') ${key}`;
   }).join(',');
-  const related=` FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id=c.id AND s.venue `;
+  const related=` FROM crm_booking_owner l JOIN bookings b ON b.id=l.booking_id JOIN shows s ON s.id=b.show_id WHERE l.customer_id=c.id AND s.venue `;
   return `SELECT c.id,p.venue location,c.company importedCompany,coalesce(p.revision,0) revision,
     coalesce(p.archived,0) archived,p.created,${fields},
     (SELECT count(*)${related} IN ${allowed}) visits,
@@ -72,7 +90,8 @@ function personSource(){
     coalesce((SELECT group_concat(json_extract(cc.data,'$.legalName'),'; ') FROM customer_links l JOIN customer_companies cc ON cc.id=l.company
       WHERE l.customer=c.id AND l.active=1 AND cc.archived=0 AND cc.venue IN ${allowed}),'') companies
     FROM customers c LEFT JOIN customer_profiles p ON p.customer=c.id
-    WHERE json_extract(p.data,'$.mergedInto') IS NULL AND (p.venue IN ${allowed} OR (p.venue IS NULL AND (json_array_length(?1)=2 OR EXISTS(SELECT 1 ${related} IN ${allowed}))))`;
+    WHERE json_extract(p.data,'$.mergedInto') IS NULL AND (p.venue IN ${allowed} OR (p.venue IS NULL AND (json_array_length(?1)=2 OR EXISTS(SELECT 1 ${related} IN ${allowed})
+      OR EXISTS(SELECT 1 FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id=c.id AND s.venue IN ${allowed}))))`;
 }
 const companySource=`SELECT c.id,c.venue location,c.revision,c.archived,
   (SELECT count(*) FROM customer_links l LEFT JOIN customer_profiles p ON p.customer=l.customer
@@ -124,12 +143,12 @@ function fetchRow<T>(scope:string[],source:string,id:number){
   expectInput(row,'Record unavailable.',404);
   return row as unknown as T;
 }
-function person(scope:string[],id:number){return fetchRow<Customer>(scope,personSource(),id)}
+export function scopedPerson(scope:string[],id:number){return fetchRow<Customer>(scope,personSource(),id)}
 function company(scope:string[],id:number){return fetchRow<Company>(scope,companySource,id)}
 export function customerDetail(user:Actor,tab:DirectoryTab,id:number){
   const scope=customerScope(user);
   installCustomers();
-  const customer=tab==='customers'?person(scope,id):null;
+  const customer=tab==='customers'?scopedPerson(scope,id):null;
   const firm=tab==='companies'?company(scope,id):null;
   const contacts=firm?db().prepare('SELECT id,name,archived FROM ('+personSource()+`) WHERE id IN
     (SELECT customer FROM customer_links WHERE company=$id AND active=1) ORDER BY name,id`).all({'1':JSON.stringify(scope),id}):[];
@@ -137,15 +156,16 @@ export function customerDetail(user:Actor,tab:DirectoryTab,id:number){
     (SELECT company FROM customer_links WHERE customer=$id AND active=1) ORDER BY legalName,id`).all({'1':JSON.stringify(scope),id}):[];
   const history=db().prepare(`SELECT b.ref,b.status,b.payment,b.guests,b.total,b.paid,b.balance,b.archived,s.date,s.venue,
     ${bookingNameSql()} purchaser,${bookingGuestSql()} attending FROM bookings b JOIN shows s ON s.id=b.show_id
-    JOIN customers c ON c.id=b.customer_id WHERE s.venue IN (SELECT value FROM json_each(?)) AND `+
-    (customer?'b.customer_id=?':'b.customer_id IN (SELECT customer FROM customer_links WHERE active=1 AND company=?)')+
+    JOIN customers c ON c.id=b.customer_id JOIN crm_booking_owner l ON l.booking_id=b.id
+    WHERE s.venue IN (SELECT value FROM json_each(?)) AND `+
+    (customer?'l.customer_id=?':'l.customer_id IN (SELECT customer FROM customer_links WHERE active=1 AND company=?)')+
     ' ORDER BY s.date DESC,b.id DESC').all(JSON.stringify(firm?[firm.location]:scope),id);
   const actions=db().prepare('SELECT action,actor,changes,created FROM customer_actions WHERE subject=? AND entity=? ORDER BY id DESC').all(tab,id);
   const matches=customer&&(customer.email||customer.mobile)?db().prepare(`SELECT id,name,email,mobile FROM (${personSource()})
     WHERE id<>$id AND archived=0 AND ((email<>'' AND lower(email)=lower($email)) OR (mobile<>'' AND mobile=$mobile))
     ORDER BY name,id LIMIT 50`).all({'1':JSON.stringify(scope),id,email:customer.email,mobile:customer.mobile}):[];
   const candidates=matches.map(match=>{
-    const preview=customer&&user.role==='owner'?mergePreview(user,customer,person(scope,Number(match.id))):null;
+    const preview=customer&&user.role==='owner'?mergePreview(user,customer,scopedPerson(scope,Number(match.id))):null;
     return {id:Number(match.id),name:String(match.name),email:String(match.email),mobile:String(match.mobile),
       signature:preview?.signature??null,refs:preview?.refs??[]};
   });
@@ -226,11 +246,11 @@ export function changeCustomer(access:Access,input:Input){
     const previous=db().prepare('SELECT * FROM customer_actions WHERE request=?').get(request);
     if(previous){
       expectInput(previous.fingerprint===fingerprint,'This request has already been used.',409);
-      if(tab==='customers')person(scope,Number(previous.entity));else company(scope,Number(previous.entity));
+      if(tab==='customers')scopedPerson(scope,Number(previous.entity));else company(scope,Number(previous.entity));
       return {id:Number(previous.entity),revision:Number(previous.revision),replay:true};
     }
     const id=Number(input.id);
-    const current=create?null:tab==='customers'?person(scope,id):company(scope,id);
+    const current=create?null:tab==='customers'?scopedPerson(scope,id):company(scope,id);
     expectInput((current?.revision??0)===revision,'Profile changed. Refresh before saving.',409);
     expectInput(!current||!('restricted' in current&&current.restricted),'This profile spans additional venues.',403);
     expectInput(!current?.archived||action==='restore','Restore the profile first.',409);
@@ -242,7 +262,7 @@ export function changeCustomer(access:Access,input:Input){
     }else if(action==='merge'&&current&&'visits' in current){
       expectInput(user.role==='owner','Owner access required.',403);
       expectInput(Number.isSafeInteger(input.duplicate)&&input.duplicate!==id,'Choose a duplicate customer.');
-      result.changes=mergeNativeProfiles(user,current,person(scope,Number(input.duplicate)),input.signature,input.reason,request);
+      result.changes=mergeNativeProfiles(user,current,scopedPerson(scope,Number(input.duplicate)),input.signature,input.reason,request);
     }else if((action==='archive'||action==='restore')&&current){
       expectInput(user.role==='owner','Owner access required.',403);
       const reason=typeof input.reason==='string'?input.reason.trim():'';
@@ -257,7 +277,7 @@ export function changeCustomer(access:Access,input:Input){
       expectInput(firm.revision===input.companyRevision,'Company changed. Review the link again.',409);
       expectInput(!firm.archived||action==='unlink','Restore this company first.',409);
       expectInput(current.location?current.location===firm.location:db().prepare(`SELECT 1 FROM bookings b JOIN shows s ON b.show_id=s.id
-        WHERE b.customer_id=? AND s.venue=?`).get(id,firm.location),'Company and customer need a common venue.',409);
+        JOIN crm_booking_owner l ON l.booking_id=b.id WHERE l.customer_id=? AND s.venue=?`).get(id,firm.location),'Company and customer need a common venue.',409);
       const prior=db().prepare('SELECT active FROM customer_links WHERE company=? AND customer=?').get(firm.id,id);
       expectInput(!!prior?.active===(action==='unlink'),'This association changed. Refresh before saving.',409);
       db().prepare(`INSERT INTO customer_links VALUES(?,?,?) ON CONFLICT(customer,company) DO UPDATE SET active=excluded.active`)

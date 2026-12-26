@@ -17,6 +17,7 @@ import {packagesFor} from './buyout-packages';
 import type {CorporatePreference} from './corporate-request';
 import {changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking} from './corporate-proof';
 import {recoveryPreview,recoveryUnits} from './corporate-recovery';
+import {eligibleAgreement} from './corporate-agreement';
 import {getCorporatePaymentHoldStatus} from '@/lib/bookingDeadlines';
 import {validateCorporateZoneEntitlements} from '@/lib/corporateZoneEntitlements';
 import {zones,type Actor,type Venue,type Zone,type Show} from './common';
@@ -148,10 +149,44 @@ export function corporateRecord(access:Access,ref:string){
   const notice=origin.followup&&exists('staff_operational_notices')&&db().prepare(`SELECT processed FROM staff_operational_notices
     WHERE topic='corporate-payment-reminder' AND venue=? AND event=?`).get(b.venue,ref);
   const reminderFiled=notice?Number(notice.processed):null;
+  const canReconcile=show.prices&&eligibleAgreement(b,state);
+  const agreement=show.prices&&state.buyout?.components?{
+    sourceDocument:String(details.buyoutComponentAgreement.sourceDocument),
+    sourceSha256:String(details.buyoutComponentAgreement.sourceSha256),
+  }:null;
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
-  return {ref,show,version,recovery,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+  return {ref,show,version,recovery,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};
+}
+
+// Matches the release's management list of active performances. A show flag
+// by itself cannot establish a Buyout, company, package or ticket entitlement.
+export function activeBuyouts(access:Access){
+  access.check();
+  assertStaff(access.user,'bookings:manage');
+  const scope=staffVenues(access.user,'bookings:manage');
+  if(!exists('corporate_contracts'))return [];
+  const rows=db().prepare(`SELECT s.id,s.date,s.time,s.venue,b.ref,b.guests,c.origin,a.revision,a.state,a.proof,
+      (SELECT count(*) FROM json_each(c.origin,'$.review') r JOIN bookings previous
+         ON previous.ref=json_extract(r.value,'$.ref') AND previous.show_id=s.id
+         WHERE previous.archived=0 AND previous.status IN ('new','pending_payment','confirmed','checked_in')) review
+    FROM shows s JOIN bookings b ON b.show_id=s.id JOIN corporate_contracts c ON c.booking=b.id
+    JOIN corporate_actions a ON a.booking=b.id AND a.revision=(SELECT max(n.revision) FROM corporate_actions n WHERE n.booking=b.id)
+    WHERE s.venue IN (SELECT value FROM json_each(?)) AND s.status='active' AND s.buyout=1
+      AND b.source='corporate-direct' AND b.imported=0 AND b.archived=0 AND b.status IN ('pending_payment','confirmed','checked_in')
+      AND json_extract(b.details,'$.commercialModel')='fixed-buyout-package'
+      AND json_extract(b.details,'$.corporateContract')=c.id
+    ORDER BY s.date,s.time,s.id`).all(JSON.stringify(scope));
+  const items=rows.map(row=>{
+    const origin=JSON.parse(String(row.origin)),state=JSON.parse(String(row.state));
+    expectInput(row.proof===digest([origin,row.revision,state])&&origin.ref===row.ref&&origin.show===row.id&&
+      origin.venue===row.venue&&state.buyout&&!state.released&&state.guests===row.guests,changed,409);
+    return {ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guests:Number(row.guests),
+      review:Number(row.review),company:String(origin.companyName),name:String(state.buyout.components?.packageName||state.buyout.package.displayName)};
+  });
+  access.check();
+  return items;
 }

@@ -26,11 +26,11 @@ function sales(ids:number[],venues:string[],options:CustomerExportOptions){
   const corporate=`(coalesce(json_extract(b.details,'$.bookingOrigin'),json_extract(b.details,'$.origin'),'')='corporate'
     OR b.source='corporate-direct' OR json_extract(b.details,'$.corporateRequestId') IS NOT NULL
     OR coalesce(json_extract(b.details,'$.corporate'),0)=1 OR b.zone='buyout')`;
-  const rows=db().prepare(`SELECT b.id,b.customer_id customer,s.date,s.venue,b.status,b.source,b.payment,b.guests,b.total,b.balance,b.paid,
+  const rows=db().prepare(`SELECT b.id,l.customer_id customer,s.date,s.venue,b.status,b.source,b.payment,b.guests,b.total,b.balance,b.paid,
     coalesce(json_extract(b.details,'$.bookingOrigin'),json_extract(b.details,'$.origin')) origin,${corporate} corporate,
     CASE WHEN b.zone='buyout' THEN 'buyout' WHEN b.payment='comp_vip' THEN 'comp' WHEN ${corporate} THEN 'corporate' ELSE 'standard' END kind,
     coalesce((SELECT sum(r.amount) FROM receipts r WHERE r.booking_id=b.id AND r.status IN (SELECT value FROM json_each(?))),0) payments
-    FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id IN (SELECT value FROM json_each(?))
+    FROM crm_booking_owner l JOIN bookings b ON b.id=l.booking_id JOIN shows s ON s.id=b.show_id WHERE l.customer_id IN (SELECT value FROM json_each(?))
       AND s.venue IN (SELECT value FROM json_each(?)) AND s.date BETWEEN ? AND ? ORDER BY b.id LIMIT 100001`)
     .iterate(JSON.stringify([...successfulPaymentStatuses]),JSON.stringify(ids),JSON.stringify(venues),options.from||'0000-01-01',options.to||'9999-12-31');
   const scopes=options.scopes!;

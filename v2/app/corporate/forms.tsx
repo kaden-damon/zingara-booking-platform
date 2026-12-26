@@ -14,6 +14,7 @@ import type {Split} from '../../lib/corporate-proof';
 import {money,showDate,venues,zones,type Venue,type Zone} from '../../lib/common';
 import {useEditorAccess} from '../bookings/editor-access';
 import s from '../desk.module.css';
+import {Agreement} from './agreement';
 
 type NewData=ReturnType<typeof corporateCreate>;
 type RecordData=ReturnType<typeof corporateRecord>;
@@ -356,10 +357,12 @@ export function Editor({record}:{record:RecordData}){
       <div className={s.actions}>
         <button className="secondary" onClick={()=>begin('function')}>Edit function details</button>
         {!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
+        {record.canReconcile&&<button className="secondary" onClick={()=>begin('components')}>Reconcile Buyout</button>}
         {state.buyout&&show.plan&&<button className="secondary" onClick={()=>begin('allocation')}>Allocate zones</button>}
         {state.buyout&&show.manage&&state.entitlement<state.guests&&<button className="secondary" onClick={()=>begin('entitlement')}>Ticket entitlement</button>}
         {state.buyout&&show.manage&&!record.paid&&!record.tables.length&&<button className="secondary" onClick={()=>begin('release')}>Release Buyout</button>}
       </div>}
+    {panel==='components'&&<Agreement {...props}/>}
     {panel==='function'&&<FunctionPlan {...props}/>}
     {panel==='amend'&&<DirectTerms {...props} show={show}/>}
     {panel==='allocation'&&<ZonePlan {...props}/>}

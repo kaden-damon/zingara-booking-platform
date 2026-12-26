@@ -26,7 +26,7 @@ async function handle(request: Request) {
     if (Number(request.headers.get('content-length'))>128*1024) return reply({error:'Save fewer notes at once.'},413);
     const data = await request.json().catch(()=>null);
     check();
-    if(['seats','zone-tables','release-zone','seat-note','move-zone'].includes(data?.action)){
+    if(['seats','table-set','release-set','zone-tables','release-zone','seat-note','move-zone'].includes(data?.action)){
       const {editor,lockId,...command}=data;
       return reply(manageFloor(staff,command,check,requiredHolder(editor,lockId)));
     }

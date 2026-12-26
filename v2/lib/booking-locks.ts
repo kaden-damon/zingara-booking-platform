@@ -88,13 +88,13 @@ export function requiredHolder(editor:unknown,lockId:unknown):Holder{
 // The booking write calls this under its own BEGIN IMMEDIATE both before the
 // revision comparison and at commit. Only trusted non-HTTP calls may omit a
 // holder and only while nobody is editing.
-export function assertBookingEditor(actor:Actor,ref:string,id:number,holder?:Holder){
+export function assertBookingEditor(actor:Actor,ref:string,id:number,holder?:Holder,maxAge=ttl){
   if(!db().isTransaction)throw new BookingLockError();
   const row=existing(id);
   const b=row&&booking(ref);
   const owner=row&&b&&b.id===id&&incumbent(row,b,Date.now());
   if(!holder&&!owner)return;
-  if(!row||!owner||!holder||owner.id!==actor.id||holder.lockId!==row.id||holder.editor!==row.editor)
+  if(!row||!owner||!holder||row.activity+Math.min(ttl,maxAge)<=Date.now()||owner.id!==actor.id||holder.lockId!==row.id||holder.editor!==row.editor)
     throw new BookingLockError();
 }
 

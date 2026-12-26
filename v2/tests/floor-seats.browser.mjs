@@ -22,11 +22,11 @@ export async function floorSeatsCheck(page,show,ref){
   };
   const first=await temporary('A '+Date.now()),second=await temporary('B '+Date.now());
   const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
-  const open=async()=>{
+  const open=async(name='Individual seating')=>{
     const response=await page.goto(url);
     assert.equal(response.headers()['x-z2-qa'],'1');
-    await button('Individual seating').click();
-    await side.getByRole('heading',{name:'Individual seating'}).waitFor();
+    await button(name).click();
+    await side.getByRole('heading',{name,exact:true}).waitFor();
   };
   const place=async(guest,table,chair)=>{
     const choose=(name,value)=>side.getByRole('combobox',{name,exact:true}).selectOption(String(value));
@@ -35,11 +35,11 @@ export async function floorSeatsCheck(page,show,ref){
     await choose('Chair',chair);
     await button('Place guest').click();
   };
-  const save=async(release=false)=>{
-    await button(release?'Release all tables':'Review seating').click();
+  const save=async(release=false,manual=false)=>{
+    await button(release?'Release all tables':manual?'Review table set':'Review seating').click();
     const unlock=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
     const commit=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
-    await button(release?'Confirm release':'Save seating').click();
+    await button(release?'Confirm release':manual?'Save table set':'Save seating').click();
     const result=await commit;
     assert.equal(result.status(),200);
     assert.equal((await unlock).status(),200);
@@ -68,6 +68,19 @@ export async function floorSeatsCheck(page,show,ref){
   await open();await button('Clear selection').click();await save(true);
   assert.ok(party().eligible);
   assert.ok(!party().chairNotes);
+  await open('Manual table set');
+  const tables=side.getByRole('listbox',{name:'Booking tables',exact:true});
+  await tables.selectOption([String(first.id),String(second.id)]);
+  await button('Review table set').click();
+  await button('Back to selection').click();
+  assert.ok((await read()).parties.find(p=>p.ref===ref).eligible);
+  await save(false,true);
+  assert.deepEqual(party().tableSet.sources,[first.id,second.id]);
+  assert.equal(party().seating,undefined);
+  await open('Manual table set');
+  assert.deepEqual((await tables.evaluate(t=>Array.from(t.selectedOptions,o=>Number(o.value)))).sort((a,b)=>a-b),[first.id,second.id]);
+  await save(true,true);
+  assert.ok(party().eligible&&party().released);
   await temporary(first.code,first.id);await temporary(second.code,second.id);
   await page.goto(url);
   await side.getByRole('button',{name:new RegExp('^Assign to '+originalCode+' ·')}).click();
@@ -77,7 +90,7 @@ export async function floorSeatsCheck(page,show,ref){
   plan=await read();
   assert.equal(party().source,original);
   await floorZoneCheck(page,show,ref);
-  return {partial:true,split:true,release:true,restored:true};
+  return {partial:true,split:true,wholeTableSet:true,release:true,restored:true};
 }
 
 export async function floorZoneCheck(page,show,ref){

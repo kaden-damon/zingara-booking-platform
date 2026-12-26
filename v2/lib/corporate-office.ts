@@ -21,6 +21,7 @@ import {corporateCreate,corporateRecord,corporateShow} from './corporate-desk';
 import {changed,contract,digest,installCorporate,verifyCorporateBooking,type BookingOrigin,type Split,type Terms} from './corporate-proof';
 import {issueCorporateTickets} from './corporate-tickets';
 import {restoreExpired} from './corporate-recovery';
+import {reconcileAgreement} from './corporate-agreement';
 import {admissionCode,verifyTicketBooking} from './admission';
 import {amount,buyoutTerms,cents,revisePackage} from './buyout-packages';
 
@@ -247,7 +248,7 @@ function operations(raw:unknown,prior:Terms['operations'],staff:string){
 
 const editFields={
   operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
-  allocation:['seating'],entitlement:['count'],release:['reason'],reinstate:[],
+  allocation:['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
 };
 function change(access:Access,input:Input,command:Command){
   const {action,actor}=command;
@@ -275,6 +276,8 @@ function change(access:Access,input:Input,command:Command){
   let reason;
   if(action==='operations'){
     state.operations=operations(input.operations,prior.operations,access.user.name);
+  }else if(action==='components'){
+    reconcileAgreement(access.user,b,state,input);
   }else if(action==='amend'){
     assertStaff(access.user,'bookings:reconcile',show.venue);
     expectInput(!state.buyout&&show.direct,'Fixed packages retain the original commercial terms.',409);
@@ -347,7 +350,7 @@ export function changeCorporate(access:Access,input:Input){
       const venue=String(replay.venue);
       assertStaff(user,'bookings:manage',venue);
       if(['package','buyout','release','entitlement'].includes(action))assertStaff(user,'settings:manage',venue);
-      if(action==='amend')assertStaff(user,'bookings:reconcile',venue);
+      if(action==='amend'||action==='components')assertStaff(user,'bookings:reconcile',venue);
       if(action==='allocation')assertStaff(user,'tables:manage',venue);
       return {ref:replay.ref?String(replay.ref):null,replay:true};
     }

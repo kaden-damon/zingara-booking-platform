@@ -1,6 +1,6 @@
 import {heldDietary} from '../lib/communications-dietary';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -15,14 +15,15 @@ import {atomic,db} from '../lib/db';
 import {dispatchScheduled} from '../lib/communications';
 import {dailyReviews,updateDaily} from '../lib/communications-daily';
 import {operationalDesk,saveOperationalSettings} from '../lib/communications-operational';
-import {readPayments} from '../lib/calendar-financial';
+import {financialReport,readPayments} from '../lib/calendar-financial';
+import {accountsDesk} from '../lib/accounts';
 import {todaySA} from '../lib/access';
 import {ticketSales} from '../lib/ticket-sales';
 import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
 import {changeCustomer} from '../lib/customers';
 import {personFields,companyFields} from '../lib/customer-fields';
-import {corporateCreate,corporateRecord} from '../lib/corporate-desk';
+import {activeBuyouts,corporateCreate,corporateRecord} from '../lib/corporate-desk';
 import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
 import {changeBookingLock} from '../lib/booking-locks';
 import {verifyCorporateBooking} from '../lib/corporate-proof';
@@ -675,4 +676,131 @@ test('a complete prior set retains individual ticket identities, while missing o
   assert.deepEqual(codes(),prior);
   const inspection=processAdmission(owner,{action:'inspect',entry:corporateCode(owner,ref,Number(prior[0].id)),show});
   assert.equal(inspection.record.matched,prior[0].id);
+});
+
+const componentDocument={
+  sourceDocument:'Fictional event budget.txt',sourceSha256:createHash('sha256').update('Fictional private event budget').digest('hex'),
+  packageName:'Fictional private dinner',originalBase:540000,discount:40000,vat:75000,gratuity:67500,
+  addons:[
+    {id:'custom-dinner',name:'Kosher charge',description:'Catering allowance',amount:4230.73},
+    {id:'custom-delivery',name:'Equipment delivery',description:'Quoted delivery',amount:101.52},
+  ],
+  requirements:{strictlyHalaal:0,kosher:0,sourceQuantity:'4+1',allocationUnconfirmed:true},
+};
+const componentTotal=64683225;
+
+test('active Buyouts and documented reconciliation preserve original agreement, table plan, invoice and service distinctions',()=>{
+  const seed=historicalSeed(114);
+  const {ref}=changeCorporate(owner,buyout(114));
+  assert.ok(ref);
+  const edit=lock(ref);
+  changeCorporate(owner,edit.update('allocation',{seating}));
+  changeCorporate(owner,edit.update('entitlement',{count:3}));
+  edit.release();
+  const original=corporateRecord(owner,ref);
+  assert.equal(original.canReconcile,true);
+  assert.equal(corporateRecord(staff,ref).canReconcile,false);
+  assert.equal(activeBuyouts(staff).find(b=>b.ref===ref)?.review,1);
+  assert.ok(!activeBuyouts(other).some(b=>b.ref===ref));
+  assert.throws(()=>activeBuyouts(buyer));
+  const finance=who('finance-manager');
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,'local','unused','paired')")
+    .run(finance.user.id,finance.user.name,finance.user.role);
+  changeStaff(owner,{target:finance.user.id,version:1,revision:0,role:'box-office-manager',venues:['cape-town']});
+  const entry=lock(ref,finance);
+  const change=entry.update('components',{components:componentDocument,total:componentTotal});
+  const previousPayment=paymentRecord(owner.user,ref).version;
+  for(const access of [other,manager,staff])assert.throws(()=>changeCorporate(access,change));
+  assert.throws(()=>changeCorporate(finance,{...change,paid:1}));
+  assert.throws(()=>changeCorporate(finance,{...change,version:'stale'}),denied);
+  assert.throws(()=>changeCorporate(finance,{...change,total:componentTotal-1}));
+  assert.throws(()=>changeCorporate(finance,{...change,editor:randomUUID()}),denied);
+  const {requirements,addons}=componentDocument;
+  for(const patch of [
+    {requirements:{...requirements,kosher:3}},{requirements:{...requirements,sourceQuantity:''}},
+    {requirements:{...requirements,strictlyHalaal:22,allocationUnconfirmed:false}},
+    {sourceDocument:''},{sourceSha256:'incorrect'},{sourceSha256:[]},{originalBase:540000.001},
+    {discount:40001},{vat:81000},{gratuity:62500},{addons:null},
+    {addons:[{...addons[0],name:'Kosher'},addons[1]]},{addons:[{...addons[0],id:'dietary-kosher'},addons[1]]},
+    {addons:[{...addons[0],id:addons[1].id},addons[1]]},{addons:[null,addons[1]]},
+  ])assert.throws(()=>changeCorporate(finance,{...change,components:{...componentDocument,...patch}}),{status:400});
+  store.exec(`CREATE TRIGGER interrupt_reconciliation BEFORE INSERT ON corporate_actions WHEN NEW.action='components'
+      BEGIN SELECT RAISE(ABORT,'reconciliation interrupted'); END`);
+  assert.throws(()=>changeCorporate(finance,change),/reconciliation interrupted/);
+  store.exec('DROP TRIGGER interrupt_reconciliation');
+  assert.deepEqual(corporateRecord(owner,ref).state,original.state);
+  assert.equal(store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='corporate.buyout.component-reconciliation'").get(ref)?.n,0);
+  assert.deepEqual(changeCorporate(finance,change),{ref,replay:false});
+  entry.release();
+  assert.deepEqual(changeCorporate(finance,change),{ref,replay:true});
+  assert.equal(store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='corporate.buyout.component-reconciliation'").get(ref)?.n,1);
+  const saved=corporateRecord(owner,ref);
+  assert.equal(saved.agreement?.sourceSha256,componentDocument.sourceSha256);
+  assert.equal(corporateRecord(staff,ref).agreement,null);
+  assert.equal(saved.paid,0);
+  assert.equal(saved.balance,componentTotal);
+  assert.equal(saved.canReconcile,false);
+  assert.equal(saved.state.buyout?.base,50000000);
+  assert.equal(saved.state.buyout?.agreed,original.state.buyout?.agreed);
+  assert.deepEqual(saved.state.buyout?.package,original.state.buyout?.package);
+  assert.deepEqual(saved.state.seating,original.state.seating);
+  assert.deepEqual(saved.state.operations,original.state.operations);
+  assert.deepEqual(saved.review,[{ref:seed,guests:5}]);
+  assert.equal(saved.tickets.length,0);
+  assert.equal(activeBuyouts(staff).find(b=>b.ref===ref)?.name,componentDocument.packageName);
+  const brief=corporateBrief(staff,ref).snapshot;
+  assert.deepEqual([brief.packageName,brief.packageBaseAmount,brief.vatAmount,brief.totalAmount],
+    [componentDocument.packageName,500000,75000,646832.25]);
+  assert.match(brief.dietaryRequirements.join(' '),/allocation unconfirmed.*supplier orders not created or confirmed/);
+  assert.equal(brief.barTabAmount,0);
+  assert.equal(brief.ticketGratuityAmount,0);
+  assert.equal(brief.chargedGratuityAmount,67500);
+  const invoice=accountsDesk(owner,{booking:ref}).source!;
+  assert.equal(invoice.totalCents,componentTotal);
+  assert.deepEqual(invoice.lines.map(line=>line.totalCents),[62100000,-4600000,423073,10152,6750000]);
+  assert.equal(invoice.category,'buyouts');
+  assert.throws(()=>recordEft(owner,{ref,version:previousPayment,received:todaySA(),note:'Fictional evidence',confirmed:true,
+    request:randomUUID(),bank:'Fictional '+randomUUID(),amount:'710000.01'}),denied);
+  const again=lock(ref);
+  assert.throws(()=>changeCorporate(owner,again.update('components',{components:componentDocument,total:componentTotal})),denied);
+  again.release();
+  receive(ref,componentTotal);
+  const after=corporateRecord(owner,ref);
+  assert.equal(after.tickets.length,3);
+  assert.equal(after.balance,0);
+  assert.equal(corporateBrief(staff,ref).snapshot.ticketGratuityAmount,67500);
+  assert.ok(!heldDietary(owner.user).some(alert=>alert.event===after.id+':booking-confirmed'));
+  assert.equal(accountsDesk(owner,{booking:ref}).source?.outstanding,0);
+  const day=todaySA();
+  const report=financialReport(owner,{from:day,to:day,search:ref}).report;
+  assert.equal(report.reconciliation.warning,false);
+  assert.equal(report.sales.bookings,1);
+  assert.equal(ticketSales(owner,{from:day,to:day,bookingType:'buyout'}).report.rows.find(r=>r.bookingReference===ref)?.ticketEntitlements,3);
+  const details=store.prepare('SELECT details FROM bookings WHERE id=?').get(after.id)!.details;
+  store.prepare("UPDATE bookings SET details=json_set(details,'$.buyoutComponentAgreement.discount',1) WHERE id=?").run(after.id);
+  assert.throws(()=>verifyCorporateBooking(after.id),denied);
+  assert.throws(()=>accountsDesk(owner,{booking:ref}),denied);
+  store.prepare('UPDATE bookings SET details=? WHERE id=?').run(details,after.id);
+});
+
+test('a competing EFT or issued document prevents Buyout reconciliation and no unrelated payment is ever rewritten',()=>{
+  historicalSeed(115);
+  const ref=changeCorporate(owner,buyout(115)).ref!;
+  const edit=lock(ref);
+  const command=()=>edit.update('components',{components:componentDocument,total:componentTotal});
+  const first=command();
+  store.exec('CREATE TABLE xero_documents(source_booking_id INTEGER,source_booking_reference TEXT)');
+  store.prepare('INSERT INTO xero_documents VALUES(NULL,?)').run(ref);
+  assert.equal(corporateRecord(owner,ref).canReconcile,false);
+  assert.throws(()=>changeCorporate(owner,first),denied);
+  store.exec('DROP TABLE xero_documents');
+  receive(ref,10000);
+  assert.throws(()=>changeCorporate(owner,first),denied);
+  assert.throws(()=>changeCorporate(owner,command()),denied);
+  const kept=corporateRecord(owner,ref);
+  assert.equal(kept.agreement,null);
+  assert.equal(kept.paid,10000);
+  assert.equal(kept.balance,70990001);
+  assert.equal(paymentRecord(owner.user,ref).receipts.length,1);
+  edit.release();
 });

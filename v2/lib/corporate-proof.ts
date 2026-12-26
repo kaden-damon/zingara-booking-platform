@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import type {BookingAddon} from '@/lib/zingaraDemo';
 import type {CorporateBookingOperations} from '@/lib/corporateBookingOperations';
+import {readCorporateBuyoutAgreement,type CorporateBuyoutAgreement} from '@/lib/corporateBuyoutAgreement';
 import type {CorporateBuyoutPackage} from '@/lib/corporateBuyouts';
 import type {CorporatePreference} from './corporate-request';
 import type {Venue,Zone} from './common';
@@ -16,6 +17,7 @@ export type Terms={
   guests:number;seating:Split[];ticket:number;gratuity:number;discount:number;extras:BookingAddon[];total:number;
   basis:'invoice-outstanding'|'unpaid';entitlement:number;operations:CorporateBookingOperations;
   buyout:null|{package:CorporateBuyoutPackage;agreed:number;expected:number;final:number|null;base:number;vat:number;
+    components?:Pick<CorporateBuyoutAgreement,'packageName'|'requirements'>&{proof:string};
     additional:number;holdUntil:string|null;quoteValidUntil:string|null;paymentDueAt:string|null};
   released:boolean;
 };
@@ -83,6 +85,19 @@ export function contract(id:number){
     b.addons===state.extras.reduce((sum,a)=>sum+Math.round(a.price*100),0)&&
     [b.guests,b.total,b.paid,b.balance,b.subtotal,b.discount,b.gratuity,b.addons].every(n=>Number.isSafeInteger(n)&&n>=0)&&
     b.total===state.total&&b.total>0&&b.subtotal-b.discount+b.gratuity===b.total&&b.paid+b.balance===b.total,changed,409);
+  if(state.buyout?.components){
+    const saved=readCorporateBuyoutAgreement('__zingara_booking_meta__:'+b.details,b.total/100);
+    const plan=state.buyout;
+    const components=state.buyout.components;
+    expectInput(saved&&digest(saved)===components.proof&&saved.packageName===components.packageName&&
+      digest(saved.requirements)===digest(components.requirements)&&details.totalPrice===b.total/100&&
+      details.subtotalPrice===b.subtotal/100&&details.discountAmount===b.discount/100&&details.serviceFeeAmount===b.gratuity/100&&
+      plan.additional===0&&Math.round(saved.originalBase*100)-b.discount===plan.base&&Math.round(saved.vat*100)===plan.vat&&
+      plan.base+plan.vat===state.ticket-b.discount&&Math.round(saved.gratuity*100)===b.gratuity&&
+      Math.round(saved.discount*100)===b.discount&&saved.addons.length===state.extras.length&&
+      saved.addons.every((line,i)=>line.id===state.extras[i].id&&line.name===state.extras[i].name&&
+        line.amount===state.extras[i].price&&line.description===state.extras[i].description),changed,409);
+  }else expectInput(!details.buyoutComponentAgreement,changed,409);
   if(state.distribution){
     const {allocations,seating,pricing}=state.distribution;
     expectInput(!state.buyout&&origin.enquiry===null&&Array.isArray(details.guestAllocations)&&digest(details.guestAllocations)===digest(allocations)&&

@@ -12,6 +12,7 @@ import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {getPublicDietaryAddonCatalogue} from '@/lib/bookingAddons';
 import {db} from '../lib/db';
+import {changeExtras,type ExtrasView} from '../lib/booking-extras';
 import type {Access} from '../lib/access';
 import {installAuth} from '../lib/auth-store';
 import {placeGuest,reviewGuest,ownOrder,renameTicket,ticketPass} from '../lib/guest';
@@ -584,4 +585,62 @@ test('the live two-guest limit, role, venue and tab are rechecked before recordi
   assert.equal(data.request,save.request);
   grant('venue-manager',3);
   assert.throws(()=>amendGuests(staff,save),{status:403});
+});
+
+test('catalogue amendments keep admissions, payments, guest changes and locked evidence consistent',()=>{
+  const {current,ref,editor,lockId,inspect,tickets,receipts,preview,actor}=setup();
+  const original=current(),priorTickets=tickets(),priorReceipts=receipts();
+  const context={ref,editor,lockId,guests:3};
+  const {revision,amount,choices}=changeExtras(owner,{...context,action:'read'}) as ExtrasView;
+  assert.equal(amount,0);
+  assert.ok(choices.some(c=>c.id==='dietary-vegan'&&c.unit===0));
+  const command={...context,action:'save',revision,request:randomUUID(),quantities:{'dietary-vegan':2}};
+  for(const quantities of [{'dietary-vegan':1.1},{'dietary-vegan':0},{'unknown':1},{'vip-bar':-2},{'tarot-reading':1}]){
+    assert.throws(()=>changeExtras(owner,{...command,quantities}));
+  }
+  assert.throws(()=>changeExtras(owner,{...command,paid:1}));
+  assert.throws(()=>changeExtras(owner,{...command,editor:randomUUID()}));
+  let calls=0;
+  assert.throws(()=>changeExtras({...owner,check(){if(++calls===2)throw Error('revoked')}},command),/revoked/);
+  assert.deepEqual(current(),original);
+  assert.deepEqual(changeExtras(owner,command),{ref,replay:false});
+  assert.deepEqual(changeExtras(owner,command),{ref,replay:true});
+  assert.throws(()=>changeExtras(owner,{...command,quantities:{'vip-bar':2}}),{status:409});
+  assert.throws(()=>changeExtras(owner,{...command,request:randomUUID()}),{status:409});
+  assert.equal(JSON.parse(String(current().details)).addons[0].quantity,2);
+  assert.deepEqual(tickets(),priorTickets);
+  assert.deepEqual(receipts(),priorReceipts);
+  assert.equal(inspect().balance,original.balance);
+  assert.equal(ownOrder(actor,ref).total,original.total);
+  const more=preview(4);
+  amendGuests(owner,more.save);
+  assert.equal(JSON.parse(String(current().details)).addons[0].quantity,2);
+  assert.equal(current().total,Number(original.total)+125000);
+  assert.equal(store.prepare("SELECT count(*) n FROM events WHERE action='booking.addons-updated' AND target=?").get(ref)?.n,1);
+});
+
+test('equal-value dietary substitution holds only new orders, blocks late increases and never permits price overrides',t=>{
+  const original=setup(3,false,{'dietary-strictly-halaal':2});
+  const {ref,editor,lockId,current,receipts,id}=original;
+  const context={ref,editor,lockId,guests:3};
+  const view=changeExtras(owner,{...context,action:'read'}) as ExtrasView;
+  assert.equal(view.amount,50000);
+  const command={...context,action:'save',revision:view.revision,request:randomUUID(),quantities:{'dietary-kosher':1}};
+  assert.throws(()=>changeExtras(owner,{...command,quantities:{'dietary-kosher':{quantity:1,unitPrice:100}}}));
+  assert.throws(()=>changeExtras(owner,{...command,quantities:{}}),{status:403});
+  const money=()=>[current().total,current().paid,current().addons,current().balance,receipts()];
+  const before=money();
+  changeExtras(owner,command);
+  assert.deepEqual(money(),before);
+  assert.equal(JSON.parse(String(current().details)).addons[0].id,'dietary-kosher');
+  const notices=store.prepare("SELECT count(*) n FROM staff_operational_notices WHERE topic='dietary-order' AND event LIKE ?");
+  assert.equal(notices.get(id+':addons-%')?.n,1);
+  changeExtras(owner,command);
+  assert.equal(notices.get(id+':addons-%')?.n,1);
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2099-02-17T19:30:00.000+02:00')});
+  const late=setup(3,false,{'dietary-strictly-halaal':2});
+  const lock={ref:late.ref,editor:late.editor,lockId:late.lockId,guests:3};
+  const next=changeExtras(owner,{...lock,action:'read'}) as ExtrasView;
+  t.mock.timers.tick(1);
+  assert.throws(()=>changeExtras(owner,{...command,...lock,request:randomUUID(),revision:next.revision}),/72 hours/);
 });

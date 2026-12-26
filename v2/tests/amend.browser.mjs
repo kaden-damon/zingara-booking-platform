@@ -58,6 +58,22 @@ export async function amendCheck(page,qa,refund=false){
     const guests=panel.locator('dt').filter({hasText:/^Guests$/});
     assert.equal(await guests.locator('+ dd').innerText(),String(next));
   }
+  if(!refund){
+    const before=state();
+    await page.goto('/bookings?selected='+ref);
+    const read=result('/api/bookings/extras','read');
+    await panel.getByRole('button',{name:'Edit add-ons'}).click();
+    assert.equal((await read).status(),200);
+    await panel.getByRole('spinbutton',{name:'Vegan',exact:true}).fill('1');
+    const save=result('/api/bookings/extras','save');
+    await panel.getByRole('button',{name:'Save add-ons'}).click();
+    assert.equal((await save).status(),200);
+    await panel.getByText('1 × Vegan',{exact:true}).waitFor();
+    await page.reload();
+    await panel.getByText('Add-ons updated',{exact:true}).waitFor();
+    assert.deepEqual(state(),before);
+    console.log('Add-on saved, reloaded and reconciled with original financials and tickets');
+  }
   await edit(3);
   const revised=total+total/2;
   assert.deepEqual({...state()},{guests:3,total:revised,paid,balance:revised-paid,valid:3,retired:0,fee,changes:1});

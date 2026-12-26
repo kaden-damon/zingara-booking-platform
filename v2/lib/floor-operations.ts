@@ -4,7 +4,7 @@ import {comparePhysicalTableCodes,physicalTableDefinitions} from '@/lib/physical
 import {atomic,audit,db} from './db';
 import type {Actor,Zone} from './common';
 import {editOf,mergeSource,placementError,type FloorAction,type FloorOperation,type Plan,type Unit} from './floor-model';
-import {commitFloorInTransaction,commitSeatsInTransaction,FloorError,floorVenue,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
+import {commitFloorInTransaction,commitSeatsInTransaction,commitSetInTransaction,FloorError,floorVenue,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import {changeContractTables,verifyContractChange} from './floor-contract';
 import {moveZone} from './floor-zone';
@@ -224,6 +224,7 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
     const digest=createHash('sha256').update(JSON.stringify([staff.id,data])).digest('hex');
     const replay=store.prepare('SELECT digest,revision FROM floor_changes WHERE key=?').get(key);
     if(replay?.digest===digest && replay.revision===plan.revision){
+      if(action==='table-set'||action==='release-set')return commitSetInTransaction(staff,plan,data,digest,true,holder);
       if(action==='move-zone')return moveZone(staff,plan,data,digest,true,holder);
       if(zoneChange)changeContractTables(staff,plan,data,true,holder);
       if(action==='seat-note')return seatNote(staff,plan,data,digest,true,holder);
@@ -232,6 +233,8 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
     if(replay||plan.revision!==revision)throw new FloorError('The floor changed. Refresh and review before saving.',409);
     let ids:number[];
     switch(action){
+      case 'table-set':
+      case 'release-set':return commitSetInTransaction(staff,plan,data,digest,false,holder);
       case 'move-zone':return moveZone(staff,plan,data,digest,false,holder);
       case 'zone-tables':
       case 'release-zone':ids=changeContractTables(staff,plan,data,false,holder);break;

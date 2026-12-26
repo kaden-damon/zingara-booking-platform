@@ -5,7 +5,7 @@ import {AuthError,requestAccess} from '../../lib/auth';
 import {RequestError} from '../../lib/access';
 import {canStaff,staffVenues} from '../../lib/staff';
 import {money,venues,showDate,zones,type Venue} from '../../lib/common';
-import {corporateCreate,corporateRecord} from '../../lib/corporate-desk';
+import {activeBuyouts,corporateCreate,corporateRecord} from '../../lib/corporate-desk';
 import {packagesFor} from '../../lib/buyout-packages';
 import {showPreference} from '../../lib/corporate-request';
 import {getCorporateOperationsReadiness} from '@/lib/corporateBookingOperations';
@@ -18,7 +18,7 @@ const localTime=(at:number|string)=>new Date(at).toLocaleString('en-ZA',{
 
 function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
   const {ref,company,show,state,quote,enquiry,paid,balance,review}=record;
-  const plan=state.buyout;
+  const plan=state.buyout,requirements=plan?.components?.requirements;
   const ready=getCorporateOperationsReadiness(state.operations);
   const spent=state.seating.reduce((n,a)=>n+a.pax,0);
   const label=state.released?'Released':record.recovery?'Cancelled':balance?paid?'Part paid':'Awaiting payment':'Confirmed';
@@ -42,11 +42,18 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
         <p className={s.sub}>These parties retain their original claims. Resolve seating and admission before service.</p>
         <div className={s.actions}>{review.map(r=><Link className={s.link} key={r.ref} href={'/bookings?selected='+r.ref} prefetch={false}>
           {r.ref} · {r.guests} guests</Link>)}</div></details>}
-      {plan&&<details><summary>{plan.package.displayName} · {money(plan.agreed)} agreed</summary>
+      {plan&&<details><summary>{plan.components?.packageName??plan.package.displayName} · {money(plan.components?state.total:plan.agreed)} agreed</summary>
+        {plan.components&&<p>Original agreement · {plan.package.displayName} · {money(plan.agreed)}</p>}
         <p>Package v{plan.package.version} · {money(Math.round(plan.package.totalAmount*100))} · {plan.expected} expected
           {plan.final!=null&&' · '+plan.final+' final'}</p>
         <p>{plan.package.description}</p>{plan.package.exclusions.length>0&&<p>Excluded · {plan.package.exclusions.join(', ')}</p>}
-        <p>Base {money(plan.base)} · VAT {money(plan.vat)} · Additional guests {money(plan.additional)}</p></details>}
+        <p>Base {money(plan.base)} · VAT {money(plan.vat)} · Additional guests {money(plan.additional)}</p>
+        {record.agreement&&<p style={{overflowWrap:'anywhere'}}>Source · {record.agreement.sourceDocument}<br/>
+          SHA-256 · {record.agreement.sourceSha256}</p>}
+        {requirements&&<p>Meal requirements · {requirements.allocationUnconfirmed?
+          requirements.sourceQuantity+' · Allocation unconfirmed':
+          requirements.strictlyHalaal+' Strictly Halaal · '+requirements.kosher+' Kosher'} · Supplier orders unchanged</p>}
+      </details>}
       <div className={s.tiles}>
         <div className={s.tile}><span>Agreed total</span><strong>{money(state.total)}</strong></div>
         <div className={s.tile}><span>Received</span><strong>{money(paid)}</strong></div>
@@ -97,19 +104,34 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
   </>;
 }
 
+function Buyouts({items}:{items:ReturnType<typeof activeBuyouts>}){
+  return <><h1>Active Buyouts</h1>
+    <div className={s.list}>{items.map(item=>
+      <Link key={item.ref} className={s.row} prefetch={false} href={'/corporate?ref='+encodeURIComponent(item.ref)}>
+        <div><strong>{item.company} · {item.name}</strong>
+          <small>{venues[item.venue]} · {showDate(item.date)} · {item.time} · {item.guests} guests</small>
+          {!!item.review&&<small>Existing bookings to review · {item.review}</small>}
+        </div>
+        <span className={s.link}>{item.ref}</span>
+      </Link>)}
+      {!items.length&&<p className={s.sub}>No active Buyouts.</p>}
+    </div></>;
+}
+
 export default async function Corporate({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
   if(!access)redirect('/login?next=/corporate');
   if(!canStaff(access.user,'bookings:manage'))redirect('/');
   const {mode,ref,show,enquiry,q,venue}=await searchParams;
-  if([mode,ref,show,enquiry,q,venue].some(Array.isArray)||mode&&!['buyout','packages'].includes(String(mode))||
+  if([mode,ref,show,enquiry,q,venue].some(Array.isArray)||mode&&!['buyout','packages','active'].includes(String(mode))||
     show!==undefined&&!/^[1-9]\d*$/.test(String(show))||enquiry!==undefined&&mode)notFound();
   const manage=canStaff(access.user,'settings:manage');
-  if(mode&&!manage)notFound();
-  let record,data,errorText;
+  if(mode&&mode!=='active'&&!manage||mode==='active'&&(ref||show||venue||q))notFound();
+  let record,data,items,errorText;
   if(typeof ref==='string'||mode!=='packages'){
     try{
-      if(typeof ref==='string')record=corporateRecord(access,ref);
+      if(mode==='active')items=activeBuyouts(access);
+      else if(typeof ref==='string')record=corporateRecord(access,ref);
       else data=corporateCreate(access,show?Number(show):undefined,enquiry as string|undefined,String(q??''));
     }catch(error){
       if(error instanceof AuthError)notFound();
@@ -118,7 +140,8 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
     }
   }
   let content;
-  if(record)content=<Overview key={record.version} record={record}/>;
+  if(items)content=<Buyouts items={items}/>;
+  else if(record)content=<Overview key={record.version} record={record}/>;
   else if(data)content=<Create key={data.version+String(mode)+data.search} data={data} buyout={mode==='buyout'}/>;
   else if(errorText)content=<p className={s.error} role="alert">{errorText}</p>;
   else{
@@ -135,6 +158,7 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
   return <div className={s.wrap}><div className={s.actions}>
     <Link className="secondary" href="/bookings?kind=corporate" prefetch={false}>Corporate bookings</Link>
     <Link className="secondary" href="/corporate" prefetch={false}>Corporate Direct</Link>
+    <Link className="secondary" href="/corporate?mode=active" prefetch={false}>Active Buyouts</Link>
     {manage&&<><Link className="secondary" href="/corporate?mode=buyout" prefetch={false}>Full Show Buyout</Link>
       <Link className="secondary" href="/corporate?mode=packages" prefetch={false}>Buyout packages</Link></>}
   </div>{content}</div>;

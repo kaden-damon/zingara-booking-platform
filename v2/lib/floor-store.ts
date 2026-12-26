@@ -10,7 +10,8 @@ import {zones, type Actor, type Zone} from './common';
 import {db, atomic, audit} from './db';
 import {bookingGuestSql} from './register-edits';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
-import {attendee,chairProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
+import {attendee,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
+import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
 import {contractPlan} from './floor-contract';
 import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
@@ -65,6 +66,13 @@ export function installFloor() {
       pax INTEGER NOT NULL CHECK(pax>0),code TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0)
     );
     CREATE INDEX IF NOT EXISTS floor_contract_booking ON floor_contract_claims(booking_id,table_id);
+    CREATE TABLE IF NOT EXISTS floor_table_claims(
+      table_id INTEGER PRIMARY KEY REFERENCES tables,booking_id INTEGER NOT NULL REFERENCES bookings,
+      show_id INTEGER NOT NULL REFERENCES shows,zone TEXT NOT NULL,code TEXT NOT NULL,revision INTEGER NOT NULL,
+      FOREIGN KEY(show_id,revision) REFERENCES floor_changes(show_id,revision)
+    );
+    CREATE INDEX IF NOT EXISTS floor_table_booking ON floor_table_claims(booking_id,table_id);
+    CREATE INDEX IF NOT EXISTS floor_table_show ON floor_table_claims(show_id,booking_id);
     CREATE TABLE IF NOT EXISTS floor_shapes(
       table_id INTEGER PRIMARY KEY REFERENCES tables, kind TEXT NOT NULL CHECK(kind IN ('round','rectangular','booth')),
       width INTEGER NOT NULL CHECK(width>=24 AND width<=1030),height INTEGER NOT NULL CHECK(height>=20 AND height<=890),
@@ -93,6 +101,7 @@ export function installFloor() {
 }
 
 type Row = {
+  setOwner:number|null;
   id: number; zone: Zone; code: string; capacity: number | null; status: string;
   configured: number; physical: number; override: number; parent_id: number | null; scope: string;
   booking_id: number | null; assignment: number | null; custom_price:number|null;
@@ -158,8 +167,9 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   if (!performance) throw new FloorError('Performance unavailable.',404);
   const revision = Number(store.prepare('SELECT max(revision) AS n FROM floor_changes WHERE show_id=?').get(show)?.n ?? 0);
   const rows = store.prepare(`
-    SELECT t.*,p.x,p.y,p.r,p.note,p.assignment,u.kind,u.members,s.kind shape,s.width,s.height FROM tables t
+    SELECT t.*,p.x,p.y,p.r,p.note,p.assignment,u.kind,u.members,s.kind shape,s.width,s.height,c.booking_id setOwner FROM tables t
     LEFT JOIN floor_positions p ON p.table_id=t.id LEFT JOIN floor_operational_units u ON u.table_id=t.id
+    LEFT JOIN floor_table_claims c ON c.table_id=t.id
     LEFT JOIN floor_shapes s ON s.table_id=t.id
     WHERE t.show_id=? AND coalesce(u.retired,0)=0
   `).all(show) as unknown as Row[];
@@ -177,7 +187,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
     claims.set(row.booking_id,codes);
   }
   const bookings = store.prepare(`
-    SELECT b.id,b.ref,b.guests,b.zone,b.status,b.entitlements,b.imported,b.source,b.payment,b.total,b.paid,b.balance,
+    SELECT b.id,b.ref,b.guests,b.zone,b.status,b.entitlements,b.imported,b.source,b.payment,b.total,b.paid,b.balance,b.details,
       ${bookingGuestSql()} AS name,CASE WHEN b.source='online' AND b.imported=0 AND b.status='confirmed' AND b.entitlements='[]'
         AND b.paid>0 AND b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
         AND json_extract(b.details,'$.guestAmendment') IS NULL AND json_extract(b.details,'$.valueAllocation') IS NULL
@@ -244,6 +254,10 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   });
 
   for (const row of rows) {
+    if(row.setOwner!==null&&row.setOwner!==row.booking_id){
+      inventory.push({code:row.code,zone:row.zone,status:'review'});
+      continue;
+    }
     if (!row.physical && !row.override && (isLegacyPlaceholderTableCode(row.zone,row.code) || !Object.hasOwn(zones,row.zone))) continue;
     const def = getPhysicalTableDefinition(row.zone,row.code);
     const pos = positions.get(row.code);
@@ -320,6 +334,11 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   }
   if(assignable&&canSeat){
     const stored=new Map<number,Seat[]>(),unsafe=new Set<number>();
+    const manual=readSetEvidence(show);
+    for(const row of rows)if(row.setOwner!==null&&row.setOwner!==row.booking_id){
+      unsafe.add(row.setOwner);
+      if(row.booking_id!==null)unsafe.add(row.booking_id);
+    }
     const notes=new Map<number,Record<number,string>>();
     for(const s of store.prepare(`SELECT s.*,t.show_id current_show,t.booking_id owner,p.assignment,n.note
       FROM floor_seats s JOIN tables t ON t.id=s.table_id JOIN bookings b ON b.id=s.booking_id
@@ -342,15 +361,21 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
       EXISTS (SELECT 1 FROM floor_positions p JOIN tables t ON p.table_id=t.id WHERE p.assignment=b.id
         AND (t.booking_id IS NOT b.id OR t.show_id<>b.show_id)))`).all(show))unsafe.add(Number(row.id));
     for(const [index,p] of parties.entries()){
-      const booking=bookings[index], seats=stored.get(p.id)??[];
+      const booking=bookings[index], seats=stored.get(p.id)??[],set=manual.get(p.id);
+      if(set&&(!set.valid||set.sources.length!==p.claims?.length||seats.length||p.source!==undefined))unsafe.add(p.id);
       if(unsafe.has(p.id)){p.eligible=false;delete p.source;continue;}
       if(!booking.native||booking.corporate||booking.status!=='confirmed'||!allowed.has(booking.zoneId)||
-        !(p.eligible||p.source!==undefined||seats.length))continue;
+        !(p.eligible||p.source!==undefined||seats.length||set))continue;
       const entitlements=booking.zoneEntitlements;
       if(!Array.isArray(entitlements)||entitlements.length&&!(entitlements.length===1&&
         entitlements[0]?.zoneId===p.zone&&entitlements[0]?.pax===p.guests))continue;
       const sources=rows.filter(t=>t.booking_id===p.id).map(t=>t.id).sort((a,b)=>a-b);
-      const version=createHash('sha256').update(JSON.stringify([booking.version,sources,seats,p.names,notes.get(p.id)])).digest('hex');
+      const version=createHash('sha256').update(JSON.stringify([booking.version,sources,seats,p.names,notes.get(p.id),set?.revision])).digest('hex');
+      if(!seats.length){
+        p.tableSet={sources,version};
+        if(sources.length&&tableSetProblem(units,p,sources))delete p.tableSet;
+        if(set)continue;
+      }
       p.seating={sources,seats,version};
       if(seats.length&&(p.source!==undefined||chairProblem(units,p,seats)||
         sources.some(id=>!seats.some(s=>s.table===id))))delete p.seating;
@@ -507,7 +532,8 @@ type SeatCommand=Extract<FloorOperation,{action:'seats'}>;
 const ordered=(seats:Seat[])=>seats.map(({guest,table,slot})=>({guest,table,slot})).sort((a,b)=>a.guest-b.guest);
 
 // Read-only evidence for booking previews, including snapshots predating Studio.
-// Only a complete explicit chair assignment can establish multiple claims.
+// A verified whole-party set has no chair assignments. A legacy group of
+// unrelated claims is never proof of a deliberate set.
 export function chairEvidence(id:number,show:number,sources:number[]){
   const store=db();
   const installed=store.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='floor_seats'").get();
@@ -515,6 +541,10 @@ export function chairEvidence(id:number,show:number,sources:number[]){
       t.show_id claim_show,t.zone,b.zone agreement,p.assignment,b.guests,t.configured,t.parent_id
     FROM floor_seats s JOIN bookings b ON b.id=s.booking_id JOIN tables t ON t.id=s.table_id
     LEFT JOIN floor_positions p ON p.table_id=s.table_id WHERE s.booking_id=? ORDER BY s.guest`).all(id):[];
+  if(store.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='floor_table_claims'").get()){
+    const set=readSetEvidence(show,id).get(id);
+    if(set)return set.valid&&!seats.length&&JSON.stringify(set.sources)===JSON.stringify([...sources].sort((a,b)=>a-b))?[]:null;
+  }
   if(!seats.length)return sources.length<=1?[]:null;
   if(sources.some(key=>!seats.some(s=>s.table_id===key))||seats.some(s=>!sources.includes(Number(s.table_id))||
     s.show_id!==show||s.claim_show!==show||s.booking_id!==id||s.assignment!==null||s.parent_id!==null||
@@ -593,6 +623,16 @@ export function commitSeatsInTransaction(staff:Actor,plan:Plan,data:SeatCommand,
   return latest;
 }
 
+export function commitSetInTransaction(staff:Actor,plan:Plan,data:SetCommand,digest:string,
+  replay:boolean,holder?:ReturnType<typeof requiredHolder>,ownParty?:number){
+  applyTableSet(staff,plan,data,digest,replay,holder,ownParty);
+  if(replay)return plan;
+  const latest=snapshot(plan.show,staff,ownParty),p=latest.parties.find(p=>p.id===data.party);
+  if(!p?.tableSet||JSON.stringify(p.tableSet.sources)!==JSON.stringify([...data.tables].sort((a,b)=>a-b)))
+    throw new FloorError(seatingChanged,409);
+  return latest;
+}
+
 // Native Standard amendments own their policy, ticket and financial writes.
 // A guest count change cannot silently release, replace or split a claim.
 export function resizePartyInTransaction(actor:Actor,ref:string,guests:number,move?:()=>void):void{
@@ -615,7 +655,8 @@ export function resizePartyInTransaction(actor:Actor,ref:string,guests:number,mo
     const tables=plan.units.filter(t=>claims.some(c=>c.id===t.id));
     const fits=seats.length ? seats.every(s=>s.guest<=guests)&&tables.reduce((n,t)=>n+t.min,0)<=guests&&
       tables.reduce((n,t)=>n+t.capacity,0)>=guests :
-      source&&canRelease(source,party)&&guests>=source.min&&guests<=source.max&&claims.length===1;
+      party?.tableSet&&claims.length>1?!tableSetProblem(plan.units,{...party,guests},party.tableSet.sources):
+        source&&canRelease(source,party)&&guests>=source.min&&guests<=source.max&&claims.length===1;
     if(!party||claims.some(t=>t.show_id!==show)||tables.length!==claims.length||
       (!claims.length?!party.eligible:!fits))
       throw new FloorError('Review or release the existing seating in Floor Studio before changing the guest count.',409);
@@ -673,6 +714,11 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
     if(!held?.seats.length)throw new FloorError(seatingChanged,409);
     const release:SeatCommand={show,key:randomUUID(),revision:source.revision,action:'seats',party:id,...held,seats:[]};
     applySeating(actor,source,release,createHash('sha256').update(JSON.stringify([actor.id,release])).digest('hex'),id);
+  }else if(claims.length>1){
+    const source=snapshot(show,actor,id),set=source.parties[0]?.tableSet;
+    if(!set)throw new FloorError(seatingChanged,409);
+    const release:SetCommand={show,key:randomUUID(),revision:source.revision,action:'release-set',party:id,...set,tables:[]};
+    commitSetInTransaction(actor,source,release,createHash('sha256').update(JSON.stringify([actor.id,release])).digest('hex'),false,undefined,id);
   }else if(claims.length){
     // A previous approved move can only free its own carried table. Recheck
     // the latest immutable transfer and matching approval, never a prior visit.

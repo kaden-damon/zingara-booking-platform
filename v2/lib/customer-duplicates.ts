@@ -50,6 +50,9 @@ export function mergePreview(user:Actor,survivor:Customer,duplicate:Customer){
   const phone=normalizePhoneForComparison(survivor.mobile);
   if(!phone||normalizePhoneForComparison(duplicate.mobile)!==phone)return null;
   const ids=[survivor.id,duplicate.id];
+  // A merge cannot silently supersede a manager's explicit link or detach proof.
+  if(exists('booking_customer_changes')&&db().prepare(`SELECT 1 FROM booking_customer_changes x
+    JOIN bookings b ON b.id=x.booking_id WHERE x.current IN (?,?) OR b.customer_id IN (?,?) LIMIT 1`).get(...ids,...ids))return null;
   if(ids.some(id=>activePause(id,'email')||activePause(id,'push')))return null;
   const rows=db().prepare(`SELECT b.id,b.customer_id,b.ref,b.imported,b.archived,b.status,b.payment,b.show_id,b.details,b.paid,b.balance,
     b.total,b.source,b.guests,c.name,o.actor FROM bookings b JOIN customers c ON c.id=b.customer_id

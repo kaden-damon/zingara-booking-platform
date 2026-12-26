@@ -2,12 +2,13 @@ import type { Zone } from './common';
 import {footprintProblem,shapeDiffers,type Shape} from './floor-geometry';
 
 export type Seat = {guest:number;table:number;slot:number};
-export type Seating = {seats:Seat[];sources:number[];version:string};
+export type TableSet = {sources:number[];version:string};
+export type Seating = TableSet & {seats:Seat[]};
 export type ContractZone={zone:Zone;guests:number;tables:number[]};
 export type ContractPlan={buyout:boolean;zones:ContractZone[];remaining:number;version:string};
 export type Party = {
   id: number; ref: string; name: string; guests: number; zone: string; eligible: boolean;
-  source?: number; claims?: string[]; seating?:Seating; contract?:ContractPlan; zoneReview?:boolean;
+  source?: number; claims?: string[]; seating?:Seating; tableSet?:TableSet; contract?:ContractPlan; zoneReview?:boolean;
   names?:Record<number,string>; chairNotes?:Record<number,string>;released?:boolean;
 };
 export function attendee(value:unknown){
@@ -50,6 +51,7 @@ export type Command = { show: number; revision: number; key: string; edits: Edit
 export type FloorAction =
   | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price';snapshot:string;confirm:true}
   | ({action:'seats'; party:number} & Seating)
+  | ({action:'table-set'|'release-set';party:number;tables:number[]} & TableSet)
   | ({action:'seat-note';party:number;version:string;note:string}&Seat)
   | {action:'zone-tables'|'release-zone';party:number;zone:Zone;version:string;sources:number[];tables:number[]}
   | ({action:'configure';id:number;publish:boolean;snapshot:string;confirm:true}&InventorySetting)
@@ -76,12 +78,28 @@ export function contractSetProblem(units:Unit[],p:Party,allocation:ContractZone,
   return '';
 }
 
-export function eligibleChairTable(t:Unit,p:Party){
+function fitsBooking(t:Unit,p:Party,sources?:number[]){
   return t.zone===p.zone&&!t.parent&&t.max>0&&t.capacity>0&&(
     t.status==='available'&&t.assignment===null&&t.locked===null ||
-    t.status==='booked'&&p.seating?.sources.includes(t.id)&&
-      (t.assignment===p.id||t.locked===p.id)
+    t.status==='booked'&&!!sources?.includes(t.id)&&
+      (t.assignment===p.id&&t.locked===null||t.assignment===null&&t.locked===p.id)
   );
+}
+
+export const eligibleChairTable=(t:Unit,p:Party)=>fitsBooking(t,p,p.seating?.sources);
+export const eligibleSetTable=(t:Unit,p:Party)=>fitsBooking(t,p,p.tableSet?.sources);
+
+// An explicit set reserves complete units. Never manufacture a distribution
+// of guests or accept a set requiring an occupancy exception.
+export function tableSetProblem(units:Unit[],p:Party,ids:number[]){
+  if(!Array.isArray(ids)||!ids.length||ids.length>units.length||new Set(ids).size!==ids.length)
+    return 'Choose distinct tables for this booking.';
+  const targets=units.filter(t=>ids.includes(t.id));
+  if(targets.length!==ids.length||!targets.every(t=>eligibleSetTable(t,p)))
+    return 'Choose available tables in the booked zone.';
+  if(targets.reduce((n,t)=>n+t.max,0)<p.guests)return 'Select enough tables for the whole booking.';
+  if(targets.reduce((n,t)=>n+t.min,0)>p.guests)return 'Check the minimum guests for each table.';
+  return '';
 }
 
 export function chairProblem(units:Unit[],party:Party,seats:Seat[]){

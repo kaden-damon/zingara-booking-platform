@@ -14,6 +14,9 @@ import {readBookingContact} from '../../lib/register-edits';
 import {contactLabels} from '../../lib/register-fields';
 import {Detail} from './detail';
 import {Reinstate} from './Reinstate';
+import {LinkedCustomer} from './LinkedCustomer';
+import {canReassign} from '../../lib/reassign-customer';
+import {Extras} from './Extras';
 import {AmendGuests} from './AmendGuests';
 import {EditBooking} from './edit';
 import {ManageBooking} from '../book/manage';
@@ -114,6 +117,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         {contact.values.email&&<p>{contact.values.email}</p>}
         {contact.values.phone&&<p>{contact.values.phone}</p>}
         {!b.archived&&<EditBooking key={contact.ref} initial={contact}/>}
+        {!b.archived&&canReassign(actor,b.venue)&&<LinkedCustomer reference={b.ref}/>}
       </section>}
       <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
@@ -129,6 +133,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {!b.imported&&b.source==='online'&&b.status==='cancelled'&&(!b.archived&&b.paid>0||!!b.archived&&b.payment==='pending_payment'&&!b.paid&&!b.promoCode)&&
         <Reinstate key={b.ref} reference={b.ref}/>}
       {!b.imported&&b.source==='corporate-direct'&&<Link className="secondary" prefetch={false} href={'/corporate?ref='+encodeURIComponent(b.ref)}>Corporate booking</Link>}
+      {!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&
+        detail.tickets.some(t=>t.status==='valid'&&t.n===b.guests)&&
+        <Extras key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
       {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&detail.tickets.some(t=>t.status==='valid')&&
         <AmendGuests key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
       {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
@@ -186,6 +193,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='booking.restricted-show-transfer-approved'?'Restricted performance transfer approved':
               event.action==='booking.zone-change'?'Seating zone changed · Agreed price retained':
               event.action==='booking.buyout-agreed-price'?'Buyout price agreed':
+              event.action==='booking.addons-updated'?'Add-ons updated':
               event.action==='booking.guests-amended'?'Guest count changed':
               event.action.startsWith('booking.corporate-')?'Corporate · '+label(event.action.slice(18)):
               ['balance.create-deposit','balance.create-guest-deposit'].includes(event.action)?'Deposit link created':
@@ -199,6 +207,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='attendance.declined'?'Attendance declined':
               event.action==='ticket.contact-edited'?'Ticket contact updated':
               event.action==='ticket.name-edited'?'Ticket name updated':
+              event.action==='booking.customer-reassigned'?'Linked customer changed':
               event.action==='booking.metadata-edit'?'Booking details updated':
               event.action==='booking.settled'?'Payment recorded':
               event.action==='booking.manual-payment-corrected'?'EFT corrected':

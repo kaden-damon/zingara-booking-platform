@@ -9,6 +9,9 @@ import {asRole,call,branches} from './pg-dispatch.mjs';
 import {verifyLinks} from './pg-links.mjs';
 import {verifyReinstatement} from './pg-reinstatement.mjs';
 import {verifyRefundCandidate} from './pg-refund-candidate.mjs';
+import {verifyQuoteConversion} from './pg-quote-conversion.mjs';
+import {verifyCustomerReassignment} from './pg-reassign.mjs';
+import {verifyAddonChanges} from './pg-addons.mjs';
 
 const {bookingOperationalStaffIds,canAmendBookingFinancials}=
   loadTypeScript('../../src/lib/bookingOperationalAuthority.ts',import.meta.url);
@@ -154,7 +157,8 @@ async function snapshot(pg) {
   for (const table of ['bookings','payments','payment_refunds','tickets','audit_events',
     'booking_lifecycle_events','booking_payment_links','show_tables','booking_edit_locks',
     'corporate_buyouts','legacy_booking_payment_evidence','manual_eft_payment_evidence','manual_payment_reversals',
-    'xero_documents','xero_document_versions','xero_credit_notes','xero_bulk_invoice_batches','xero_bulk_invoice_items','xero_sync_outbox']) {
+    'xero_documents','xero_document_versions','xero_credit_notes','xero_bulk_invoice_batches','xero_bulk_invoice_items','xero_sync_outbox',
+    'corporate_requests','xero_quote_acceptance_links','xero_quote_email_deliveries','companies','customers']) {
     result.push((await pg.query('select to_jsonb(t)::text from '+table+' t order by id')).rows);
   }
   return JSON.stringify(result);
@@ -353,8 +357,11 @@ export async function verifyAuthority(pg) {
   const links=await verifyLinks(pg,fixture);
   const restored=await verifyReinstatement(pg,fixture,{one,seed,assignment,rejects,snapshot});
   const accounts=await verifyAccounts(pg,fixture);
+  const addons=await verifyAddonChanges(pg,fixture,{one,seed,rejects,metadata,balance,evidence,assertActor});
+  const customers=await verifyCustomerReassignment(pg,fixture,{one,seed,assignment,snapshot,rejects});
   const races=pg.connect?await concurrentChanges(pg,fixture):{};
-  return {...races,...links,...restored,...accounts,...gratuity,serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
+  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,
+    serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};
 }
@@ -764,7 +771,9 @@ async function verifyAccounts(pg,base){
   assert.equal(accounts.length,2);
   const {invoice,row}=await checkBulk(pg,fixture,accounts[0],context);
   const credits=await checkCredit(pg,fixture,context,{accounts,owner:staff.get(conversion.kadenPlatformOwner),refundId,invoice,row});
-  return {refundProfiles:finance.length,...refundProof,bulkDrafts:1,...credits};
+  const quote=await verifyQuoteConversion(pg,fixture,allowed.map(id=>staff.get(id)),
+    {...context,one,snapshot,rejects});
+  return {refundProfiles:finance.length,...refundProof,bulkDrafts:1,...credits,...quote};
 }
 
 async function checkRefund(pg,fixture,actor,{src,service,directDenied}){

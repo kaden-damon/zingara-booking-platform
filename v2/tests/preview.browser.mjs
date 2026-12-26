@@ -190,7 +190,7 @@ try{
     if(task==='automatic')console.log('Automatic placement',await (await import('./floor-automatic.browser.mjs')).floorAutomaticCheck(page));
     if(task==='reconciliation')console.log('Reconciliation',await (await import('./reconciliation.browser.mjs')).reconciliationCheck(page));
     if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page));
-    if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page);
+    if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page,qa);
     if(task==='accounts')await (await import('./accounts.browser.mjs')).accountsCheck(page,qa);
     if(task==='reinstate')await (await import('./management.browser.mjs')).reinstatementCheck(page,qa);
     if(task==='reduction')await (await import('./accounts.browser.mjs')).reductionCheck(page,qa);

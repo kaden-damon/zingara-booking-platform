@@ -3,7 +3,7 @@ import {useEffect,useEffectEvent,useImperativeHandle,useRef,useState,type Pointe
 import {Grip} from 'lucide-react';
 import {closestChair} from '../../lib/floor-geometry';
 import {useEditorAccess} from '../bookings/editor-access';
-import {chairProblem,eligibleChairTable,contractSetProblem,fitsContractZone,type Seat,type Party,type Plan,type FloorAction} from '../../lib/floor-model';
+import {chairProblem,eligibleChairTable,contractSetProblem,fitsContractZone,eligibleSetTable,tableSetProblem,type Seat,type Party,type Plan,type FloorAction} from '../../lib/floor-model';
 import {money,zones,type Zone} from '../../lib/common';
 import type {ZoneChoices} from '../../lib/floor-zone';
 import style from './floor.module.css';
@@ -78,48 +78,53 @@ export function MoveZone({plan,party,busy,submit}:Props){
 
 export function ZoneTables({plan,party,busy,submit}:Props){
   const editor=useFloorEditor(party.ref);
-  const agreement=party.contract!;
+  const manual=party.tableSet;
+  const agreement=manual?{zones:[{zone:party.zone as Zone,guests:party.guests,tables:manual.sources}],
+    version:manual.version}:party.contract!;
   const [zone,changeZone]=useState(agreement.zones[0].zone);
   const current=agreement.zones.find(a=>a.zone===zone)!;
   const [tables,select]=useState(current.tables);
   const [confirm,review]=useState<'zone-tables'|'release-zone'|null>(null);
   const enabled=editor.enabled&&!busy;
-  const available=plan.units.filter(t=>fitsContractZone(t,party,current));
+  const available=plan.units.filter(t=>manual?eligibleSetTable(t,party):fitsContractZone(t,party,current));
   const selected=available.filter(t=>tables.includes(t.id));
-  const problem=contractSetProblem(plan.units,party,current,tables);
+  const problem=manual?tableSetProblem(plan.units,party,tables):contractSetProblem(plan.units,party,current,tables);
   const changed=tables.length!==current.tables.length||tables.some(t=>!current.tables.includes(t));
   const release=confirm==='release-zone';
   const codes=(ids:number[])=>available.filter(t=>ids.includes(t.id)).map(t=>t.code).join(', ');
   return <>
     <div><b>{party.name}</b><p>{party.ref} · {party.guests} guests</p></div>
     {editor.controls}
-    <label>Allocated zone<select value={zone} disabled={!enabled||!!confirm} onChange={e=>{
+    {manual?<strong>{zones[zone]}</strong>:<label>Allocated zone<select value={zone} disabled={!enabled||!!confirm} onChange={e=>{
       const match=agreement.zones.find(a=>a.zone===e.target.value)!;
       changeZone(match.zone);select(match.tables);
     }}>
       {agreement.zones.map(a=><option key={a.zone} value={a.zone}>{zones[a.zone]} · {a.guests} guests</option>)}
-    </select></label>
+    </select></label>}
     {!!current.tables.length&&<p>Current tables · {codes(current.tables)}</p>}
-    {!confirm&&<label>Zone tables<select multiple disabled={!enabled} value={tables.map(String)} size={Math.min(8,available.length+1)}
+    {!confirm&&!!available.length&&<label>{manual?'Booking tables':'Zone tables'}<select multiple disabled={!enabled} value={tables.map(String)} size={Math.min(8,available.length+1)}
       onChange={e=>select(Array.from(e.target.selectedOptions,v=>Number(v.value)))}>
       {available.map(t=><option key={t.id} value={t.id}>{t.code} · Fits {t.min}–{t.max}</option>)}
     </select></label>}
     {release?<strong>Release all {zones[zone]} tables for this booking?</strong>:<>
       <div><strong>{selected.reduce((n,t)=>n+t.max,0)} seats for {current.guests} guests</strong>
         {!!tables.length&&<p>Selected · {codes(tables)}</p>}</div>
-      {problem&&<p>{problem}</p>}
+      {!available.length?<p>No available operational tables in this section.</p>:problem&&<p>{problem}</p>}
     </>}
-    <p>The agreement and other zones stay unchanged.</p>
+    <p>{manual?'The booking price stays unchanged.':'The agreement and other zones stay unchanged.'}</p>
     {confirm?<>
       <button className="primary" disabled={!enabled} onClick={()=>{
         const identity=editor.identity();
-        if(identity?.lockId)void submit({action:confirm,zone,party:party.id,version:agreement.version,
-          sources:current.tables,tables:release?[]:tables},identity);
-      }}>{release?'Confirm zone release':'Save zone tables'}</button>
+        if(!identity?.lockId)return;
+        const selection={party:party.id,version:agreement.version,sources:current.tables,tables:release?[]:tables};
+        if(manual)void submit({...selection,action:release?'release-set':'table-set'},identity);
+        else void submit({...selection,action:confirm,zone},identity);
+      }}>{manual?release?'Confirm release':'Save table set':release?'Confirm zone release':'Save zone tables'}</button>
       <button className="secondary" disabled={busy} onClick={()=>review(null)}>Back to selection</button>
     </>:<>
-      <button className="primary" disabled={!enabled||!!problem||!changed} onClick={()=>review('zone-tables')}>Review zone tables</button>
-      {!!current.tables.length&&<button className="secondary" disabled={!enabled} onClick={()=>review('release-zone')}>Release zone tables</button>}
+      <button className="primary" disabled={!enabled||!!problem||!changed} onClick={()=>review('zone-tables')}>{manual?'Review table set':'Review zone tables'}</button>
+      {current.tables.length>(manual?1:0)&&<button className="secondary" disabled={!enabled}
+        onClick={()=>review('release-zone')}>{manual?'Release all tables':'Release zone tables'}</button>}
     </>}
   </>;
 }

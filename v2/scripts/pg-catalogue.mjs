@@ -30,7 +30,12 @@ async function checkHistory(pg) {
   assert.deepEqual(sources.map(r=>'supabase/migrations/'+r.file),names);
   git('diff','--quiet','--no-ext-diff',release,'--','supabase/migrations',
     'src/app/api/admin/bookings/reconciliation/route.ts','src/lib/bookingOperationalAuthority.ts',
-    'src/lib/guestReductionPolicy.ts','src/lib/bookingManagementPolicy.ts');
+    'src/lib/guestReductionPolicy.ts','src/lib/bookingManagementPolicy.ts',
+    'src/app/api/admin/xero/route.ts','src/lib/xero/access.ts','src/lib/xero/invoiceRequests.ts',
+    'src/lib/xero/documentMath.ts','src/lib/xero/draftValidation.ts','src/lib/xero/xeroFoundation.test.ts',
+    'src/app/api/admin/bookings/reassign-customer/route.ts','src/lib/auditTrail.ts','src/lib/zingaraAccess.ts',
+    'src/app/api/admin/bookings/route.ts','src/lib/guestReductionServer.ts','src/lib/bookingAddons.ts',
+    'src/lib/dietaryAddonOrdering.ts','src/lib/bookingMetadataDraft.ts');
   const versions=sources.map(r=>r.version);
   assert.deepEqual(versions.filter(v => v !== missingVersion), observed.ledger);
   const file = 'supabase/migrations/20261112100000_p0_booking_payment_link_integrity.sql';

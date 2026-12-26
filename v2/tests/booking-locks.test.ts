@@ -13,6 +13,10 @@ import {BookingLockError,changeBookingLock} from '../lib/booking-locks';
 import {db,atomic,audit} from '../lib/db';
 import {maintenanceState,saveMaintenance} from '../lib/maintenance';
 import {readBookingContact,saveBookingContact,saveLockedBookingContact} from '../lib/register-edits';
+import {reassignCustomer,type CustomerChoices} from '../lib/reassign-customer';
+import {customerDetail,installCustomers} from '../lib/customers';
+import {customerExtract} from '../lib/customer-export';
+import {projectionKey} from '../lib/customer-fields';
 import {changeStaff} from '../lib/staff';
 
 process.env.Z2_MEMORY='1';
@@ -291,4 +295,64 @@ test('two independent writers racing for the same booking produce one editor and
     for(const child of children)if(child.exitCode===null&&!child.killed)child.kill();
     tmp.remove();
   }
+});
+
+test('Management relinks CRM history, export and back without moving source proof, guest contacts or money',()=>{
+  installCustomers();
+  const {ref,tab}=setup();
+  const original=()=>store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref);
+  const before=original()!;
+  const target=Number(store.prepare("INSERT INTO customers(name) VALUES('Fictional Match')").run().lastInsertRowid);
+  store.prepare("INSERT INTO customer_profiles VALUES(?,'cape-town','{}',1,0,NULL)").run(target);
+  const other=Number(store.prepare("INSERT INTO customers(name) VALUES('Fictional Other')").run().lastInsertRowid);
+  store.prepare("INSERT INTO customer_profiles VALUES(?,'johannesburg','{}',1,0,NULL)").run(other);
+  const managerTab=tab(manager);
+  const identity={ref,editor:managerTab.editor,lockId:managerTab.run('acquire').lock!.id};
+  const search={...identity,action:'search',query:'Fictional'};
+  const choices=()=>reassignCustomer(manager,search) as CustomerChoices;
+  assert.throws(()=>reassignCustomer(one,search),{status:403});
+  assert.throws(()=>reassignCustomer(owner,search),BookingLockError);
+  const make=(id:number)=>{
+    const {matches,revision}=choices();
+    assert.equal(matches.some(x=>x.id===other),false);
+    return {...identity,action:'save',revision,customer:id,stamp:matches.find(x=>x.id===id)!.stamp,
+      request:randomUUID(),reason:'Correct association'};
+  };
+  const stale=make(target);
+  store.prepare('UPDATE booking_edit_locks SET activity=? WHERE id=?').run(Date.now()-180000,identity.lockId);
+  assert.throws(()=>reassignCustomer(manager,stale),BookingLockError);
+  assert.equal(managerTab.run('heartbeat',identity.lockId).status,'acquired');
+  assert.throws(()=>reassignCustomer(manager,{...stale,reason:'no'}),{status:400});
+  assert.throws(()=>reassignCustomer(manager,{...stale,customer:other}),{status:404});
+  store.prepare("UPDATE customer_profiles SET revision=2,archived=1 WHERE customer=?").run(target);
+  assert.throws(()=>reassignCustomer(manager,stale),{status:409});
+  store.prepare("UPDATE customer_profiles SET revision=3,archived=0 WHERE customer=?").run(target);
+  assert.throws(()=>reassignCustomer(manager,stale),{status:409});
+  const change=make(target);
+  const history=(id:number)=>customerDetail(manager.user,'customers',id).history.filter(x=>x.ref===ref);
+  let checks=0;
+  assert.throws(()=>reassignCustomer({...manager,check(){if(++checks===2)throw Error('revoked')}},change),/revoked/);
+  assert.equal(history(target).length,0);
+  assert.equal(history(1).length,1);
+  const saved=reassignCustomer(manager,change);
+  assert.deepEqual(reassignCustomer(manager,change),saved);
+  assert.throws(()=>reassignCustomer(manager,{...change,reason:'Another reason'}),{status:409});
+  assert.equal(history(1).length,0);
+  assert.equal(history(target).length,1);
+  assert.equal(history(target)[0].purchaser,'Fictional guest');
+  assert.equal(customerDetail(manager.user,'customers',target).customer!.visits,1);
+  const report=customerExtract(owner,{action:'export',columns:['name','bookings','guests','value'],format:'csv',
+    venue:'cape-town',scopes:['all'],archived:'active',from:'',to:'',kind:'all',marketing:false,selectedIds:[projectionKey(target)],search:''});
+  assert.deepEqual(report.rows,[['Fictional Match',1,2,420]]);
+  assert.deepEqual(original(),before);
+  const reverse=make(1);
+  reassignCustomer(manager,reverse);
+  assert.equal(history(1).length,1);
+  assert.equal(history(target).length,0);
+  assert.throws(()=>reassignCustomer(manager,change),{status:409});
+  assert.equal(store.prepare('SELECT count(*) n FROM booking_customer_changes WHERE booking_id=?').get(before.id)?.n,2);
+  assert.throws(()=>store.prepare('DELETE FROM booking_customer_changes WHERE booking_id=?').run(before.id),/retained/);
+  managerTab.run('release',identity.lockId);
+  assert.throws(()=>reassignCustomer(manager,reverse),BookingLockError);
+  assert.deepEqual(original(),before);
 });

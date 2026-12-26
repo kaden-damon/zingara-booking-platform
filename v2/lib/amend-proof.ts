@@ -47,7 +47,7 @@ export function verifyAmendment(id:number){
   const b=store.prepare(`SELECT b.*,o.summary,o.actor,o.fingerprint FROM bookings b
     JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref WHERE b.id=? AND b.archived=0 AND b.imported=0
     AND b.source='online' AND b.status IN ('confirmed','checked_in') AND b.entitlements='[]'`).get(id);
-  expectInput(b&&row.actor===row.recorded_by&&b.ref===row.target&&row.action==='booking.guests-amended',denied,409);
+  expectInput(b&&row.actor===row.recorded_by&&b.ref===row.target&&(row.action==='booking.guests-amended'||row.action==='booking.addons-updated'),denied,409);
   const data=JSON.parse(String(row.data)),saved:AmendmentSnapshot=JSON.parse(String(row.after_state));
   const details=JSON.parse(String(b.details)),summary=JSON.parse(String(b.summary));
   expectInput(data?.proof===amendmentDigest([id,row.actor,row.request,row.fingerprint,row.before_state,row.after_state])&&

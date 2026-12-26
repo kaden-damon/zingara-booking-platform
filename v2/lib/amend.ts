@@ -33,7 +33,7 @@ const cents=(n:number)=>Math.round(n*100);
 const pending={allowPendingAmendment:true};
 const dispositions:GuestReductionDisposition[]=['review-refund','bar-credit','outstanding-balance'];
 
-function install(){
+export function installAmendments(){
   db().exec(`CREATE TABLE IF NOT EXISTS booking_amendments(
     id INTEGER PRIMARY KEY,booking_id INTEGER NOT NULL REFERENCES bookings,
     request TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,actor TEXT NOT NULL,
@@ -80,7 +80,7 @@ function parse(value:unknown){
 }
 type Command=ReturnType<typeof parse>;
 
-function source(id:number,previous:number){
+export function amendmentSource(id:number,previous:number){
   const store=db();
   const b=store.prepare(`SELECT b.*,o.actor,o.fingerprint,o.summary,s.venue,s.date,s.time,s.buyout,s.status performance,
     ${effectivePricingSql('s')} pricing,(SELECT max(id) FROM events WHERE target=b.ref AND action NOT LIKE 'booking-lock.%') latest
@@ -169,7 +169,7 @@ function capacity(show:number,before:CapacityInput,next:number,actor?:Actor):{
   return {state:available,override};
 }
 
-function price(src:ReturnType<typeof source>,cmd:Command){
+function price(src:ReturnType<typeof amendmentSource>,cmd:Command){
   const {b,details,before}=src;
   const {guests,previous,disposition}=cmd;
   let additional=0,released=0,applied=0;
@@ -221,7 +221,7 @@ function price(src:ReturnType<typeof source>,cmd:Command){
 
 export type AmendmentPreview=ReturnType<typeof price>['preview']&{revision:string;twoSeaterOverride:LimitReview|null};
 
-function apply(actor:string,cmd:Command,src:ReturnType<typeof source>,proposal:ReturnType<typeof price>,fingerprint:string,limit:LimitReview|null){
+function apply(actor:string,cmd:Command,src:ReturnType<typeof amendmentSource>,proposal:ReturnType<typeof price>,fingerprint:string,limit:LimitReview|null){
   const {b,details,summary,before}=src;
   const {after,allocation}=proposal;
   const {request,ref,guests}=cmd;
@@ -301,7 +301,7 @@ export function amendGuests(access:Access,input:unknown){
         return {ref,guests,replay:true};
       }
     }
-    const src=source(id,cmd.previous);
+    const src=amendmentSource(id,cmd.previous);
     const {override}=capacity(Number(src.b.show_id),src.before,guests,user);
     const proposal=price(src,cmd);
     const claims=store.prepare('SELECT id,show_id,code,capacity,status,zone FROM tables WHERE booking_id=? ORDER BY id').all(id);
@@ -313,7 +313,7 @@ export function amendGuests(access:Access,input:unknown){
     expectInput(revision===cmd.revision,changed,409);
     if(override)expectInput(cmd.override,'Enter the authorised two-guest override reason.');
     else expectInput(!cmd.override,'This change does not need a two-guest override.');
-    install();
+    installAmendments();
     resizePartyInTransaction(user,ref,guests,()=>apply(user.id,cmd,src,proposal,fingerprint,override));
     return {ref,guests,replay:false};
   },guard);

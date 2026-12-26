@@ -12,6 +12,10 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
   const {b,state,origin,details}=readCorporate(access,ref);
   const {buyout}=state;
   const {requests}=origin;
+  const requirements=buyout?.components?.requirements;
+  const workbook=requirements&&(requirements.allocationUnconfirmed
+    ? `Workbook meal quantity: ${requirements.sourceQuantity}. Strictly Halaal/Kosher allocation unconfirmed. Financial reconciliation only; supplier orders not created or confirmed.`
+    : `Workbook requirements: ${requirements.strictlyHalaal} Strictly Halaal; ${requirements.kosher} Kosher. Financial reconciliation only; supplier orders not created or confirmed.`);
   const selection=requests&&getCorporateDietarySummary({dietaryRequirements:Object.keys(requests.dietary),dietaryQuantities:requests.dietary});
   const meals=state.extras.filter(a=>getBookingDietaryAddonId(a)).map(a=>a.name+' × '+a.quantity+(a.description?' · '+a.description:''));
   const notes='__zingara_booking_meta__:'+b.details;
@@ -19,7 +23,7 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
     discountAmount:b.discount/100,paymentStatus:b.payment,serviceFee:b.gratuity/100,subtotalAmount:b.subtotal/100,totalAmount:b.total/100,notes};
   const finance=resolveCorporateFunctionBriefFinancials(input);
   const composition=resolveFunctionBriefBuyoutComposition(buyout?{
-    commercial_total_amount:(buyout.agreed+buyout.additional)/100,commercial_base_amount:buyout.base/100,
+    commercial_total_amount:(buyout.base+buyout.vat+state.gratuity+buyout.additional)/100,commercial_base_amount:buyout.base/100,
     commercial_gratuity_amount:state.gratuity/100,commercial_vat_amount:buyout.vat/100,
     commercial_additional_guest_amount:buyout.additional/100,package_snapshot:buyout.package}:null,input);
   const tables=db().prepare('SELECT code FROM tables WHERE booking_id=? AND show_id=? ORDER BY code').all(b.id,b.show_id);
@@ -36,7 +40,7 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
     ...composition,addOns:charge,amountPaid:b.paid/100,barGratuityAmount:paid?finance.barGratuityPaid:0,
     barTabAmount:paid?finance.barTabAmount:0,bookingFeeAmount:finance.bookingFeeAmount,bookedThrough:String(creator?.name||'Not recorded'),
     bookingReference:ref,companyName:origin.companyName,discountAmount:b.discount/100,chargedGratuityAmount:b.gratuity/100,
-    dietaryRequirements:[...(selection?['Enquiry request · '+selection+' '+requests?.other]:[]),
+    dietaryRequirements:[...(workbook?[workbook]:[]),...(selection?['Enquiry request · '+selection+' '+requests?.other]:[]),
       ...(meals.length?['Saved meals · '+meals.join(', ')]:[])],
     eventName:requests?.otherOccasion||requests?.occasion||'Corporate function',guestCount:b.guests,
     organiserName:details.customer.name,organiserEmail:details.customer.email,organiserPhone:details.customer.phone,

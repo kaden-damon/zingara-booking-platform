@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
-export async function customersCheck(page){
+export async function customersCheck(page,qa){
   assert.equal(process.env.Z2_QA,'1');
   const main=page.getByRole('main');
   const button=name=>main.getByRole('button',{name,exact:true});
@@ -73,6 +73,25 @@ export async function customersCheck(page){
   assert.ok(csv.includes(customer)&&csv.includes(email)&&csv.includes(company));
   assert.equal(csv.split('\r\n').length,2);
   await file.delete();
+  const original=qa.prepare(`SELECT b.* FROM bookings b JOIN shows s ON s.id=b.show_id
+    WHERE s.venue='cape-town' AND b.imported=1 AND b.archived=0 AND b.ref LIKE 'ZNG-%'
+    AND length(b.ref)=10 AND b.status='confirmed' ORDER BY b.id LIMIT 1`).get();
+  assert.ok(original);
+  await go('/bookings?selected='+encodeURIComponent(original.ref));
+  const dialog=page.getByRole('dialog',{name:'Booking details'});
+  await dialog.getByRole('button',{name:'Change linked customer'}).click();
+  await dialog.getByLabel('Find customer').fill(email);
+  await dialog.getByRole('button',{name:'Search customers'}).click();
+  await dialog.getByRole('combobox',{name:'New customer'}).selectOption(String(id));
+  await dialog.getByLabel('Reason for reassignment').fill('Correct fictional association');
+  await dialog.getByRole('button',{name:'Save customer link'}).click();
+  await dialog.getByText('Linked customer changed',{exact:true}).waitFor();
+  await go('/customers?id='+id);
+  await profile.getByText('Booking history · 1',{exact:true}).click();
+  await profile.getByRole('link',{name:original.ref,exact:true}).waitFor();
+  assert.deepEqual(qa.prepare('SELECT * FROM bookings WHERE id=?').get(original.id),original);
+  assert.equal(qa.prepare('SELECT current FROM booking_customer_changes WHERE booking_id=?').get(original.id).current,id);
+  console.log('Management customer link, Timeline, history and unchanged imported snapshot passed.');
   const daily='/communications/daily',api='/api/communications/daily';
   await go(daily);
   const active=main.getByRole('checkbox',{name:'File daily in staff inboxes'});
