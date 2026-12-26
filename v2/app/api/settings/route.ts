@@ -2,12 +2,13 @@ import {savePhrase} from '../../../lib/experience-phrase';
 import {savePrivacy} from '../../../lib/privacy';
 import {acknowledge} from '../../../lib/audit';
 import {changeStaff} from '../../../lib/staff';
-import {requestAccess} from '../../../lib/auth';
+import {staffRequestAccess} from '../../../lib/auth';
 import {expectInput,owner,failure} from '../../../lib/access';
 import {saveVenue,revokeSessions} from '../../../lib/settings';
 
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     owner(access.user);

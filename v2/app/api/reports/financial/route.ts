@@ -1,4 +1,4 @@
-import {requestAccess} from '../../../../lib/auth';
+import {requestAccess,staffRequestAccess} from '../../../../lib/auth';
 import {expectInput,failure} from '../../../../lib/access';
 import {financialReport,successfulPayments} from '../../../../lib/calendar-financial';
 
@@ -13,7 +13,8 @@ export async function GET(request:Request){
   }catch(error){return failure(error);}
 }
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401,headers});
   try{
     const {name,bytes}=await successfulPayments(access,await request.json().catch(()=>null));

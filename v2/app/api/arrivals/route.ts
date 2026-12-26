@@ -1,11 +1,12 @@
-import {requestAccess} from '../../../lib/auth';
+import {staffRequestAccess} from '../../../lib/auth';
 import {assertStaff} from '../../../lib/staff';
 import {expectInput,failure} from '../../../lib/access';
 import {processAdmission} from '../../../lib/admission';
 
 export async function POST(request:Request) {
   try{
-    const access=await requestAccess();
+    const access=await staffRequestAccess(request);
+    if(access instanceof Response)return access;
     expectInput(access,'Sign in again to check tickets.',401);
     assertStaff(access.user,'tickets:validate');
     expectInput(request.headers.get('content-type')?.split(';')[0]==='application/json','Use a JSON ticket request.',415);

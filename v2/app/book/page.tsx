@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {publicMaintenance} from '../../lib/maintenance';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {canPreview} from '../../lib/scam-access';
 import { requireActor } from '../../lib/auth';
@@ -58,5 +59,5 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
     </article>;
   }
   const scope = guestJourneyScope(user.id);
-  return <Journey agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
+  return <Journey maintenance={publicMaintenance()} agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
 }

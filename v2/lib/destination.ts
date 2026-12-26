@@ -10,7 +10,7 @@ export function returnTo(candidate:unknown){
     '/book/balance':['link'],'/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments':['ref'],'/payments/reviews':[],'/payments/reconciliation':['venue','id'],
     '/communications/reviews/guest':['invitation'], '/communications/reviews':['id'], '/communications/reviews/report':['month','venue','basis'],
     '/communications/staff':[],'/communications/compose':['ref'],'/communications/daily':[],'/communications':['mine','id','page','issues'],'/enquiries':['show'],'/enquiries/secret':[],'/reports':['show','promo'],
-    '/arrivals':['show'],'/arrivals/manifest':['show'],'/settings':[],'/settings/promotions':[],'/operations':[],'/security':[]
+    '/arrivals':['show'],'/arrivals/manifest':['show'],'/settings':[],'/settings/promotions':[],'/operations':[],'/operations/maintenance':[],'/security':[]
   };
   if(!Object.hasOwn(fields,target.pathname))return '/';
   const query=new URLSearchParams();

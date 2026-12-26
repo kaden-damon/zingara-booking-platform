@@ -6,6 +6,7 @@ import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {db} from '../lib/db';
 import {performanceById} from '../lib/availability';
 import {expireHolds,decideLocalCheckout} from '../lib/checkout';
+import {maintenanceState,saveMaintenance} from '../lib/maintenance';
 import {reserveGuest,recoverGuest,reviewGuest,ownOrder,resumeGuest} from '../lib/guest';
 import {processAdmission} from '../lib/admission';
 import type {GuestDraft} from '../lib/guest-types';
@@ -100,4 +101,34 @@ test('paid, issued, communicated or changed records cannot expire into available
     expireHolds(expires+1);
     assert.equal(store.prepare('SELECT archived FROM bookings WHERE id=?').get(id)?.archived,0);
   }
+});
+
+test('maintenance stops new sales and decisions but never discards timely approval, replays or expiry',()=>{
+  const admin={...access,user:{...access.user,id:'owner'}};
+  const set=(mode:'bookings'|'payments'|'full'|'off')=>{
+    const {config,revision}=maintenanceState();
+    config.public.enabled=mode!=='off';
+    config.public.scope=mode==='off'?'full':mode;
+    saveMaintenance(admin,{config,revision,confirmed:true});
+  };
+  const allowed=reserve(10),unpaid=reserve(11);
+  const d={...draft,showId:12},version=reviewGuest(d).version;
+  decideLocalCheckout('guest',allowed.key,'approved');
+  set('payments');
+  const capacity=remaining(12);
+  assert.throws(()=>reserveGuest('guest',d,randomUUID(),version,true),{status:503});
+  assert.equal(remaining(12),capacity);
+  assert.throws(()=>resumeGuest('guest',unpaid.key),{status:503});
+  assert.equal(store.prepare('SELECT count(*) n FROM checkout_decisions WHERE booking_id=?').get(unpaid.id)!.n,0);
+  set('full');
+  assert.throws(()=>reviewGuest(d),{status:503});
+  assert.equal(resumeGuest('guest',allowed.key).ref,allowed.ref);
+  assert.equal(resumeGuest('guest',allowed.key).ref,allowed.ref);
+  assert.equal(store.prepare('SELECT count(*) n FROM receipts WHERE booking_id=?').get(allowed.id)!.n,1);
+  expireHolds(unpaid.expires+1);
+  assert.equal(store.prepare('SELECT outcome FROM checkout_decisions WHERE booking_id=?').get(unpaid.id)!.outcome,'expired');
+  set('bookings');
+  assert.throws(()=>reserveGuest('guest',d,randomUUID(),version,true),{status:503});
+  set('off');
+  assert.equal(reviewGuest(d).version,version);
 });

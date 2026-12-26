@@ -231,7 +231,7 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
     });
   }
 
-  function resolve(session:string): Actor|null {
+  function resolve(session:string,touch=true): Actor|null {
     if (!validToken(session)) return null;
     const now=clock();
     const ticket=digest(session);
@@ -240,23 +240,23 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
       WHERE s.ticket=? AND s.expires>? AND s.seen>? AND a.enabled=1 AND a.factor IS NOT NULL`)
       .get(ticket,now,now-idleTtl);
     if (!account) return null;
-    if (Number(account.seen)<now-minute) db().prepare('UPDATE auth_sessions SET seen=? WHERE ticket=? AND seen<?').run(now,ticket,now);
+    if (touch&&Number(account.seen)<now-minute) db().prepare('UPDATE auth_sessions SET seen=? WHERE ticket=? AND seen<?').run(now,ticket,now);
     return {id:String(account.id),name:String(account.name),role:account.role as Actor['role']};
   }
 
   // Bind a request to the ticket and permissions seen before reading its body.
-  function access(session:string) {
-    const user=resolve(session);
+  function access(session:string,touch=true) {
+    const user=resolve(session,touch);
     if (!user) return null;
     const {id,role}=user;
     function check() {
-      const current=resolve(session);
+      const current=resolve(session,touch);
       if (!current || current.id!==id) throw new AuthError(401,'Sign in again to continue.');
       if (current.role!==role) throw new AuthError(403,'Access has changed. Sign in again.');
     }
     function checkFresh() {
       check();
-      if(!fresh(session))throw new AuthError(403,'Sign in again to continue.');
+      if(!fresh(session,touch))throw new AuthError(403,'Sign in again to continue.');
     }
     return {user,check,checkFresh};
   }
@@ -270,8 +270,8 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
   }
 
   // Absolute expiry is fixed at issue. Activity can refresh idle time only.
-  function fresh(session:string) {
-    if (!resolve(session)) return false;
+  function fresh(session:string,touch=true) {
+    if (!resolve(session,touch)) return false;
     const until=db().prepare('SELECT expires FROM auth_sessions WHERE ticket=?').get(digest(session));
     return !!until && Number(until.expires)-sessionTtl>clock()-5*minute;
   }

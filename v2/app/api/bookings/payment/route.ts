@@ -1,9 +1,10 @@
-import {requestAccess} from '../../../../lib/auth';
+import {staffRequestAccess} from '../../../../lib/auth';
 import {failure,owner,expectInput} from '../../../../lib/access';
 import {recordEft,correctEft} from '../../../../lib/payments';
 
 export async function POST(req:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(req);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     owner(access.user);

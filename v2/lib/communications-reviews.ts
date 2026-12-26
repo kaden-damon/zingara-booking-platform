@@ -6,6 +6,7 @@ import {
 } from '@/lib/reviews/reviews';
 import {manualReviewInvitationLimitPerHour,validateManualReviewRecipient} from '@/lib/reviews/manualReviewInvitations';
 import {buildImmediateReviewSubject} from '@/lib/reviews/reviewNotificationSubject';
+import {assertStaffAvailable} from './maintenance';
 import {expectInput,type Access} from './access';
 import {settings} from './availability';
 import {atomic,audit,db} from './db';
@@ -262,6 +263,7 @@ export function actOnReview(access:Access,input:Input,now=Date.now()){
   const {user}=access;
   const guest=input.action==='preference'||input.action==='submit';
   return atomic(()=>{
+    if(!guest)assertStaffAvailable(user);
     if(input.action==='preference')savePreference(user.id,input);
     else if(input.action==='submit')submit(user,input,now);
     else if(input.action==='invite'||input.action==='link')return manual(user,input,now);

@@ -1,4 +1,4 @@
-import { AuthError, requestAccess } from '../../../lib/auth';
+import { AuthError, staffRequestAccess } from '../../../lib/auth';
 import { FloorError, readFloor, saveFloor } from '../../../lib/floor-store';
 
 import {manageFloor} from '../../../lib/floor-operations';
@@ -7,7 +7,8 @@ const reply = (body: unknown, status = 200) =>
   Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 
 async function handle(request: Request) {
-  const access = await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if (!access) return reply({error:'Sign in again to save your floor.'},401);
   const {user:staff,check} = access;
   try {

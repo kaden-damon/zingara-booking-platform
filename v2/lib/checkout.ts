@@ -1,3 +1,4 @@
+import {assertPublicAvailable} from './maintenance';
 import {expirePromo,confirmPromo,authorisePromo} from './promotions';
 import {randomUUID} from 'node:crypto';
 import {publicPaymentHoldMinutes} from '@/lib/workflows/publicPaymentHolds';
@@ -116,6 +117,7 @@ export function decideLocalCheckout(actor:string,key:string,outcome:'approved'|'
       release(Number(row.id),String(row.ref),outcome==='approved'?'expired':outcome,now);
       return;
     }
+    assertPublicAvailable('payment');
     authorisePromo(Number(row.id));
     db().prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)")
       .run(row.id,randomUUID(),summary.payment+summary.fee,now);
@@ -145,7 +147,7 @@ export function completeZeroOrder(actor:string,id:number,ref:string,summary:Summ
   const store=db();
   expectInput(store.isTransaction&&summary.total===0&&summary.payment===0&&summary.fee===0&&summary.balance===0&&
     summary.discount&&summary.discount===summary.guests*summary.price+summary.addons,unavailable,409);
-  installCheckout();
+  assertPublicAvailable('booking');
   const order=store.prepare(`SELECT b.details FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE b.id=? AND b.ref=? AND o.actor=? AND b.show_id=? AND b.total=0 AND b.subtotal=b.discount AND b.discount=?
     AND b.guests=? AND b.balance=0 AND b.paid=0 AND b.source='online' AND b.archived=0 AND b.imported=0

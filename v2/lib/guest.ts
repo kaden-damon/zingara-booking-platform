@@ -2,6 +2,7 @@ import {performancePhrase} from './experience-phrase';
 import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
 import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
 import {currentLink} from './balance-links';
+import {assertPublicAvailable} from './maintenance';
 import {validatedPromo,reservePromo} from './promotions';
 import {installCheckout,completeZeroOrder,expireHolds,holdOrder,checkoutProgress,decideLocalCheckout,fulfilCheckout} from './checkout';
 import { createHash } from 'node:crypto';
@@ -66,6 +67,7 @@ export function guestInfo(): GuestInfo {
 }
 
 function validateDraft(d: GuestDraft) {
+  assertPublicAvailable('booking');
   check(d && ['booking','corporate','waitlist'].includes(d.kind) && Number.isSafeInteger(d.showId), 'Choose a performance.');
   check(d.promoCode===undefined||typeof d.promoCode==='string'&&d.promoCode.length<=80&&(!d.promoCode.trim()||d.kind==='booking'),'Promo code is not valid for this booking.');
   check(d.secret===undefined||typeof d.secret==='boolean','Check the enquiry source.');
@@ -253,6 +255,7 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     }
     const {summary,customer,selected,promoRedemption} = validateDraft(draft);
     check(version === digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary]), 'The price or details changed. Review your booking again.',409);
+    if(draft.kind==='booking'&&summary.total>0)assertPublicAvailable('payment');
     const duplicate = draft.kind === 'waitlist' ? digest([actor,draft.showId,customer.email,customer.phone]) : null;
     if (duplicate) {
       const conflicts=connection.prepare(`SELECT ref,actor FROM guest_orders WHERE duplicate IS NOT NULL AND booking_id IS NULL

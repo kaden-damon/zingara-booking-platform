@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {calculatePayFastTransactionAmounts,calculatePayFastBookingReconciliation} from '@/lib/payfast/transactionFee';
 import {isPaymentLinkEligible} from '@/lib/paymentControls';
 import {isPaymentLinkBalanceSnapshotCurrent} from '@/lib/payment-links/paymentLinkBalance';
+import {assertPublicAvailable} from './maintenance';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,type Access} from './access';
 import {verifyTicketBooking} from './admission';
@@ -109,6 +110,7 @@ export function actOnLink(access:Access,body:Record<string,unknown>){
       expectInput(replay.fingerprint===fingerprint,stale,409);
       return {id:String(replay.link),replay:true};
     }
+    if(guest)assertPublicAvailable('payment');
     const source=order(ref);
     const {row,amount,paid,total,revision}=source;
     const id=action==='create'?randomUUID():arg;

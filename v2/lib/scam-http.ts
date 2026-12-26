@@ -1,9 +1,10 @@
-import {requestAccess} from './auth';
+import {staffRequestAccess} from './auth';
 import {expectInput} from './access';
 import {requirePreview} from './scam-access';
 
 export async function caseAccess(request:Request,permissions=false){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  expectInput(!(access instanceof Response),'Staff operations are temporarily unavailable.',503);
   expectInput(access,'Sign in again.',401);
   if(!permissions)requirePreview(access);
   const params=new URL(request.url).searchParams;

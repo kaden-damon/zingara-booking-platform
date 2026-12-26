@@ -1,9 +1,10 @@
-import {requestAccess} from '../../../../lib/auth';
+import {requestAccess,staffRequestAccess} from '../../../../lib/auth';
 import {expectInput,failure} from '../../../../lib/access';
 import {updateIssue,addIssueImage,issueImage} from '../../../../lib/issues';
 
 async function write(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     const query=new URL(request.url).searchParams;

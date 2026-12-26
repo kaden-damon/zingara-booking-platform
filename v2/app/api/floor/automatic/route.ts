@@ -1,13 +1,14 @@
 import {setImmediate} from 'node:timers/promises';
 import {after} from 'next/server';
-import {requestAccess} from '../../../../lib/auth';
+import {staffRequestAccess} from '../../../../lib/auth';
 import {expectInput,failure} from '../../../../lib/access';
 import {automaticStatus,controlAssignment,processAssignmentBatch} from '../../../../lib/floor-automatic';
 import {FloorError} from '../../../../lib/floor-store';
 
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 async function handle(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return reply({error:'Sign in again to manage automatic placement.'},401);
   try{
     if(request.method==='GET')return reply(automaticStatus(access,Number(new URL(request.url).searchParams.get('show'))));

@@ -1,10 +1,11 @@
-import {requestAccess} from '../../../../lib/auth';
+import {staffRequestAccess} from '../../../../lib/auth';
 import {failure,owner,expectInput} from '../../../../lib/access';
 import {FloorError} from '../../../../lib/floor-store';
 import {transferBooking,transferOptions} from '../../../../lib/register-transfer';
 
 async function handle(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     owner(access.user);

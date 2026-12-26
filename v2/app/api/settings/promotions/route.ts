@@ -1,11 +1,12 @@
-import {requestAccess} from '../../../../lib/auth';
+import {staffRequestAccess} from '../../../../lib/auth';
 import {failure,expectInput} from '../../../../lib/access';
 import {requireGrantOwner} from '../../../../lib/scam-access';
 import {changePromotion,promotionsDesk} from '../../../../lib/promotions-settings';
 
 const headers={'Cache-Control':'private, no-store'};
 async function handle(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401,headers});
   try{
     requireGrantOwner(access.user);

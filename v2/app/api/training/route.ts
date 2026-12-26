@@ -1,11 +1,12 @@
-import {requestAccess} from '../../../lib/auth';
+import {staffRequestAccess} from '../../../lib/auth';
 import {expectInput,failure} from '../../../lib/access';
 import {academy,saveTraining} from '../../../lib/training';
 import {trainingWorkbook} from '../../../lib/training-workbook';
 
 const headers={'Cache-Control':'private, no-store'};
 async function handle(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return Response.json({error:'Sign in again.'},{status:401,headers});
   try{
     if(request.method==='GET'){

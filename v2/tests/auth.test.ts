@@ -66,6 +66,24 @@ test('bootstrap requires a second factor and a new password. Only opaque tickets
   db.close();
 });
 
+test('passive status requests and their rechecks never extend idle time or fresh authentication',async()=>{
+  const {store,db,advance,enroll}=fixture();
+  const {session}=await enroll();
+  const original=db.prepare('SELECT seen FROM auth_sessions').get()!.seen;
+  for(let i=1;i<30;i++){
+    advance(60);
+    const passive=store.access(session,false);
+    assert.ok(passive);
+    passive.check();
+    if(i>=5)assert.throws(()=>passive.checkFresh(),{status:403});
+  }
+  assert.equal(db.prepare('SELECT seen FROM auth_sessions').get()!.seen,original);
+  advance(60);
+  assert.equal(store.access(session,false),null);
+  assert.equal(store.access(session),null);
+  db.close();
+});
+
 test('password-based recovery burns a single code, revokes sessions and requires re-enrolment',async()=>{
   const {db,store,otp,advance,enroll}=fixture();
   const first=await enroll('reader');

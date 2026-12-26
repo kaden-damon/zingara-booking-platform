@@ -3,6 +3,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Form from 'next/form';
+import MaintenanceFallback from '../operations/maintenance/MaintenanceFallback';
+import type {publicMaintenance} from '../../lib/maintenance';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -242,7 +244,7 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
   </article>;
 }
 
-export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode}) {
+export function Journey({info,initial,scope,brands,agreement,maintenance}:{maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode}) {
   const router = useRouter();
   const [step,setStep] = useState(0);
   const [draft,set] = useState<GuestDraft>({
@@ -428,7 +430,7 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
       <button aria-label="Add guest" type="button" disabled={draft.guests>=limit} onClick={() => party(draft.guests+1)}><Plus size={15}/></button>
     </div>
   </div>;
-  return <div className={s.frame}>
+  return <MaintenanceFallback initial={maintenance}><div className={s.frame}>
     <div className={s.cover}>
       <Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
       <div className={s.poster}>
@@ -547,7 +549,7 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
       </>}
       <a className={s.legal} target="_blank" rel="noreferrer" href="/book?policy=all">Legal Centre</a>
     </div>
-  </div>;
+  </div></MaintenanceFallback>;
 }
 
 export function Attendance({current,initial}:{current:AttendanceState;initial:AttendanceReply}) {

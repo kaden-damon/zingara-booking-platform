@@ -1,5 +1,5 @@
 import {configurePerformance} from '../../../lib/calendar-configuration';
-import {requestAccess} from '../../../lib/auth';
+import {requestAccess,staffRequestAccess} from '../../../lib/auth';
 import {expectInput,failure} from '../../../lib/access';
 import {calendar,changePublicZone} from '../../../lib/calendar';
 
@@ -16,7 +16,8 @@ export async function GET(request:Request){
 }
 
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return Response.json({error:'Sign in again.'},{status:401});
   try{
     expectInput(request.headers.get('content-type')?.split(';')[0]==='application/json','Use a JSON request.',415);

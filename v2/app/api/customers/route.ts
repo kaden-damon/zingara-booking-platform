@@ -1,10 +1,11 @@
-import {requestAccess} from '../../../lib/auth';
+import {staffRequestAccess} from '../../../lib/auth';
 import {expectInput,failure} from '../../../lib/access';
 import {changeCustomer} from '../../../lib/customers';
 import {customerFile} from '../../../lib/customer-export';
 
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     const body=await request.json().catch(()=>null);

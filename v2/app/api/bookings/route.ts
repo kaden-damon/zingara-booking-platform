@@ -1,11 +1,12 @@
-import { AuthError, requestAccess } from '../../../lib/auth';
+import { AuthError, staffRequestAccess } from '../../../lib/auth';
 import {assertStaff} from '../../../lib/staff';
 import { BookingEditError, saveBookingContact } from '../../../lib/register-edits';
 
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return reply({error:'Sign in again to save this booking.'},401);
   try{
     assertStaff(access.user,'bookings:manage');

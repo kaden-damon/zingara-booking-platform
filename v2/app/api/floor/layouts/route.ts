@@ -1,11 +1,12 @@
-import {AuthError,requestAccess} from '../../../../lib/auth';
+import {AuthError,staffRequestAccess} from '../../../../lib/auth';
 import {FloorError} from '../../../../lib/floor-store';
 import {layouts,previewLayout,saveLayout} from '../../../../lib/floor-layouts';
 
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 
 async function handle(request:Request) {
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return reply({error:'Sign in again to view layouts.'},401);
   const {user,check}=access;
   try {

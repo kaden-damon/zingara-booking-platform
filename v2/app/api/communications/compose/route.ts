@@ -1,9 +1,10 @@
-import {requestAccess} from '../../../../lib/auth';
+import {staffRequestAccess} from '../../../../lib/auth';
 import {expectInput,failure} from '../../../../lib/access';
 import {compose} from '../../../../lib/communications-compose';
 
 export async function POST(request:Request){
-  const access=await requestAccess();
+  const access=await staffRequestAccess(request);
+  if(access instanceof Response)return access;
   if(!access)return new Response(null,{status:401});
   try{
     expectInput(request.headers.get('content-type')?.startsWith('application/json'),'Check the message.');
