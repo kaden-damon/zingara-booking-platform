@@ -1,0 +1,66 @@
+.login {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(440px, 43%);
+  min-height:100svh;
+  background:var(--bg);
+  color:var(--ink);
+}
+.venue {
+  background:linear-gradient(90deg,transparent 60%,var(--bg) 100%),url('/brand/johannesburg.webp') 50% center/cover;
+}
+.inner {
+  display:flex;
+  padding:clamp(1.5rem,5vw,5rem);
+  align-items:center;
+  justify-content:center;
+}
+.content { width:min(100%,23rem); min-width:0; }
+.logo,.mark { display:block; object-fit:contain; margin:0 auto 1.4rem; }
+.mark { width:85px; height:85px; margin-bottom:.75rem; }
+.labelLine {
+  display:flex; gap:.5rem; align-items:center;
+  color:var(--muted); font-size:.7rem; letter-spacing:.13em; font-weight:600; text-transform:uppercase;
+}
+.heading {
+  margin: .75rem 0 1.65rem;
+  font-weight:520; font-size:clamp(1.65rem,3vw,2rem);
+  line-height:1.1; letter-spacing:-.035em; outline:none;
+}
+.form { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
+.form p { margin:0; font-size:.93rem; line-height:1.55; color:var(--muted); }
+.label { display:grid; gap:.5rem; font-size:.875rem; font-weight:500; }
+.label input {
+  width:100%; min-width:0; padding:0 .95rem; font-size:1rem; border-radius:var(--radius);
+  border:1px solid var(--line); background:var(--panel); color:var(--ink); height:48px;
+}
+.label input::placeholder { color:var(--muted); font-size:.9rem; opacity:1; }
+.password { position:relative; display:block; }
+.password input { padding-right:3rem; }
+.visibility,.link {
+  display:flex; justify-content:center; align-items:center; gap:.5rem;
+  background:transparent; color:var(--muted); border:0; min-height:44px; cursor:pointer;
+}
+.visibility { position:absolute; inset-block:1px; right:2px; width:44px; }
+.visibility:hover,.link:hover { color:var(--ink); }
+.link { font-size:.875rem; margin-block:-.4rem; }
+.code { font-variant-numeric:tabular-nums; letter-spacing:.25em; }
+.submit { margin-top:.4rem; min-height:48px; justify-content:center; display:flex; align-items:center; gap:.5rem; }
+.error { color:var(--danger); font-size:.9rem; }
+.qr { justify-self:center; border-radius:10px; }
+.details { text-align:center; }
+.details summary { cursor:pointer; padding-block:.5rem; font-size:.87rem; }
+.details code { overflow-wrap:anywhere; user-select:all; }
+.codes { padding:1rem .4rem; gap:.5rem; text-align:center; border-radius:var(--radius); display:grid; background:var(--panel); }
+.codes code { font-size:clamp(.69rem,3.45vw,.88rem); overflow-wrap:anywhere; }
+.check { display:flex; gap:.6rem; align-items:center; min-height:44px; font-size:.9rem; }
+.check input { width:18px; height:18px; accent-color:var(--accent); }
+@media (max-width:760px) {
+  .login { display:flex; flex-direction:column; }
+  .venue { height:clamp(88px,20svh,165px); margin-bottom:-64px; background-image:linear-gradient(transparent,var(--bg)),url('/brand/johannesburg.webp'); }
+  .inner { flex:1; padding:1rem 1.5rem 2rem; }
+  .logo { width:114px; height:114px; }
+}
+@media (max-height:680px) {
+  .inner { padding-block:1.5rem; }
+  .logo { width:94px; height:94px; }
+}

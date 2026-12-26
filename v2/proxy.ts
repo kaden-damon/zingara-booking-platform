@@ -1,0 +1,32 @@
+import {NextRequest,NextResponse} from 'next/server';
+
+const host='localhost:4270';
+export function proxy(request:NextRequest) {
+  if(process.env.Z2_LOCAL!=='1'||request.headers.get('host')!==host)
+    return new NextResponse(null,{status:404});
+  if(!['GET','HEAD'].includes(request.method)){
+    const bytes=Number(request.headers.get('content-length'));
+    if(request.method!=='POST' || request.headers.get('origin')!=='http://'+host ||
+       !request.headers.get('content-type')?.startsWith('application/json') ||
+       !Number.isSafeInteger(bytes) || bytes<2 || bytes>131072)
+      return new NextResponse(null,{status:403});
+  }
+  const nonce=Buffer.from(crypto.randomUUID()).toString('base64');
+  const policy=[
+    "default-src 'self'", "script-src 'self' 'nonce-"+nonce+"' 'strict-dynamic'"+(process.env.NODE_ENV==='development'?" 'unsafe-eval'":""),
+    "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "object-src 'none'", "base-uri 'none'",
+    "connect-src 'self'", "form-action 'self'", "frame-ancestors 'none'"
+  ].join('; ');
+  const headers=new Headers(request.headers);
+  headers.set('Content-Security-Policy',policy);
+  const response=NextResponse.next({request:{headers}});
+  response.headers.set('Content-Security-Policy',policy);
+  response.headers.set('Cache-Control','private, no-store');
+  if(process.env.Z2_QA==='1')response.headers.set('X-Z2-QA','1');
+  response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
+  response.headers.set('Referrer-Policy','no-referrer');
+  response.headers.set('X-Content-Type-Options','nosniff');
+  response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  return response;
+}
+export const config={matcher:['/((?!_next/static|_next/image|brand/).*)']};

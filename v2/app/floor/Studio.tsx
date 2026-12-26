@@ -1,0 +1,261 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Check, ChevronRight, Redo2, RotateCcw, RotateCw, Search, Undo2 } from 'lucide-react';
+import { showDate, venues, zones, type Show, type Zone } from '../../lib/common';
+import { different, editOf, placementError, seatFits, type Command, type Edit, type Plan, type Unit } from '../../lib/floor-model';
+import { FloorMap } from './FloorMap';
+import style from './floor.module.css';
+
+type Draft = Command & { before: Edit[] };
+type History = {past: Unit[][]; now: Unit[]; next: Unit[][]};
+const init = (now:Unit[]):History=>({past:[],now,next:[]});
+const lookup = (units:Unit[],id:number)=>units.find(t=>t.id===id)!;
+
+function recover(units:Unit[],draft:Draft) {
+  return units.map(t=>{
+    const edit = draft.edits.find(e=>e.id===t.id);
+    const base = draft.before.find(e=>e.id===t.id);
+    if (!base || !edit) return t;
+    const moved = edit.x!==base.x || edit.y!==base.y;
+    return {...t,x:moved?edit.x:t.x,y:moved?edit.y:t.y,
+      r:edit.r!==base.r?edit.r:t.r,note:edit.note!==base.note?edit.note:t.note,
+      assignment:edit.assignment!==base.assignment && !t.locked && !t.assignment ? edit.assignment : t.assignment};
+  });
+}
+
+export default function Studio({initial,shows,staff,reference}:{initial:Plan;shows:Show[];staff:string;reference:string}) {
+  const router = useRouter();
+  const [plan,setPlan] = useState(initial);
+  const [history,setHistory] = useState(()=>init(initial.units));
+  const linked=reference?initial.parties.find(p=>p.ref===reference):undefined;
+  const linkedUnit=linked?initial.units.find(t=>t.locked===linked.id || t.assignment===linked.id):undefined;
+  const [selected,setSelected] = useState<number|null>(linkedUnit?.id??null);
+  const [booking,setBooking] = useState<number|null>(linked?.eligible?linked.id:null);
+  const [filter,setFilter] = useState('');
+  const [tab,setTab] = useState<'queue'|'tables'>('queue');
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState('');
+  const [conflict,setConflict] = useState<{draft:Draft; latest:Plan}|null>(null);
+  const [ready,setReady] = useState(false);
+  const [key,setKey] = useState('');
+  const marker = 'floor:'+staff+':'+initial.show;
+  const lastNote = useRef<number|null>(null);
+  const {now:units,past,next} = history;
+  const table = units.find(t=>t.id===selected);
+  const party = plan.parties.find(b=>b.id===booking);
+  const fits = new Set(party ? units.filter(t=>!t.assignment && seatFits(t,party)).map(t=>t.id) : []);
+  const changes = useMemo(()=>units.filter(t=>different(t,lookup(plan.units,t.id))),[units,plan]);
+  const locked = saving || !!conflict || !ready;
+  const assigned = table && plan.parties.find(b=>b.id===(table.assignment??table.locked));
+  const staged = new Set(units.map(t=>t.assignment));
+  const queue = plan.parties.filter(b=>b.eligible && !staged.has(b.id));
+  const performance = shows.find(s=>s.id===initial.show)!;
+  const matches = (text:string)=>text.toLowerCase().includes(filter.trim().toLowerCase());
+  const buttons = queue.filter(p=>matches([p.name,p.ref,zones[p.zone as Zone]].join(' ')));
+  const visible = units.filter(t=>matches([t.code,zones[t.zone],t.note].join(' ')));
+
+  const draft = useMemo<Draft>(()=>({show:plan.show,revision:plan.revision,key,edits:changes.map(editOf),
+    before:changes.map(t=>editOf(lookup(plan.units,t.id)))}),[plan,key,changes]);
+
+  useEffect(()=>{
+    // Read the tab-scoped draft only after hydration. Strict Mode can cancel the first mount.
+    const frame = requestAnimationFrame(()=>{
+      try {
+        const cached = sessionStorage.getItem(marker);
+        if (cached) {
+          const saved = JSON.parse(cached) as Draft;
+          if (saved.show!==initial.show || !Array.isArray(saved.edits) || !Array.isArray(saved.before)) throw new Error();
+          if (saved.revision!==initial.revision) setConflict({draft:saved,latest:initial});
+          else {
+            setHistory(init(recover(initial.units,saved)));
+            setKey(saved.key);
+            setSelected(saved.edits[0]?.id);
+          }
+        }
+      } catch {setError('Could not restore this tab’s draft. Keep the tab open while editing.');}
+      setReady(true);
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[initial,marker]);
+
+  useEffect(()=>{
+    if (!ready || conflict) return;
+    try {
+      if (draft.edits.length) sessionStorage.setItem(marker,JSON.stringify(draft));
+      else sessionStorage.removeItem(marker);
+    } catch {
+      if (draft.edits.length) {
+        const frame=requestAnimationFrame(()=>setError('Keep this tab open until your changes are saved.'));
+        return ()=>cancelAnimationFrame(frame);
+      }
+    }
+  },[draft,ready,conflict,marker]);
+
+  useEffect(()=>{
+    if (!changes.length && !conflict) return;
+    const protect = (e:BeforeUnloadEvent)=>e.preventDefault();
+    window.addEventListener('beforeunload',protect);
+    return ()=>window.removeEventListener('beforeunload',protect);
+  },[changes.length,conflict]);
+
+  function choose(value:Unit) {
+    setSelected(value.id);
+    setBooking(null);
+    setError('');
+    lastNote.current=null;
+  }
+  function edit(unit:Unit,typing=false) {
+    if (locked) return;
+    const old=lookup(units,unit.id);
+    if (!different(unit,old)) return;
+    const reason=placementError(unit,units);
+    if (reason) {setError(reason);return;}
+    const group = typing && lastNote.current===unit.id;
+    choose(unit);
+    lastNote.current=typing?unit.id:null;
+    setHistory({past:group?past:[...past,units].slice(-100),now:units.map(t=>unit.id===t.id?unit:t),next:[]});
+    setKey(crypto.randomUUID());
+  }
+  function travel(back:boolean) {
+    if (locked) return;
+    const target = back ? past.at(-1) : next[0];
+    if (!target) return;
+    lastNote.current=null;
+    setError('');setKey(crypto.randomUUID());
+    setHistory({past:back?past.slice(0,-1):[...past,units],now:target,next:back?[units,...next]:next.slice(1)});
+  }
+  function replace(latest:Plan,local?:Draft) {
+    setPlan(latest);
+    setHistory(init(local?recover(latest.units,local):latest.units));
+    setConflict(null);setKey(crypto.randomUUID());setError('');
+    lastNote.current=null;
+  }
+  async function save() {
+    if (locked || !changes.length) return;
+    setSaving(true);setError('');
+    const saved=draft;
+    try {
+      const response=await fetch('/api/floor',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({show:saved.show,revision:saved.revision,key:saved.key,edits:saved.edits})});
+      const body=await response.json();
+      if (response.ok) {replace(body);return;}
+      if (response.status===409) {
+        const current=await fetch('/api/floor?show='+plan.show,{cache:'no-store'});
+        if (current.ok) {
+          const latest:Plan=await current.json();
+          if (latest.revision!==plan.revision) {setConflict({draft:saved,latest});return;}
+        }
+      }
+      setError(body.error || 'Save failed. Review your changes and retry.');
+    } catch { setError('Save could not be confirmed. Retry to check your changes.'); }
+    finally {setSaving(false);}
+  }
+  function switchShow(id:number) {
+    if (!id || id===initial.show) return;
+    router.push('/floor?show='+id);
+  }
+  const status = (t:Unit) => t.assignment || t.locked ? 'Booked' :
+    t.status==='available' && !t.max ? 'Review' : t.status[0].toUpperCase()+t.status.slice(1);
+  return <section className={style.studio}>
+    <header className={style.bar}>
+      <h1>Floor Studio</h1>
+      <div className={style.pickers}>
+        <select aria-label="Venue" disabled={saving} value={performance.venue} onChange={e=>{
+          const other=shows.filter(s=>s.venue===e.target.value);
+          switchShow((other.find(s=>s.date>=performance.date)??other.at(-1))?.id??0);
+        }}>
+          {Object.entries(venues).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+        </select>
+        <select aria-label="Performance" disabled={saving} value={performance.id} onChange={e=>switchShow(+e.target.value)}>
+          {shows.filter(s=>s.venue===performance.venue).map(s=><option value={s.id} key={s.id}>{showDate(s.date)} · {s.time}{s.buyout?' · Buyout':''}</option>)}
+        </select>
+      </div>
+      <div className={style.actions}>
+        <span role="status">{conflict?'Review changes':saving?'Saving…':changes.length?'Unsaved':'Saved'}</span>
+        <button className="icon" title="Undo" aria-label="Undo" disabled={!past.length||locked} onClick={()=>travel(true)}><Undo2 size={17}/></button>
+        <button className="icon" title="Redo" aria-label="Redo" disabled={!next.length||locked} onClick={()=>travel(false)}><Redo2 size={17}/></button>
+        <button className="primary" onClick={save} disabled={!changes.length||locked}><Check size={16}/>Save</button>
+      </div>
+    </header>
+    {error && <div className={style.notice} role="alert">{error}</div>}
+    <div className={style.workspace}>
+      <FloorMap units={units} disabled={locked} selected={selected} fits={fits}
+        select={choose} move={edit}/>
+      <aside className={style.side}>
+        {conflict ? <div className={style.detail}>
+          <h2>Review changes</h2>
+          <p>The floor has changed since you started. Your draft is still here.</p>
+          {conflict.draft.edits.map(t=>{
+            const fresh=lookup(conflict.latest.units,t.id);
+            if (!fresh) return <p key={t.id}>This table has been removed.</p>;
+            return <div className={style.card} key={t.id}><b>Table {fresh.code}</b>
+              <p>Saved · {fresh.x}, {fresh.y} · {fresh.r}° · {fresh.note||'No note'}</p>
+              <p>Draft · {t.x}, {t.y} · {t.r}° · {t.note||'No note'}</p>
+              {t.assignment!==fresh.assignment && <p>Review seating before saving. Existing claims stay protected.</p>}
+            </div>;
+          })}
+          <button className="primary" type="button" onClick={()=>replace(conflict.latest,conflict.draft)}>Review my edits on latest</button>
+          <button className="secondary" type="button" onClick={()=>replace(conflict.latest)}>Discard my draft</button>
+        </div> : table ? <div className={style.detail}>
+          <button className={style.back} onClick={()=>setSelected(null)}><ArrowLeft size={16}/> Back to {tab==='queue'?'bookings':'tables'}</button>
+          <div><div className="eyebrow">{zones[table.zone]}</div><h2>Table {table.code}</h2>
+            <p>{status(table)} · {table.capacity} chairs {table.max>0 && ' · Fits '+table.min+'–'+table.max}</p></div>
+          {assigned && <Link className={style.card} prefetch={false} href={'/bookings?selected='+encodeURIComponent(assigned.ref)}><b>{assigned.name} ↗</b><p>{assigned.ref} · {assigned.guests} guests</p></Link>}
+          {table.assignment && !lookup(plan.units,table.id).assignment &&
+            <button className="secondary" disabled={locked} onClick={()=>edit({...table,assignment:null})}>Remove pending assignment</button>}
+          {!table.assignment && !table.locked && table.max>0 && table.status==='available' &&
+            <label>Seat a booking<select value="" onChange={e=>edit({...table,assignment:+e.target.value})} disabled={locked||!queue.some(p=>seatFits(table,p))}>
+              <option value="" disabled>{queue.some(p=>seatFits(table,p))?'Select a booking':'No fitting bookings'}</option>
+              {queue.filter(p=>seatFits(table,p)).map(p=><option key={p.id} value={p.id}>{p.name} · {p.guests} · {p.ref}</option>)}
+            </select></label>}
+          <div className={style.rotate}>
+            <span>Rotation</span>
+            <button className="icon" aria-label="Rotate left" disabled={locked} onClick={()=>edit({...table,r:(table.r+345)%360})}><RotateCcw size={17}/></button>
+            <output>{table.r}°</output>
+            <button className="icon" aria-label="Rotate right" disabled={locked} onClick={()=>edit({...table,r:(table.r+15)%360})}><RotateCw size={17}/></button>
+          </div>
+          <div className={style.coords}>
+            {(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()} position
+              <input type="number" disabled={locked} key={table.id+axis+table[axis]} defaultValue={table[axis]}
+                onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
+                onBlur={e=>{edit({...table,[axis]:e.currentTarget.valueAsNumber});e.currentTarget.value=String(table[axis]);}}/>
+            </label>)}
+          </div>
+          <label>Table notes<textarea rows={4} maxLength={1000} value={table.note} disabled={locked}
+            onBlur={()=>{lastNote.current=null;}} onChange={e=>edit({...table,note:e.target.value},true)}/></label>
+        </div> : party ? <div className={style.detail}>
+          <button className={style.back} onClick={()=>setBooking(null)}><ArrowLeft size={16}/> Bookings</button>
+          <div><div className="eyebrow">{party.ref}</div><h2>{party.name}</h2><p>{party.guests} guests · {zones[party.zone as Zone]}</p></div>
+          <strong>{fits.size?'Choose a table':'No single table fits this booking'}</strong>
+          {units.filter(t=>fits.has(t.id)).sort((a,b)=>a.max-b.max).map(t=>
+            <button className="secondary" disabled={locked} key={t.id} onClick={()=>edit({...t,assignment:party.id})}>
+              Assign to {t.code} · Fits {t.min}–{t.max}
+            </button>)}
+        </div> : <>
+          <div className={style.tabs}>{(['queue','tables'] as const).map(t=><button key={t}
+            aria-pressed={tab===t} onClick={()=>{setTab(t);setFilter('');}}>{t==='queue'?'To seat':'Tables'} <span>{t==='queue'?queue.length:units.length}</span></button>)}</div>
+          <label className={style.search}><Search size={16}/><input aria-label="Search" type="search" value={filter}
+            onChange={e=>setFilter(e.target.value)} placeholder={tab==='queue'?'Name, reference or zone':'Table, note or zone'}/></label>
+          <div className={style.list}>
+            {tab==='queue' ? buttons.length ? buttons.map(p=>
+              <button className={style.row} key={p.id} onClick={()=>setBooking(p.id)}>
+                <span><b>{p.name}</b><small>{p.ref} · {zones[p.zone as Zone]}</small></span>
+                <span className={style.count}>{p.guests}</span><ChevronRight size={15}/>
+              </button>) : <p>{filter?'No matching bookings':'No bookings eligible for single-table seating.'}</p>
+              : <>
+                {visible.map(t=><button className={style.row} key={t.id} onClick={()=>choose(t)}>
+                  <span><b>Table {t.code}</b><small>{zones[t.zone]} · {t.capacity} chairs</small></span>
+                  <small>{status(t)}</small><ChevronRight size={15}/>
+                </button>)}
+                {plan.inventory.length>0 && <details><summary>Outside the plan · {plan.inventory.length}</summary>
+                  {plan.inventory.filter(t=>matches(t.code+' '+t.zone)).map(t=><p key={t.code}>{t.code} · {zones[t.zone as Zone]??t.zone} · {t.status}</p>)}
+                </details>}
+              </>}
+          </div>
+        </>}
+      </aside>
+    </div>
+  </section>;
+}

@@ -1,0 +1,71 @@
+import type { Performance, Zone, Venue } from './common';
+
+export type Intent = 'booking' | 'waitlist' | 'corporate';
+export type GuestDraft = {
+  showId: number;
+  venue: Venue;
+  zone: Zone | '';
+  guests: number;
+  kind: Intent;
+  first: string;
+  last: string;
+  email: string;
+  phone: string;
+  company: string;
+  callback: boolean;
+  attending: string;
+  requests: string;
+  meals: Record<string, number>;
+  consent: boolean;
+  ageVersion: string;
+};
+export type Summary = {
+  kind: Intent;
+  showId: number;
+  date: string;
+  time: string;
+  venue: Venue;
+  guests: number;
+  section: string;
+  fullOnly: boolean;
+  price: number;
+  addons: number;
+  total: number;
+  payment: number;
+  fee: number;
+  balance: number;
+};
+export type GuestOrder = Summary & {
+  ref: string;
+  status: string;
+  schedule: string[][];
+  notice: string;
+  tickets: { id: number; name: string; revision: number; status: string }[];
+};
+export type Opening = {
+  shows: Performance[];
+  inclusions: string[];
+  meals: { id: string; name: string; unit: number }[];
+  mealShows: number[];
+  schedule: string[][];
+  sales: string;
+};
+export type GuestInfo = {
+  venues: Record<Venue, Opening>;
+  maxGuests: number;
+  corporateThreshold: number;
+  policy: { acknowledgement: string; explanation: string; version: string };
+  notices: { online: string; deposit: string; full: string; upfront: string; contact: string; nye: string };
+};
+
+export function fits(show: Performance, zone: Zone, guests: number) {
+  const offer = show.offers.find(item => item.zone === zone);
+  return Boolean(show.bookable && offer?.open && offer.min <= guests && offer.max >= guests &&
+    offer.remaining >= guests && !(guests === 2 && show.twoLimit));
+}
+
+export function isSoldOut(show: Performance) {
+  return !show.buyout && (show.status === 'sold_out' || show.status === 'sold-out' ||
+    (show.status === 'active' && show.eligible === true && show.offers.length > 0 &&
+      !show.offers.some(o => o.open && o.remaining >= o.min)));
+}

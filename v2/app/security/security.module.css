@@ -1,0 +1,17 @@
+.page { max-width:880px; padding:clamp(28px,5vw,64px) clamp(16px,4vw,40px); margin:auto; display:grid; gap:20px; }
+.page h1 { margin-top:8px; }
+.panel,.notice { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
+.row,.notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; padding:clamp(18px,3vw,28px); }
+.row>div:first-child { flex:1 1 280px; }
+.row+.row,.empty { border-top:1px solid var(--line); }
+.row h2,.row strong,.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.row h2 { font-size:19px; }
+.row h2 svg { color:var(--accent-ink); width:21px; }
+.row p { color:var(--muted); margin-top:8px; line-height:1.65; }
+.empty { color:var(--muted); padding:16px clamp(18px,3vw,28px); }
+.remove,.error { color:var(--danger); }
+.success { color:var(--success); }
+@media(max-width:540px) {
+  .row>button,.actions,.notice a { width:100%; }
+  .actions button { flex:auto; }
+}

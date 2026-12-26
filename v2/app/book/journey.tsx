@@ -1,0 +1,345 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import {
+  ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
+  MapPin, Minus, Plus, Ticket, UsersRound, Utensils,
+} from 'lucide-react';
+import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
+import { fits, isSoldOut, type GuestInfo, type GuestDraft, type Summary, type GuestOrder } from '../../lib/guest-types';
+import s from './book.module.css';
+
+async function post<T>(payload: unknown):Promise<T> {
+  const response = await fetch('/api/book', {
+    method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
+  }).catch(() => null);
+  if (!response) throw new Error('Connection lost. Your details are still here. Check My bookings before retrying.');
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error ?? 'Could not confirm. Check My bookings before retrying.');
+  return result;
+}
+
+function DatePicker({shows,choose,initial,schedule}:{shows:Performance[];choose:(show:Performance)=>void;initial?:string;schedule:string[][]}) {
+  const months = Array.from(new Set(shows.map(show => show.date.slice(0,7))));
+  const [selectedMonth,setMonth] = useState(initial?.slice(0,7) ?? months[0]);
+  const [selected,setSelected] = useState(initial ?? '');
+  const month = months.includes(selectedMonth) ? selectedMonth : months[0];
+  if (!month) return <p className={s.subtle}>No upcoming performances available.</p>;
+  const index = months.indexOf(month);
+  const [year,number] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year,number-1,1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year,number,0)).getUTCDate();
+  const active = shows.filter(show => show.date.startsWith(month) && (show.bookable || isSoldOut(show)));
+  const date = active.some(show => show.date === selected) ? selected : active.find(show => show.bookable)?.date ?? active[0]?.date;
+  return <>
+    <div className={s.month}>
+      <button type="button" aria-label="Previous month" disabled={!index} onClick={() => setMonth(months[index-1])}><ChevronLeft size={17}/></button>
+      <b aria-live="polite">{first.toLocaleDateString('en-ZA',{month:'long',year:'numeric',timeZone:'UTC'})}</b>
+      <button type="button" aria-label="Next month" disabled={index===months.length-1} onClick={() => setMonth(months[index+1])}><ChevronRight size={17}/></button>
+    </div>
+    <div className={s.calendar}>
+      {['Mo','Tu','We','Th','Fr','Sa','Su'].map(day => <span key={day}>{day}</span>)}
+      {Array.from({length:days},(_,i) => {
+        const value = month + '-' + String(i+1).padStart(2,'0');
+        const dayShows = active.filter(show => show.date === value);
+        const sold = !!dayShows.length && dayShows.every(isSoldOut);
+        return <button type="button" key={value} data-date={value} disabled={!dayShows.length}
+          style={i===0 ? {gridColumnStart:offset+1} : undefined} aria-pressed={value===date}
+          data-sold={sold} aria-label={showDate(value)+(sold ? ', sold out' : '')}
+          onClick={() => setSelected(value)}>{i+1}</button>;
+      })}
+    </div>
+    <div aria-live="polite" className={s.list}>
+      {!date && <p>No performances available this month.</p>}
+      {active.filter(show => show.date===date).map(show => {
+        const sold = isSoldOut(show);
+        return <button type="button" data-show-id={show.id} key={show.id} className={s.choice} onClick={() => choose(show)}>
+          <span><b>{showDate(show.date)}</b>
+            {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
+            <small>{sold ? 'Sold out' : show.fullOnly ? 'Full payment required' : 'The Royal Countess'}</small></span>
+          <span className={sold ? s.wait : 'primary'}>{sold ? 'Join Waitlist' : 'Continue'}<ArrowRight size={15}/></span>
+        </button>;
+      })}
+    </div>
+  </>;
+}
+
+function Bill({summary:b,paid=false}:{summary:Summary;paid?:boolean}) {
+  return <dl className={s.bill}>
+    <div><dt>{b.guests} × {money(b.price)}</dt><dd>{money(b.guests*b.price)}</dd></div>
+    {b.addons > 0 && <div><dt>Meals</dt><dd>{money(b.addons)}</dd></div>}
+    <div><dt>Booking total</dt><dd>{money(b.total)}</dd></div>
+    <div><dt>{paid ? 'Paid towards booking' : b.fullOnly ? 'Full payment' : 'Deposit'}</dt><dd>{money(b.payment)}</dd></div>
+    <div><dt>Transaction fee</dt><dd>{money(b.fee)}</dd></div>
+    <div><dt>Balance due</dt><dd>{money(b.balance)}</dd></div>
+    <div><dt>{paid ? 'Amount charged' : 'Pay now'}</dt><dd>{money(b.payment+b.fee)}</dd></div>
+  </dl>;
+}
+
+export function Confirmation({initial}:{initial: GuestOrder}) {
+  const [order,setOrder] = useState(initial);
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState('');
+  async function rename(event:FormEvent<HTMLFormElement>,id:number,revision:number) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const name = new FormData(event.currentTarget).get('name');
+      setOrder(await post<GuestOrder>({action:'name',ref:order.ref,id,revision,name}));
+    } catch (err) {setError((err as Error).message);}
+    finally {setSaving(false);}
+  }
+  return <article className={s.document}>
+    <Link href="/book?mine=1" className={s.back}><ArrowLeft size={16}/> My bookings</Link>
+    <div className={s.result}><CircleCheck size={26}/> {order.ref}</div>
+    <h1>{order.kind==='booking' ? order.status==='confirmed' ? 'Booking confirmed' : 'Booking details' :
+      order.kind==='waitlist' ? 'Waitlist request received' : 'Corporate enquiry received'}</h1>
+    <p>{venues[order.venue]} · {showDate(order.date)}</p>
+    <p>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
+    {order.kind==='booking' && <>
+      <Bill summary={order} paid/>
+      <p>{order.notice}</p>
+      <h2>Your evening</h2>
+      {order.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
+      <h2>Tickets</h2>
+      {order.tickets.map((ticket,index) => <details className={s.fold} key={ticket.id}>
+        <summary>Ticket {index+1} of {order.tickets.length} · {ticket.name || 'Add guest name'}</summary>
+        <p>{order.ref} · {order.section} · Table TBC</p>
+        {ticket.status==='valid' && order.status==='confirmed' ?
+          <form onSubmit={event => rename(event,ticket.id,ticket.revision)} className={s.search}>
+            <input className="field" name="name" aria-label="Guest name" maxLength={120} required defaultValue={ticket.name}/>
+            <button className="secondary" disabled={saving}>Save name</button>
+          </form> : <p>{ticket.status}</p>}
+      </details>)}
+      {error && <p role="alert">{error}</p>}
+    </>}
+    <Link href="/book" className="primary">Book another evening <ArrowRight size={16}/></Link>
+  </article>;
+}
+
+export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope:string}) {
+  const router = useRouter();
+  const [step,setStep] = useState(0);
+  const [draft,set] = useState<GuestDraft>({
+    showId:0, venue:initial, zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
+    requests:'',company:'',callback:false,attending:'',meals:{},consent:false,ageVersion:info.policy.version,
+  });
+  const [error,setError] = useState('');
+  const [waiting,busy] = useState(false);
+  const [quote,setQuote] = useState<{summary:Summary;version:string} | null>(null);
+  const [accepted,accept] = useState(false);
+  const key = useRef('');
+  const pending = 'z2.booking.'+scope;
+  const [recovery,setRecovery] = useState<'ready'|'checking'|'blocked'>('ready');
+  const confirm = useCallback((ref:string) => {
+    if (typeof ref!=='string' || !ref) throw new Error('Could not verify your booking reference.');
+    if (sessionStorage.getItem(pending)===key.current) sessionStorage.removeItem(pending);
+    router.replace('/book?ref='+encodeURIComponent(ref));
+  },[pending,router]);
+  const recover = useCallback(async (failure?:string) => {
+    try {
+      const request = sessionStorage.getItem(pending);
+      if (request) {
+        key.current = request;
+        setRecovery('checking');
+        const result = await post<{ref:string|null}>({action:'recover',key:request,scope});
+        if (result.ref!==null) return confirm(result.ref);
+      }
+      // Even a negative lookup can race the original request. Keep its key on retry.
+      setRecovery('ready');
+      busy(false);
+      if (failure) {setError(failure); router.refresh();}
+    } catch {
+      // Browsing remains available when storage is disabled. Submission checks it before sending.
+      if (key.current) setRecovery('blocked');
+    }
+  },[pending,scope,confirm,router]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) void recover(); });
+    return () => { active = false; };
+  },[recover]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const data = info.venues[draft.venue];
+  const show = data.shows.find(item => item.id===draft.showId);
+  const group = draft.kind==='corporate';
+  const alternative = data.shows.find(option => option.bookable && !option.twoLimit &&
+    option.offers.some(offer => fits(option,offer.zone,2)));
+  const waitingList = draft.kind==='waitlist';
+  const purchase = !waitingList && !group;
+  const selected = show?.offers.find(offer => offer.zone===draft.zone);
+  const valid = !!show && !!selected && (group || fits(show,selected.zone,draft.guests));
+  const signed = info.notices;
+  function update(patch:Partial<GuestDraft>) {
+    set(d => ({...d,...patch}));
+    setError(''); accept(false);
+  }
+  function move(to:number) {
+    setStep(to); setError(''); accept(false);
+    requestAnimationFrame(() => heading.current?.focus({preventScroll:false}));
+  }
+  function choose(show:Performance) {
+    if (draft.showId===show.id && isSoldOut(show)===waitingList) {
+      move(waitingList ? 2 : 1);
+      return;
+    }
+    const sold = isSoldOut(show);
+    update({showId:show.id,kind:sold ? 'waitlist' : draft.guests >= info.corporateThreshold ? 'corporate' : 'booking',
+      zone:'',meals:{},consent:false});
+    move(sold ? 2 : 1);
+  }
+  function party(next:number) {
+    const guests = Math.max(0,Math.min(next,info.maxGuests));
+    const kind = waitingList ? 'waitlist' : guests >= info.corporateThreshold ? 'corporate' : 'booking';
+    update({guests,kind,meals:kind!=='booking'?{}:draft.meals,consent:false});
+  }
+  async function review(event:FormEvent) {
+    event.preventDefault();
+    setError(''); busy(true);
+    try {
+      const response = await post<{summary:Summary;version:string}>({action:'review',draft});
+      key.current ||= crypto.randomUUID();
+      setQuote(response); move(3);
+    } catch (err) {
+      setError((err as Error).message); router.refresh();
+    } finally {busy(false);}
+  }
+  async function finish() {
+    if(waiting || !accepted || !key.current)return;
+    setError(''); busy(true);
+    try {
+      // Only the opaque id survives reload. Never persist a quote, contact details or requests.
+      sessionStorage.setItem(pending,key.current);
+    } catch {
+      setError('Allow session storage to protect against duplicate submissions. No request was sent.');
+      busy(false);
+      return;
+    }
+    try {
+      const result = await post<GuestOrder>({action:'place',draft,key:key.current,scope,version:quote?.version,accepted});
+      confirm(result.ref);
+    } catch (err) {
+      await recover((err as Error).message);
+    }
+  }
+  if (recovery!=='ready') return <article className={s.document}>
+    <h1>{recovery==='checking' ? 'Checking your booking…' : 'Check your booking'}</h1>
+    {recovery==='blocked' && <>
+      <p role="alert">We couldn’t verify your last request. Check again before making another booking.</p>
+      <button type="button" className="primary" onClick={() => recover()}>Check booking</button>
+      <Link className={s.back} prefetch={false} href="/book?mine=1">My bookings</Link>
+    </>}
+  </article>;
+  const count = <div className={s.party}>
+    <div><b>Guests</b>{group && <small>Corporate enquiry</small>}</div>
+    <div className={s.counter}>
+      <button aria-label="Remove guest" type="button" disabled={draft.guests<=1} onClick={() => party(draft.guests-1)}><Minus size={15}/></button>
+      <input aria-label="Guests" type="number" inputMode="numeric" required min={1} max={info.maxGuests} value={draft.guests || ''} onChange={e => party(Number(e.target.value))}/>
+      <button aria-label="Add guest" type="button" disabled={draft.guests>=info.maxGuests} onClick={() => party(draft.guests+1)}><Plus size={15}/></button>
+    </div>
+  </div>;
+  return <div className={s.frame}>
+    <div className={s.cover}>
+      <Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
+      <div className={s.poster}>
+        <span><MapPin size={15}/> {venues[draft.venue]}</span>
+        <h2>{draft.venue==='cape-town' ? 'The Night Court' : 'The Spring Court'}</h2>
+        <div className={s.about}>{data.inclusions.map((text,index) => <p key={text}>{index===2?<Clock3 size={15}/>:<Utensils size={15}/>} {text}</p>)}</div>
+      </div>
+    </div>
+    <div className={s.panel}>
+      <div className={s.nav}>
+        {step>0 ? <button className={s.back} disabled={waiting} onClick={() => move(waitingList && step===2 ? 0 : step-1)}><ArrowLeft size={16}/> Back</button> :
+          <span className="eyebrow">THE ROYAL COUNTESS</span>}
+        <Link className={s.back} prefetch={false} href="/book?mine=1"><Ticket size={16}/> My bookings</Link>
+      </div>
+      <h1 tabIndex={-1} ref={heading}>{step===0?'Book your evening':step===1?'Choose your seats':step===2 ?
+        waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
+      {step===0 ? <>
+        <div className={s.tabs}>{(Object.keys(venues) as Venue[]).map(venue =>
+          <button aria-pressed={draft.venue===venue} key={venue} onClick={() => update({venue,showId:0,zone:'',meals:{},consent:false})}>{venues[venue]}</button>)}</div>
+        {data.sales ? <p>{data.sales}</p> : <DatePicker key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
+      </> : <>
+        <div className={s.meta}>
+          <CalendarDays size={15}/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another performance'}
+          {step>=2 && <><UsersRound size={15}/>{draft.guests} {selected && ' · '+selected.name}</>}
+        </div>
+        {step===1 && <>
+          {count}
+          {show?.twoLimit && draft.guests===2 && <>
+            <p role="alert">Bookings for two are full. Choose another performance.</p>
+            {alternative && <button className="secondary" onClick={() => choose(alternative)}>Try {showDate(alternative.date)} <ArrowRight size={14}/></button>}
+          </>}
+          <div className={s.list}>{show?.offers.map(offer => {
+            const allowed = group || fits(show,offer.zone,draft.guests);
+            return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={() => update({zone:offer.zone})}>
+              <span><b>{offer.name}</b><small>{group ? 'Seating preference' : !offer.open || offer.remaining<offer.min ? 'Sold out' :
+                offer.min+'–'+offer.max+' guests · '+offer.remaining+' available'}</small></span>
+              <span>{!group && money(offer.price)} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>
+            </button>;
+          })}</div>
+          <p className={s.subtle}>{group?'The Box Office will review your request.':'Prices are per guest. Specific tables are not guaranteed.'}</p>
+          <button className={'primary '+s.next} disabled={!valid || !Number.isInteger(draft.guests) || draft.guests<1} onClick={() => move(2)}>Continue <ArrowRight size={16}/></button>
+        </>}
+        {step===2 && <form onSubmit={review}>
+          <fieldset disabled={waiting} className={s.fields}>
+            {waitingList && count}
+            <div className={s.columns}>
+              <label>First name<input className="field" required value={draft.first} autoComplete="given-name" onChange={e=>update({first:e.target.value})}/></label>
+              <label>Last name<input className="field" required value={draft.last} autoComplete="family-name" onChange={e=>update({last:e.target.value})}/></label>
+            </div>
+            <label>Email address<input className="field" type="email" required autoComplete="email" value={draft.email} onChange={e=>update({email:e.target.value})}/></label>
+            <label>Mobile number<input className="field" type="tel" required autoComplete="tel" placeholder="+27" value={draft.phone} onChange={e=>update({phone:e.target.value})}/></label>
+            {group && <><label>Company<input className="field" required minLength={2} value={draft.company} onChange={e=>update({company:e.target.value})}/></label>
+              <label className={s.check}><input type="checkbox" checked={draft.callback} onChange={e=>update({callback:e.target.checked})}/>Request a call from a corporate booking agent</label></>}
+            {purchase && <details className={s.fold}>
+              <summary>Dietary requirements and special requests</summary>
+              {data.meals.length>0 && !data.mealShows.includes(draft.showId) && <p>Kosher and Strictly Halaal meals must be ordered at least 72 hours before the performance.</p>}
+              {data.meals.map(meal => data.mealShows.includes(draft.showId) || draft.meals[meal.id] ? <label className={s.meal} key={meal.id}>{meal.name} · {money(meal.unit)}
+                <input className="field" type="number" aria-label={meal.name} min={0} max={draft.guests} value={draft.meals[meal.id] ?? 0} onChange={e=>{
+                  const meals={...draft.meals};
+                  if(Number(e.target.value)>0) meals[meal.id]=Number(e.target.value);
+                  else delete meals[meal.id];
+                  update({meals});
+                }}/>
+              </label> : null)}
+              <label>Attending guest, if different<input className="field" value={draft.attending} maxLength={120} onChange={e=>update({attending:e.target.value})}/></label>
+              <label>Dietary needs and other requests<textarea className="field" value={draft.requests} maxLength={2000} onChange={e=>update({requests:e.target.value})}/></label>
+            </details>}
+            {group && <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>}
+            <label className={s.check}><input type="checkbox" required checked={draft.consent} onChange={e=>update({consent:e.target.checked})}/>
+              <span>{info.policy.acknowledgement} I accept the <a href="/book?policy=booking-terms" target="_blank" rel="noreferrer">booking terms</a> and consent to Zingara processing these details for this booking. <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy policy</a></span>
+            </label>
+            <button className={'primary '+s.next}>{waiting?'Checking…':purchase?'Review booking':'Review request'} <ArrowRight size={16}/></button>
+          </fieldset>
+        </form>}
+        {step===3 && quote && <>
+          <p>{draft.first} {draft.last} · {draft.email}</p>
+          {purchase ? <>
+            <Bill summary={quote.summary}/>
+            <div className={s.terms}>
+              <strong>Payment and gratuity:</strong>
+              {quote.summary.fullOnly ? <p>Full payment is required. {signed.nye}</p> : <><p>{signed.online}</p><p>{signed.upfront}</p><p>{signed.contact}</p></>}
+            </div>
+            <details className={s.fold}>
+              <summary>Your evening</summary>
+              {data.inclusions.map(text => <p key={text}>{text}</p>)}
+              {data.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
+            </details>
+          </> : <p>{group ? draft.company+' · Corporate enquiry' : 'Waitlist request'}. This request does not reserve seats.</p>}
+          <label className={s.check}><input type="checkbox" disabled={waiting} checked={accepted} onChange={e=>accept(e.target.checked)}/>
+            <span>I have reviewed the {purchase?'payment':'request'} and <a href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">cancellation policy</a>.</span>
+          </label>
+          <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?'Pay '+money(quote.summary.payment+quote.summary.fee):'Send request'} <ArrowRight size={16}/></button>
+        </>}
+        {error && <p role="alert">{error}</p>}
+      </>}
+      <a className={s.legal} target="_blank" rel="noreferrer" href="/book?policy=all">Legal Centre</a>
+    </div>
+  </div>;
+}

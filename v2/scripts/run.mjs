@@ -1,0 +1,20 @@
+import {existsSync, readdirSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {resolve} from 'node:path';
+import {createRequire} from 'node:module';
+
+const action=process.argv[2];
+if(!['start','dev','build'].includes(action) || process.argv.length!==3)throw Error('Choose build, start or dev.');
+if(Number(process.versions.node.split('.')[0])!==24 || !existsSync('lib/schema.sql') ||
+  readdirSync('.').some(f=>/^\.env($|\.)/.test(f)) || existsSync('.vercel') || existsSync('../supabase/.temp/project-ref'))
+  throw Error('Use the isolated v2 directory on Node 24 with no provider configuration.');
+process.umask(0o077);
+const env={PATH:process.env.PATH, HOME:resolve('.state'), TMPDIR:process.env.TMPDIR,
+  NEXT_TELEMETRY_DISABLED:'1',Z2_LOCAL:'1', Z2_QA:process.env.Z2_QA==='1'?'1':'0',
+  NODE_OPTIONS:'--require "' + resolve('scripts/loopback.cjs') + '"'};
+const args=[createRequire(import.meta.url).resolve('next/dist/bin/next'),action];
+if(action!=='start')args.push('--webpack');
+if(action!=='build')args.push('-H','127.0.0.1','-p','4270');
+const proc=spawn(process.execPath,args,{stdio:'inherit',env});
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>proc.kill(signal));
+proc.on('exit',code=>{process.exitCode=code??1});
