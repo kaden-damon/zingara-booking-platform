@@ -45,21 +45,33 @@ export function staffSaleClaims(show:number,id:number){
   const proof=splitComp?verifyComplimentary(id):verifyStaffSale(id);
   expectInput(proof.show===show&&proof.ticketCount===proof.guests&&proof.seating.length>0,stale,409);
   const owned=ownedClaims(show,id,'staff-sale:'+proof.version,proof.seating);
+  verifyClaimHistory(show,id,owned,proof.seating,true);
+  return {proof,owned};
+}
+
+export function directCancellationClaims(show:number,id:number){
+  const claims=contractClaims(show,id,false);
+  expectInput(!claims.b.buyout&&!JSON.parse(claims.b.origin).corporatePaymentExpiredAt&&
+    !(exists('legacy_booking_payment_evidence')&&db().prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(id)),stale,409);
+  verifyClaimHistory(show,id,claims.owned,claims.state.seating,false);
+  return claims;
+}
+
+function verifyClaimHistory(show:number,id:number,owned:ReturnType<typeof ownedClaims>,seating:{zoneId:Zone}[],standard:boolean){
   // A zone is replaced independently of the others. The last immutable
   // decision for each zone must still account for its entire table set.
   const decisions=exists('floor_changes')?db().prepare(`SELECT f.revision,json_extract(e.data,'$.zone') zone,
       json_extract(e.data,'$.bookings[0].targets') targets
     FROM events e LEFT JOIN floor_changes f ON f.actor=e.actor AND f.show_id=? AND f.revision=json_extract(e.data,'$.revision')
-    WHERE e.action='floor.saved' AND e.target=? AND json_extract(e.data,'$.staffSale')=1
+    WHERE e.action='floor.saved' AND e.target=? AND ${standard?"json_extract(e.data,'$.staffSale')=1":"json_extract(e.data,'$.contractRevision') IS NOT NULL"}
       AND json_extract(e.data,'$.bookings[0].id')=? ORDER BY e.id`).all(show,String(show),id):[];
   const latest=new Map(decisions.map(entry=>[entry.zone,entry]));
-  for(const {zoneId} of proof.seating){
+  for(const {zoneId} of seating){
     const decision=latest.get(zoneId),claims=owned.filter(t=>t.zone===zoneId);
     if(!decision&&!claims.length)continue;
     expectInput(decision?.revision&&claims.every(t=>t.revision===decision.revision)&&
       decision.targets===JSON.stringify(claims.map(t=>t.table_id)),stale,409);
   }
-  return {proof,owned};
 }
 
 function zoneEvidence(show:number,id:number,buyout:boolean,standard:boolean){

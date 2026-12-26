@@ -28,7 +28,8 @@ async function handle(request: Request) {
     check();
     if(['seats','table-set','release-set','zone-tables','release-zone','seat-note','move-zone'].includes(data?.action)){
       const {editor,lockId,...command}=data;
-      return reply(manageFloor(staff,command,check,requiredHolder(editor,lockId)));
+      const financial=command.action==='move-zone'&&['charge','reduce'].includes(command.decision);
+      return reply(manageFloor(staff,command,financial?access.checkFresh:check,requiredHolder(editor,lockId)));
     }
     if(data?.action==='configure'||data?.action==='adopt')return reply(manageFloor(staff,data,access.checkFresh));
     if(data?.action!==undefined)return reply(manageFloor(staff,data,check));

@@ -233,7 +233,8 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
     )
     SELECT e.id AS id,e.actor,e.action,e.created,
       CASE
-        WHEN e.action='booking.zone-change' THEN json_object('from',json_extract(e.data,'$.from'),'to',json_extract(e.data,'$.to'))
+        WHEN e.action='booking.zone-change' THEN json_object('from',json_extract(e.data,'$.from'),'to',json_extract(e.data,'$.to'),
+          'decision',json_extract(e.data,'$.decision'),'fromTotal',json_extract(e.data,'$.before.total'),'toTotal',json_extract(e.data,'$.after.total'))
         WHEN e.action='booking.gratuity-recorded' THEN json_object('agreed',json_extract(e.data,'$.accepted'),'amount',json_extract(e.data,'$.gratuity'))
         WHEN e.action IN ('balance.create-guest-deposit','balance.create-deposit','balance.create','balance.send','balance.revoke')
           THEN json_object('amount',json_extract(e.data,'$.amount'),'guests',json_extract(e.data,'$.guests'))
@@ -246,8 +247,8 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.fee') END fee,
       NULL tableCode, NULL fromCode, NULL released,
       ${edits?'d.previous,d.current':'NULL previous,NULL current'},
-      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
-      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected') THEN json_extract(e.data,'$.after.balance') END afterBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.after.balance') END afterBalance,
       CASE WHEN e.action='booking.show-transfer' THEN json_object(
         'before',json(CASE WHEN m.origin IS NOT NULL THEN json_extract(e.data,'$.before') END),
         'after',json(CASE WHEN m.destination IS NOT NULL THEN json_extract(e.data,'$.after') END)) END moved
@@ -270,7 +271,7 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
   `).all(scope,ref,...(edits?[booking.id]:[]),ref,cutoff,String(booking.show_id),ref,cutoff,booking.id) as unknown as Entry[];
   type Stop={venue:Venue;date:string;time:string;table:string|null};
   const activity=rows.slice(0,25).map(({previous,current,moved,effect,...entry})=>({
-    financial:effect?JSON.parse(effect) as {from?:Zone;to?:Zone;amount?:number;agreed?:number;fromGuests?:number;guests?:number;fromTotal?:number;toTotal?:number}:null,
+    financial:effect?JSON.parse(effect) as {from?:Zone;to?:Zone;decision?:string;amount?:number;agreed?:number;fromGuests?:number;guests?:number;fromTotal?:number;toTotal?:number}:null,
     transfer:moved?JSON.parse(moved) as {before:Stop|null;after:Stop|null}:null,
     ...entry,changes:previous&&current?changesBetween(JSON.parse(previous),JSON.parse(current)):[],
   }));

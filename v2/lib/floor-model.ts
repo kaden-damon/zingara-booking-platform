@@ -49,7 +49,7 @@ export type LayoutCommand = {
 export type Command = { show: number; revision: number; key: string; edits: Edit[]; layout?:LayoutRef };
 
 export type FloorAction =
-  | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price';snapshot:string;confirm:true}
+  | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price'|'charge'|'reduce';snapshot:string;confirm:true}
   | ({action:'seats'; party:number} & Seating)
   | ({action:'table-set'|'release-set';party:number;tables:number[];reviewedPlan?:string} & TableSet)
   | ({action:'seat-note';party:number;version:string;note:string}&Seat)

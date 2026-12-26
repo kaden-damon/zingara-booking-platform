@@ -1,5 +1,6 @@
 'use client';
 
+import {EftFields} from '../payments/eft-fields';
 import {StaffAgreement} from '../book/agreement';
 import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
@@ -141,6 +142,7 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
   const [extras,change]=useState<BookingAddon[]>(state?.extras??source?.meals??[]);
   const addonTotal=extras.reduce((sum,a)=>sum+Math.round((a.unitPrice??0)*100)*(a.quantity??1),0);
   const [mixed,enable]=useState(false),[count,setCount]=useState(String(state?.guests??source?.guests??''));
+  const [basis,selectBasis]=useState('unpaid');
   const [promoCode,setPromoCode]=useState('');
   const promo=promoCode.trim()?{promoCode:promoCode.trim()}:{};
   const [counts,assign]=useState<Record<string,{comp:number;category:string}>>({});
@@ -170,6 +172,7 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     save({guests:Number(v.guests),ticket:result?.ticket??toCents(ticket),discount:result?.discount??toCents(discount),
       gratuity:result?.gratuity??toCents(gratuity),extras,total,seating,...mixed?{allocations,allocationProof:result?.proof,...promo}:{},
       ...record?{action:'amend'}:{action:'create',attending:v.attending,requests:v.requests,contact:v.contact,basis:v.basis,
+        ...(v.basis==='invoice-paid'?{eft:{amount:v.amount,received:v.received,bank:v.bank,note:v.note,confirmed:!!v.confirmed}}:{}),
         approval:v.approval,ageVersion:ageRestrictionPolicy.version,consent:!!v.consent}});
   }
   return <form className={fields} onSubmit={submit}>
@@ -196,8 +199,10 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
       {show.prices&&<label>Discount (R)<input className="field" type="number" min={0} step="0.01" required value={discount}
         onChange={e=>reduce(e.target.value)}/></label>}
       </>}
-      {!record&&<label>Payment agreement<select className="field" name="basis"><option value="unpaid">Unpaid</option>
-        <option value="invoice-outstanding">Invoice outstanding</option></select></label>}
+      {!record&&<label>Payment agreement<select className="field" name="basis" value={basis} onChange={e=>selectBasis(e.target.value)}>
+        <option value="unpaid">Unpaid</option>
+        <option value="invoice-outstanding">Invoice outstanding</option>
+        {show.prices&&<option value="invoice-paid">Invoiced – Paid In Full</option>}</select></label>}
     </div>
     <Extras show={show} items={extras} change={change} fromEnquiry={!!source}/>
     <p>Meals and add-ons · {money(addonTotal)}</p>
@@ -209,6 +214,8 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     {result?.promoCode&&<p>Discount · {result.promoCode} · {money(result.discount)}</p>}
     {result&&<p>Tickets {money(result.ticket)} · Gratuity {money(result.gratuity)}</p>}
     {(!mixed||result)&&<h2>Agreed total · {money(total)}</h2>}
+    {!!record?.paid&&<p className={s.sub}>Received {money(record.paid)} · {total<record.paid?'Review excess payment':('Outstanding '+money(total-record.paid))}</p>}
+    {!record&&data&&show.prices&&basis==='invoice-paid'&&<EftFields today={data.today} key={total}/>}
     {!record&&<>
       {show.restricted&&<label>Management approval reason<input name="approval" className="field" minLength={3} maxLength={500} required/></label>}
       <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>

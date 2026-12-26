@@ -225,9 +225,14 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
       date=new Date(Number(row.decision)).toISOString();
     }
     if(initial)original.add(bookingId);
+    // Corporate EFTs are recorded as booking.settled even at creation. The
+    // release uses prior paid value and status when the receipt was filed.
+    // Rows are in verified receipt order, independent of bank date and any
+    // later change to the booking obligation.
+    const firstCorporateEft=manual&&corporate.has(bookingId)&&!sums.has(bookingId);
     sums.set(bookingId,(sums.get(bookingId)??0)+amount);
     payments.push({id:String(row.id),bookingId,createdAt:date,processedAt:date,paymentStatus:String(row.status),
-      paymentType:initial?(row.status==='deposit_paid'?'deposit':'full_payment'):'balance',
+      paymentType:initial||firstCorporateEft?(row.status==='deposit_paid'?'deposit':'full_payment'):'balance',
       amount:amount/100,transactionFeeAmount:fee/100,providerGrossAmount:manual?0:(amount+fee)/100,
       providerTransactionId:null,method:zero?'platform':manual?'eft':'isolated'});
   }

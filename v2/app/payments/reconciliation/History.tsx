@@ -12,7 +12,7 @@ const labels:Record<string,string>={
   matched:'Matched',duplicate:'Duplicate',conflict:'Conflicting source',unmatched:'Unmatched',
   'amount-mismatch':'Amount mismatch','provider-reversal':'Provider reversal','unmatched-reversal':'Unmatched reversal',
   'identity-required':'Check payment identity','missing-receipt':'Missing receipt',ambiguous:'Ambiguous',
-  closed:'Closed booking','late-payment':'Late payment',
+  closed:'Closed booking','late-payment':'Late payment','reversal-review':'Review reversal',
 };
 const value=(amount:number|null)=>amount===null?'—':money(amount);
 
@@ -26,8 +26,8 @@ export function History({data}:{data:ReconciliationDesk}){
   const [pending,transition]=useTransition();
   const retry=useRef({payload:'',key:''});
   const router=useRouter();
-  const matching=rows.filter(row=>row.result==='matched');
-  const visible=rows.filter(row=>filter==='all'||(filter==='exceptions'?row.result!=='matched':row.result===filter));
+  const {matched}=data;
+  const visible=rows.filter(row=>filter==='all'||(filter==='exceptions'?row.currentResult!=='matched':row.currentResult===filter));
   const active=visible.find(row=>row.id===focus);
   async function submit(event:FormEvent<HTMLFormElement>,action:'import'|'review'){
     event.preventDefault();
@@ -92,16 +92,16 @@ export function History({data}:{data:ReconciliationDesk}){
         <button className="secondary">Open file</button>
       </form>
       <div className={s.tiles}>
-        <div className={s.tile}><span>Matched</span><strong>{matching.length} / {selected.records}</strong></div>
-        <div className={s.tile}><span>Exceptions</span><strong>{rows.length-matching.length}</strong></div>
-        <div className={s.tile}><span>Matched booking value</span><strong>{money(matching.reduce((n,r)=>n+(r.applied??0),0))}</strong></div>
-        <div className={s.tile}><span>Transaction fees</span><strong>{money(matching.reduce((n,r)=>n+(r.fee??0),0))}</strong></div>
+        <div className={s.tile}><span>Matched</span><strong>{matched.count} / {selected.records}</strong></div>
+        <div className={s.tile}><span>Exceptions</span><strong>{rows.length-matched.count}</strong></div>
+        <div className={s.tile}><span>Matched booking value</span><strong>{money(matched.applied)}</strong></div>
+        <div className={s.tile}><span>Transaction fees</span><strong>{money(matched.fee)}</strong></div>
       </div>
       <section className={s.card}>
         <div className={s.bar}><h2>Source transactions</h2>
           <select className="field" aria-label="Result" value={filter} onChange={e=>{setFilter(e.target.value);setFocus(undefined)}}>
             <option value="all">All results</option><option value="exceptions">Exceptions</option>
-            {[...new Set(rows.map(r=>r.result))].map(key=><option key={key} value={key}>{labels[key]}</option>)}
+            {[...new Set(rows.map(r=>r.currentResult))].map(key=><option key={key} value={key}>{labels[key]}</option>)}
           </select>
         </div>
         <p className={s.sub}>Imported by {selected.actor} · {selected.ignored} unrelated rows skipped</p>
@@ -110,7 +110,7 @@ export function History({data}:{data:ReconciliationDesk}){
             <th key={title}>{title}</th>)}</tr></thead>
             <tbody>{visible.map(row=><tr key={row.id}>
               <td><button className={s.link} aria-label={'Review row '+row.ordinal} onClick={()=>setFocus(row.id)}>{row.ref}</button></td>
-              <td>{row.event}</td><td>{labels[row.result]}</td>
+              <td>{row.event}</td><td>{labels[row.currentResult]}</td>
               {[row.gross,row.applied,row.fee,row.processing,row.net].map((n,i)=><td key={i}>{value(n)}</td>)}
               <td>{row.reviews[0]?.decision??'—'}</td>
             </tr>)}</tbody>
@@ -119,7 +119,10 @@ export function History({data}:{data:ReconciliationDesk}){
         {!visible.length&&<p>No transactions match this filter.</p>}
       </section>
       {active&&<section className={s.card} key={active.id}>
-        <h2>{active.ref} · {labels[active.result]}</h2>
+        <h2>{active.ref} · {labels[active.currentResult]}</h2>
+        {active.result!==active.currentResult&&<p className={s.sub}>At import · {labels[active.result]}
+          {active.related&&active.related!==selected.id&&<> · <Link className={s.link}
+            href={'/payments/reconciliation?venue='+venue+'&id='+active.related}>Open related file</Link></>}</p>}
         <p className={s.sub}>{active.date.replace('T',' ')} · {active.candidates} candidate receipts</p>
         <form className={s.form} onSubmit={e=>submit(e,'review')}>
           <label>Finding<select name="decision" className="field">

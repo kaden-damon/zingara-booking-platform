@@ -29,7 +29,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   const corporate=b.source==='corporate-direct';
   const links=b.source!=='online'?null:linkPanel(access.user,ref);
   const reduction=corporate||!privateView?null:reductionReviews(access.user,ref)[0];
-  const cancelled=!corporate&&privateView&&b.status==='cancelled'?cancellations(access.user,ref)[0]:undefined;
+  const cancelled=privateView&&b.status==='cancelled'?cancellations(access.user,ref)[0]:undefined;
   let fresh=true;
   try{access.checkFresh()}catch{fresh=false}
   return <div className={s.wrap}>
@@ -55,7 +55,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
       <Eft reference={ref} version={version} fresh={fresh} today={todaySA()} entry={record.correctable}/>
     </details>}
     {!!record.unpaidOverride&&<p className={s.sub}>Required before ticket issue · {money(record.unpaidOverride)}</p>}
-    {corporate&&b.status==='cancelled'&&<p className={s.sub}>Recording an EFT leaves this booking cancelled.
+    {record.lateEft&&<p className={s.sub}>Recording an EFT leaves this booking cancelled.
       {' '}<Link className={s.link} href={'/corporate?ref='+encodeURIComponent(ref)}>Review reinstatement</Link></p>}
     {eligible&&<Eft reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
     </div>

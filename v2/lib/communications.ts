@@ -16,8 +16,9 @@ import {dailyWaitlist} from './enquiry-actions';
 import {staffVenues} from './staff';
 import {installReviews,inviteDue,reviewSchedule,reviewDisposition} from './communications-reviews';
 
-export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply';
+export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply'|'ticket-resend'|'confirmation-resend';
 export const topics:Record<MessageKind,string>={
+  'ticket-resend':'Ticket Resend','confirmation-resend':'Confirmation Resend',
   'custom-message':'Custom Guest Message','balance-link':'Payment links','booking-transfer':'Updated tickets','cancellation-refund':'Cancellation notices',
   'post-show-review':'Review invitations','review-reply':'Review replies',
   'booking-confirmation':'Booking confirmations','payment-received':'Payment receipts',
@@ -54,7 +55,7 @@ export function rules(){
 function readRules(){
   const saved=db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='message_rules'").get()
     ? db().prepare('SELECT * FROM message_rules').all():[];
-  return (Object.keys(topics) as MessageKind[]).filter(t=>t!=='review-reply').map(topic=>{
+  return (Object.keys(topics) as MessageKind[]).filter(t=>!['review-reply','ticket-resend','confirmation-resend'].includes(t)).map(topic=>{
     const r=saved.find(v=>v.topic===topic);
     return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),revision:Number(r?.revision??0),activation:Number(r?.activation??0)};
   });

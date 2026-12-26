@@ -165,14 +165,26 @@ test('manual links expire, respect recipient drift, role scope and privacy acros
 test('moved ticket and cancellation envelopes follow the actual booking and never include a stale live ticket',()=>{
   const {ref}=buy('2099-04-01'),destination=show('2099-04-02');
   dispatch();
+  const request={kind:'ticket-resend',action:'preview',ref,venue:'cape-town'};
+  const before=compose(access(owner),request);
+  assert.ok('version' in before);
   const options=transferOptions(owner,ref),target=options.shows.find(s=>s.id===destination)!;
   transferBooking(access(owner),{ref,destination,signature:target.signature,revision:options.revision,request:randomUUID()});
   dispatch();
   const moved=messages(ref,'booking-transfer');
   assert.equal(moved.count,1);assert.match(moved.body!.message,/April 2099/);
+  const resend={...request,action:'file',version:before.version,request:randomUUID()};
+  assert.throws(()=>compose(access(owner),resend),{status:409});
+  const current=compose(access(owner),request);
+  assert.ok('version' in current);
+  assert.notEqual(current.message,before.message);
+  compose(access(owner),{...resend,version:current.version});
+  assert.equal(messages(ref,'ticket-resend').body!.message,current.message);
   const preview=manageBooking(access(owner),{ref,action:'cancellation-preview'},true);
+  assert.ok('revision' in preview);
   const cmd={ref,action:'cancel',revision:preview.revision,request:randomUUID(),reason:'Fictional cancellation'};
   manageBooking(access(owner),cmd,true);manageBooking(access(owner),cmd,true);
+  assert.throws(()=>compose(access(owner),request),{status:404});
   dispatch();dispatch();
   const notice=messages(ref,'cancellation-refund');
   assert.equal(notice.count,1);

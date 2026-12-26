@@ -1,4 +1,6 @@
 import {createHash} from 'node:crypto';
+import {getBookingBarAddonTotal} from '@/lib/bookingAddons';
+import {canonicalOperationalFinancialComponents,validateOperationalFinancialComponents} from '@/lib/bookingOperationalAuthority';
 import type {BookingAddon} from '@/lib/zingaraDemo';
 import type {CorporateBookingOperations} from '@/lib/corporateBookingOperations';
 import {readCorporateBuyoutAgreement,type CorporateBuyoutAgreement} from '@/lib/corporateBuyoutAgreement';
@@ -14,10 +16,11 @@ export const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(
 export const exists=(name:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
 export type Split={zoneId:Zone;pax:number};
 export type Terms={
+  revisedComponents?:string;
   promotion?:{promoCodeId:string;code:string;revision:number;subtotalAmount:number;discountAmount:number};
   distribution?:ReturnType<typeof import('./guest-allocations').staffDistribution>;
   guests:number;seating:Split[];ticket:number;gratuity:number;discount:number;extras:BookingAddon[];total:number;
-  basis:'invoice-outstanding'|'unpaid';entitlement:number;operations:CorporateBookingOperations;
+  basis:'invoice-outstanding'|'invoice-paid'|'unpaid';entitlement:number;operations:CorporateBookingOperations;
   buyout:null|{package:CorporateBuyoutPackage;agreed:number;expected:number;final:number|null;base:number;vat:number;
     components?:Pick<CorporateBuyoutAgreement,'packageName'|'requirements'>&{proof:string};
     additional:number;holdUntil:string|null;quoteValidUntil:string|null;paymentDueAt:string|null};
@@ -59,6 +62,16 @@ export function installCorporate(){
   }
 }
 
+export function directComponents(state:Pick<Terms,'ticket'|'gratuity'|'extras'|'discount'|'total'>){
+  const bar=Math.round(getBookingBarAddonTotal(state.extras)*100);
+  const extras=state.extras.reduce((sum,item)=>sum+Math.round(item.price*100),0);
+  const values={ticketAmount:state.ticket/100,gratuityAmount:state.gratuity/100,
+    barTabAmount:bar/100,otherAmount:(extras-bar)/100,discountAmount:state.discount/100,
+    forfeitedAmount:0,gratuityForfeitedAmount:0,refundReviewAmount:0,gratuityReviewAmount:0};
+  expectInput(validateOperationalFinancialComponents(values,state.total/100),changed,409);
+  return canonicalOperationalFinancialComponents(values);
+}
+
 // Only native contracts created by the isolated staff workflow qualify. An
 // imported row, a source string or a status alone can never issue a pass.
 export function contract(id:number){
@@ -87,6 +100,11 @@ export function contract(id:number){
     b.addons===state.extras.reduce((sum,a)=>sum+Math.round(a.price*100),0)&&
     [b.guests,b.total,b.paid,b.balance,b.subtotal,b.discount,b.gratuity,b.addons].every(n=>Number.isSafeInteger(n)&&n>=0)&&
     b.total===state.total&&b.total>0&&b.subtotal-b.discount+b.gratuity===b.total&&b.paid+b.balance===b.total,changed,409);
+  if(state.revisedComponents){
+    expectInput(!state.buyout&&!state.distribution&&!origin.quote&&!details.valueAllocation&&b.paid>0&&
+      state.revisedComponents===digest(directComponents(state))&&
+      state.revisedComponents===digest(details.operationalFinancialAgreement??null),changed,409);
+  }else expectInput(!details.operationalFinancialAgreement,changed,409);
   if(state.buyout?.components){
     const saved=readCorporateBuyoutAgreement('__zingara_booking_meta__:'+b.details,b.total/100);
     const plan=state.buyout;
@@ -120,16 +138,16 @@ export function contract(id:number){
   return {b,origin,state,details};
 }
 
-function settlement(b:NativeBooking,expired=false){
+function settlement(b:NativeBooking,expired=false,revised=false,cancelled=false){
   const paid=b.balance===0;
   expectInput(b.payment===(paid?'fully_paid':b.paid?'deposit_paid':'pending_payment')&&
-    (expired?b.status==='cancelled':paid?['confirmed','checked_in'].includes(b.status):b.status==='pending_payment'),changed,409);
+    (expired||cancelled?b.status==='cancelled':paid?['confirmed','checked_in'].includes(b.status):b.status==='pending_payment'),changed,409);
   const evidence=exists('eft_evidence');
   if(!evidence){
     expectInput(b.paid===0&&!db().prepare('SELECT 1 FROM receipts WHERE booking_id=?').get(b.id),changed,409);
     return;
   }
-  const rows=db().prepare(`SELECT r.id,r.amount,r.fee,r.status,e.actor,e.bank,e.received,e.note,x.data
+  const rows=db().prepare(`SELECT r.id,r.amount,r.fee,r.status,e.actor,e.bank,e.received,e.note,x.data,x.id event_id
     FROM receipts r LEFT JOIN eft_evidence e ON e.receipt=r.id LEFT JOIN events x ON x.target=? AND x.actor=e.actor
       AND x.action='booking.settled' AND json_extract(x.data,'$.receipt')=r.id
     WHERE r.booking_id=? ORDER BY r.id`).all(b.ref,b.id);
@@ -137,10 +155,20 @@ function settlement(b:NativeBooking,expired=false){
   for(const row of rows){
     const event=row.data&&JSON.parse(String(row.data));
     const charge=Number(row.amount);
+    // A receipt retains the status and outstanding balance when it was filed.
+    // A later agreed reduction can settle a debt without another payment.
+    let obligation=b.total;
+    if(revised){
+      const atReceipt=db().prepare(`SELECT json_extract(data,'$.after.total') original FROM events
+        WHERE target=? AND action LIKE 'booking.corporate-%' AND id<? ORDER BY id DESC LIMIT 1`).get(b.ref,row.event_id);
+      obligation=Number(atReceipt?.original);
+      expectInput(Number.isSafeInteger(obligation)&&obligation>=running+charge&&
+        event?.before?.balance===obligation-running&&event?.after?.balance===obligation-running-charge,changed,409);
+    }
     expectInput(row.actor&&row.bank&&row.received&&Number.isSafeInteger(charge)&&charge>0&&row.fee===0&&event?.paid===charge&&
       event.fee===0&&event.received===row.received&&event.before?.paid===running&&
       event.after?.paid===running+charge&&event.after?.payment===row.status&&
-      row.status===(running+charge===b.total?'fully_paid':'deposit_paid'),changed,409);
+      row.status===(running+charge===obligation?'fully_paid':'deposit_paid'),changed,409);
     if(expired){
       expectInput(String(row.note??'').trim().length>=3&&event.atVenue===b.venue&&
         event.before.status==='cancelled'&&event.before.balance===b.total-running&&
@@ -179,12 +207,43 @@ export function expiredCorporate(saved:ReturnType<typeof contract>){
   return expiredAt;
 }
 
+// An explicit, irreversible staff cancellation retains the original agreement,
+// receipt statuses and ticket count. It is never a late-EFT recovery candidate.
+export function cancelledDirect(saved:ReturnType<typeof contract>){
+  const {b,origin,state}=saved;
+  if(b.status!=='cancelled'||!exists('cancellations'))return false;
+  const store=db();
+  const row=store.prepare("SELECT * FROM cancellations WHERE booking_id=?").get(b.id);
+  if(!row)return false;
+  const events=store.prepare("SELECT actor,data FROM events WHERE target=? AND action='booking.cancel'").all(b.ref);
+  const event=events.length===1&&JSON.parse(String(events[0].data));
+  const policy=JSON.parse(String(row.policy));
+  const tickets=store.prepare("SELECT count(*) total,count(*) FILTER (WHERE status='cancelled') withdrawn FROM tickets WHERE booking_id=?").get(b.id)!;
+  expectInput(!origin.corporatePaymentExpiredAt&&!state.buyout&&!state.released&&row.origin==='staff'&&
+    event&&event.origin===row.origin&&events[0].actor===row.actor&&event.atVenue===b.venue&&event.show===b.show_id&&
+    event.contractProof===b.proof&&event.policyProof===digest(policy)&&event.before===(b.balance?'pending_payment':'confirmed')&&
+    event.after==='cancelled'&&event.tickets===tickets.total&&tickets.withdrawn===tickets.total&&tickets.total===(b.balance?0:b.guests)&&
+    policy.bookingKind==='corporate'&&policy.cutoffDays===7&&policy.automaticRefundEligible===false&&
+    Math.round(policy.paidAmount*100)===b.paid&&event.refundable===Math.round(policy.refundableAmount*100)&&
+    event.forfeited===Math.round(policy.forfeitedAmount*100)&&event.refundable+event.forfeited===b.paid&&
+    !store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(b.id)&&
+    !(exists('floor_contract_claims')&&store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(b.id))&&
+    !(exists('admissions')&&store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(b.id)),changed,409);
+  settlement(b,false,!!state.revisedComponents,true);
+  return true;
+}
+
 // Financial reports include proven receipts even before reinstatement.
 // Admission, seating and function documents require the active agreement.
 export function verifyCorporateSettlement(id:number){
   const saved=contract(id);
-  if(saved.b.status==='cancelled')expiredCorporate(saved);
-  else verifyActive(saved);
+  if(cancelledDirect(saved))return 'cancelled';
+  if(saved.b.status==='cancelled'){
+    expiredCorporate(saved);
+    return 'expired';
+  }
+  verifyActive(saved);
+  return 'active';
 }
 export function verifyCorporateBooking(id:number){
   return verifyActive(contract(id));
@@ -192,6 +251,7 @@ export function verifyCorporateBooking(id:number){
 function verifyActive(saved:ReturnType<typeof contract>){
   const id=saved.b.id;
   const {b,state,origin,details}=saved;
+  expectInput(!exists('cancellations')||!db().prepare('SELECT 1 FROM cancellations WHERE booking_id=?').get(id),changed,409);
   if(origin.corporatePaymentExpiredAt!==undefined){
     expiryEvidence(saved);
     expectInput(b.payment==='fully_paid'&&db().prepare(`SELECT 1 FROM corporate_actions a JOIN events e
@@ -205,7 +265,14 @@ function verifyActive(saved:ReturnType<typeof contract>){
     JOIN json_each(c.origin,'$.review') r WHERE x.show_id=? AND x.status IN ('pending_payment','confirmed','checked_in')
       AND json_extract(x.details,'$.commercialModel')='fixed-buyout-package' AND json_extract(r.value,'$.ref')=?`).get(b.show_id,b.ref);
   expectInput(!state.released&&(!!b.buyout===!!state.buyout||underReview)&&state.entitlement>=0&&state.entitlement<=b.guests,changed,409);
-  settlement(b);
+  settlement(b,false,!!state.revisedComponents);
+  if(state.basis==='invoice-paid'){
+    const receipt=db().prepare(`SELECT 1 FROM corporate_actions a JOIN eft_evidence e ON e.request=a.request AND e.actor=a.actor
+      JOIN receipts r ON r.id=e.receipt AND r.booking_id=a.booking
+      WHERE a.booking=? AND a.revision=1 AND a.action='create' AND a.actor=? AND r.amount=? AND r.status='fully_paid'
+        AND length(trim(e.note))>=3`).get(id,origin.creator,b.total);
+    expectInput(!state.buyout&&b.paid===b.total&&receipt,changed,409);
+  }
   return {buyout:!!state.buyout,ticketCount:state.buyout?state.entitlement:b.guests,
     customer:String(details.attendingGuestName||details.customer.name),actor:origin.actor};
 }

@@ -17,7 +17,7 @@ import {assertStaff,canStaff,staffVenues} from './staff';
 import {quoteDesk} from './quotes';
 import {packagesFor} from './buyout-packages';
 import type {CorporatePreference} from './corporate-request';
-import {changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking,type Split} from './corporate-proof';
+import {cancelledDirect,changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking,type Split} from './corporate-proof';
 import {recoveryPreview,recoveryUnits} from './corporate-recovery';
 import {eligibleAgreement} from './corporate-agreement';
 import {getCorporatePaymentHoldStatus} from '@/lib/bookingDeadlines';
@@ -126,7 +126,7 @@ export function corporateCreate(access:Access,showId?:number,enquiry?:string,sea
   const packages=show.manage?packagesFor(show.venue):[];
   const version=digest([show.version,source?.signature]);
   access.check();
-  return {show,choices,source,search:query,contacts:matches.slice(0,50),more:matches.length>50,packages,version};
+  return {show,choices,source,today:todaySA(),search:query,contacts:matches.slice(0,50),more:matches.length>50,packages,version};
 }
 
 export function readCorporate(access:Access,ref:string,desk=false){
@@ -138,14 +138,15 @@ export function readCorporate(access:Access,ref:string,desk=false){
   expectInput(row,'Corporate booking unavailable.',404);
   const id=Number(row.id);
   const saved=contract(id);
-  const expiredAt=desk&&saved.b.status==='cancelled'&&!saved.state.released?expiredCorporate(saved):null;
-  if(!saved.state.released&&!expiredAt)verifyCorporateBooking(id);
+  const cancelled=desk&&cancelledDirect(saved);
+  const expiredAt=desk&&!cancelled&&saved.b.status==='cancelled'&&!saved.state.released?expiredCorporate(saved):null;
+  if(!saved.state.released&&!expiredAt&&!cancelled)verifyCorporateBooking(id);
   access.check();
-  return {...saved,expiredAt};
+  return {...saved,expiredAt,cancelled};
 }
 
 export function corporateRecord(access:Access,ref:string){
-  const {b,origin,state,details,expiredAt}=readCorporate(access,ref,true);
+  const {b,origin,state,details,expiredAt,cancelled}=readCorporate(access,ref,true);
   const canReseat=!state.distribution&&!state.buyout&&!b.buyout&&['pending_payment','confirmed','checked_in'].includes(b.status);
   const show=corporateShow(access.user,b.show_id,b.id,!!expiredAt||canReseat,canReseat?state.seating:[]);
   const tables=db().prepare('SELECT code,zone FROM tables WHERE booking_id=? ORDER BY code').all(b.id).map(t=>({code:String(t.code),zone:String(t.zone)}));
@@ -160,7 +161,7 @@ export function corporateRecord(access:Access,ref:string){
     limit>Math.max(b.guests,pairLimit?2:0)&&show.sections.some(s=>s.zone===zone)?
     {limit,minimum:Math.max(b.guests+1,pairLimit?3:2),fit:tables.length?directTableFit(access.user,show.id,b.id):null}:null;
   const version=digest([b,show.version,tables,tickets,recovery,increase]);
-  const active=!state.released&&!recovery&&b.status!=='checked_in';
+  const active=!cancelled&&!state.released&&!recovery&&b.status!=='checked_in';
   const paymentStatus=origin.followup?getCorporatePaymentHoldStatus({amountPaid:b.paid/100,
     deadline:new Date(origin.followup.deadline).toISOString()}):null;
   const notice=origin.followup&&exists('staff_operational_notices')&&db().prepare(`SELECT processed FROM staff_operational_notices
@@ -173,7 +174,9 @@ export function corporateRecord(access:Access,ref:string){
   }:null;
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
-  return {ref,show,version,recovery,canReseat,increase,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+  const cancellable=active&&!state.buyout&&!show.buyout&&!origin.corporatePaymentExpiredAt&&!details.valueAllocation&&
+    !['archived','venue_closure'].includes(show.status)&&tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid');
+  return {ref,show,version,cancelled,cancellable,recovery,canReseat,increase,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {ManageBooking} from '../book/manage';
 import {formatGuestAllocationSummary} from '@/lib/bookingGuestAllocations';
 import {redirect,notFound} from 'next/navigation';
 import {AuthError,requestAccess} from '../../lib/auth';
@@ -21,13 +22,13 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
   const plan=state.buyout,requirements=plan?.components?.requirements;
   const ready=getCorporateOperationsReadiness(state.operations);
   const spent=state.seating.reduce((n,a)=>n+a.pax,0);
-  const label=state.released?'Released':record.recovery?'Cancelled':balance?paid?'Part paid':'Awaiting payment':'Confirmed';
+  const label=state.released?'Released':record.recovery||record.cancelled?'Cancelled':balance?paid?'Part paid':'Awaiting payment':'Confirmed';
   return <>
     <div className={s.top}><div><p className="eyebrow">{plan?'Full Show Buyout':'Corporate Direct'} · {ref}</p>
       <h1>{company}</h1></div><span className={s.pill}>{label}</span></div>
     <div className={s.actions}>
       <Link href={'/bookings?selected='+ref} prefetch={false} className="secondary">Booking Details</Link>
-      {!state.released&&!record.recovery&&show.plan&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
+      {!state.released&&!record.recovery&&!record.cancelled&&show.plan&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
       {!state.released&&show.prices&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
       {enquiry&&<Link href={'/enquiries?kind=corporate&q='+enquiry} prefetch={false} className="secondary">Enquiry {enquiry}</Link>}
       {quote&&<Link href={'/quotes?ref='+enquiry} prefetch={false} className="secondary">{quote.reference} · v{quote.version}</Link>}
@@ -57,11 +58,11 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
       <div className={s.tiles}>
         <div className={s.tile}><span>Agreed total</span><strong>{money(state.total)}</strong></div>
         <div className={s.tile}><span>Received</span><strong>{money(paid)}</strong></div>
-        {!state.released&&<div className={s.tile}><span>Outstanding</span><strong>{money(balance)}</strong></div>}
+        {!state.released&&<div className={s.tile}><span>{record.cancelled?'Original balance':'Outstanding'}</span><strong>{money(balance)}</strong></div>}
       </div>
-      <p>{state.basis==='invoice-outstanding'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
+      <p>{record.cancelled?'Cancelled':state.basis!=='unpaid'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
         {' · '}Tickets {money(state.ticket)} · Discount {state.promotion?.code} {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
-      {!state.released&&!record.recovery&&record.followup&&<details>
+      {!state.released&&!record.recovery&&!record.cancelled&&record.followup&&<details>
         <summary>{record.paymentStatus==='payment-received'?'Payment received':
           record.paymentStatus==='payment-follow-up-due'?'Payment follow-up due':'Awaiting payment follow-up'}</summary>
         <p>Payment due · {localTime(record.followup.deadline)} SAST</p>
@@ -85,7 +86,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
           record.recovery.code==='CAPACITY_BLOCKED'?'Resolve the capacity conflict before reinstatement.':
           'Check the performance, table assignments and ticket history before reinstating.'}</p>}
     </article>}
-    {!state.released&&!record.recovery&&<>
+    {!state.released&&!record.recovery&&!record.cancelled&&<>
       <article className={s.card}><h2>Function documents</h2>
         <div className={s.actions}>{([['function-brief','Function Brief',ready.function],['bar-brief','Bar Brief',ready.bar],['checklist','Checklist',ready.checklist]] as const)
           .map(([doc,title,status])=><a key={doc} className="secondary" href={'/api/corporate/brief?ref='+ref+'&document='+doc}>{title} · {status.completed}/{status.total}</a>)}</div>
@@ -100,6 +101,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
           </div></details>}
       </article>
       {(record.active||record.canReseat)&&<Editor record={record}/>}
+      {record.cancellable&&<ManageBooking reference={ref} staff register/>}
     </>}
   </>;
 }

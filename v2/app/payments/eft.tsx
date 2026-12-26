@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef,useState,type FormEvent} from 'react';
+import {EftFields} from './eft-fields';
 import {money} from '../../lib/common';
 import {useRouter} from 'next/navigation';
 import s from '../desk.module.css';
@@ -37,11 +38,7 @@ export function Eft({reference,version,today,fresh,entry}:{reference:string,vers
       <label>Corrected EFT amount (R)<input name="amount" className="field" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00"/></label>
       <p className={s.sub}>The original bank evidence stays on file. No refund is issued.</p></>:<>
     <h2>Record an EFT</h2>
-    <label>Amount received (R)<input className="field" name="amount" inputMode="decimal" required pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00"/></label>
-    <label>Date received<input className="field" name="received" type="date" defaultValue={today} max={today} required/></label>
-    <label>Bank reference<input className="field" name="bank" required minLength={3} maxLength={120} autoComplete="off"/></label>
-    <label>Evidence note<input className="field" name="note" required minLength={3} maxLength={500}/></label>
-    <label><input type="checkbox" name="confirmed" required/>I confirm this EFT was received.</label></>}
+    <EftFields today={today}/></>}
     {stale&&<p role="alert">Sign in again in a new tab, then return here to save. <a target="_blank" rel="noopener" className={s.link} href="/login?reauth=1">Sign in again ↗</a></p>}
     {error&&<p className={s.error} role="alert">{error}</p>}
     {saved&&<p className={s.ok} role="status">{saved}</p>}

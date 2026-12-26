@@ -33,7 +33,7 @@ export function refundEvidence(access:Access,ref:string){
   owner(access.user);
   access.checkFresh();
   const store=db();
-  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND (source='online' OR (source='admin' AND status='cancelled'))`).get(ref);
+  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND (source='online' OR (source IN ('admin','corporate-direct') AND status='cancelled'))`).get(ref);
   expectInput(b&&Number(b.paid)>0&&Number(b.total)===Number(b.paid)+Number(b.balance),stale,409);
   if(b.source==='admin')verifyStaffSale(Number(b.id),true);
   const id=String(b.id),paid=Number(b.paid);

@@ -3,6 +3,7 @@ import {getDietaryAddonSummary} from '@/lib/bookingAddons';
 import {getRestrictedDietaryQuantities} from '@/lib/dietaryAddonOrdering';
 import type {BookingAddon} from '@/lib/zingaraDemo';
 import {expectInput,RequestError} from './access';
+import {verifyCorporateBooking} from './corporate-proof';
 import {verifyStaffSale} from './staff-sale-proof';
 import type {Actor,Venue} from './common';
 import {installOperationalNotices} from './communications-notice-storage';
@@ -84,7 +85,7 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
   }
   const body=dietaryContent(order,before);
   if(!body)return;
-  const evidence=db().prepare(`SELECT e.id,json_extract(e.data,'$.atVenue') venue,json_extract(e.data,'$.show') show
+  let evidence=db().prepare(`SELECT e.id,json_extract(e.data,'$.atVenue') venue,json_extract(e.data,'$.show') show
     FROM events e JOIN receipts r ON r.id=json_extract(e.data,'$.receipt') AND r.booking_id=?
     WHERE e.target=? AND r.status IN ('deposit_paid','fully_paid')
       AND ((?='online' AND e.action IN ('booking.created','booking.tickets-restored'))
@@ -92,6 +93,22 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
         OR (?='corporate-direct' AND e.action='booking.settled' AND json_extract(e.data,'$.after.status')='confirmed'
           AND json_extract(e.data,'$.after.balance')=0 AND r.status='fully_paid'))
       ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source,row.source);
+  // An amended obligation can be covered by earlier, still partial receipts.
+  // Require the exact signed revision that cleared the outstanding amount.
+  if(!evidence&&row.source==='corporate-direct'&&details.operationalFinancialAgreement){
+    try{verifyCorporateBooking(booking)}catch(error){
+      if(error instanceof RequestError)return;
+      throw error;
+    }
+    evidence=db().prepare(`SELECT e.id,json_extract(e.data,'$.atVenue') venue,json_extract(e.data,'$.show') show
+      FROM events e JOIN corporate_actions a ON a.booking=? AND a.actor=e.actor
+        AND a.action='amend' AND a.proof=json_extract(e.data,'$.proof')
+      JOIN bookings b ON b.id=a.booking AND b.balance=0 AND b.paid=b.total AND b.payment='fully_paid'
+      WHERE e.target=? AND e.action='booking.corporate-amend' AND b.show_id=json_extract(e.data,'$.show')
+        AND json_extract(e.data,'$.before.balance')>0 AND json_extract(e.data,'$.after.balance')=0
+        AND json_extract(e.data,'$.after.paid')=b.paid AND json_extract(a.state,'$.total')=b.paid
+        AND json_extract(a.state,'$.revisedComponents') IS NOT NULL ORDER BY e.id LIMIT 1`).get(booking,order.ref);
+  }
   if(!evidence)return;
   let {show,venue}=evidence;
   if(change!==undefined){

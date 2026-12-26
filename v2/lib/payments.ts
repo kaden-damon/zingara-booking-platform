@@ -9,7 +9,7 @@ import {assertBookingEditor} from './booking-locks';
 import {overrideDue} from './expired-order';
 import {requireTicketStorage} from './admission';
 import {issueGuestTickets} from './checkout';
-import {verifyCorporateSettlement} from './corporate-proof';
+import {contract,verifyCorporateSettlement} from './corporate-proof';
 import {issueCorporateTickets} from './corporate-tickets';
 import {verifyAmendment} from './amend-proof';
 import {verifyTicketBooking} from './admission';
@@ -68,8 +68,7 @@ function receiptLedger(ref:string){
     FROM bookings b WHERE ref=? AND imported=0 AND (source IN ('online','corporate-direct') OR (source='admin' AND payment IN ('deposit_paid','fully_paid')))`).get(ref);
   expectInput(b,'This payment record is unavailable.',404);
   const corporate=b.source==='corporate-direct';
-  const lateEft=corporate&&b.status==='cancelled';
-  if(corporate)verifyCorporateSettlement(Number(b.id));
+  const lateEft=corporate&&verifyCorporateSettlement(Number(b.id))==='expired';
   if(b.source==='admin')verifyStaffSale(Number(b.id),true);
   const displaced=b.source==='admin'&&!!db().prepare('SELECT buyout FROM shows WHERE id=?').get(b.show_id)?.buyout;
   const unpaidOverride=!corporate&&b.status==='confirmed'?overrideDue(Number(b.id)):undefined;
@@ -97,7 +96,7 @@ function receiptLedger(ref:string){
   const prior=b.acceptance?JSON.parse(String(b.acceptance)):null;
   const bound=agreement&&prior?.totalAmount===Number(b.total)/100&&prior?.showGratuityAmount===Number(b.gratuity)/100;
   const gratuity=agreement?{amount:Number(b.gratuity),accepted:bound&&typeof prior.accepted==='boolean'?prior.accepted as boolean:null}:null;
-  return {booking:b,receipts,gratuity,unpaidOverride,displaced,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
+  return {booking:b,receipts,lateEft,gratuity,unpaidOverride,displaced,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
 }
 
 // An acknowledgement is evidence for the saved amounts only. It has no
@@ -151,7 +150,7 @@ export function issueReinstatedTickets(actor:string,ref:string,receipt:number){
   captureDietaryConfirmation(Number(b.id));
 }
 
-export function recordEft(access:Access,input:Record<string,unknown>){
+function eftEvidence(access:Access,input:Record<string,unknown>){
   assertStaff(access.user,'bookings:reconcile');
   const {ref,version,request,received,amount}=input;
   const bank=typeof input.bank==='string'?input.bank.trim():'';
@@ -166,12 +165,80 @@ export function recordEft(access:Access,input:Record<string,unknown>){
   const credit=Number(whole)*100+Number(fraction.padEnd(2,'0'));
   expectInput(credit>0,'Enter the amount received.');
   expectInput(note.length>=3&&input.confirmed===true,'Enter the evidence note and confirm the EFT.');
+  const canonical=bank.toLowerCase(),fingerprint=hash([access.user.id,ref,version,credit,received,canonical,note]);
+  return {ref,version,request,received,bank,canonical,note,credit,fingerprint};
+}
+
+function postEft(access:Access,entry:ReturnType<typeof eftEvidence>,
+  b:ReturnType<typeof receiptLedger>['booking'],
+  unpaidOverride?:number){
+  const {ref,request,received,bank,canonical,note,credit,fingerprint}=entry;
+  const store=db();
+  expectInput(store.isTransaction,'Record the EFT within the booking transaction.',409);
+  expectInput(!store.prepare('SELECT 1 FROM eft_evidence WHERE canonical=?').get(canonical),'This bank reference has already been recorded.',409);
+  expectInput(credit<=Number(b.balance),'The amount exceeds the outstanding balance.',409);
+  const corporate=b.source==='corporate-direct';
+  if(!corporate&&verifyAmendment(Number(b.id)))verifyTicketBooking(ref,Number(b.show_id),{allowPendingAmendment:true});
+  const balance=Number(b.balance)-credit,paid=Number(b.paid)+credit;
+  const payment=balance===0?'fully_paid':'deposit_paid';
+  const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,0,?)')
+    .run(b.id,credit,payment).lastInsertRowid);
+  store.prepare('INSERT INTO eft_evidence(receipt,request,fingerprint,actor,received,bank,canonical,note) VALUES(?,?,?,?,?,?,?,?)')
+    .run(receipt,request,fingerprint,access.user.id,received,bank,canonical,note);
+  const status=corporate&&b.status==='pending_payment'&&!balance?'confirmed':b.status;
+  store.prepare('UPDATE bookings SET paid=?,balance=?,payment=?,status=? WHERE id=?').run(paid,balance,payment,status,b.id);
+  audit(access.user.id,'booking.settled',ref,{receipt,paid:credit,fee:0,received,
+    before:{paid:b.paid,balance:b.balance,payment:b.payment,...(corporate?{status:b.status}:{})},
+    after:{paid,balance,payment,...(corporate?{status}:{})}});
+  if(corporate){
+    if(!balance&&status==='confirmed'){
+      issueCorporateTickets(Number(b.id));
+      captureDietaryConfirmation(Number(b.id));
+    }else verifyCorporateSettlement(Number(b.id));
+  }else{
+    if(b.source==='admin'){
+      verifyStaffSale(Number(b.id));
+      return {receipt,replay:false};
+    }
+    if(unpaidOverride&&credit>=unpaidOverride)issueReinstatedTickets(access.user.id,ref,receipt);
+    store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
+      .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
+  }
+  return {receipt,replay:false};
+}
+
+// All checks on the signed agreement, unique evidence and active authority
+// happen before committing the new booking. Nothing here creates an invoice
+// in an external accounting system.
+export function settleNewInvoice(access:Access,id:number,request:string,evidence:unknown){
+  const store=db();
+  expectInput(store.isTransaction&&evidence&&typeof evidence==='object'&&!Array.isArray(evidence)&&
+    Object.keys(evidence).every(key=>['received','bank','note','amount','confirmed'].includes(key)),
+    'Record the full EFT with its bank evidence.');
+  const {b,state,origin}=contract(id);
+  assertStaffAvailable(access.user);
+  assertCollection(access.user,b.ref);
+  expectInput(state.basis==='invoice-paid'&&!state.buyout&&b.revision===1&&b.command==='create'&&
+    origin.creator===access.user.id&&b.editor===access.user.id&&b.status==='pending_payment'&&
+    b.payment==='pending_payment'&&!b.paid&&b.total===b.balance&&
+    store.prepare('SELECT 1 FROM corporate_actions WHERE booking=? AND revision=1 AND request=?').get(id,request)&&
+    !store.prepare('SELECT 1 FROM receipts WHERE booking_id=? UNION ALL SELECT 1 FROM tickets WHERE booking_id=?').get(id,id),
+    'Review the Corporate invoice before recording payment.',409);
+  const entry=eftEvidence(access,{...evidence,request,ref:b.ref,version:b.proof});
+  expectInput(entry.credit===b.total,'The EFT must match the full invoice total.');
+  installReceipts();
+  expectInput(!store.prepare('SELECT 1 FROM eft_evidence WHERE request=?').get(request),'This payment request was already recorded.',409);
+  postEft(access,entry,{...b,source:'corporate-direct'});
+}
+
+export function recordEft(access:Access,input:Record<string,unknown>){
+  const entry=eftEvidence(access,input);
+  const {ref,version,request,fingerprint}=entry;
   const guard=()=>{
     access.checkFresh();
     assertStaffAvailable(access.user);
     assertCollection(access.user,ref);
   };
-  const canonical=bank.toLowerCase(),fingerprint=hash([access.user.id,ref,version,credit,received,canonical,note]);
   return atomic(()=>{
     installReceipts();
     const store=db();
@@ -183,36 +250,7 @@ export function recordEft(access:Access,input:Record<string,unknown>){
     const {booking:b,version:current,eligible,unpaidOverride}=receiptLedger(ref);
     expectInput(version===current,'The booking changed. Reload before recording a payment.',409);
     expectInput(eligible,'This booking cannot accept another payment.',409);
-    expectInput(!store.prepare('SELECT 1 FROM eft_evidence WHERE canonical=?').get(canonical),'This bank reference has already been recorded.',409);
-    expectInput(credit<=Number(b.balance),'The amount exceeds the outstanding balance.',409);
-    const corporate=b.source==='corporate-direct';
-    if(!corporate&&verifyAmendment(Number(b.id)))verifyTicketBooking(ref,Number(b.show_id),{allowPendingAmendment:true});
-    const balance=Number(b.balance)-credit,paid=Number(b.paid)+credit;
-    const payment=balance===0?'fully_paid':'deposit_paid';
-    const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,0,?)')
-      .run(b.id,credit,payment).lastInsertRowid);
-    store.prepare('INSERT INTO eft_evidence(receipt,request,fingerprint,actor,received,bank,canonical,note) VALUES(?,?,?,?,?,?,?,?)')
-      .run(receipt,request,fingerprint,access.user.id,received,bank,canonical,note);
-    const status=corporate&&b.status==='pending_payment'&&!balance?'confirmed':b.status;
-    store.prepare('UPDATE bookings SET paid=?,balance=?,payment=?,status=? WHERE id=?').run(paid,balance,payment,status,b.id);
-    audit(access.user.id,'booking.settled',ref,{receipt,paid:credit,fee:0,received,
-      before:{paid:b.paid,balance:b.balance,payment:b.payment,...(corporate?{status:b.status}:{})},
-      after:{paid,balance,payment,...(corporate?{status}:{})}});
-    if(corporate){
-      if(!balance&&status==='confirmed'){
-        issueCorporateTickets(Number(b.id));
-        captureDietaryConfirmation(Number(b.id));
-      }else verifyCorporateSettlement(Number(b.id));
-    }else{
-      if(b.source==='admin'){
-        verifyStaffSale(Number(b.id));
-        return {receipt,replay:false};
-      }
-      if(unpaidOverride&&credit>=unpaidOverride)issueReinstatedTickets(access.user.id,ref,receipt);
-      store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
-        .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
-    }
-    return {receipt,replay:false};
+    return postEft(access,entry,b,unpaidOverride);
   },guard);
 }
 

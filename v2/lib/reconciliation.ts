@@ -44,19 +44,28 @@ function scope(access:Access,value:unknown):Venue{
   return value as Venue;
 }
 function sources(venue:Venue,refs:string[]|null){
-  const decisions=exists('checkout_decisions');
+  const decisions=exists('checkout_decisions')&&exists('checkout_holds');
   const manual=exists('eft_evidence');
-  const links=exists('balance_actions')&&exists('balance_transactions');
+  const links=exists('balance_actions')&&exists('balance_transactions')&&exists('balance_links');
+  const partial=links&&exists('balance_guest_deposits'),instalments=links&&exists('balance_instalments');
   const reference=refs?' AND b.ref IN (SELECT value FROM json_each(?))':'';
   const rows=db().prepare(`SELECT b.id booking,b.source,b.ref,b.status state,b.archived,r.id,r.status,r.amount,r.fee,
-      ${decisions?'d.transaction_id,d.gross,d.outcome,d.decided':'NULL transaction_id,NULL gross,NULL outcome,NULL decided'},
-      ${links?'x.id settlement,a.gross link_gross,a.at paid_at':'NULL settlement,NULL link_gross,NULL paid_at'},
+      ${decisions?`d.transaction_id,d.gross,d.outcome,d.decided,h.due+h.fee expected,
+        (h.due=r.amount AND h.fee=r.fee AND d.decided>=h.started AND d.decided<h.expires) verified`
+        :'NULL transaction_id,NULL gross,NULL outcome,NULL decided,NULL expected,0 verified'},
+      ${links?`x.id settlement,a.gross link_gross,a.at paid_at,
+        (l.status='used' AND l.booking=b.id AND a.at>=l.created AND a.at<l.expires AND a.fee=r.fee
+          AND l.amount>=r.amount AND coalesce(${partial?'gp.amount,':''}${instalments?'i.amount,':''}l.amount,NULL)=r.amount) link_valid`
+        :'NULL settlement,NULL link_gross,NULL paid_at,0 link_valid'},
       e.id original,json_extract(e.data,'$.paid') saved_amount,json_extract(e.data,'$.fee') saved_fee
     FROM bookings b JOIN shows s ON s.id=b.show_id
-    ${decisions?'LEFT JOIN checkout_decisions d ON d.booking_id=b.id':''}
+    ${decisions?'LEFT JOIN checkout_decisions d ON d.booking_id=b.id LEFT JOIN checkout_holds h ON h.booking_id=b.id':''}
     LEFT JOIN receipts r ON r.booking_id=b.id
       ${manual?'AND NOT EXISTS(SELECT 1 FROM eft_evidence m WHERE m.receipt=r.id)':''}
-    ${links?"LEFT JOIN balance_actions a ON a.receipt=r.id AND a.action='pay' LEFT JOIN balance_transactions x ON x.receipt=a.receipt":""}
+    ${links?`LEFT JOIN balance_actions a ON a.receipt=r.id AND a.action='pay'
+      LEFT JOIN balance_transactions x ON x.receipt=a.receipt LEFT JOIN balance_links l ON l.id=a.link`:''}
+    ${partial?'LEFT JOIN balance_guest_deposits gp ON gp.link=l.id':''}
+    ${instalments?'LEFT JOIN balance_instalments i ON i.link=l.id':''}
     LEFT JOIN events e ON e.target=b.ref AND e.action=${links?"CASE WHEN a.link IS NULL THEN 'booking.created' ELSE 'booking.settled' END":"'booking.created'"} AND json_extract(e.data,'$.receipt')=r.id
     WHERE s.venue=? AND b.imported=0 AND (
       (b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public') OR
@@ -70,9 +79,12 @@ function sources(venue:Venue,refs:string[]|null){
     return ({
     ref:String(r.ref),receipt:r.id===null?null:Number(r.id),amount:r.amount===null?null:Number(r.amount),
     fee:r.fee===null?null:Number(r.fee),state:String(r.status),closed:!!r.archived||['cancelled','refunded'].includes(String(r.state)),
-    pendingGross:r.gross===null?null:Number(r.gross),decided:Number(r.decided),
+    // A declined/expired checkout stores zero in its decision. The original
+    // hold is only a hint for missing receipts, never authority to match.
+    pendingGross:r.id===null&&r.expected!==null?Number(r.expected):r.gross===null?null:Number(r.gross),decided:Number(r.decided),
     identity:r.original&&r.transaction_id&&r.outcome==='approved'?digest(String(r.transaction_id)):null,
-    consistent:r.saved_amount===r.amount&&r.saved_fee===r.fee&&r.gross===Number(r.amount)+Number(r.fee),
+    consistent:(r.link_gross===null?r.verified===1:r.link_valid===1)&&r.saved_amount===r.amount&&r.saved_fee===r.fee&&
+      r.gross===Number(r.amount)+Number(r.fee),
     // Only a local, system-generated transaction identifier can be exported in a sample.
     sample:!refs&&r.original&&r.outcome==='approved'&&/^[a-f0-9-]{36}$/.test(String(r.transaction_id))?String(r.transaction_id):null,
   })});
@@ -89,9 +101,9 @@ function match(row:SourceRow,group:Candidate[]){
   function classify(){
     if(!group.length)return 'unmatched';
     if(exact.length>1||(!receipt&&possible.length>1))return 'ambiguous';
+    if(receipt&&(!receipt.consistent||receipt.pendingGross!==gross))return 'amount-mismatch';
     if(row.event==='reversal')return receipt?'provider-reversal':'unmatched-reversal';
     if(receipt){
-      if(!receipt.consistent||receipt.pendingGross!==gross)return 'amount-mismatch';
       if(receipt.closed||!['fully_paid','deposit_paid'].includes(receipt.state))return 'closed';
       return 'matched';
     }
@@ -177,8 +189,24 @@ export function reconciliationDesk(access:Access,input:{venue?:string;id?:string
       actor:String(r.actor),digest:String(r.digest)})):[];
   const selected=input.id?files.find(f=>f.id===Number(input.id)):files[0];
   expectInput(!input.id||selected,'Reconciliation history unavailable.',404);
-  const results=selected?store.prepare(`SELECT id,ordinal,ref,event,event_at,gross,processing,net,result,
-    receipt,applied,fee,candidates FROM reconciliation_rows WHERE file=? ORDER BY ordinal`).all(selected.id):[];
+  // Findings remain immutable. A conflicting source or a reversal (in any
+  // import order) puts the original payment under review. Do not net off a
+  // reversal or let a later duplicate make an uncertain payment look settled.
+  const results=selected?store.prepare(`SELECT r.id,r.ordinal,r.ref,r.event,r.event_at,r.gross,r.processing,r.net,
+    r.result,r.receipt,r.applied,r.fee,r.candidates,other.file related,
+    CASE WHEN r.result='provider-reversal' AND
+      (r.receipt IS NULL OR r.applied IS NULL OR r.fee IS NULL OR -r.gross<>r.applied+r.fee)
+        THEN 'amount-mismatch'
+      WHEN other.id IS NULL THEN r.result
+      WHEN other.result='provider-reversal' AND other.ref=r.ref AND other.receipt=r.receipt
+        AND other.gross=-r.gross AND other.applied=r.applied AND other.fee=r.fee THEN 'reversal-review'
+      ELSE 'conflict' END current_result
+    FROM reconciliation_rows r LEFT JOIN reconciliation_rows other ON other.id=(
+      SELECT x.id FROM reconciliation_rows x JOIN reconciliation_files f ON f.id=x.file
+      WHERE r.result='matched' AND x.provider=r.provider AND f.venue=?
+        AND (x.result='conflict' OR (x.event='reversal' AND x.result<>'duplicate'))
+      ORDER BY (x.result='conflict') DESC,x.id DESC LIMIT 1)
+    WHERE r.file=? ORDER BY r.ordinal`).all(venue,selected.id):[];
   const history=selected?store.prepare(`SELECT h.id,h.row_id,h.actor,h.created,h.decision,h.note FROM reconciliation_reviews h
     JOIN reconciliation_rows r ON r.id=h.row_id WHERE r.file=? ORDER BY h.id DESC`).all(selected.id):[];
   const reviews=new Map<number,{id:number;actor:string;created:string;decision:string;note:string}[]>();
@@ -188,11 +216,20 @@ export function reconciliationDesk(access:Access,input:{venue?:string;id?:string
     reviews.set(Number(h.row_id),entries);
   }
   const rows=results.map(r=>({id:Number(r.id),ordinal:Number(r.ordinal),ref:String(r.ref),event:String(r.event),
+    currentResult:String(r.current_result),related:r.related===null?null:Number(r.related),
     date:String(r.event_at),gross:Number(r.gross),processing:Number(r.processing),net:Number(r.net),result:String(r.result),
     receipt:r.receipt===null?null:Number(r.receipt),applied:r.applied===null?null:Number(r.applied),fee:r.fee===null?null:Number(r.fee),
     candidates:Number(r.candidates),reviews:reviews.get(Number(r.id))??[]}));
   access.checkFresh();
-  return {allowed,venue,files,selected,rows};
+  const matched=rows.reduce((totals,row)=>{
+    if(row.currentResult==='matched'){
+      totals.count++;
+      totals.applied+=row.applied??0;
+      totals.fee+=row.fee??0;
+    }
+    return totals;
+  },{count:0,applied:0,fee:0});
+  return {allowed,venue,files,selected,rows,matched};
 }
 
 export function sampleHistory(access:Access,value:unknown){

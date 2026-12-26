@@ -33,8 +33,8 @@ export function auditLog(actor:Actor,filters:EventFilters){
   if(to)add("e.created<datetime(?,'+22 hours')",validDate(to)?to:'invalid');
   if(older)add('e.id<?',/^\d{1,15}$/.test(older)?Number(older):0);
   const rows=db().prepare(`SELECT e.id,e.created,e.action,e.actor,e.target,${location} venue,${outcome} outcome,${category} category,
-    CASE WHEN e.action IN ('booking.manual-payment-corrected','booking.settled') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
-    CASE WHEN e.action IN ('booking.manual-payment-corrected','booking.settled') THEN json_extract(e.data,'$.after.balance') END afterBalance,
+    CASE WHEN e.action IN ('booking.manual-payment-corrected','booking.settled','booking.corporate-amend','booking.zone-change') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
+    CASE WHEN e.action IN ('booking.manual-payment-corrected','booking.settled','booking.corporate-amend','booking.zone-change') THEN json_extract(e.data,'$.after.balance') END afterBalance,
     CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.paid') END amount,
     CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.fee') END fee,
     CASE WHEN e.action='booking.cancel' THEN json_extract(e.data,'$.refundable') END refund,

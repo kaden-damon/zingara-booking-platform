@@ -211,6 +211,86 @@ export async function corporateOfficeCheck(page,qa){
   assert.deepEqual([claim.receipts,claim.state,claim.paid,claim.balance,claim.code],[0,'confirmed',0,claim.total,promoCode]);
   assert.ok(claim.total>0&&claim.discount===Math.round(claim.subtotal/10)&&claim.total===claim.subtotal-claim.discount+claim.gratuity);
   console.log('Split Paid and COMP persisted with Media, Tradex and agreed promotion, no automatic assignment or payment.');
+  await choose(shows[1].id);
+  await get('Guests').fill('2');
+  await get('Golden Circle').fill('2');
+  await get('Ticket total (R)').fill('3281.57');
+  await main.locator('select[name=basis]').selectOption('invoice-paid');
+  await get('Amount received (R)').fill('3281.56');
+  const bank='Fictional invoice '+randomUUID();
+  await get('Bank reference').fill(bank);
+  await get('Evidence note').fill('Checked isolated bank entry');
+  await main.locator('input[name=confirmed]').check();
+  await main.locator('input[name=consent]').check();
+  await click('Create Corporate booking');
+  await main.getByText('The EFT must match the full invoice total.',{exact:true}).waitFor();
+  assert.equal(qa.prepare('SELECT count(*) n FROM eft_evidence WHERE bank=?').get(bank).n,0);
+  assert.equal(await get('Bank reference').inputValue(),bank);
+  await get('Amount received (R)').fill('3281.57');
+  const paid=await save('Create Corporate booking');
+  await page.waitForURL('**/corporate?ref='+paid.ref);
+  await page.reload();
+  await main.getByText(/Invoice paid by EFT/).first().waitFor();
+  await main.getByRole('heading',{name:'Digital tickets · 2',exact:true}).waitFor();
+  const invoice=qa.prepare(`SELECT b.status,b.paid,b.balance,r.amount,r.fee FROM bookings b
+    JOIN receipts r ON r.booking_id=b.id JOIN eft_evidence e ON e.receipt=r.id
+    JOIN corporate_actions a ON a.booking=b.id AND a.request=e.request WHERE b.ref=? AND e.bank=?`).all(paid.ref,bank);
+  assert.deepEqual(invoice.map(r=>[r.status,r.paid,r.balance,r.amount,r.fee]),[['confirmed',328157,0,328157,0]]);
+  await go('/payments?ref='+paid.ref);
+  await main.getByText('EFT · '+bank,{exact:true}).waitFor();
+  assert.equal(await main.getByRole('button',{name:'Record payment'}).count(),0);
+  console.log('Corporate paid invoice rejected a cent mismatch then persisted one verified EFT, zero fee and two passes.');
+  await choose(shows[1].id);
+  await get('Guests').fill('3');
+  await get('Golden Circle').fill('3');
+  await get('Ticket total (R)').fill('3550.75');
+  await main.locator('select[name=basis]').selectOption('invoice-outstanding');
+  await main.locator('input[name=consent]').check();
+  const adjusted=await save('Create Corporate booking');
+  await page.waitForURL('**/corporate?ref='+adjusted.ref);
+  await go('/payments?ref='+adjusted.ref);
+  await get('Amount received (R)').fill('3021.31');
+  await get('Bank reference').fill('Fictional part payment '+randomUUID());
+  await get('Evidence note').fill('Fictional partial payment reviewed');
+  await main.locator('input[name=confirmed]').check();
+  await save('Record payment','/api/bookings/payment');
+  await go('/corporate?ref='+adjusted.ref);
+  await main.getByRole('heading',{name:'Digital tickets · 0',exact:true}).waitFor();
+  await click('Edit agreement');
+  await get('Ticket total (R)').fill('3021.31');
+  await save('Save agreement');
+  await main.getByRole('heading',{name:'Digital tickets · 3',exact:true}).waitFor();
+  await go('/corporate?ref='+adjusted.ref);
+  await main.getByText(/Invoice paid by EFT/).first().waitFor();
+  const current=qa.prepare(`SELECT b.total,b.balance,b.payment,b.status,r.amount,r.status original FROM bookings b
+    JOIN receipts r ON r.booking_id=b.id WHERE b.ref=?`).all(adjusted.ref);
+  assert.deepEqual(current.map(r=>[r.total,r.balance,r.payment,r.status,r.amount,r.original]),
+    [[302131,0,'fully_paid','confirmed',302131,'deposit_paid']]);
+  console.log('Negotiated Corporate total cleared the remaining balance and released three passes without a second EFT.');
+  await go('/corporate?ref='+paid.ref);
+  await click('Cancel Booking');
+  await main.getByText(/Corporate cancellation is at least 7 days before/).waitFor();
+  await get('Cancellation reason').fill('Fictional office event withdrawn');
+  await click('Confirm Cancellation');
+  await page.waitForURL('**/bookings?selected='+paid.ref);
+  await go('/corporate?ref='+paid.ref);
+  await main.getByText('Cancelled',{exact:true}).first().waitFor();
+  assert.equal(await main.getByRole('button',{name:'Cancel Booking'}).count(),0);
+  assert.equal(await main.getByRole('link',{name:/Ticket .* QR/}).count(),0);
+  await go('/payments?ref='+paid.ref);
+  await main.getByRole('heading',{name:'Booking cancelled'}).waitFor();
+  assert.equal(await main.getByRole('link',{name:'Review reinstatement'}).count(),0);
+  await click('Check refund evidence');
+  await main.getByText(/^For review /).waitFor();
+  await get('Accounts review note').fill('Fictional invoice evidence reviewed');
+  await click('Save review');
+  await main.getByText(/Fictional invoice evidence reviewed ·/).waitFor();
+  const cash=qa.prepare(`SELECT b.paid,json_extract(c.policy,'$.refundableAmount') refundable,
+      (SELECT count(*) FROM tickets t WHERE t.booking_id=b.id AND t.status='cancelled') retired,
+      (SELECT count(*) FROM receipts r WHERE r.booking_id=b.id) receipts
+      FROM bookings b JOIN cancellations c ON c.booking_id=b.id WHERE b.ref=? AND b.status='cancelled'`).get(paid.ref);
+  assert.deepEqual([cash.paid,cash.refundable,cash.receipts,cash.retired],[328157,3281.57,1,2]);
+  console.log('Corporate cancellation retained one EFT, retired both passes and reopened the Accounts review.');
   const original=page.viewportSize();
   try{
     await page.setViewportSize({width:390,height:844});

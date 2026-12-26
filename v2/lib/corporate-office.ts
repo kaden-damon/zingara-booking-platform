@@ -1,3 +1,5 @@
+import {getReconciledPaymentStatus,validateFinancialReconciliation} from '@/lib/bookingReconciliation';
+import {captureDietaryConfirmation} from './communications-dietary';
 import {confirmCorporatePromo,validatedPromo} from './promotions';
 import {staffDistribution} from './guest-allocations';
 import {prospectiveFollowup} from './communications-followup';
@@ -19,7 +21,8 @@ import {ledger} from './guest';
 import {zones,type Venue} from './common';
 import {corporateTerms} from './corporate-request';
 import {corporateCreate,corporateRecord,corporateShow} from './corporate-desk';
-import {changed,contract,digest,installCorporate,verifyCorporateBooking,type BookingOrigin,type Split,type Terms} from './corporate-proof';
+import {changed,contract,digest,directComponents,exists,installCorporate,verifyCorporateBooking,type BookingOrigin,type Split,type Terms} from './corporate-proof';
+import {settleNewInvoice} from './payments';
 import {issueCorporateTickets} from './corporate-tickets';
 import {restoreExpired} from './corporate-recovery';
 import {increaseDirectTables} from './floor-store';
@@ -132,16 +135,18 @@ function reviewed(show:Show,input:Input,prior?:Terms,meals?:BookingAddon[]){
   return {guests,seating,ticket,gratuity,discount,total,extras:lines};
 }
 
-function save(command:Command,id:number,origin:BookingOrigin,revision:number,state:Terms,prior?:Terms,reason?:string){
+function save(command:Command,id:number,origin:BookingOrigin,revision:number,state:Terms,prior?:Terms,reason?:string,invoice?:{access:Access;evidence:unknown}){
   const proof=digest([origin,revision,state]);
   const {request,fingerprint,actor,action}=command;
   db().prepare(`INSERT INTO corporate_actions(request,fingerprint,actor,action,venue,booking,revision,state,proof)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(request,fingerprint,actor,action,origin.venue,id,revision,JSON.stringify(state),proof);
-  const snapshot=(s:Terms)=>({guests:s.guests,tickets:s.entitlement,ticket:s.ticket,discount:s.discount,gratuity:s.gratuity,
+  const applied=action==='amend'?Number(db().prepare('SELECT paid FROM bookings WHERE id=?').get(id)?.paid):null;
+  const snapshot=(s:Terms)=>({...applied===null?{}:{paid:applied,balance:s.total-applied},guests:s.guests,tickets:s.entitlement,ticket:s.ticket,discount:s.discount,gratuity:s.gratuity,
     total:s.total,addons:lineTotal(s.extras),seating:s.seating,released:s.released,operations:s.operations.revision});
   audit(actor,'booking.corporate-'+action,origin.ref,{revision,proof,show:origin.show,enquiry:origin.enquiry,
     before:prior?snapshot(prior):null,after:snapshot(state),reason});
   if(action==='create'&&state.promotion)confirmCorporatePromo(id);
+  if(invoice)settleNewInvoice(invoice.access,id,request,invoice.evidence);
   if(state.released)contract(id);
   else verifyCorporateBooking(id);
 }
@@ -149,7 +154,7 @@ function save(command:Command,id:number,origin:BookingOrigin,revision:number,sta
 function create(access:Access,input:Input,command:Command){
   const full=command.action==='buyout';
   fields(input,['show','version','search','contact','attending','requests',...full?
-    ['package','expected','final','agreed']:['guests','seating','allocations','allocationProof','promoCode','discount','ticket','gratuity','total','extras','basis','enquiry','ageVersion','consent','approval']]);
+    ['package','expected','final','agreed']:['guests','seating','allocations','allocationProof','promoCode','discount','ticket','gratuity','total','extras','basis','eft','enquiry','ageVersion','consent','approval']]);
   expectInput(positive(input.show)&&typeof input.search==='string'&&input.search.length<=160&&
     (input.enquiry==null||typeof input.enquiry==='string'),invalid);
   const {show,source,contacts,version}=corporateCreate(access,input.show,input.enquiry??undefined,input.search);
@@ -175,17 +180,21 @@ function create(access:Access,input:Input,command:Command){
       expectInput(isInternalShowApprovalReasonValid(reason),'Enter the management approval reason.');
     }
     expectInput(input.consent===true&&input.ageVersion===ageRestrictionPolicy.version,'Accept the current age restriction and booking terms.');
-    expectInput(input.basis==='unpaid'||input.basis==='invoice-outstanding','Record any EFT through Payments with the bank evidence.');
+    const paidInvoice=input.basis==='invoice-paid';
+    if(paidInvoice)assertStaff(access.user,'bookings:reconcile',show.venue);
+    else expectInput(input.eft===undefined,'Record an EFT only against an invoiced payment.');
+    expectInput(input.basis==='unpaid'||input.basis==='invoice-outstanding'||input.basis==='invoice-paid',invalid);
     state={...reviewed(show,input,undefined,source?.meals),basis:input.basis,buyout:null,operations,entitlement:0,released:false};
     if(source?.quote){
       expectInput(source.show===show.id&&source.date===show.date&&source.time===show.time&&source.guests===state.guests&&
         source.section===zones[state.seating[0].zoneId]&&source.quote.totalCents===state.total,
         'Use the saved quotation terms, performance and guest count.',409);
     }
-    if(state.basis==='invoice-outstanding'){
+    if(state.basis!=='unpaid'){
+      const outstanding=paidInvoice?0:state.total/100;
       const error=validateCorporateInvoiceFinancials({source:'corporate-direct',corporatePaymentBasis:state.basis,
-        amountPaid:0,corporateInvoiceOutstandingAmount:state.total/100,balanceDue:state.total/100,totalPrice:state.total/100,
-        paymentStatus:'pending-payment',status:'pending-payment'});
+        amountPaid:paidInvoice?state.total/100:0,corporateInvoiceOutstandingAmount:outstanding,balanceDue:outstanding,
+        totalPrice:state.total/100,paymentStatus:paidInvoice?'fully-paid':'pending-payment',status:paidInvoice?'confirmed':'pending-payment'});
       expectInput(!error,error||invalid);
     }
   }
@@ -236,7 +245,16 @@ function create(access:Access,input:Input,command:Command){
       .run(source.ref,source.revision+1,command.request,command.fingerprint,command.actor,access.user.name,source.state,now);
     audit(command.actor,'enquiry.convert',source.ref,{before:source.state,after:'converted',booking:id,ref,show:show.id,revision:source.revision+1});
   }
-  save(command,id,origin,1,state,undefined,reason||undefined);
+  save(command,id,origin,1,state,undefined,reason||undefined,
+    state.basis==='invoice-paid'?{access,evidence:input.eft}:undefined);
+  if(!state.buyout&&state.basis!=='unpaid'){
+    const result=store.prepare('SELECT paid,balance,payment,total FROM bookings WHERE id=?').get(id)!;
+    audit(command.actor,'corporate.invoice-booking.created',ref,{atVenue:show.venue,booking:id,request:command.request,
+      after:{amount_paid:result.paid,balance_outstanding:result.balance,booking_reference:ref,obligation:result.total,
+        payment_basis:state.basis,payment_method:'eft',payment_status:result.payment},outcome:'success',
+      reason:state.basis==='invoice-paid'?'Corporate booking created as invoiced and paid in full by EFT.':
+        'Corporate booking created with invoice / EFT payment outstanding.'});
+  }
   if(state.buyout&&state.buyout.agreed!==cents(state.buyout.package.totalAmount))
     audit(command.actor,'booking.buyout-agreed-price',ref,{before:cents(state.buyout.package.totalAmount),after:state.buyout.agreed});
   return {ref};
@@ -321,14 +339,33 @@ function change(access:Access,input:Input,command:Command){
         updated.seating[0].zoneId===state.seating[0].zoneId,'Retain the quoted guests and financial agreement.',409);
     }
     if(tables.length)expectInput(digest(updated.seating)===digest(state.seating),'Review the assigned tables in Floor Studio first.',409);
-    if(b.paid||tickets.length)expectInput(updated.guests===state.guests&&updated.total===state.total&&updated.ticket===state.ticket&&
-      updated.gratuity===state.gratuity&&updated.discount===state.discount&&digest(updated.extras)===digest(state.extras),
-      'Review issued tickets and payment evidence before changing the agreement.',409);
+    if(b.paid||tickets.length){
+      expectInput(b.paid>0&&updated.guests===state.guests&&digest(updated.extras)===digest(state.extras)&&
+        (b.balance?!tickets.length:tickets.length===b.guests&&tickets.every(t=>t.status==='valid')),
+        'Review issued tickets and payment evidence before changing the agreement.',409);
+      if(!b.balance)verifyTicketBooking(ref,show.id);
+      if(updated.ticket!==state.ticket||updated.gratuity!==state.gratuity||updated.discount!==state.discount){
+        expectInput(!origin.corporatePaymentExpiredAt&&!details.valueAllocation&&!origin.quote&&
+          digest(updated.seating)===digest(state.seating)&&(!tickets.length||updated.total===b.total)&&
+          !(exists('legacy_booking_payment_evidence')&&db().prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(id))&&
+          !(exists('xero_documents')&&db().prepare('SELECT 1 FROM xero_documents WHERE source_booking_id=? OR source_booking_reference=?').get(id,ref)),
+          'Preserve the saved agreement, ticket and invoice evidence.',409);
+        reason='Authorised Box Office booking adjustment.';
+        const problem=validateFinancialReconciliation({amountPaid:b.paid/100,totalAmount:updated.total/100,reason});
+        expectInput(!problem,problem||invalid,409);
+        details.operationalFinancialAgreement=directComponents(updated);
+        state.revisedComponents=digest(details.operationalFinancialAgreement);
+        if(exists('balance_links'))db().prepare("UPDATE balance_links SET status='revoked' WHERE booking=? AND status='active'").run(id);
+      }
+    }
     Object.assign(state,updated);
     const addon=lineTotal(state.extras);
-    db().prepare(`UPDATE bookings SET guests=?,zone=?,entitlements=?,total=?,balance=?,subtotal=?,gratuity=?,discount=?,addons=?,details=?
-      WHERE id=?`).run(state.guests,state.seating[0].zoneId,JSON.stringify(state.seating),state.total,state.total-b.paid,state.ticket+addon,
-        state.gratuity,state.discount,addon,JSON.stringify({...details,addons:state.extras}),id);
+    const payment=getReconciledPaymentStatus(state.total/100,b.paid/100);
+    expectInput(db().prepare(`UPDATE bookings SET guests=?,zone=?,entitlements=?,total=?,balance=?,subtotal=?,gratuity=?,discount=?,addons=?,details=?,
+      payment=?,status=? WHERE id=? AND paid=? AND total=? AND status=?`)
+      .run(state.guests,state.seating[0].zoneId,JSON.stringify(state.seating),state.total,state.total-b.paid,state.ticket+addon,
+        state.gratuity,state.discount,addon,JSON.stringify({...details,addons:state.extras}),payment,
+        payment==='fully_paid'?'confirmed':'pending_payment',id,b.paid,b.total,b.status).changes===1,changed,409);
   }else{
     expectInput(split||state.buyout&&show.buyout,changed,409);
     if(split||action==='allocation'){
@@ -368,6 +405,13 @@ function change(access:Access,input:Input,command:Command){
   }
   expectInput(digest(state)!==digest(prior),'There are no changes to save.');
   save(command,id,origin,b.revision+1,state,prior,reason);
+  if(action==='amend'&&state.total===b.paid){
+    if(b.balance){
+      issueCorporateTickets(id);
+      captureDietaryConfirmation(id);
+    }
+    verifyTicketBooking(ref,show.id);
+  }
   if((action==='entitlement'||action==='increase')&&!b.balance)issueCorporateTickets(id);
   if(action==='increase'){
     const after=contractClaims(show.id,id,false);
@@ -396,7 +440,7 @@ export function changeCorporate(access:Access,input:Input){
       const venue=String(replay.venue);
       assertStaff(user,'bookings:manage',venue);
       if(['package','buyout','release','entitlement'].includes(action))assertStaff(user,'settings:manage',venue);
-      if(action==='amend'||action==='components'||action==='increase')assertStaff(user,'bookings:reconcile',venue);
+      if(action==='amend'||action==='components'||action==='increase'||input.basis==='invoice-paid')assertStaff(user,'bookings:reconcile',venue);
       if(action==='allocation')assertStaff(user,'tables:manage',venue);
       return {ref:replay.ref?String(replay.ref):null,replay:true};
     }

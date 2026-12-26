@@ -1,4 +1,5 @@
-import {staffSaleClaims} from './floor-contract';
+import {verifyCorporateSettlement,exists} from './corporate-proof';
+import {directCancellationClaims,staffSaleClaims} from './floor-contract';
 import {verifyStaffSale} from './staff-sale-proof';
 import {assertStaff} from './staff';
 import {assertStaffAvailable} from './maintenance';
@@ -13,7 +14,7 @@ import {verifyTicketBooking} from './admission';
 import {overrideDue} from './expired-order';
 import {readPayments} from './calendar-financial';
 import {atomic,audit,db} from './db';
-import {moveOwnPartyInTransaction} from './floor-store';
+import {moveOwnPartyInTransaction,releaseDirectOnCancellation} from './floor-store';
 import {managementSource,manageable,verifyCustomer,transferBooking,transferOptions} from './register-transfer';
 import type {Actor} from './common';
 
@@ -119,6 +120,23 @@ function cancellationSource(ref:string,guest:boolean){
   // Staff-created paid parties have a different order principal and an
   // explicit zone agreement. They cannot inherit public transfer privileges.
   const store=db();
+  const direct=!guest&&store.prepare(`SELECT b.*,s.date,s.time,s.venue,s.status performance,s.buyout,
+      (SELECT max(id) FROM events WHERE target=b.ref) event
+    FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.ref=? AND b.source='corporate-direct'
+      AND b.imported=0 AND b.archived=0`).get(ref);
+  if(direct){
+    const id=Number(direct.id),show=Number(direct.show_id);
+    const {b,state,owned}=directCancellationClaims(show,id);
+    const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(id);
+    expectInput(!state.buyout&&!b.buyout&&!state.released&&!JSON.parse(b.origin).corporatePaymentExpiredAt&&
+      ['confirmed','pending_payment'].includes(b.status)&&!['archived','venue_closure'].includes(String(direct.performance))&&
+      tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
+      !(exists('admissions')&&store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(id))&&
+      !(exists('legacy_booking_payment_evidence')&&store.prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(id)),
+      'Review the Corporate agreement, receipts and ticket history before cancellation.',409);
+    if(!b.balance)verifyTicketBooking(ref,show);
+    return {b:direct,revision:digest([direct,b.proof,owned,tickets]),staffSale:false,corporate:b.proof};
+  }
   const staff=!guest&&store.prepare(`SELECT b.*,s.date,s.time,s.venue,s.status performance,
       (SELECT max(id) FROM events WHERE target=b.ref) event
     FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.ref=? AND b.source='admin'
@@ -129,18 +147,19 @@ function cancellationSource(ref:string,guest:boolean){
       !store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'valid'").get(id),changed,409);
     const {proof,owned}=staffSaleClaims(show,id);
     verifyTicketBooking(ref,show);
-    return {b:staff,revision:digest([staff,proof.version,owned]),staffSale:true};
+    return {b:staff,revision:digest([staff,proof.version,owned]),staffSale:true,corporate:null};
   }
   const source=managementSource(ref);
   if(guest)manageable(source);
-  return {b:source.b,revision:source.revision,staffSale:false};
+  return {b:source.b,revision:source.revision,staffSale:false,corporate:null};
 }
 
 function preview(ref:string,guest:boolean){
   const source=cancellationSource(ref,guest);
   const {b}=source;
   const details=JSON.parse(String(b.details));
-  expectInput(details.bookingOrigin===(source.staffSale?'admin_staff':'customer_public')&&!details.valueAllocation&&!details.corporateRequestId,
+  expectInput(!details.valueAllocation&&(source.corporate||
+    details.bookingOrigin===(source.staffSale?'admin_staff':'customer_public')&&!details.corporateRequestId),
     "Please contact Guest Services to review your booking's agreed cancellation terms.",409);
   const receipts=db().prepare('SELECT id,status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(b.id);
   const unit=details.pricingProvenance?.depositPerPerson;
@@ -149,7 +168,8 @@ function preview(ref:string,guest:boolean){
     Number.isFinite(percent)&&percent>=0&&percent<=100?Math.round(Number(b.total)*percent/100)/100:null;
   // Isolated receipts have no authenticated provider ID. No provider refund can be inferred.
   const policy=resolveBookingCancellationPolicy({
-    bookingKind:'standard',depositAmount,bookingFeeAmount:details.pricingProvenance?.bookingFeeAmount??0,
+    bookingKind:source.corporate?'corporate':'standard',depositAmount:source.corporate?null:depositAmount,
+    bookingFeeAmount:details.pricingProvenance?.bookingFeeAmount??0,
     now:new Date(),performanceDate:String(b.date),performanceTime:String(b.time),totalAmount:Number(b.total)/100,refunds:[],
     payments:receipts.map(r=>({id:String(r.id),method:null,paymentStatus:String(r.status),
       amount:Number(r.amount)/100,transactionFeeAmount:Number(r.fee)/100}))
@@ -162,7 +182,7 @@ function manageAtVenue(actor:Actor,ref:string){
   assertStaff(actor,'bookings:manage');
   assertStaffAvailable(actor);
   const booking=db().prepare(`SELECT s.venue FROM bookings b JOIN shows s ON b.show_id=s.id
-    WHERE b.ref=? AND b.imported=0 AND (b.source='online' OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))`).get(ref);
+    WHERE b.ref=? AND b.imported=0 AND (b.source IN ('online','corporate-direct') OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))`).get(ref);
   if(actor.role!=='owner')assertStaff(actor,'bookings:manage',String(booking?.venue??''));
 }
 function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boolean,mobile:string){
@@ -185,25 +205,35 @@ function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boole
     const state=preview(ref,guest);
     expectInput(state.revision===revision,changed,409);
     const {policy}=state;
-    const {b,staffSale}=cancellationSource(ref,guest);
+    const {b,staffSale,corporate}=cancellationSource(ref,guest);
     if(!guest)assertBookingEditor(access.user,ref,Number(b.id));
-    moveOwnPartyInTransaction(access.user,ref,null,()=>{
-      const cancelled=db().prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status='confirmed'").run(b.id);
+    const withdraw=()=>{
+      const before=corporate?b.status:'confirmed';
+      const cancelled=db().prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status=?").run(b.id,before);
       const tickets=db().prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=? AND status='valid'").run(b.id);
-      expectInput(cancelled.changes===1&&tickets.changes===b.guests,changed,409);
+      expectInput(cancelled.changes===1&&tickets.changes===(corporate&&b.balance?0:b.guests),changed,409);
+      if(corporate&&exists('balance_links'))
+        db().prepare("UPDATE balance_links SET status='revoked' WHERE booking=? AND status='active'").run(b.id);
       const priorCycle=db().prepare('SELECT id FROM reinstatements WHERE booking_id=? ORDER BY id DESC LIMIT 1').get(b.id);
       const values=[b.id,access.user.id,origin,reason,request,fingerprint,JSON.stringify(policy)];
       if(priorCycle)db().prepare(`INSERT INTO subsequent_cancellations(booking_id,actor,origin,reason,request,fingerprint,policy,reinstatement)
         VALUES(?,?,?,?,?,?,?,?)`).run(...values,priorCycle.id);
       else db().prepare(`INSERT INTO cancellations(booking_id,actor,origin,reason,request,fingerprint,policy)
         VALUES(?,?,?,?,?,?,?)`).run(...values);
-      if(!staffSale||JSON.parse(String(b.details)).customer?.email)
+      // A Direct booking has no verified guest mailbox. Keep the notice held
+      // on the cancellation event without giving the contact account access.
+      if(!corporate&&(!staffSale||JSON.parse(String(b.details)).customer?.email))
         db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'cancellation-refund',?)")
         .run(b.id,JSON.stringify({ref,show:b.show_id}));
       audit(access.user.id,'booking.cancel',ref,{origin,show:b.show_id,tickets:tickets.changes,
         before:b.status,after:'cancelled',refundState:policy.refundState,
+        ...(corporate?{contractProof:corporate,policyProof:digest(policy),notice:'held-no-verified-recipient'}:{}),
         refundable:Math.round(policy.refundableAmount*100),forfeited:Math.round(policy.forfeitedAmount*100)});
-    },!guest);
+    };
+    if(corporate){
+      releaseDirectOnCancellation(access.user,Number(b.show_id),Number(b.id),withdraw);
+      expectInput(verifyCorporateSettlement(Number(b.id))==='cancelled',changed,409);
+    }else moveOwnPartyInTransaction(access.user,ref,null,withdraw,!guest);
     if(staffSale)verifyStaffSale(Number(b.id),true);
     return {ref,replay:false};
   },guest?access.check:()=>{access.checkFresh();manageAtVenue(access.user,ref)});

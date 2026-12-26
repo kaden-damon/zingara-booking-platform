@@ -63,6 +63,26 @@ export async function reviewsCheck(page){
   await press('Search');
   await main.getByRole('link',{name:'Open',exact:true}).click();
   for(const line of expected.filter(Boolean))await main.getByText(line,{exact:true}).waitFor();
+  for(const kind of ['ticket-resend','confirmation-resend']){
+    await go('/communications/compose');
+    await main.getByRole('combobox',{name:'Message type',exact:true}).selectOption(kind);
+    await field('Booking reference').fill(ref);
+    assert.equal(await field('Message').count(),0);
+    const notice=await compose('Preview message');
+    assert.equal(notice.subject,'Your Zingara Ticket · '+ref);
+    assert.equal(notice.message.includes('Guest information: Ticket 1 of 2'),kind==='ticket-resend');
+    assert.ok(notice.message.includes('Open live ticket: http://localhost:4270/book?ref='+ref));
+    const record=await compose('File in guest inbox');
+    assert.equal(record.reason,null);
+    const history=main.getByRole('link',{name:'History',exact:true});
+    await history.waitFor();
+    assert.equal(await history.getAttribute('href'),'/communications?topic='+kind+'&q='+ref);
+    await go('/communications?mine=1&topic='+kind+'&q='+ref);
+    await main.getByRole('link',{name:'Open',exact:true}).click();
+    const ticket=main.getByRole('link',{name:/Open live ticket/});
+    await ticket.waitFor();
+    assert.equal(await ticket.getAttribute('href'),'/book?ref='+ref);
+  }
   await go(path);
   await main.getByText('Invite a guest',{exact:true}).click();
   await main.getByLabel('Completed booking reference').fill(ref);

@@ -16,7 +16,8 @@ import {atomic,db} from '../lib/db';
 import {dispatchScheduled} from '../lib/communications';
 import {dailyReviews,updateDaily} from '../lib/communications-daily';
 import {operationalDesk,saveOperationalSettings} from '../lib/communications-operational';
-import {financialReport,readPayments} from '../lib/calendar-financial';
+import ExcelJS from 'exceljs';
+import {financialReport,readPayments,successfulPayments} from '../lib/calendar-financial';
 import {accountsDesk} from '../lib/accounts';
 import {todaySA} from '../lib/access';
 import {ticketSales} from '../lib/ticket-sales';
@@ -139,7 +140,8 @@ test('linked Direct saves the full component agreement once, then verifies parti
   assert.equal(record.payment,'fully_paid');
   assert.equal(record.tickets.length,5);
   const payments=readPayments([{id:String(record.id),amountPaid:total/100}]);
-  assert.deepEqual(payments.map(p=>[p.method,p.amount]),[['eft',1100],['eft',(total-110000)/100]]);
+  assert.deepEqual(payments.map(p=>[p.method,p.amount,p.paymentType]),
+    [['eft',1100,'deposit'],['eft',(total-110000)/100,'balance']]);
   const sales=ticketSales(owner,{from:todaySA(),to:todaySA(),bookingType:'corporate'}).report;
   assert.equal(sales.rows.find(row=>row.bookingReference===ref)?.ticketEntitlements,5);
   assert.equal(sales.summary.amountPaid,total/100);
@@ -1420,4 +1422,140 @@ test('mixed Corporate invoice settlement and admission require the original rede
   }finally{replace.run(original.details,id)}
   assert.equal(verifyCorporateBooking(id).ticketCount,6);
   assert.deepEqual(store.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+test('Corporate invoiced and paid in full requires a single verified EFT in the creation transaction',()=>{
+  const show=6377;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-09','19:30','active',0,'{}','{}','{}')").run(show);
+  const eft={confirmed:true,amount:(total/100).toFixed(2),received:todaySA(),bank:'Fiction '+randomUUID(),note:'Checked test deposit statement'};
+  const request={...direct(show),basis:'invoice-paid',eft};
+  const counts=()=>['bookings','receipts','eft_evidence','corporate_actions','corporate_contracts','tickets','events']
+    .map(t=>store.prepare('SELECT count(*) n FROM '+t).get()!.n);
+  const before=counts();
+  for(const overlay of [{confirmed:false},{bank:''},{received:'2099-12-31'},{amount:'1'},{amount:'1674.01'},
+    {amount:'1674.001'},{note:''},{actor:'owner'},{ref:'replacement'}]){
+    assert.throws(()=>changeCorporate(owner,{...request,eft:{...eft,...overlay}}));
+  }
+  for(const basis of ['unpaid','invoice-outstanding'])assert.throws(()=>changeCorporate(owner,{...request,basis}));
+  assert.throws(()=>changeCorporate(staff,request));
+  assert.throws(()=>changeCorporate(other,request));
+  let checks=0;
+  assert.throws(()=>changeCorporate({...owner,checkFresh(){if(++checks===2)throw new Error('expired');}},request),/expired/);
+  assert.equal(checks,2);
+  assert.deepEqual(counts(),before);
+  store.exec("CREATE TRIGGER paid_invoice_failure BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT,'ticket failure'); END");
+  try{assert.throws(()=>changeCorporate(owner,request),/ticket failure/)}
+  finally{store.exec('DROP TRIGGER paid_invoice_failure')}
+  assert.deepEqual(counts(),before);
+  const ref=changeCorporate(owner,request).ref!;
+  const once=counts();
+  assert.deepEqual(changeCorporate(owner,request),{ref,replay:true});
+  assert.throws(()=>changeCorporate(owner,{...request,eft:{...eft,note:'Changed evidence'}}),denied);
+  assert.throws(()=>changeCorporate(owner,{...direct(show),basis:'invoice-paid',eft:{...eft,bank:eft.bank.toUpperCase()}}),denied);
+  assert.deepEqual(counts(),once);
+  const record=corporateRecord(owner,ref);
+  assert.deepEqual([record.state.basis,record.status,record.payment,record.balance,record.paid],
+    ['invoice-paid','confirmed','fully_paid',0,total]);
+  const ledger=paymentRecord(owner.user,ref),id=Number(ledger.booking.id);
+  assert.equal(ledger.eligible,false);
+  assert.equal(ledger.receipts.length,1);
+  const r=ledger.receipts[0];
+  assert.deepEqual([r.amount,r.fee,r.bank,r.actor,r.received,r.note],[total,0,eft.bank,owner.user.id,eft.received,eft.note]);
+  const report=financialReport(owner,{from:eft.received,to:eft.received,search:ref,bookingType:'corporate'}).report;
+  assert.deepEqual(report.receipts.map(p=>[p.classification,p.method,p.grossCash,p.transactionFee]),
+    [['Full Payment','EFT / Manual',total/100,0]]);
+  assert.deepEqual(report.successfulPayments.rows.map(p=>[p.paymentType,p.amountPaid]),[['Full Payment',total/100]]);
+  assert.equal(store.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(id)!.n,5);
+  assert.equal(store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.settled'").get(ref)!.n,1);
+  assert.equal(store.prepare("SELECT count(*) n FROM outbox WHERE booking_id=? AND topic='payment-received'").get(id)!.n,0);
+  assert.ok(!JSON.stringify(record).includes(eft.bank));
+  assert.throws(()=>receive(ref,1));
+  assert.equal(verifyCorporateBooking(id).ticketCount,5);
+  assert.deepEqual(store.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+test('a negotiated agreement changes the obligation and can close the balance without rewriting a single EFT',()=>{
+  const show=6378;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-10','19:30','active',0,'{}','{}','{}')").run(show);
+  const ref=changeCorporate(owner,direct(show)).ref!;
+  receive(ref,110000);
+  const edit=lock(ref),id=corporateRecord(owner,ref).id;
+  const receipts=()=>paymentRecord(owner.user,ref).receipts;
+  const original=receipts();
+  const amend=(newTicket:number,service=gratuity)=>edit.update('amend',{seating,guests:5,ticket:newTicket,discount,
+    gratuity:service,total:newTicket+service-discount+55000,extras:[bar,meal]});
+  const prior=amend(ticket+300);
+  const increase=amend(ticket+10000);
+  changeCorporate(owner,increase);
+  assert.ok(changeCorporate(owner,increase).replay);
+  assert.throws(()=>changeCorporate(owner,prior),denied);
+  assert.deepEqual(receipts(),original);
+  const raised=corporateRecord(owner,ref);
+  assert.deepEqual([raised.balance,raised.state.total,raised.payment,raised.tickets.length],[67400,177400,'deposit_paid',0]);
+  assert.equal(accountsDesk(owner,{booking:ref}).source?.totalCents,177400);
+  assert.equal(corporateBrief(owner,ref).snapshot.outstandingAmount,674);
+  assert.throws(()=>changeCorporate(owner,amend(42599)),denied);
+  assert.throws(()=>changeCorporate(owner,{...amend(42600),paid:110000}));
+  assert.throws(()=>changeCorporate(owner,{...amend(42600),seating:[{zoneId:'golden-circle',pax:5}]}),denied);
+  const close=amend(42600);
+  store.exec("CREATE TRIGGER revised_invoice_failure BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT,'ticket failure'); END");
+  try{assert.throws(()=>changeCorporate(owner,close),/ticket failure/)}
+  finally{store.exec('DROP TRIGGER revised_invoice_failure')}
+  assert.equal(corporateRecord(owner,ref).balance,67400);
+  changeCorporate(owner,close);
+  assert.equal(changeCorporate(owner,close).replay,true);
+  const closed=corporateRecord(owner,ref);
+  assert.deepEqual([closed.payment,closed.status,closed.balance,closed.paid,closed.tickets.length],['fully_paid','confirmed',0,110000,5]);
+  assert.deepEqual(receipts(),original);
+  assert.equal(receipts()[0].status,'deposit_paid');
+  const cash=readPayments([{id:String(id),amountPaid:1100}]);
+  assert.equal(cash.length,1);
+  assert.equal(cash[0].amount,1100);
+  assert.deepEqual([cash[0].paymentStatus,cash[0].paymentType],['deposit_paid','deposit']);
+  const report=financialReport(owner,{search:ref,from:'2026-01-01',to:'2026-01-01',paymentStatus:'fully_paid'}).report;
+  assert.deepEqual(report.successfulPayments.rows.map(p=>[p.paymentType,p.amountPaid]),[['Deposit',1100]]);
+  assert.equal(accountsDesk(owner,{booking:ref}).source?.outstanding,0);
+  assert.equal(corporateBrief(owner,ref).snapshot.totalAmount,1100);
+  assert.equal(heldDietary(owner.user,id+':booking-confirmed').filter(n=>n.event===id+':booking-confirmed'&&n.body).length,1);
+  const codes=closed.tickets.map(t=>admissionFingerprint(t.id));
+  function admissionFingerprint(ticket:number){return createHash('sha256').update(corporateCode(owner,ref,ticket)).digest('hex')}
+  changeCorporate(owner,amend(42500,12600));
+  assert.deepEqual(corporateRecord(owner,ref).tickets.map(t=>admissionFingerprint(t.id)),codes);
+  assert.throws(()=>changeCorporate(owner,amend(ticket)),denied);
+  assert.equal(processAdmission(owner,{action:'inspect',show,entry:ref}).record.balance,0);
+  assert.deepEqual(receipts(),original);
+  edit.release();
+  const saved=String(store.prepare('SELECT details FROM bookings WHERE id=?').get(id)!.details);
+  store.prepare("UPDATE bookings SET details=json_set(details,'$.operationalFinancialAgreement.ticketAmount',1) WHERE id=?").run(id);
+  try{
+    assert.throws(()=>corporateRecord(owner,ref),denied);
+    assert.throws(()=>accountsDesk(owner,{booking:ref}),denied);
+    assert.throws(()=>processAdmission(owner,{action:'inspect',show,entry:ref}));
+  }finally{store.prepare('UPDATE bookings SET details=? WHERE id=?').run(saved,id)}
+  assert.deepEqual(store.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+test('Corporate receipt classification follows filing order even for a later partial EFT with an earlier bank date',async()=>{
+  const show=6379;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-11','19:30','active',0,'{}','{}','{}')").run(show);
+  const ref=changeCorporate(owner,direct(show)).ref!;
+  receive(ref,10001);
+  recordEft(owner,{ref,confirmed:true,note:'Checked prior statement',version:paymentRecord(owner.user,ref).version,
+    bank:'Fiction '+randomUUID(),request:randomUUID(),received:'2025-12-31',amount:'200.02'});
+  receive(ref,total-30003);
+  const id=String(corporateRecord(owner,ref).id);
+  const receipts=readPayments([{id,amountPaid:total/100}]);
+  assert.deepEqual(receipts.map(p=>[p.paymentType,p.paymentStatus,p.amount]),[
+    ['deposit','deposit_paid',100.01],['balance','deposit_paid',200.02],['balance','fully_paid',(total-30003)/100],
+  ]);
+  const filters={from:'2025-12-31',to:'2025-12-31',search:ref,bookingType:'corporate'};
+  const {report}=financialReport(owner,filters);
+  assert.deepEqual(report.paymentClassifications,[{label:'Balance Payment',count:1,amount:200.02}]);
+  assert.equal(report.reconciliation.warning,false);
+  const {bytes}=await successfulPayments(owner,filters);
+  const workbook=new ExcelJS.Workbook();
+  await workbook.xlsx.load(bytes.buffer);
+  const sheet=workbook.getWorksheet('SUCCESSFUL PAYMENTS')!;
+  assert.equal(sheet.rowCount,7);
+  assert.deepEqual(['C7','H7','I7','J7'].map(cell=>sheet.getCell(cell).value),[ref,0,'Balance Payment',200.02]);
 });

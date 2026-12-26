@@ -193,7 +193,7 @@ function waitlist(summary:Summary, customer:DemoBooking['customer']) {
 }
 
 // Only the local, permission-checked outbox consumer calls this server reader.
-export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:number,link?:string) {
+export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-resend',receipt?:number,link?:string) {
   const row = db().prepare(`SELECT o.summary,o.booking_id,o.enquiry,o.created,b.details,b.guests,b.total,b.paid,b.balance,
       b.zone,b.status,b.source,b.payment,b.gratuity,b.imported,b.archived,b.show_id,s.date,s.time,s.venue
     FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
@@ -214,7 +214,7 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
   const cancellation=kind==='cancellation-refund';
   const promoted=kind==='waitlist-promotion'&&summary.kind==='waitlist';
   if (enquiry ? row.booking_id!==null || (!promoted&&kind!==summary.kind+'-acknowledgement') :
-    !['pre-show','booking-confirmation','balance-link','payment-received','booking-transfer','cancellation-refund'].includes(kind) ||
+    !['pre-show','booking-confirmation','ticket-resend','balance-link','payment-received','booking-transfer','cancellation-refund'].includes(kind) ||
     !row.booking_id || !row.date || row.imported || row.archived ||
     (cancellation ? row.status!=='cancelled' :
       !(row.status==='confirmed' || (kind==='payment-received' && row.status==='checked_in')) ||
@@ -301,13 +301,19 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
   const payment = kind==='payment-received';
   const experience=payment?null:performancePhrase(showId,true);
   const title=payment?render(template.subject):'Your Zingara Ticket · '+ref;
+  // The released ticket-only email has no reservation intro. It addresses
+  // the lead ticket holder but still goes to the purchaser's private inbox.
+  const resend=kind==='ticket-resend';
+  const lead=resend?db().prepare(`SELECT n.name FROM tickets t JOIN guest_ticket_names n ON n.id=t.id
+    WHERE t.booking_id=? ORDER BY t.id LIMIT 1`).get(row.booking_id):null;
+  const guest=resend?(JSON.parse(row.details).attendingGuestName||lead?.name||customer.name):customer.name;
   const details=[
-    render(template.body),'',
-    'Guest: '+customer.name,'Booking reference: '+ref,'Venue: '+location.courtName+' · '+location.city,
+    ...resend?[]:[render(template.body),''],
+    'Guest: '+guest,'Booking reference: '+ref,'Venue: '+location.courtName+' · '+location.city,
     'Date: '+new Intl.DateTimeFormat('en-ZA',{day:'2-digit',month:'long',year:'numeric',weekday:'long',timeZone:'Africa/Johannesburg'}).format(new Date(date+'T12:00:00+02:00')),
     formatCustomerExperienceSchedule(times),
     ...(experience?[experience.heading.toUpperCase(),experience.phrase,experience.instruction]:[]),
-    'Seating section: '+booking.zoneTitle,'Table: TBC','Guest information: '+row.guests+(row.guests===1?' guest':' guests'),
+    'Seating section: '+booking.zoneTitle,'Table: TBC','Guest information: '+(resend?'Ticket 1 of '+row.guests:row.guests+(row.guests===1?' guest':' guests')),
     '','YOUR EXPERIENCE INCLUDES',...inclusions,'',standardPaymentAndGratuity.heading,...notices,...transaction,
   ];
   // The private inbox opens the existing authorised live ticket. Do not

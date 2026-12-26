@@ -14,7 +14,7 @@ import {expectInput} from './access';
 import {attendee,contractSetProblem,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
 import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
-import {contractPlan,staffSaleClaims,contractClaims} from './floor-contract';
+import {contractPlan,staffSaleClaims,contractClaims,directCancellationClaims} from './floor-contract';
 import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
 
 export class FloorError extends Error {
@@ -725,6 +725,65 @@ export function increaseDirectTables(actor:Actor,show:number,id:number,count:num
       sources,targets:release?[]:sources}]});
 }
 
+function releaseContractTables(show:number,id:number,agreement:string,count:number){
+  const store=db();
+  const released=store.prepare(`UPDATE tables SET booking_id=NULL,status='available'
+    WHERE booking_id=? AND show_id=? AND status='booked' AND parent_id IS NULL AND configured=1
+      AND NOT EXISTS(SELECT 1 FROM floor_seats WHERE table_id=tables.id)
+      AND NOT EXISTS(SELECT 1 FROM floor_table_claims WHERE table_id=tables.id)
+      AND NOT EXISTS(SELECT 1 FROM floor_positions WHERE table_id=tables.id AND assignment IS NOT NULL)
+      AND EXISTS(SELECT 1 FROM floor_contract_claims c WHERE c.table_id=tables.id AND c.booking_id=? AND c.show_id=?
+        AND c.zone=tables.zone AND c.code=tables.code AND c.agreement=?)`).run(id,show,id,show,agreement);
+  const removed=store.prepare('DELETE FROM floor_contract_claims WHERE booking_id=? AND show_id=? AND agreement=?')
+    .run(id,show,agreement);
+  if(removed.changes!==count||released.changes!==count)throw new FloorError(seatingChanged,409);
+}
+
+// Direct contracts can own several independently assigned zones. Only the
+// management transaction can cancel the invoice and retire issued tickets.
+export function releaseDirectOnCancellation(actor:Actor,show:number,id:number,move:()=>void){
+  const store=db();
+  expectInput(store.isTransaction,seatingChanged,409);
+  expectInput(staffShow(actor,'bookings:manage',show),'Booking unavailable.',403);
+  installFloor();
+  const {b,state,owned,ticketCount}=directCancellationClaims(show,id);
+  const guard=()=>{
+    assertBookingEditor(actor,b.ref,id);
+    expectInput(staffShow(actor,'bookings:manage',show)&&
+      !store.prepare("SELECT 1 FROM events WHERE target=? AND action='ticket.admitted'").get(b.ref)&&
+      !(store.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admissions'").get()&&
+        store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(id)),seatingChanged,409);
+  };
+  guard();
+  const booking=store.prepare('SELECT * FROM bookings WHERE id=?');
+  const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id');
+  const before=booking.get(id),issued=tickets.all(id);
+  expectInput(before&&(b.status==='pending_payment'?!issued.length:
+    b.status==='confirmed'&&issued.length===ticketCount&&issued.every(t=>t.status==='valid')),seatingChanged,409);
+  if(owned.length){
+    const {revision,units,parties}=snapshot(show,actor,id);
+    const zones=state.seating.map(z=>({zone:z.zoneId,guests:z.pax,
+      tables:owned.filter(t=>t.zone===z.zoneId).map(t=>Number(t.table_id))})).filter(z=>z.tables.length);
+    const sources=owned.map(t=>Number(t.table_id)),code=owned.map(t=>String(t.code)).join(', ');
+    expectInput(parties[0]?.id===id&&zones.every(z=>!contractSetProblem(units,parties[0],z,z.tables))&&
+      sources.every(source=>units.some(t=>t.id===source&&t.status==='booked'&&t.locked===id)),seatingChanged,409);
+    releaseContractTables(show,id,b.agreement,owned.length);
+    const key=randomUUID();
+    const digest=createHash('sha256').update(JSON.stringify([actor.id,key,show,revision,id,b.proof,owned])).digest('hex');
+    store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
+      .run(key,show,revision+1,actor.id,digest);
+    audit(actor.id,'floor.saved',String(show),{revision:revision+1,contractRevision:b.revision,cancellation:true,
+      bookings:[{id,table:sources[0],from:sources[0],released:true,guests:b.guests,code,fromCode:code,sources,targets:[],zones}]});
+  }
+  const result:unknown=move();
+  guard();
+  expectInput(!(result instanceof Promise)&&JSON.stringify(booking.get(id))===JSON.stringify({...before,status:'cancelled'})&&
+    JSON.stringify(tickets.all(id))===JSON.stringify(issued.map(t=>({...t,status:'cancelled'})))&&
+    !store.prepare(`SELECT 1 FROM tables WHERE booking_id=? UNION ALL SELECT 1 FROM floor_contract_claims WHERE booking_id=?
+      UNION ALL SELECT 1 FROM floor_table_claims WHERE booking_id=? UNION ALL SELECT 1 FROM floor_seats WHERE booking_id=?
+      UNION ALL SELECT 1 FROM floor_positions WHERE assignment=?`).get(id,id,id,id,id),seatingChanged,409);
+}
+
 // Staff sales own one agreement across all their zones. Cancellation is
 // one floor revision even if the staff member seated those zones separately.
 function releaseStaffSale(actor:Actor,show:number,id:number,comp:boolean){
@@ -738,16 +797,7 @@ function releaseStaffSale(actor:Actor,show:number,id:number,comp:boolean){
   const party=parties.find(p=>p.id===id);
   if(!party?.contract?.standard||party.contract.remaining!==0)throw new FloorError(seatingChanged,409);
   const sources=owned.map(t=>Number(t.table_id)),code=owned.map(t=>String(t.code)).join(', ');
-  const released=store.prepare(`UPDATE tables SET booking_id=NULL,status='available'
-    WHERE booking_id=? AND show_id=? AND status='booked' AND parent_id IS NULL AND configured=1
-      AND NOT EXISTS(SELECT 1 FROM floor_seats WHERE table_id=tables.id)
-      AND NOT EXISTS(SELECT 1 FROM floor_table_claims WHERE table_id=tables.id)
-      AND NOT EXISTS(SELECT 1 FROM floor_positions WHERE table_id=tables.id AND assignment IS NOT NULL)
-      AND EXISTS(SELECT 1 FROM floor_contract_claims c WHERE c.table_id=tables.id AND c.booking_id=? AND c.show_id=?
-        AND c.zone=tables.zone AND c.code=tables.code AND c.agreement=?)`).run(id,show,id,show,'staff-sale:'+proof.version);
-  const removed=store.prepare('DELETE FROM floor_contract_claims WHERE booking_id=? AND show_id=? AND agreement=?')
-    .run(id,show,'staff-sale:'+proof.version);
-  if(removed.changes!==owned.length||released.changes!==owned.length)throw new FloorError(seatingChanged,409);
+  releaseContractTables(show,id,'staff-sale:'+proof.version,owned.length);
   const key=randomUUID();
   const digest=createHash('sha256').update(JSON.stringify([actor.id,key,show,revision,id,proof.version,owned])).digest('hex');
   store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')

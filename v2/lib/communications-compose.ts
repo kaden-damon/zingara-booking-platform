@@ -7,12 +7,15 @@ import {staffVenues} from './staff';
 import {venues,showDate,type Actor,type Venue} from './common';
 import {pausedFor} from './communications-pauses';
 import {rules} from './communications';
-import {format,guestInboxSql} from './guest-copy';
+import {format,guestInboxSql,renderGuestMessage} from './guest-copy';
+import {admissionCode,verifyTicketBooking} from './admission';
+import {assertBookingEditor} from './booking-locks';
+import {readPayments} from './calendar-financial';
 
 type Input=Record<string,unknown>;
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Version={venue:Venue;name:string;revision:number;subject:string;message:string;created:string};
-const topic='custom-message';
+type Resend='ticket-resend'|'confirmation-resend';
 function install(){
   db().exec(`CREATE TABLE IF NOT EXISTS message_templates (
     venue TEXT NOT NULL,name TEXT NOT NULL COLLATE NOCASE,revision INTEGER NOT NULL,actor TEXT NOT NULL,
@@ -24,12 +27,20 @@ function install(){
   CREATE TRIGGER IF NOT EXISTS message_template_fixed BEFORE UPDATE ON message_templates
     BEGIN SELECT RAISE(ABORT,'Immutable template history'); END;
   CREATE UNIQUE INDEX IF NOT EXISTS custom_request ON outbox(json_extract(payload,'$.request'))
-    WHERE topic='custom-message';`);
+    WHERE topic='custom-message';
+  CREATE UNIQUE INDEX IF NOT EXISTS resend_request ON outbox(json_extract(payload,'$.request'))
+    WHERE topic IN ('ticket-resend','confirmation-resend');`);
 }
 function scope(user:Actor){
   const allowed=staffVenues(user,'communications:manage');
   expectInput(allowed.length,'Communications access required.',403);
   return allowed;
+}
+// Both the Booking Management workspace and its communication action must
+// be available for the same venue (admin/page.tsx:7228,38010,39822).
+function resendScope(user:Actor){
+  const visible=[...staffVenues(user,'bookings:manage'),...staffVenues(user,'tickets:validate')];
+  return scope(user).filter(venue=>visible.includes(venue));
 }
 function validate(input:Input){
   expectInput(typeof input.message==='string'&&input.message.trim()&&input.message.length<=4000&&
@@ -50,7 +61,7 @@ export function composeOptions(user:Actor){
   const shows=db().prepare(`SELECT id,venue,date,time FROM shows s WHERE venue IN (SELECT value FROM json_each(?))
     AND EXISTS(SELECT 1 FROM bookings b WHERE b.show_id=s.id AND b.archived=0)
     ORDER BY date DESC,time DESC,id`).all(JSON.stringify(allowed)) as unknown as {id:number;venue:Venue;date:string;time:string}[];
-  return {versions:versions.map(v=>({...v})),venues:allowed as Venue[],manage:user.role==='owner',shows:shows.map(s=>({...s}))};
+  return {versions:versions.map(v=>({...v})),venues:allowed as Venue[],resendVenues:resendScope(user),manage:user.role==='owner',shows:shows.map(s=>({...s}))};
 }
 function saveTemplate(user:Actor,input:Input){
   owner(user);
@@ -97,15 +108,7 @@ function recipient(user:Actor,ref:unknown,venue:unknown){
     'Email address required. No communication was sent.',409);
   return row;
 }
-export function compose(access:Access,input:Input,now=Date.now()){
-  const {user}=access;
-  return atomic(()=>{
-    scope(user);
-    install();
-    if(input.action==='template')return saveTemplate(user,input);
-    if(input.action==='broadcast-preview')return audience(user,input);
-    expectInput(input.action==='preview'||input.action==='file','Choose a communication action.');
-    const row=recipient(user,input.ref,input.venue);
+function custom(user:Actor,row:Target,input:Input,now:number){
     const fields:Record<string,string>={customerName:row.name,bookingRef:row.ref,partySize:String(row.guests),
       showDate:showDate(row.date),showTime:row.time};
     const render=(line:string)=>line.replace(/\{\{\s*(\w+)\s*\}\}/g,(_,field)=>fields[field]);
@@ -115,32 +118,74 @@ export function compose(access:Access,input:Input,now=Date.now()){
     const envelope=format(row.email,render(draft.subject),[render(draft.message)]);
     const {subject,message}=envelope;
     const version=hash([user.id,row,draft,subject,message]);
-    const request=input.request;
-    const rule=rules().find(item=>item.topic===topic)!;
+    const rule=rules().find(item=>item.topic==='custom-message')!;
     const paused=pausedFor(row.id,'custom_message',now);
     const reason=!rule.enabled?'Notification disabled.':paused?'Email updates are temporarily paused for this customer.':null;
+    return {envelope,version,reason};
+}
+function currentNotice(user:Actor,row:Target,topic:Resend,now:number){
+  const unavailable='Review the current booking and its issued tickets before resending.';
+  assertBookingEditor(user,row.ref,row.id);
+  const store=db();
+  const source=store.prepare(`SELECT b.paid,b.balance,b.payment,b.total,t.id ticket,t.status
+    FROM bookings b JOIN events e ON e.target=b.ref AND e.action='booking.created' AND e.actor=?
+    JOIN tickets t ON t.booking_id=b.id
+    WHERE b.id=? AND b.status='confirmed' ORDER BY t.id LIMIT 1`).get(row.actor,row.id);
+  expectInput(source,unavailable,409);
+  verifyTicketBooking(row.ref,row.show);
+  readPayments([{id:String(row.id),amountPaid:Number(source.paid)/100}]);
+  // Only verify that the current lead pass can still open. Its secret is
+  // never returned to staff, embedded in the message or written to the log.
+  if(topic==='ticket-resend')expectInput(source.status==='valid'&&admissionCode(Number(source.ticket),row.show),unavailable,409);
+  const rule=rules().find(item=>item.topic==='booking-confirmation')!;
+  const ticket=topic==='ticket-resend';
+  const paused=pausedFor(row.id,ticket?'ticket_resend':'booking_update',now);
+  const reason=!ticket&&!rule.enabled?'Notification disabled.':paused?'Email updates are temporarily paused for this customer.':null;
+  const envelope=renderGuestMessage(row.ref,ticket?'ticket-resend':'booking-confirmation');
+  const version=hash([user.id,row,topic,source,envelope.subject,envelope.message]);
+  return {envelope,version,reason};
+}
+export function compose(access:Access,input:Input,now=Date.now()){
+  const {user}=access;
+  return atomic(()=>{
+    scope(user);
+    install();
+    if(input.action==='template')return saveTemplate(user,input);
+    if(input.action==='broadcast-preview')return audience(user,input);
+    expectInput(input.action==='preview'||input.action==='file','Choose a communication action.');
+    const topic=input.kind===undefined?'custom-message':input.kind;
+    if(topic!=='custom-message'){
+      expectInput((topic==='ticket-resend'||topic==='confirmation-resend')&&Object.keys(input).every(key=>
+        ['kind','action','ref','venue','request','version'].includes(key)),'Choose the original message.');
+      expectInput(typeof input.venue==='string'&&resendScope(user).includes(input.venue),'Booking access required.',403);
+    }
+    const row=recipient(user,input.ref,input.venue);
+    const {envelope,version,reason}=topic==='custom-message'?custom(user,row,input,now):currentNotice(user,row,topic,now);
+    const {subject,message}=envelope;
+    const request=input.request;
     if(input.action==='preview')return {subject,message,version,recipient:row.name+' · '+row.email,venue:venues[row.venue],reason};
     expectInput(input.version===version&&typeof request==='string'&&/^[a-f0-9-]{36}$/i.test(request),
       'The booking or message changed. Preview again.',409);
     const prior=db().prepare(`SELECT d.outbox_id id,d.state,json_extract(q.payload,'$.version') version,d.reason
-      FROM outbox q JOIN message_deliveries d ON d.outbox_id=q.id WHERE q.topic='custom-message'
+      FROM outbox q JOIN message_deliveries d ON d.outbox_id=q.id WHERE (q.topic='custom-message' OR q.topic IN ('ticket-resend','confirmation-resend'))
         AND json_extract(q.payload,'$.request')=?`).get(request);
     if(prior){
       expectInput(prior.version===version,'This request was already used.',409);
       return {id:Number(prior.id),replay:true,reason:prior.reason};
     }
-    // Mirror the 60-second custom replay window, separately from once-only transactional messages.
+    // Explicit resends and custom messages have a 60-second replay window,
+    // separate from the original automated confirmation and its receipt.
     const content=hash([row.id,row.customer_id,row.actor,row.email,subject,message]);
     const recent=db().prepare(`SELECT d.outbox_id id FROM message_deliveries d JOIN outbox q ON q.id=d.outbox_id
-      WHERE d.topic='custom-message' AND d.ref=? AND d.state='delivered' AND d.processed>=?
-      AND json_extract(q.payload,'$.content')=? LIMIT 1`).get(row.ref,now-60000,content);
+      WHERE d.topic=? AND d.ref=? AND d.state='delivered' AND d.processed>=?
+      AND json_extract(q.payload,'$.content')=? LIMIT 1`).get(topic,row.ref,now-60000,content);
     if(recent)return {id:Number(recent.id),replay:true,reason:null};
-    const id=Number(db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'custom-message',?)")
-      .run(row.id,JSON.stringify({ref:row.ref,request,version,content})).lastInsertRowid);
+    const id=Number(db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,?,?)")
+      .run(row.id,topic,JSON.stringify({ref:row.ref,request,version,content})).lastInsertRowid);
     const body=reason?null:JSON.stringify(envelope);
     db().prepare('INSERT INTO message_deliveries VALUES(?,?,?,?,?,?,?,?,1,?)')
       .run(id,row.ref,topic,row.show,row.actor,reason?'suppressed':'delivered',body,now,reason);
-    audit(user.id,'communication.custom-message',row.ref,{id,show:row.show,suppressed:!!reason});
+    audit(user.id,'communication.'+topic,row.ref,{id,show:row.show,atVenue:row.venue,suppressed:!!reason});
     return {id,reason,replay:false};
   },input.action==='preview'||input.action==='broadcast-preview'?access.check:access.checkFresh);
 }

@@ -246,5 +246,20 @@ export async function staffSaleRestart(page,qa){
   await page.goto('/corporate?ref='+mixed.ref);
   await page.getByRole('heading',{name:'Digital tickets · 0',exact:true}).waitFor();
   await page.getByText(new RegExp('Discount '+mixed.code)).waitFor();
+  const cancelled=qa.prepare(`SELECT b.ref,b.paid,b.total FROM bookings b JOIN cancellations c ON c.booking_id=b.id
+    JOIN cancellation_reviews n ON n.booking_id=b.id WHERE b.source='corporate-direct' AND b.status='cancelled'
+      AND json_extract(c.policy,'$.bookingKind')='corporate' AND json_extract(b.details,'$.corporatePaymentBasis')='invoice-paid'
+      AND n.note='Fictional invoice evidence reviewed' ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(cancelled&&cancelled.paid===328157&&cancelled.total===cancelled.paid);
+  await page.goto('/payments?ref='+cancelled.ref);
+  await page.getByText(/Fictional invoice evidence reviewed ·/).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Record payment'}).count(),0);
+  const adjusted=qa.prepare(`SELECT b.ref,r.status,b.paid,b.balance FROM bookings b JOIN receipts r ON r.booking_id=b.id
+    WHERE b.source='corporate-direct' AND b.status='confirmed' AND b.payment='fully_paid' AND r.status='deposit_paid'
+    AND json_type(b.details,'$.operationalFinancialAgreement')='object' ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(adjusted&&adjusted.paid===302131&&!adjusted.balance);
+  await page.goto('/corporate?ref='+adjusted.ref);
+  await page.getByRole('heading',{name:'Digital tickets · 3',exact:true}).waitFor();
+  console.log('Restart retained the revised obligation, original deposit, cancelled invoice and Accounts review.');
   console.log('Restart retained R0 correction, two-zone COMP withdrawal, Corporate passes and the unpaid invoice redemption.');
 }

@@ -27,10 +27,12 @@ export function MoveZone({plan,party,busy,submit}:Props){
   const identity=editor.enabled?editor.identity():undefined,lease=identity?.lockId;
   const [review,show]=useState<{lease:string;data?:ZoneChoices;error?:string}>();
   const [target,select]=useState(0);
+  const [adjust,adjustPrice]=useState(false);
   const [confirm,ask]=useState(false);
   const current=lease&&review?.lease===lease?review:undefined;
   const data=current?.data;
   const selected=data?.targets.find(t=>t.id===target);
+  const choice=adjust&&selected?.financial?selected.financial:selected;
   const nonce=identity?.editor;
   useEffect(()=>{
     if(!lease||!nonce)return;
@@ -41,7 +43,7 @@ export function MoveZone({plan,party,busy,submit}:Props){
           body:JSON.stringify({editor:nonce,lockId,show:plan.show,party:party.id,revision:plan.revision}),signal:controller.signal});
         const result=await response.json();
         if(controller.signal.aborted)return;
-        select(0);ask(false);
+        select(0);adjustPrice(false);ask(false);
         show(response.ok?{lease:lockId,data:result}:{lease:lockId,error:result.error||'Review the current booking.'});
       }catch{if(!controller.signal.aborted)show({lease:lockId,error:'Reopen to check available tables.'});}
     }
@@ -54,21 +56,25 @@ export function MoveZone({plan,party,busy,submit}:Props){
     {current?.error&&<p role="alert">{current.error}</p>}
     {editor.enabled&&!current&&<p role="status">Checking available tables…</p>}
     {data&&(data.targets.length?<><label>New table<select value={target} disabled={!editor.enabled||busy||confirm}
-      onChange={e=>select(Number(e.target.value))}>
+      onChange={e=>{select(Number(e.target.value));adjustPrice(false)}}>
       <option value={0} disabled>Choose another zone</option>
       {data.targets.map(t=><option value={t.id} key={t.id}>{zones[t.zone]} · Table {t.code}</option>)}
     </select></label>
-    {selected&&<>
+    {selected&&choice&&<>
       <div className={style.card}>
         <p>Agreed price · {money(data.agreed)} per guest</p>
         <p>New section · {money(selected.price)} per guest</p>
-        <strong>{selected.difference>0?'Comp upgrade · '+money(selected.difference):selected.difference<0?
-          'Retain agreed price · '+money(-selected.difference)+' difference':'Same price'}</strong>
+        {selected.financial?<label>Financial decision<select value={adjust?'adjust':'retain'} disabled={!editor.enabled||busy||confirm}
+          onChange={e=>adjustPrice(e.target.value==='adjust')}>
+          <option value="retain">{selected.difference>0?'Comp upgrade':'Retain agreed price'}</option>
+          <option value="adjust">{selected.difference>0?'Charge upgrade':'Reduce price'} · {money(Math.abs(selected.difference))}</option>
+        </select></label>:<strong>{selected.difference>0?'Comp upgrade · '+money(selected.difference):selected.difference<0?
+          'Retain agreed price · '+money(-selected.difference)+' difference':'Same price'}</strong>}
       </div>
-      {confirm?<><div className={style.card} style={{whiteSpace:'pre-line'}}>{selected.confirmation}</div>
+      {confirm?<><div className={style.card} style={{whiteSpace:'pre-line'}}>{choice.confirmation}</div>
         <button disabled={busy||!editor.enabled} className="primary" onClick={()=>{
-          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,decision:selected.decision,
-            snapshot:selected.snapshot,confirm:true},identity);
+          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,decision:choice.decision,
+            snapshot:choice.snapshot,confirm:true},identity);
         }}>Confirm move</button>
         <button disabled={busy} className="secondary" onClick={()=>ask(false)}>Cancel move</button>
       </>:<button className="primary" disabled={busy||!editor.enabled} onClick={()=>ask(true)}>Review move</button>}

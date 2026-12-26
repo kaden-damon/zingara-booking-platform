@@ -84,6 +84,61 @@ test('ticket and reminder headers, action labels, notices and protected links in
   assert.deepEqual(lines(reminder.html).slice(-6),[...age,security,...legal]);
 });
 
+// 4e676c08 ticketEmail.ts and the reservation-confirmed template have
+// different introductions and recipients. The inbox uses the private link
+// in place of the provider attachment and bearer ticket reference.
+for(const venue of ['cape-town','johannesburg'] as const)test(venue+' ticket and confirmation resend retain the exact current copy before and after settlement',()=>{
+  const ref=submit('2099-06-12',{venue,attending:'Sky Example'});
+  const url=origin+'/book?ref='+ref,cape=venue==='cape-town';
+  const subject='Your Zingara Ticket · '+ref;
+  const intro='Dear Dawn Guest, your Zingara reservation for 2 guests on 12/06/2099 is confirmed. Section: Golden Circle. Total: R'+
+    (2500).toLocaleString()+'. Live ticket: '+url;
+  const footer='This live ticket reflects the latest box office status.';
+  const settled='Your tickets are paid in full. Additional drinks and a discretional gratuity on dinner and drinks are payable on the night.';
+  dispatch();
+  const original=body(ref,'booking-confirmation');
+  for(const notice of [deposit,settled]){
+    if(notice===settled){
+      const {id}=actOnLink(owner,{action:'create',ref,request:randomUUID(),revision:linkPanel(owner.user,ref)!.revision});
+      actOnLink(buyer,{ref,id,action:'pay',request:randomUUID()});
+      dispatch();
+    }
+    for(const kind of ['ticket-resend','confirmation-resend']){
+      const ticket=kind==='ticket-resend';
+      const details=[
+        ...(ticket?[]:[intro]),ticket?'Guest: Sky Example':'Guest: Dawn Guest','Booking reference: '+ref,
+        cape?'Venue: The Night Court · Cape Town':'Venue: The Spring Court · Johannesburg',
+        'Date: Friday, 12 June 2099','YOUR EVENING','Grounds Open — 17:00',
+        ...(cape?['Canapés served: 17:30 to 18:30']:[]),'Guest Seating — 18:30','Show Starts — 19:30',
+        'Please arrive after grounds open and allow sufficient time to be seated before the show begins.',
+        'Seating section: Golden Circle','Table: TBC',ticket?'Guest information: Ticket 1 of 2':'Guest information: 2 guests',
+        'YOUR EXPERIENCE INCLUDES',cape?'A welcome drink and canapés on arrival.':'A welcome drink on arrival.',
+        cape?'A decadent 3 course dinner.':'A decadent 4 course dinner.','2½-hour performance experience.',
+        'Payment and gratuity:',notice,
+      ];
+      const plain=['ZINGARA · THE ROYAL COUNTESS','YOUR TICKET',...details,'Open live ticket: '+url,footer,'',...age].join('\n');
+      const draft={ref,kind,venue};
+      const preview=compose(owner,{...draft,action:'preview'});
+      assert.ok('version' in preview);
+      assert.equal(preview.subject,subject);
+      assert.equal(preview.message,plain);
+      compose(owner,{...draft,action:'file',request:randomUUID(),version:preview.version});
+      const item=body(ref,kind);
+      assert.deepEqual(item.from,{name:'Zingara Bookings',address:'bookings@zingara.co.za'});
+      assert.equal(item.to,'guest@example.invalid');
+      assert.equal(item.subject,subject);
+      assert.equal(item.message,plain);
+      assert.deepEqual(lines(item.html),[...brand,'YOUR TICKET',...details,footer,'Box Office: bookings@zingara.co.za',
+        ...age,'OPEN LIVE TICKET',security,...legal]);
+      assert.deepEqual(Array.from(item.html.matchAll(/href="([^"]+)"/g),m=>m[1]),[url,
+        ...['terms-and-conditions','booking-terms','booking-and-cancellation-policy','privacy-policy'].map(slug=>origin+'/book?policy='+slug)]);
+      assert.doesNotMatch(item.html+item.message,/<img|cid:|Ticket reference:|\/ticket\/|qr_payload|token=/i);
+      if(!ticket&&notice===deposit)assert.deepEqual(item,original);
+    }
+  }
+  assert.deepEqual(body(ref,'booking-confirmation'),original);
+});
+
 test('approved payment link and ITN amounts describe each evidenced payment, never the cumulative ledger',()=>{
   const ref=submit('2099-02-22');
   const {id}=actOnLink(owner,{action:'create',ref,request:randomUUID(),revision:linkPanel(owner.user,ref)!.revision});

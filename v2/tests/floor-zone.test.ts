@@ -18,6 +18,10 @@ import {amendGuests,type AmendmentPreview} from '../lib/amend';
 import type {GuestDraft} from '../lib/guest-types';
 import {processAdmission} from '../lib/admission';
 import {performanceById} from '../lib/availability';
+import {actOnLink,linkPanel} from '../lib/balance-links';
+import {paymentRecord,recordEft} from '../lib/payments';
+import {bookingActivity} from '../lib/register';
+import {financialReport} from '../lib/calendar-financial';
 
 process.env.Z2_MEMORY='1';
 const store=db();
@@ -33,38 +37,40 @@ for(const {user} of [owner,manager,other,floor,office]){
 }
 const config=structuredClone(defaultVenueSettings);
 Object.assign(config.operationalSettings.publicBookings['cape-town'],{enabled:true,opensAt:null});
+Object.assign(config.operationalSettings.publicBookings.johannesburg,{enabled:true,opensAt:null});
 store.prepare("INSERT INTO environment VALUES('zingara-2-local','now',?)").run(JSON.stringify(config));
 const gc='golden-circle',mr='middle-ring';
 const pricing=(price:number)=>JSON.stringify({enabled:true,paymentPolicy:'standard',zonePrices:{[gc]:1250,[mr]:price}});
-function fixture(show:number,assigned=false,price=1050){
-  store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30','active',0,?,'{}','{}')").run(show,'2099-02-0'+show,pricing(price));
+function fixture(show:number,assigned=false,price=1050,actor=manager,meals:GuestDraft['meals']={}){
+  const venue=Object.keys(meals).length?'johannesburg':'cape-town';
+  store.prepare("INSERT INTO shows VALUES(?,?,?,'19:30','active',0,?,'{}','{}')").run(show,venue,'2099-02-0'+show,pricing(price));
   for(const [zone,code,max] of [[gc,'401',6],[mr,'200',4]] as const)
     store.prepare("INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override) VALUES(?,?,?,?,'available',1,1,0)")
       .run(show,code,zone,max);
-  const draft:GuestDraft={kind:'booking',showId:show,venue:'cape-town',zone:gc,guests:4,first:'Pat',last:'Guest',
+  const draft:GuestDraft={kind:'booking',showId:show,venue,zone:gc,guests:4,first:'Pat',last:'Guest',
     email:'someone@example.invalid',phone:'+27 82 123 4567',company:'',callback:false,attending:'',
-    requests:'',meals:{},consent:true,ageVersion:ageRestrictionPolicy.version};
+    requests:'',meals,consent:true,ageVersion:ageRestrictionPolicy.version};
   const {ref,tickets}=placeGuest('guest',draft,randomUUID(),reviewGuest(draft).version,true);
-  const original=readFloor(manager.user,show),party=original.parties[0].id;
-  if(assigned)saveFloor(manager.user,{show,revision:original.revision,key:randomUUID(),
+  const original=readFloor(actor.user,show),party=original.parties[0].id;
+  if(assigned)saveFloor(actor.user,{show,revision:original.revision,key:randomUUID(),
     edits:[{...editOf(original.units.find(t=>t.code==='401')!),assignment:party}]});
   const editor=randomUUID();
-  const lockId=changeBookingLock(manager,{ref,action:'acquire',editor}).lock!.id;
+  const lockId=changeBookingLock(actor,{ref,action:'acquire',editor}).lock!.id;
   const holder=requiredHolder(editor,lockId);
-  const page=()=>readFloor(manager.user,show);
+  const page=()=>readFloor(actor.user,show);
   const terms=()=>[store.prepare(`SELECT guests,total,paid,balance,payment,subtotal,discount,gratuity,addons,details FROM bookings WHERE id=?`).get(party),
     store.prepare('SELECT * FROM receipts WHERE booking_id=?').all(party),store.prepare('SELECT * FROM tickets WHERE booking_id=?').all(party)];
   const select=()=>({show,revision:page().revision,party,editor,lockId});
   function review(){
     const selected=select();
-    const data=zoneChoices(manager,selected);
+    const data=zoneChoices(actor,selected);
     const choice=data.targets[0];
     assert.ok(choice);
     const input={show,revision:selected.revision,key:randomUUID(),action:'move-zone' as const,party,target:choice.id,
       decision:choice.decision,snapshot:choice.snapshot,confirm:true as const};
     return {data,choice,input};
   }
-  return {draft,ref,tickets,terms,party,page,select,review,holder,release:()=>changeBookingLock(manager,{ref,action:'release',editor,lockId})};
+  return {draft,ref,tickets,terms,party,page,select,review,holder,release:()=>changeBookingLock(actor,{ref,action:'release',editor,lockId})};
 }
 
 test('whole Standard move preserves paid value, original ticket proof, guest view and a single floor claim in both directions',()=>{
@@ -165,4 +171,102 @@ test('unverified ledger components and ticket use invalidate an in-progress move
   const p=f.page().parties.find(p=>p.id===f.party)!;
   assert.deepEqual(p.claims,['401']);
   assert.equal(p.zone,gc);
+});
+
+function priceChange(f:ReturnType<typeof fixture>){
+  const {choice,input}=f.review(),quote=choice.financial;
+  assert.ok(quote);
+  return {quote,request:{...input,decision:quote.decision,snapshot:quote.snapshot}};
+}
+
+test('charged upgrade and reduced return preserve original receipts, fees, meals, ticket codes and ledger evidence',()=>{
+  const show=5,f=fixture(show,true,1450.25,owner,{'dietary-kosher':1}),ref=f.ref;
+  const link=actOnLink(owner,{action:'create',ref,revision:linkPanel(owner.user,ref)!.revision,request:randomUUID()});
+  const code=ticketPass('guest',ref,f.tickets[0].id).code!;
+  const records=()=>[...f.terms().slice(1),
+    ...['checkout_holds','checkout_decisions','outbox'].map(t=>store.prepare('SELECT * FROM '+t+' WHERE booking_id=?').all(f.party)),
+    store.prepare("SELECT * FROM events WHERE target=? AND action='booking.created'").all(ref),
+    store.prepare("SELECT actor,request,fingerprint,json_extract(summary,'$.payment') paid,json_extract(summary,'$.fee') fee FROM guest_orders WHERE booking_id=?").get(f.party)];
+  const initial=records();
+  const terms=()=>ownOrder('guest',ref);
+  const original=terms();
+  const {request,quote}=priceChange(f);
+  assert.equal(quote.decision,'charge');
+  assert.doesNotMatch(quote.confirmation,/No change/);
+  assert.equal(quote.after.total-original.total,80100);
+  assert.deepEqual([quote.after.components.ticketAmount,quote.after.components.gratuityAmount,
+    quote.after.components.otherAmount],[5801,0,original.addons/100]);
+  const save=()=>manageFloor(owner.user,request,owner.checkFresh,f.holder);
+  const plan=save();
+  assert.deepEqual(save(),plan);
+  assert.equal(plan.parties[0].zone,mr);
+  assert.deepEqual(records(),initial);
+  const moved=terms();
+  assert.deepEqual([moved.price,moved.total,moved.balance,moved.payment,moved.fee,moved.addons],
+    [145025,original.total+80100,original.balance+80100,original.payment,original.fee,original.addons]);
+  assert.equal(linkPanel(owner.user,ref)!.items.find(row=>row.id===link.id)?.status,'revoked');
+  assert.equal(ticketPass('guest',ref,f.tickets[0].id).code,code);
+  assert.equal(processAdmission(owner,{show,action:'inspect',entry:code}).record.balance,moved.balance);
+  assert.equal(dailyManifest(owner.user,show)!.rows[0].balance,moved.balance);
+  const financial=financialReport(owner,{search:ref,bookingType:'standard'}).report;
+  assert.deepEqual([financial.sales.bookingValue,financial.sales.outstanding,financial.sales.amountPaid],
+    [moved.total/100,moved.balance/100,moved.payment/100]);
+  const activity=bookingActivity(owner.user,ref)!.activity.filter(e=>e.action==='booking.zone-change');
+  assert.equal(activity.length,1);
+  assert.deepEqual([activity[0].financial?.decision,activity[0].financial?.fromTotal,
+    activity[0].financial?.toTotal,activity[0].beforeBalance,activity[0].afterBalance],
+    ['charge',original.total,moved.total,original.balance,moved.balance]);
+  const back=priceChange(f);
+  assert.equal(back.quote.decision,'reduce');
+  manageFloor(owner.user,back.request,owner.checkFresh,f.holder);
+  assert.deepEqual(records(),initial);
+  assert.equal(terms().total,original.total);
+  assert.equal(terms().balance,original.balance);
+  assert.equal(terms().price,original.price);
+});
+
+test('reduction adjusts follow-on amendment basis and exact deposit settlement, never creates excess paid',()=>{
+  const show=6,f=fixture(show,false,1050,owner);
+  const move=priceChange(f);
+  assert.equal(move.quote.decision,'reduce');
+  manageFloor(owner.user,move.request,owner.checkFresh,f.holder);
+  const ref=f.ref,{editor,lockId}=f.select();
+  const input={action:'preview',editor,lockId,ref,guests:3,previous:4,disposition:'outstanding-balance'};
+  const preview=amendGuests(owner,input) as AmendmentPreview;
+  assert.equal(preview.total,315000);
+  amendGuests(owner,{...input,action:'save',reason:'Fictional reduction',request:randomUUID(),revision:preview.revision});
+  assert.equal(ownOrder('guest',ref).total,315000);
+  const settled=fixture(7,false,550,owner),capture=priceChange(settled);
+  manageFloor(owner.user,capture.request,owner.checkFresh,settled.holder);
+  assert.equal(ownOrder('guest',settled.ref).balance,0);
+  assert.equal(store.prepare('SELECT payment FROM bookings WHERE id=?').get(settled.party)?.payment,'fully_paid');
+  const excess=fixture(8,false,1050,owner);
+  recordEft(owner,{confirmed:true,note:'Fictional verification',ref:excess.ref,version:paymentRecord(owner.user,excess.ref).version,
+    bank:'Test '+randomUUID(),request:randomUUID(),received:'2025-01-01',amount:'2800.00'});
+  assert.equal(excess.review().choice.financial,undefined);
+  assert.equal(excess.review().choice.decision,'retain-price');
+});
+
+test('changing price requires reconciliation, a decision-specific current quote and a complete atomic commit',()=>{
+  const f=fixture(9,true,1450,owner),{request}=priceChange(f);
+  const before=f.terms(),original=f.page();
+  const save=(cmd=request)=>manageFloor(owner.user,cmd,owner.checkFresh,f.holder);
+  assert.throws(()=>save({...request,decision:'reduce'}),{status:409});
+  assert.throws(()=>save({...request,snapshot:f.review().choice.snapshot}),{status:409});
+  assert.throws(()=>save({...request,...{amount:1}}));
+  store.prepare('UPDATE shows SET pricing=? WHERE id=9').run(pricing(1400));
+  assert.throws(()=>save(),{status:409});
+  store.prepare('UPDATE shows SET pricing=? WHERE id=9').run(pricing(1450));
+  store.exec(`CREATE TRIGGER reject_target BEFORE UPDATE ON tables WHEN new.booking_id IS NOT NULL AND new.zone='middle-ring'
+    BEGIN SELECT RAISE(ABORT,'Late seating failure'); END;`);
+  try{assert.throws(()=>save(),/Late seating failure/)}finally{store.exec('DROP TRIGGER reject_target')}
+  assert.deepEqual(f.terms(),before);
+  assert.deepEqual(f.page(),original);
+  assert.equal(bookingActivity(owner.user,f.ref)!.activity.filter(e=>e.action==='booking.zone-change').length,0);
+  f.release();
+  const editor=randomUUID(),lockId=changeBookingLock(manager,{ref:f.ref,action:'acquire',editor}).lock!.id;
+  const retained=zoneChoices(manager,{...f.select(),editor,lockId}).targets[0];
+  assert.equal(retained.financial,undefined);
+  assert.throws(()=>manageFloor(manager.user,request,manager.checkFresh,requiredHolder(editor,lockId)),{status:403});
+  assert.deepEqual(f.terms(),before);
 });

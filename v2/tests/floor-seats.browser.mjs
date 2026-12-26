@@ -131,7 +131,7 @@ export async function floorZoneCheck(page,show,ref){
   };
   const original=await read();
   assert.ok(original.source&&original.zoneReview);
-  async function move(restore){
+  async function move(restore,adjust=false){
     const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
     const response=await page.goto(url);
     assert.equal(response.headers()['x-z2-qa'],'1');
@@ -140,11 +140,15 @@ export async function floorZoneCheck(page,show,ref){
     const result=await review;
     assert.equal(result.status(),200);
     const {targets}=await result.json();
-    const selected=restore?targets.find(t=>t.id===original.source):targets[0];
+    const selected=restore?targets.find(t=>t.id===original.source):adjust?targets.find(t=>t.financial):targets[0];
     assert.ok(selected,'A second eligible price zone is required.');
     await side.getByRole('combobox',{name:'New table',exact:true}).selectOption(String(selected.id));
+    if(adjust){
+      assert.ok(selected.financial);
+      await side.getByRole('combobox',{name:'Financial decision',exact:true}).selectOption('adjust');
+    }
     await button('Review move').click();
-    await side.getByText(/Financials:\s*No change/).waitFor();
+    await side.getByText(adjust?/Financials:\s*(Charge upgrade|Reduce price)/:/Financials:\s*No change/).waitFor();
     await button('Cancel move').click();
     assert.notEqual((await read()).source,selected.id);
     await button('Review move').click();
@@ -157,9 +161,20 @@ export async function floorZoneCheck(page,show,ref){
     assert.equal(latest.source,selected.id);
     assert.equal(latest.zone,selected.zone);
     assert.deepEqual(latest.claims,[selected.code]);
+    if(adjust){
+      await page.goto('/bookings?selected='+encodeURIComponent(ref));
+      const activity=page.getByRole('region',{name:'Booking activity'});
+      await activity.getByText('Seating zone changed · '+(selected.financial.decision==='charge'?'Upgrade charged':'Price reduced'),
+        {exact:true}).first().waitFor();
+      return selected.financial;
+    }
   }
   await move(false);
   await move(true);
+  const first=await move(false,true),back=await move(true,true);
+  assert.notEqual(first.decision,back.decision);
+  assert.deepEqual(back.after,first.before);
+  assert.deepEqual(back.before,first.after);
   assert.deepEqual((await read()).claims,original.claims);
   return {confirmed:true,cancelled:true,restored:true};
 }

@@ -196,7 +196,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='booking.gratuity-recorded'?(event.financial?.agreed?'Guest gratuity agreed':'Gratuity agreement withdrawn'):
               event.action==='booking.two-seater-limit-override'?'Two-guest limit override':
               event.action==='booking.restricted-show-transfer-approved'?'Restricted performance transfer approved':
-              event.action==='booking.zone-change'?'Seating zone changed · Agreed price retained':
+              event.action==='booking.zone-change'?(event.financial?.decision==='charge'?'Seating zone changed · Upgrade charged':
+                event.financial?.decision==='reduce'?'Seating zone changed · Price reduced':'Seating zone changed · Agreed price retained'):
               event.action==='booking.buyout-agreed-price'?'Buyout price agreed':
               event.action==='booking.addons-updated'?'Add-ons updated':
               event.action==='booking.guests-amended'?'Guest count changed':

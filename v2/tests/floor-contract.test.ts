@@ -19,7 +19,7 @@ import {financialReport} from '../lib/calendar-financial';
 import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
 import {paymentRecord,recordEft} from '../lib/payments';
 import {performanceById} from '../lib/availability';
-import {readFloor,moveOwnPartyInTransaction} from '../lib/floor-store';
+import {readFloor,moveOwnPartyInTransaction,releaseDirectOnCancellation} from '../lib/floor-store';
 import {manageBooking} from '../lib/management';
 import {floorReview} from '../lib/floor-planning';
 import {staffSaleClaims} from '../lib/floor-contract';
@@ -141,6 +141,7 @@ test('native pending and settled Corporate tables require both scoped grants, fu
 test('unpaid active Buyout uses only its saved zone allocation, with no automatic assignment, entitlement or price changes',async()=>{
   const ref=create(2,true);
   const first=review(2);
+  assert.throws(()=>atomic(()=>releaseDirectOnCancellation(manager.user,2,first.parties[0].id,()=>assert.fail())),{status:409});
   assert.equal(first.editable,false);
   assert.equal(first.parties[0].contract?.remaining,21);
   assert.equal(performanceById(2)?.bookable,false);
@@ -414,4 +415,70 @@ test('mixed reservations preserve all guests, separately disclose Paid and COMP 
   assert.throws(sales,{status:409});
   assert.throws(()=>dailyManifest(manager.user,show),{status:409});
   await assert.rejects(tablePlan(manager,show),{status:409});
+});
+
+test('Corporate Direct cancellation releases only proved occupied zones, rolls back failures and retains settlement',()=>{
+  const show=9;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-06-09','19:30','active',0,'{}','{}','{}')").run(show);
+  add.run(show,'401',gc,6);add.run(show,'200',mr,4);
+  const ref=create(show),plan=review(show),id=plan.parties[0].id;
+  const cancel=()=>{
+    store.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(id);
+    store.prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=?").run(id);
+  };
+  const release=(move=cancel)=>releaseDirectOnCancellation(manager.user,show,id,move);
+  const revision=()=>store.prepare('SELECT coalesce(max(revision),0) revision FROM floor_changes WHERE show_id=?').get(show)?.revision;
+  assert.throws(()=>release(),{status:409});
+  assert.throws(()=>atomic(()=>releaseDirectOnCancellation(foreign.user,show,id,cancel)),{status:403});
+  assert.throws(()=>atomic(()=>{
+    release();
+    assert.equal(revision(),0);
+    throw Error('unassigned rollback');
+  }),/unassigned rollback/);
+  const lock=editor(ref);
+  const first=manageFloor(manager.user,command(plan,gc,['401']),manager.check,lock.holder);
+  const both=manageFloor(manager.user,command(first,mr,['200']),manager.check,lock.holder);
+  assert.throws(()=>atomic(()=>release()),{status:409});
+  lock.release();
+  assert.throws(()=>atomic(()=>{
+    store.prepare('UPDATE floor_contract_claims SET revision=revision+1 WHERE booking_id=? AND zone=?').run(id,gc);
+    release();
+  }),{status:409});
+  const empty=()=>{
+    assert.equal(revision(),both.revision+1);
+    assert.equal(store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(id),undefined);
+    assert.equal(store.prepare("SELECT count(*) n FROM tables WHERE show_id=? AND status='available' AND booking_id IS NULL").get(show)?.n,2);
+  };
+  assert.throws(()=>atomic(()=>{
+    release();
+    empty();
+    throw Error('late failure');
+  }),/late failure/);
+  assert.deepEqual(review(show),both);
+  const preview=()=>{
+    const result=manageBooking(manager,{action:'cancellation-preview',ref},true);
+    assert.ok('revision' in result);
+    return {action:'cancel',ref,reason:'Fictional cancellation',request:randomUUID(),revision:result.revision};
+  };
+  const pending=preview();
+  recordEft(owner,{confirmed:true,note:'Checked test receipt',ref,version:paymentRecord(owner.user,ref).version,
+    bank:'Fiction '+randomUUID(),request:randomUUID(),received:todaySA(),amount:'1000.00'});
+  const paid=finance(id);
+  assert.throws(()=>manageBooking(manager,pending,true),{status:409});
+  assert.throws(()=>atomic(()=>release(()=>{store.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(id);})),{status:409});
+  assert.throws(()=>atomic(()=>release(()=>{
+    cancel();
+    store.prepare("UPDATE tables SET status='booked',booking_id=? WHERE show_id=? AND code='401'").run(id,show);
+  })),{status:409});
+  assert.deepEqual(finance(id),paid);
+  assert.deepEqual(review(show).parties[0].claims?.sort(),['200','401']);
+  const request=preview();
+  assert.deepEqual(manageBooking(manager,request,true),{ref,replay:false});
+  assert.deepEqual(manageBooking(manager,request,true),{ref,replay:true});
+  empty();
+  assert.deepEqual(finance(id)[2],paid[2]);
+  assert.equal(store.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='cancelled'").get(id)?.n,5);
+  const event=store.prepare("SELECT actor,data FROM events WHERE action='floor.saved' AND target=? ORDER BY id DESC LIMIT 1").get(String(show))!;
+  assert.equal(event.actor,manager.user.id);
+  assert.equal(JSON.parse(String(event.data)).bookings[0].zones.length,2);
 });
