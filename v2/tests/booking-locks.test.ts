@@ -356,3 +356,32 @@ test('Management relinks CRM history, export and back without moving source proo
   assert.throws(()=>reassignCustomer(manager,reverse),BookingLockError);
   assert.deepEqual(original(),before);
 });
+
+test('a destination manager cannot read a private prior link or edit a profile still visible through source history',()=>{
+  installCustomers();
+  const managerB=access('destination-manager');
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,'local','unused','paired')")
+    .run(managerB.user.id,managerB.user.name,managerB.user.role);
+  changeStaff(owner,{target:managerB.user.id,version:1,revision:0,venues:['johannesburg'],role:'box-office-manager'});
+  const {ref,tab}=setup();
+  const target=Number(store.prepare("INSERT INTO customers(name) VALUES('Private linked person')").run().lastInsertRowid);
+  store.prepare("INSERT INTO customer_profiles VALUES(?,'cape-town','{}',1,0,NULL)").run(target);
+  const a=tab(manager);
+  const lease={ref,editor:a.editor,lockId:a.run('acquire').lock!.id};
+  const first=reassignCustomer(manager,{...lease,action:'search',query:'Private linked'}) as CustomerChoices;
+  reassignCustomer(manager,{...lease,action:'save',customer:target,revision:first.revision,stamp:first.matches[0].stamp,
+    reason:'Correct link before transfer',request:randomUUID()});
+  a.run('release',lease.lockId);
+  // Model the post-transfer association in this minimal fixture. The real move
+  // and cross-venue editor lifecycle are exercised by register-transfer.test.
+  store.prepare('UPDATE bookings SET show_id=2 WHERE ref=?').run(ref);
+  const b=tab(managerB);
+  const destination={ref,editor:b.editor,lockId:b.run('acquire').lock!.id};
+  const found=reassignCustomer(managerB,{...destination,action:'search',query:'Private linked'}) as CustomerChoices;
+  assert.equal(found.current,'Restricted profile');
+  assert.equal(found.matches.length,0);
+  assert.equal(customerDetail(manager.user,'customers',1).customer!.restricted,1);
+  assert.equal(customerDetail(manager.user,'customers',target).customer!.restricted,1);
+  assert.throws(()=>customerDetail(managerB.user,'customers',target),{status:404});
+  b.run('release',destination.lockId);
+});

@@ -30,7 +30,7 @@ export function reassignCustomer(access:Access,input:unknown){
     const store=db();
     installCustomers();
     const row=store.prepare(`SELECT b.id,b.archived,b.customer_id,s.venue,l.customer_id linked,
-      coalesce(json_extract(p.data,'$.name'),c.name) name,
+      p.venue profile_venue,coalesce(json_extract(p.data,'$.name'),c.name) name,
       (SELECT max(event_id) FROM booking_customer_changes WHERE booking_id=b.id) last
       FROM bookings b JOIN shows s ON s.id=b.show_id JOIN crm_booking_owner l ON l.booking_id=b.id
       JOIN customers c ON c.id=l.customer_id LEFT JOIN customer_profiles p ON p.customer=c.id
@@ -43,7 +43,8 @@ export function reassignCustomer(access:Access,input:unknown){
     if(action==='search'){
       expectInput(typeof query==='string'&&query.trim().length>=2&&query.length<=120,'Enter a name, email or mobile.');
       const result=customerDirectory(user,'customers',{venue,search:query.trim()});
-      return {revision:version,current:String(row.name),matches:result.customers.filter(c=>c.id!==row.linked).map(option),
+      const current=row.profile_venue&&!canStaff(user,'bookings:manage',String(row.profile_venue))?'Restricted profile':String(row.name);
+      return {revision:version,current,matches:result.customers.filter(c=>c.id!==row.linked).map(option),
         more:result.pages>1} satisfies CustomerChoices;
     }
     expectInput(typeof customer==='number'&&Number.isSafeInteger(customer)&&customer>0&&

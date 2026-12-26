@@ -82,16 +82,17 @@ function personSource(){
         WHERE b.customer_id=c.id AND b.imported=0 AND s.venue IN ${allowed} ORDER BY b.id LIMIT 1)`:"''";
     return `coalesce(json_extract(p.data,'$.${key}'),${fallback},'') ${key}`;
   }).join(',');
+  const original=` FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id=c.id AND s.venue `;
   const related=` FROM crm_booking_owner l JOIN bookings b ON b.id=l.booking_id JOIN shows s ON s.id=b.show_id WHERE l.customer_id=c.id AND s.venue `;
   return `SELECT c.id,p.venue location,c.company importedCompany,coalesce(p.revision,0) revision,
     coalesce(p.archived,0) archived,p.created,${fields},
     (SELECT count(*)${related} IN ${allowed}) visits,
-    EXISTS(SELECT 1 ${related} NOT IN ${allowed}) restricted,
+    (EXISTS(SELECT 1 ${related} NOT IN ${allowed}) OR EXISTS(SELECT 1 ${original} NOT IN ${allowed})) restricted,
     coalesce((SELECT group_concat(json_extract(cc.data,'$.legalName'),'; ') FROM customer_links l JOIN customer_companies cc ON cc.id=l.company
       WHERE l.customer=c.id AND l.active=1 AND cc.archived=0 AND cc.venue IN ${allowed}),'') companies
     FROM customers c LEFT JOIN customer_profiles p ON p.customer=c.id
     WHERE json_extract(p.data,'$.mergedInto') IS NULL AND (p.venue IN ${allowed} OR (p.venue IS NULL AND (json_array_length(?1)=2 OR EXISTS(SELECT 1 ${related} IN ${allowed})
-      OR EXISTS(SELECT 1 FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id=c.id AND s.venue IN ${allowed}))))`;
+      OR EXISTS(SELECT 1 ${original} IN ${allowed}))))`;
 }
 const companySource=`SELECT c.id,c.venue location,c.revision,c.archived,
   (SELECT count(*) FROM customer_links l LEFT JOIN customer_profiles p ON p.customer=l.customer
@@ -154,12 +155,18 @@ export function customerDetail(user:Actor,tab:DirectoryTab,id:number){
     (SELECT customer FROM customer_links WHERE company=$id AND active=1) ORDER BY name,id`).all({'1':JSON.stringify(scope),id}):[];
   const linked=customer?db().prepare('SELECT id,legalName,revision,archived FROM ('+companySource+`) WHERE id IN
     (SELECT company FROM customer_links WHERE customer=$id AND active=1) ORDER BY legalName,id`).all({'1':JSON.stringify(scope),id}):[];
+  // A changed CRM contact does not transfer an agreed Corporate contract.
+  const companyHistory=firm&&db().prepare("SELECT 1 FROM sqlite_schema WHERE name='corporate_contracts' AND type='table'").get()
+    ?`CASE WHEN b.source='corporate-direct' AND b.imported=0
+      THEN EXISTS(SELECT 1 FROM corporate_contracts k WHERE k.booking=b.id AND json_extract(k.origin,'$.companyId')=$id)
+      ELSE l.customer_id IN (SELECT customer FROM customer_links WHERE active=1 AND company=$id) END`
+    :'l.customer_id IN (SELECT customer FROM customer_links WHERE active=1 AND company=$id)';
   const history=db().prepare(`SELECT b.ref,b.status,b.payment,b.guests,b.total,b.paid,b.balance,b.archived,s.date,s.venue,
     ${bookingNameSql()} purchaser,${bookingGuestSql()} attending FROM bookings b JOIN shows s ON s.id=b.show_id
     JOIN customers c ON c.id=b.customer_id JOIN crm_booking_owner l ON l.booking_id=b.id
-    WHERE s.venue IN (SELECT value FROM json_each(?)) AND `+
-    (customer?'l.customer_id=?':'l.customer_id IN (SELECT customer FROM customer_links WHERE active=1 AND company=?)')+
-    ' ORDER BY s.date DESC,b.id DESC').all(JSON.stringify(firm?[firm.location]:scope),id);
+    WHERE s.venue IN (SELECT value FROM json_each($scope)) AND `+
+    (customer?'l.customer_id=$id':companyHistory)+
+    ' ORDER BY s.date DESC,b.id DESC').all({scope:JSON.stringify(firm?[firm.location]:scope),id});
   const actions=db().prepare('SELECT action,actor,changes,created FROM customer_actions WHERE subject=? AND entity=? ORDER BY id DESC').all(tab,id);
   const matches=customer&&(customer.email||customer.mobile)?db().prepare(`SELECT id,name,email,mobile FROM (${personSource()})
     WHERE id<>$id AND archived=0 AND ((email<>'' AND lower(email)=lower($email)) OR (mobile<>'' AND mobile=$mobile))

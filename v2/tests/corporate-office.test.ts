@@ -21,7 +21,8 @@ import {todaySA} from '../lib/access';
 import {ticketSales} from '../lib/ticket-sales';
 import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
-import {changeCustomer} from '../lib/customers';
+import {reassignCustomer,type CustomerChoices} from '../lib/reassign-customer';
+import {customerDetail,changeCustomer} from '../lib/customers';
 import {personFields,companyFields} from '../lib/customer-fields';
 import {activeBuyouts,corporateCreate,corporateRecord} from '../lib/corporate-desk';
 import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
@@ -803,4 +804,30 @@ test('a competing EFT or issued document prevents Buyout reconciliation and no u
   assert.equal(kept.balance,70990001);
   assert.equal(paymentRecord(owner.user,ref).receipts.length,1);
   edit.release();
+});
+
+test('the Corporate agreement stays with its original company when a manager links a new customer and later unlinks that contact',()=>{
+  store.exec("INSERT INTO shows VALUES(1900,'cape-town','2099-11-29','19:30','active',0,'{}','{}','{}')");
+  const {ref}=changeCorporate(owner,direct(1900));
+  const initial=store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref)!;
+  const firmId=JSON.parse(String(initial.details)).companyId;
+  const second=changeCustomer(owner,{...base,tab:'companies',request:randomUUID(),values:{...blank(companyFields),legalName:'Other Fictional Studio'}});
+  const contact=changeCustomer(owner,{...base,tab:'customers',request:randomUUID(),
+    values:{...blank(personFields),name:'Replacement Contact',email:'replacement@example.invalid',mobile:'+27824445678'}});
+  const association={tab:'customers',id:contact.id,companyRevision:1,company:second.id};
+  changeCustomer(owner,{...association,action:'link',request:randomUUID(),revision:1});
+  const editor=randomUUID();
+  const identity={ref,editor,lockId:changeBookingLock(owner,{action:'acquire',ref,editor}).lock!.id};
+  const {revision,matches}=reassignCustomer(owner,{...identity,action:'search',query:'Replacement Contact'}) as CustomerChoices;
+  reassignCustomer(owner,{...identity,action:'save',request:randomUUID(),revision,customer:contact.id,
+    stamp:matches.find(m=>m.id===contact.id)!.stamp,reason:'Replace contact only'});
+  const companyHas=(id:number)=>customerDetail(owner.user,'companies',id).history.some(row=>row.ref===ref);
+  assert.ok(companyHas(firmId));
+  assert.equal(companyHas(second.id),false);
+  assert.ok(customerDetail(owner.user,'customers',contact.id).history.some(row=>row.ref===ref));
+  changeCustomer(owner,{...association,action:'unlink',request:randomUUID(),revision:2});
+  assert.ok(companyHas(firmId));
+  assert.equal(companyHas(second.id),false);
+  assert.deepEqual(store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref),initial);
+  assert.equal(corporateRecord(owner,ref).company,JSON.parse(String(initial.details)).companyName);
 });
