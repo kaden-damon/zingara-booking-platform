@@ -1,46 +1,59 @@
-.wrap{width:min(100% - 2 * var(--gutter),var(--desk));margin:auto;padding:32px 0 68px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.wrap{width:min(100% - 2 * var(--gutter),var(--desk));margin:auto;padding:var(--page-space,32px) 0 44px;display:grid;gap:var(--section-gap,18px);grid-template-columns:minmax(0,1fr)}
 .wrap>*,.card>*,.list>*,.grid>*,.form>*,.actions>*,.top>*,.row>*,.tiles>*{min-width:0;max-width:100%}
 .top,.row,.tools,.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .top h1{margin-top:4px}.wrap h2{font-size:20px}.wrap h3{font-size:16px}
 .card,.list,.tile{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius)}
 .list{overflow:clip}
-.card{padding:clamp(16px,2vw,24px);display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
-.grid,.tiles,.form{display:grid;gap:14px;min-width:0}
+.card{padding:var(--panel-pad,clamp(16px,2vw,24px));display:grid;grid-template-columns:minmax(0,1fr);gap:var(--section-gap,18px);align-content:start}
+.grid,.tiles,.form{display:grid;gap:var(--section-gap,14px);min-width:0}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
-.tiles{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
-.tile{padding:16px 18px;container-type:inline-size}
-.tile strong{display:block;font-size:clamp(16px,11cqi,26px);letter-spacing:-.035em;margin-top:5px;line-height:1.32;text-wrap:balance}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr))}
+.tile{padding:12px var(--panel-pad,18px);container-type:inline-size}
+/* Balance common metric groups before the two-column phone layout. */
+@media(min-width:801px) and (max-width:990px){
+ .tiles:has(>:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .tiles:has(>:nth-child(5):last-child)>*{grid-column:span 2}
+ .tiles:has(>:nth-child(5):last-child)>:nth-child(n+4){grid-column:span 3}
+}
+@media(min-width:801px){
+ .tiles:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1180px){
+ .tiles:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+.tile strong{display:block;font-size:clamp(16px,10cqi,21px);letter-spacing:-.035em;margin-top:5px;line-height:1.32;text-wrap:balance}
 .tile span,.sub,.row small,.form label{font-size:13px;color:var(--muted)}
 .wrap small,.wrap p,.wrap b{overflow-wrap:anywhere}
 details.row{display:block}
 details.row>summary{display:block;min-height:32px}
 details.row[open]>summary{margin-bottom:12px}
-.row{padding:15px 20px}.row+.row{border-top:1px solid var(--line)}.row small{display:block;margin-top:3px}
+.row{padding:var(--row-pad,15px 20px);min-height:44px}.row+.row{border-top:1px solid var(--line)}.row small{display:block;margin-top:1px}
 a.row{transition:background-color .15s}a.row:hover{background:var(--soft)}
-.link{color:var(--accent-ink);font-weight:750;display:inline-flex;gap:6px;align-items:center;min-height:42px}
+.link{color:var(--accent-ink);font-weight:750;display:inline-flex;gap:6px;align-items:center;min-height:var(--control,42px)}
 .link:hover{text-decoration:underline;text-underline-offset:3px}
 .form label,.tools label{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--muted);font-weight:650}
 .form label>input,.form label>select,.form label>textarea,.tools label>:global(.field){font-size:14px;font-weight:550;color:var(--ink);background:var(--bg)}
-.wrap label:has(>input:is([type=checkbox],[type=radio])){display:flex;align-items:center;gap:10px;cursor:pointer;min-height:38px}
+.wrap label:has(>input:is([type=checkbox],[type=radio])){display:flex;align-items:center;gap:10px;cursor:pointer;min-height:var(--control,38px)}
 .wrap textarea{resize:vertical}
-.actions,.tools{justify-content:flex-start;gap:10px}
+.actions,.tools{justify-content:flex-start;gap:8px}
 .actions a[aria-current],.pill{color:var(--accent-ink)}
 .tools{align-items:end}
 .tools>*{min-width:0;max-width:100%;flex:1 1 145px}.tools button,.tools a{flex:0 1 auto}
 .tools input[type=search],.tools label:has(input[type=search]){flex-grow:2;flex-basis:210px}
 .notice,.error,.ok{font-size:14px}.error{color:var(--danger)}.ok{color:var(--success)}
-.pill{display:inline-flex;align-items:center;padding:5px 11px;background:var(--tint);border-radius:20px;font-weight:750;font-size:12px;line-height:1.5}
-.tabular{min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border-radius:12px;border:1px solid var(--line);scrollbar-width:thin}
+.pill{display:inline-flex;align-items:center;padding:3px 8px;background:var(--tint);border-radius:var(--curve,20px);font-weight:750;font-size:12px;line-height:1.5}
+.tabular{min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border-radius:var(--radius);border:1px solid var(--line);scrollbar-width:thin}
 .tabular table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}
-.tabular th,.tabular td{text-align:right;padding:13px 15px;border-bottom:1px solid var(--line)}
-.tabular th{font-weight:700;color:var(--muted);font-size:12px;background:var(--soft)}
+.tabular th,.tabular td{text-align:right;padding:var(--row-pad,13px 15px);height:42px;border-bottom:1px solid var(--line)}
+.tabular th{height:36px;font-weight:700;color:var(--muted);font-size:12px;background:var(--soft)}
 .tabular :is(th,td):first-child{text-align:left}
 .tabular tbody tr:hover{background:var(--soft)}
 .tabular tr:last-child td{border-bottom:0}
 .tabular tfoot{background:var(--soft);font-weight:750}
 .copy{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.72}
 @media(max-width:800px){
- .grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:22px 0 42px;gap:14px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:var(--page-space,22px) 0 42px;gap:var(--section-gap,14px)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}
  .row,.tile{padding:13px}.row{gap:8px}.actions{gap:7px}.actions a{font-size:13px;padding-inline:14px}
  .form label>input,.form label>select,.form label>textarea,.tools label>:global(.field){font-size:16px}
  .tools{gap:8px}.tabular :is(th,td){padding:12px}

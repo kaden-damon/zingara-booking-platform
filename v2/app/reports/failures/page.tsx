@@ -1,3 +1,4 @@
+import {FilterPanel} from '../../filter-panel';
 import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
@@ -36,29 +37,31 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
       <div><p className="eyebrow">Reports</p><h1>{title}</h1></div>
     </div>
     <ReportNav/>
-    <form className={s.form+' '+r.filters} key={link(page)} action={path} method="get">
-      <div className={s.tools}>
-        <label>From<input name="from" className="field" type="date" required defaultValue={filters.from}/></label>
-        <label>To<input name="to" className="field" type="date" required defaultValue={filters.to}/></label>
-        <label>Venue<select name="venue" className="field" defaultValue={filters.venue}>
-          {permitted.length>1&&<option value="all">All venues</option>}
-          {permitted.map(venue=><option key={venue} value={venue}>{venues[venue]}</option>)}
-        </select></label>
-        <label>Performance Date<input name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
-        <label>Seating Zone<select name="zone" className="field" defaultValue={filters.zone}>
-          <option value="all">All zones</option>
-          {Object.entries(zones).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-        </select></label>
-        <label>Failure Reason<select name="reason" className="field" defaultValue={filters.reason}>
-          <option value="all">All reasons</option>
-          {Object.entries(bookingFailureReasonLabels).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-        </select></label>
-      </div>
-      <div className={s.actions}>
-        <button type="submit" className="primary">Apply Filters</button>
-        <Link className="secondary" href={path} prefetch={false}>Reset report</Link>
-      </div>
-    </form>
+    <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
+      <form className={s.form+' '+r.filters} key={link(page)} action={path} method="get">
+        <div className={s.tools}>
+          <label>From<input name="from" className="field" type="date" required defaultValue={filters.from}/></label>
+          <label>To<input name="to" className="field" type="date" required defaultValue={filters.to}/></label>
+          <label>Venue<select name="venue" className="field" defaultValue={filters.venue}>
+            {permitted.length>1&&<option value="all">All venues</option>}
+            {permitted.map(venue=><option key={venue} value={venue}>{venues[venue]}</option>)}
+          </select></label>
+          <label>Performance Date<input name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
+          <label>Seating Zone<select name="zone" className="field" defaultValue={filters.zone}>
+            <option value="all">All zones</option>
+            {Object.entries(zones).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+          </select></label>
+          <label>Failure Reason<select name="reason" className="field" defaultValue={filters.reason}>
+            <option value="all">All reasons</option>
+            {Object.entries(bookingFailureReasonLabels).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+          </select></label>
+        </div>
+        <div className={s.actions}>
+          <button type="submit" className="primary">Apply Filters</button>
+          <Link className="secondary" href={path} prefetch={false}>Reset report</Link>
+        </div>
+      </form>
+    </FilterPanel>
     <div className={s.tiles}>{[
       ['Failed Journeys',summary.failed_journeys],['Total Attempts',summary.total_attempts],
       ['Recovered',summary.recovered_journeys],['Abandoned',summary.abandoned_journeys],

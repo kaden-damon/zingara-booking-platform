@@ -6,7 +6,7 @@ export async function phraseCheck(page,qa){
     WHERE b.status='confirmed' AND b.archived=0 AND b.source='online' AND b.imported=0
     AND s.date>date('now') ORDER BY b.id DESC LIMIT 1`).get();
   assert.ok(order);
-  const result=await page.goto('/settings');
+  const result=await page.goto('/settings#experience');
   assert.equal(result.headers()['x-z2-qa'],'1');
   const label='Secret Password · '+venuesForTest[order.venue];
   const panel=page.locator('details').filter({has:page.locator('summary').filter({hasText:label})});
@@ -30,12 +30,12 @@ export async function phraseCheck(page,qa){
   await page.goto('/book?ref='+order.ref);
   const phrase=page.getByText('Fictional silver curtain',{exact:true});
   await phrase.waitFor();
-  await page.goto('/settings');await open();await apply('Disable');
+  await page.goto('/settings#experience');await open();await apply('Disable');
   await panel.getByRole('button',{name:'Reactivate'}).waitFor();
   await page.goto('/book?ref='+order.ref);
   await page.getByRole('heading',{name:'Booking confirmed'}).waitFor();
   assert.equal(await phrase.count(),0);
-  await page.goto('/settings');await open();await apply('Reactivate');
+  await page.goto('/settings#experience');await open();await apply('Reactivate');
   await panel.getByLabel('Show on tickets').uncheck();
   await apply('Save preferences');
   assert.equal(await panel.getByLabel('Show on tickets').isChecked(),false);

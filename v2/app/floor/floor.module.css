@@ -22,12 +22,12 @@
 .studio :is(select,input,textarea) {
   padding: 10px 12px;
   background: var(--raised);
-  border-radius: 12px;
+  border-radius:var(--radius);
   border: 1px solid var(--line);
   min-width: 0;
   width: 100%;
 }
-.pickers select { font-size: 13px; width: auto; min-height: 42px; border-radius: 25px; }
+.pickers select { font-size: 13px; width: auto; min-height: var(--control); border-radius:var(--radius); }
 .workspace { display: grid; grid-template-columns: minmax(0,1fr) clamp(308px,25vw,420px); flex: 1; min-height: 0; }
 .drawing {
   display: grid;
@@ -39,10 +39,10 @@
 }
 .scroll { overflow: auto; min-height: 0; scrollbar-width: thin; overscroll-behavior: contain; }
 .scroll svg { display: block; user-select: none; touch-action:none; }
-.studio .tools select { width:auto; max-width:30%; font-size:12px; border-radius:24px; }
+.studio .tools select { width:auto; max-width:30%; font-size:12px; border-radius:var(--radius); }
 .studio .drawing[data-expanded=true] { position:fixed; inset:0; height:100dvh; z-index:99; background-color:var(--bg); }
 .handle { stroke:var(--accent-ink); stroke-width:2; fill:var(--panel); cursor:crosshair; }
-.grip { display:flex; align-items:center; gap:8px; font-size:13px; padding:10px; border:1px dashed var(--line); border-radius:12px; touch-action:none; cursor:grab; user-select:none; }
+.grip { display:flex; align-items:center; gap:8px; font-size:13px; padding:10px; border:1px dashed var(--line); border-radius:var(--radius); touch-action:none; cursor:grab; user-select:none; }
 .grip:active { cursor:grabbing; }
 .socket { pointer-events:none; fill:var(--panel); }
 .socket circle { stroke:var(--ink); stroke-width:1; }
@@ -54,9 +54,9 @@
 .scope { display:flex; gap:6px; }
 .scope select { flex:1; text-overflow:ellipsis; }
 .tools { justify-content: space-between; padding: 12px 20px 4px; }
-.tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 40px; min-height: 40px; border-radius: 28px; color: var(--muted); }
+.tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: var(--control); min-height: var(--control); border-radius:var(--radius); color: var(--muted); }
 .tools button:hover { color: var(--ink); }
-.tools > button, .tools > div { font-size: 12px; border: 1px solid var(--line); border-radius: 28px; background: var(--panel); }
+.tools > button, .tools > div { font-size: 12px; border: 1px solid var(--line); border-radius:var(--radius); background: var(--panel); }
 .tools > button { padding-inline: 15px; }
 .tools button[aria-pressed=true] { color: var(--accent-ink); }
 .tools output { min-width: 46px; text-align: center; }
@@ -90,12 +90,12 @@
 .tabs { padding: 8px 16px 0; gap: clamp(10px,1.3vw,22px); border-bottom: 1px solid var(--line); justify-content:space-between; }
 .tabs button { min-height: 48px; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 700; }
 .tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
-.tabs span { font-size: 12px; background: var(--raised); border-radius: 14px; padding: 3px 7px; margin-left: 4px; }
+.tabs span { font-size: 12px; background: var(--raised); border-radius:var(--radius); padding: 3px 7px; margin-left: 4px; }
 .search { position:relative; margin: 16px 18px 8px; }
 .search svg { position: absolute; left: 14px; color: var(--muted); }
-.search input { padding-left: 38px; border-radius: 24px; }
+.search input { padding-left: 38px; border-radius:var(--radius); }
 .scope { margin:0 18px 8px; }
-.scope select { border-radius:24px; font-size:13px; }
+.scope select { border-radius:var(--radius); font-size:13px; }
 .list { min-height: 0; overflow-y: auto; padding: 0 16px 20px; }
 .row { text-align: left; gap: 8px; width: 100%; border-bottom: 1px solid var(--line); padding: 14px 5px; }
 .row > span:first-child { flex: 1; overflow-wrap:anywhere; }
@@ -103,7 +103,7 @@
 .row .count { font-size: 13px; font-weight: 740; padding: 4px 8px; border-radius: 8px; background: var(--raised); }
 .row svg { color: var(--muted); }
 .row:hover b, .back:hover { color: var(--accent-ink); }
-.list > p { text-align: center; padding: 30px 12px; font-size: 14px; }
+.list > p { text-align: center; padding: 20px 12px; font-size: 14px; }
 .list details { padding-block: 13px; }
 .detail { display: flex; flex-direction: column; gap: 20px; padding: 14px 22px 28px; overflow-wrap:anywhere; }
 .form { display:flex; flex-direction:column; gap:16px; }
@@ -114,8 +114,8 @@
 .detail summary { font-size:13px; font-weight:700; margin-top:10px; }
 .detail :is(textarea,select,input) { margin-top: 6px; font-weight: 500; }
 .detail textarea { resize:vertical; }
-.card { padding: 14px; border-radius: 14px; background: var(--raised); }
-.back { font-size: 13px; gap: 6px; color: var(--muted); min-height: 42px; }
+.card { padding: 14px; border-radius:var(--radius); background: var(--raised); }
+.back { font-size: 13px; gap: 6px; color: var(--muted); min-height: var(--control); }
 .rotate { gap: 3px; }
 .rotate span { margin-right: auto; font-size: 13px; font-weight: 650; }
 .rotate label input { width:58px; padding:7px 3px; margin:0 3px 0 0; text-align:center; }
@@ -147,7 +147,7 @@
   .actions :global(.icon) {min-width:36px;}
   .actions button:last-child svg {display:none;}
 }
-.empty{display:grid;justify-items:center;gap:10px;padding:26px 15px;margin:12px 14px;background:var(--soft);color:var(--muted);border-radius:14px;text-align:center;font-size:13px}
+.empty{display:grid;justify-items:center;gap:10px;padding:26px 15px;margin:12px 14px;background:var(--soft);color:var(--muted);border-radius:var(--radius);text-align:center;font-size:13px}
 .empty button{font-size:13px;min-height:38px}
 .scope{padding-bottom:4px}
 .scope select:first-child{flex:1.25}

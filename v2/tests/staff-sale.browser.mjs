@@ -129,6 +129,7 @@ export async function staffSaleCheck(page,qa){
   const read=label=>panel.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).locator('+ dd').innerText();
   assert.equal(await read('Guests'),'3');
   assert.equal(await read('Paid / COMP'),'2 / 1');
+  await panel.getByRole('tab',{name:'Tickets',exact:true}).click();
   const passes=panel.getByRole('link',{name:/^Ticket \d+ QR$/});
   assert.equal(await passes.count(),3);
   const ticket=panel.getByRole('link',{name:'Ticket 1 QR',exact:true});
@@ -205,6 +206,7 @@ async function staffZeroCheck(page,qa,show){
   const ref=new URL(page.url()).searchParams.get('selected');
   const panel=page.getByRole('dialog',{name:'Booking details'});
   await panel.getByRole('heading',{name:'Fictional Discount'}).waitFor();
+  await panel.getByRole('tab',{name:'Tickets',exact:true}).click();
   const qr=await panel.getByRole('link',{name:'Ticket 1 QR',exact:true}).getAttribute('href');
   assert.equal((await api(page.context(),qr)).status(),200);
   const read=()=>qa.prepare(`SELECT b.total,b.discount,b.subtotal,b.balance,b.paid,b.payment,b.status,r.amount,r.fee,
@@ -219,6 +221,7 @@ async function staffZeroCheck(page,qa,show){
     status:'confirmed',amount:0,fee:0,state:'confirmed',holds:0,decisions:0,entries:1});
   await promoRegisterCheck(page,ref,code);
   await page.goto('/bookings?selected='+ref);
+  await panel.getByRole('tab',{name:'Payment',exact:true}).click();
   await panel.getByRole('link',{name:'Payments',exact:true}).click();
   await main.getByText('No payment required',{exact:true}).waitFor();
   assert.equal(await main.getByRole('link',{name:'Review invoice lines'}).count(),0);
@@ -251,6 +254,7 @@ export async function staffSaleRestart(page,qa){
   await page.getByRole('link',{name:'Back to booking'}).click();
   const panel=page.getByRole('dialog',{name:'Booking details'});
   await panel.getByText('Golden Circle: 2 Paid + 1 Media',{exact:true}).waitFor();
+  await panel.getByRole('tab',{name:'Tickets',exact:true}).click();
   assert.equal(await panel.getByRole('link',{name:/^Ticket \d+ QR$/}).count(),0);
   console.log('Restart retained staff sale, receipt, fee, COMP breakdown and ticket withdrawal.');
   const zero=qa.prepare(`SELECT b.ref,r.code,r.state,(SELECT count(*) FROM receipts p WHERE p.booking_id=b.id AND p.amount=0 AND p.fee=0) entries

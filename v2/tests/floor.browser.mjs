@@ -120,6 +120,7 @@ export async function assignmentCheck(page,show,ref) {
     const released=await save();
     assert.ok(released.parties.some(p=>p.ref===ref&&p.eligible));
     await page.goto('/bookings?selected='+encodeURIComponent(ref));
+    await page.getByRole('tab',{name:'Activity',exact:true}).click();
     const timeline=page.getByRole('region',{name:'Booking activity'});
     await timeline.getByText('Table '+current+' released',{exact:true}).first().waitFor();
     if(current!==initial)await timeline.getByText('Moved from table '+initial+' to '+current,{exact:true}).first().waitFor();

@@ -1,3 +1,4 @@
+import {FilterPanel} from '../filter-panel';
 import {showPreference} from '../../lib/corporate-request';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -49,59 +50,61 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
         {item.entries.map(row=><Link href={'/enquiries?q='+row.ref} key={row.ref}>{row.ref} · {row.guests} guests · {enquiryLabels[row.state]}</Link>)}
       </details>)}
     </details>}
-    <form className={register.filters} key={href(page)} action="/enquiries">
-      <div className={register.criteria}>
-      <label className={register.search}><Search size={17}/><input className="field" name="q" aria-label="Reference" placeholder="Name, reference or contact" maxLength={90} defaultValue={filters.q}/></label>
-      <select className="field" name="show" aria-label="Performance" defaultValue={filters.show}>
-        <option value="">All performances</option>
-        {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
-      </select>
-      <select className="field" name="kind" aria-label="Enquiry type" defaultValue={filters.kind}>
-        <option value="">All enquiries</option><option value="corporate">Corporate</option><option value="waitlist">Waitlist</option>
-      </select>
-      <select className="field" name="source" aria-label="Enquiry source" defaultValue={filters.source}>
-        <option value="">All sources</option><option value="waitlist">Waitlist</option><option value="secret-guest-list">Secret Guest List</option>
-      </select>
-      <select className="field" name="venue" aria-label="Venue" defaultValue={filters.venue}>
-        <option value="">Both venues</option>
-        {Object.entries(venues).filter(([id])=>scope.includes(id)).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-      </select>
-      <select className="field" name="status" aria-label="Enquiry status" defaultValue={filters.status}>
-        <option value="">All statuses</option>
-        {Object.entries(enquiryLabels).map(([key,name])=><option value={key} key={key}>{name}</option>)}
-      </select>
-      </div>
-      <details className={register.more} open={!!(filters.size||filters.follow||filters.owner||filters.archive)}>
-        <summary><ListFilter size={16} aria-hidden/>More filters</summary>
-        <div>
-      <label>Guest count<select className="field" name="size" aria-label="Guest count" defaultValue={filters.size}>
-        <option value="">All guest counts</option><option value="1-2">1–2 guests</option><option value="3-4">3–4 guests</option>
-        <option value="5-6">5–6 guests</option><option value="7-plus">7+ guests</option>
-      </select></label>
-      <label>Follow-up<select className="field" name="follow" aria-label="Follow-up" defaultValue={filters.follow}>
-        <option value="">All follow-ups</option><option value="due">Due now</option><option value="scheduled">Scheduled</option>
-        <option value="callback">Call requested</option>
-      </select></label>
-      <label>Assignment<select className="field" name="owner" aria-label="Assignment" defaultValue={filters.owner}>
-        <option value="">All assignments</option><option value="mine">Assigned to me</option><option value="free">Unassigned</option>
-      </select></label>
-      <label>Archive<select className="field" name="archive" aria-label="Archive" defaultValue={filters.archive}>
-        <option value="">Current</option><option value="archived">Archived</option><option value="all">Include archived</option>
-      </select></label>
+    <FilterPanel>
+      <form className={register.filters} key={href(page)} action="/enquiries">
+        <div className={register.criteria}>
+        <label className={register.search}><Search size={17}/><input className="field" name="q" aria-label="Reference" placeholder="Name, reference or contact" maxLength={90} defaultValue={filters.q}/></label>
+        <select className="field" name="show" aria-label="Performance" defaultValue={filters.show}>
+          <option value="">All performances</option>
+          {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
+        </select>
+        <select className="field" name="kind" aria-label="Enquiry type" defaultValue={filters.kind}>
+          <option value="">All enquiries</option><option value="corporate">Corporate</option><option value="waitlist">Waitlist</option>
+        </select>
+        <select className="field" name="source" aria-label="Enquiry source" defaultValue={filters.source}>
+          <option value="">All sources</option><option value="waitlist">Waitlist</option><option value="secret-guest-list">Secret Guest List</option>
+        </select>
+        <select className="field" name="venue" aria-label="Venue" defaultValue={filters.venue}>
+          <option value="">Both venues</option>
+          {Object.entries(venues).filter(([id])=>scope.includes(id)).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
+        <select className="field" name="status" aria-label="Enquiry status" defaultValue={filters.status}>
+          <option value="">All statuses</option>
+          {Object.entries(enquiryLabels).map(([key,name])=><option value={key} key={key}>{name}</option>)}
+        </select>
         </div>
-      </details>
-      <div className={register.actions}>
-      {expanded&&<input type="hidden" name="view" value="expanded"/>}
-      <button className="primary" type="submit">Apply</button>
-      <Link href="/enquiries" prefetch={false}>Clear</Link>
-      </div>
-      <ActiveFilters path="/enquiries" filters={filters}
-        names={{q:'Search',kind:'Type',source:'Source',venue:'Venue',show:'Performance',status:'Status',size:'Guest count',
-          follow:'Follow-up',owner:'Assignment',archive:'Archive'}}
-        display={{show:performance?showDate(performance.date)+' · '+venues[performance.venue]+' · '+performance.time:undefined,
-          venue:Object.entries(venues).find(([key])=>key===filters.venue)?.[1],
-          status:Object.entries(enquiryLabels).find(([key])=>key===filters.status)?.[1]}}/>
-    </form>
+        <details className={register.more} open={!!(filters.size||filters.follow||filters.owner||filters.archive)}>
+          <summary><ListFilter size={16} aria-hidden/>More filters</summary>
+          <div>
+        <label>Guest count<select className="field" name="size" aria-label="Guest count" defaultValue={filters.size}>
+          <option value="">All guest counts</option><option value="1-2">1–2 guests</option><option value="3-4">3–4 guests</option>
+          <option value="5-6">5–6 guests</option><option value="7-plus">7+ guests</option>
+        </select></label>
+        <label>Follow-up<select className="field" name="follow" aria-label="Follow-up" defaultValue={filters.follow}>
+          <option value="">All follow-ups</option><option value="due">Due now</option><option value="scheduled">Scheduled</option>
+          <option value="callback">Call requested</option>
+        </select></label>
+        <label>Assignment<select className="field" name="owner" aria-label="Assignment" defaultValue={filters.owner}>
+          <option value="">All assignments</option><option value="mine">Assigned to me</option><option value="free">Unassigned</option>
+        </select></label>
+        <label>Archive<select className="field" name="archive" aria-label="Archive" defaultValue={filters.archive}>
+          <option value="">Current</option><option value="archived">Archived</option><option value="all">Include archived</option>
+        </select></label>
+          </div>
+        </details>
+        <div className={register.actions}>
+        {expanded&&<input type="hidden" name="view" value="expanded"/>}
+        <button className="primary" type="submit">Apply</button>
+        <Link href="/enquiries" prefetch={false}>Clear</Link>
+        </div>
+      </form>
+    </FilterPanel>
+    <ActiveFilters path="/enquiries" filters={filters}
+      names={{q:'Search',kind:'Type',source:'Source',venue:'Venue',show:'Performance',status:'Status',size:'Guest count',
+        follow:'Follow-up',owner:'Assignment',archive:'Archive'}}
+      display={{show:performance?showDate(performance.date)+' · '+venues[performance.venue]+' · '+performance.time:undefined,
+        venue:Object.entries(venues).find(([key])=>key===filters.venue)?.[1],
+        status:Object.entries(enquiryLabels).find(([key])=>key===filters.status)?.[1]}}/>
     {rows.length ? <div className={register.list}>
       <div className={s.columns}><span>Guest or company</span><span>Performance</span><span>Party</span><span>Enquiry</span></div>
       {rows.map(item=><details key={item.ref+expanded} open={expanded||undefined} className={s.row}>

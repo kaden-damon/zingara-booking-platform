@@ -41,6 +41,7 @@ export async function customersCheck(page,qa){
   assert.equal(await profile.getByLabel('Relationship notes').inputValue(),'Fictional profile note');
   await save('Link '+company);
   await button('Unlink').waitFor();
+  await profile.getByRole('tab',{name:'Profile',exact:true}).click();
   const pausePath='/api/communications/pauses';
   const channel=paused=>profile.locator('details[data-channel="email"][data-paused="'+(paused?'yes':'no')+'"]');
   const openEmail=async paused=>{
@@ -87,7 +88,8 @@ export async function customersCheck(page,qa){
   await dialog.getByRole('button',{name:'Save customer link'}).click();
   await dialog.getByText('Linked customer changed',{exact:true}).waitFor();
   await go('/customers?id='+id);
-  await profile.getByText('Booking history · 1',{exact:true}).click();
+  await profile.getByRole('tab',{name:'History',exact:true}).click();
+  await profile.getByText('Booking history · 1',{exact:true}).waitFor();
   await profile.getByRole('link',{name:original.ref,exact:true}).waitFor();
   assert.deepEqual(qa.prepare('SELECT * FROM bookings WHERE id=?').get(original.id),original);
   assert.equal(qa.prepare('SELECT current FROM booking_customer_changes WHERE booking_id=?').get(original.id).current,id);

@@ -1,3 +1,4 @@
+import {FilterPanel} from '../../filter-panel';
 import {FilterChips} from '../../filter-chips';
 import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
@@ -43,30 +44,32 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Box Office financials</h1></div>
     </div>
     <ReportNav/>
-    <form className={s.form+' '+r.filters} method="get" key={link(page)}>
-      <div className={s.tools}>
-        <label>From<input name="from" type="date" className="field" defaultValue={filters.from} required/></label>
-        <label>To<input name="to" type="date" className="field" defaultValue={filters.to} required/></label>
-        <label>Venue<select name="location" className="field" defaultValue={filters.location}>
-          {permitted.length>1&&<option value="all">All venues</option>}
-          {permitted.map(v=><option value={v} key={v}>{venues[v]}</option>)}
-        </select></label>
-        <label>Performance<select name="showId" className="field" defaultValue={filters.showId}>
-          <option value="all">All performances</option>
-          {shows.map(show=><option value={show.id} key={show.id}>{show.date} · {show.time} · {venues[show.venue]}</option>)}
-        </select></label>
-      </div>
-      <div className={s.tools}>
-        <label>Booking type<select name="bookingType" className="field" defaultValue={filters.bookingType}>
-          <option value="all">All types</option><option value="standard">Standard</option><option value="corporate">Corporate</option>
-        </select></label>
-        <label>Payment status<select name="paymentStatus" className="field" defaultValue={filters.paymentStatus}>
-          <option value="all">All statuses</option><option value="deposit_paid">Deposit paid</option><option value="fully_paid">Fully paid</option>
-        </select></label>
-        <label>Reference or name<input type="search" name="search" className="field" maxLength={120} defaultValue={filters.search}/></label>
-        <button className="primary">Apply</button><Link className={s.link} href={path} prefetch={false}>Reset</Link>
-      </div>
-    </form>
+    <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
+      <form className={s.form+' '+r.filters} method="get" key={link(page)}>
+        <div className={s.tools}>
+          <label>From<input name="from" type="date" className="field" defaultValue={filters.from} required/></label>
+          <label>To<input name="to" type="date" className="field" defaultValue={filters.to} required/></label>
+          <label>Venue<select name="location" className="field" defaultValue={filters.location}>
+            {permitted.length>1&&<option value="all">All venues</option>}
+            {permitted.map(v=><option value={v} key={v}>{venues[v]}</option>)}
+          </select></label>
+          <label>Performance<select name="showId" className="field" defaultValue={filters.showId}>
+            <option value="all">All performances</option>
+            {shows.map(show=><option value={show.id} key={show.id}>{show.date} · {show.time} · {venues[show.venue]}</option>)}
+          </select></label>
+        </div>
+        <div className={s.tools}>
+          <label>Booking type<select name="bookingType" className="field" defaultValue={filters.bookingType}>
+            <option value="all">All types</option><option value="standard">Standard</option><option value="corporate">Corporate</option>
+          </select></label>
+          <label>Payment status<select name="paymentStatus" className="field" defaultValue={filters.paymentStatus}>
+            <option value="all">All statuses</option><option value="deposit_paid">Deposit paid</option><option value="fully_paid">Fully paid</option>
+          </select></label>
+          <label>Reference or name<input type="search" name="search" className="field" maxLength={120} defaultValue={filters.search}/></label>
+          <button className="primary">Apply</button><Link className={s.link} href={path} prefetch={false}>Reset</Link>
+        </div>
+      </form>
+    </FilterPanel>
     <FilterChips path={path} params={new URLSearchParams(filters)}
       labels={{location:'Venue',bookingType:'Type',paymentStatus:'Payment',showId:'Performance',search:'Search'}}
       skip={(['location','bookingType','paymentStatus','showId'] as const).filter(key=>filters[key]==='all'||key==='location'&&permitted.length<2)}

@@ -1,3 +1,4 @@
+import {FilterPanel} from '../filter-panel';
 import {pauses} from '../../lib/communications-pauses';
 import {Pauses} from './pauses';
 import Link from 'next/link';
@@ -13,7 +14,7 @@ import {Command,EditProfile,ExportCustomers} from './action';
 import {ChevronRight,Plus,Search} from 'lucide-react';
 import {SectionNav} from '../section-nav';
 import {ActiveFilters} from '../filter-chips';
-import {Detail} from '../bookings/detail';
+import {Detail,DetailPanel} from '../bookings/detail';
 import w from '../bookings/workspace.module.css';
 import s from '../desk.module.css';
 import d from './directory.module.css';
@@ -71,15 +72,17 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
         </div>)}
       </details>)}
     </section>}
-    <form className={d.filters} action="/customers" key={tab+filter.search+venue+filter.archived}>
-      <input type="hidden" name="tab" value={tab}/>
-      <label><Search size={17} aria-hidden/><input className="field" type="search" name="search" aria-label={'Search '+tab} placeholder={'Search '+tab} maxLength={200} defaultValue={filter.search}/></label>
-      <select className="field" name="venue" defaultValue={venue} aria-label="Filter by venue"><option value="all">All venues</option>
-        {scope.map(v=><option value={v} key={v}>{venues[v as Venue]}</option>)}</select>
-      <select className="field" name="archived" defaultValue={filter.archived} aria-label="Archive scope">
-        {Object.entries(archiveOptions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
-      <div className={s.actions}><button className="secondary">Search</button><Link className={s.link} href={'/customers?tab='+tab}>Clear</Link></div>
-    </form>
+    <FilterPanel>
+      <form className={d.filters} action="/customers" key={tab+filter.search+venue+filter.archived}>
+        <input type="hidden" name="tab" value={tab}/>
+        <label><Search size={17} aria-hidden/><input className="field" type="search" name="search" aria-label={'Search '+tab} placeholder={'Search '+tab} maxLength={200} defaultValue={filter.search}/></label>
+        <select className="field" name="venue" defaultValue={venue} aria-label="Filter by venue"><option value="all">All venues</option>
+          {scope.map(v=><option value={v} key={v}>{venues[v as Venue]}</option>)}</select>
+        <select className="field" name="archived" defaultValue={filter.archived} aria-label="Archive scope">
+          {Object.entries(archiveOptions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
+        <div className={s.actions}><button className="secondary">Search</button><Link className={s.link} href={'/customers?tab='+tab}>Clear</Link></div>
+      </form>
+    </FilterPanel>
     <ActiveFilters path="/customers" filters={{...filter,tab}} names={{search:'Search',venue:'Venue',archived:'Records'}}
       defaults={{venue:'all',archived:'active'}} display={{venue:venues[venue as Venue],archived:archiveOptions[filter.archived as keyof typeof archiveOptions]}}/>
     {manage&&people&&<ExportCustomers filter={filter} crm={crm}/>}
@@ -109,45 +112,62 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
       {pages>1&&<nav aria-label="Directory pages" className={d.pager}>{page>1&&<Link className={s.link} href={path('',page-1)}>Previous</Link>}<span>{page} of {pages}</span>
         {page<pages&&<Link className={s.link} href={path('',page+1)}>Next</Link>}</nav>}
     </div>
-    {(row||creating)&&<Detail key={tab+id} label={people?'Customer profile':'Company profile'} back={path()} id="profile"
+    {(row||creating)&&<Detail key={tab+id+'-'+lookup} tabs={row&&detail?['Profile','Connections','History']:undefined}
+      initial={lookup&&row&&detail?'Connections':undefined} label={people?'Customer profile':'Company profile'} back={path()} id="profile"
       heading={<><p className="eyebrow">{people?'Customer':'Company'}{row?.archived?' · Archived':''}</p>
         <h2>{creating?'New '+label:values.name??values.legalName}</h2></>}>
-      <article className={d.profile} key={tab+id+'-'+base.revision}>
-        {writable&&!row?.archived?<EditProfile {...base} values={values} scope={scope}/>:
-          <div className={w.fields}>{Object.entries(fields).map(([k,v])=>values[k]&&<div key={k}><small>{v}</small><p>{values[k]}</p></div>)}</div>}
-        {detail&&row&&<>
-          {crm&&detail.customer&&!detail.customer.restricted&&<Pauses customer={id} data={pauses(user,id)}/>}
-          {detail.customer&&<div className={s.form}><h3>Companies</h3>
-            {detail.customer.importedCompany&&<p>Imported company ID {detail.customer.importedCompany}</p>}
-            {detail.linked.map(c=><div className={s.top} key={String(c.id)}>
-              <Link href={'/customers?tab=companies&id='+c.id+'#profile'} className={s.link}>{String(c.legalName)}{c.archived?' · Archived':''}</Link>
-              {writable&&!row.archived&&<Command data={{...base,action:'unlink',company:c.id,companyRevision:c.revision}} label="Unlink"/>}
-            </div>)}
-            {writable&&!row.archived&&<>
-              <form action="/customers#profile" className={s.tools}>
-                <input type="hidden" name="id" value={row.id}/>
-                <input className="field" name="company" placeholder="Company name" aria-label="Company name" defaultValue={lookup} required/>
-                <button className="secondary">Find company</button>
-              </form>
-              {lookup&&!options.length&&<p>No companies found.</p>}
-              {options.filter(c=>!detail!.linked.some(link=>link.id===c.id)).map(c=><Command label={'Link '+c.legalName} key={c.id} data={{...base,
-                action:'link',company:c.id,companyRevision:c.revision}}/>)}
-            </>}
-          </div>}
-          {!!detail.matches.length&&<div><h3>Matching contact details</h3>{detail.matches.map(m=><div key={String(m.id)}>
-            <Link className={s.link} href={path(String(m.id))}>{String(m.name)}</Link> · {String(m.email)} · {String(m.mobile)}
-            {m.signature&&<details><summary>Review duplicate profile</summary>
-              <p>Keep this customer and link {m.refs.join(', ')}. The duplicate profile will be archived.</p>
-              <Command label="Confirm merge" data={{...base,action:'merge',duplicate:m.id,signature:m.signature}}>
-                <input className="field" name="reason" aria-label="Management note" placeholder="Management note" minLength={5} maxLength={255} required/>
-              </Command>
-            </details>}
-          </div>)}</div>}
-          {detail.firm&&<div><h3>Linked contacts</h3>
-            {!detail.contacts.length&&<p>No linked contacts.</p>}
-            {detail.contacts.map(c=><p key={String(c.id)}><Link className={s.link} href={'/customers?id='+c.id+'#profile'}>{String(c.name)}</Link>{c.archived?' · Archived':''}</p>)}
-          </div>}
-          <details><summary>Booking history · {detail.history.length}</summary>
+      <DetailPanel name="Profile">
+        <article className={d.profile} key={tab+id+'-'+base.revision}>
+          {writable&&!row?.archived?<EditProfile {...base} values={values} scope={scope}/>:
+            <div className={w.fields}>{Object.entries(fields).map(([k,v])=>values[k]&&<div key={k}><small>{v}</small><p>{values[k]}</p></div>)}</div>}
+          {detail&&row&&<>
+            {crm&&detail.customer&&!detail.customer.restricted&&<Pauses customer={id} data={pauses(user,id)}/>}
+            {owner&&<details><summary>{row.archived?'Restore':'Archive'} {label}</summary><Command data={{...base,action:row.archived?'restore':'archive'}} label={row.archived?'Restore':'Archive'}>
+              <input className="field" required minLength={3} maxLength={255} name="reason" placeholder="Reason" aria-label="Archive reason"/>
+            </Command></details>}
+          </>}
+        </article>
+      </DetailPanel>
+      {detail&&row&&<>
+        <DetailPanel name="Connections">
+          <article className={d.profile}>
+            {detail.customer&&<div className={s.form}><h3>Companies</h3>
+              {detail.customer.importedCompany&&<p>Imported company ID {detail.customer.importedCompany}</p>}
+              {!detail.linked.length&&!detail.customer.importedCompany&&<p>No linked companies.</p>}
+              {detail.linked.map(c=><div className={s.top} key={String(c.id)}>
+                <Link href={'/customers?tab=companies&id='+c.id+'#profile'} className={s.link}>{String(c.legalName)}{c.archived?' · Archived':''}</Link>
+                {writable&&!row.archived&&<Command data={{...base,action:'unlink',company:c.id,companyRevision:c.revision}} label="Unlink"/>}
+              </div>)}
+              {writable&&!row.archived&&<>
+                <form action="/customers#profile" className={s.tools}>
+                  <input type="hidden" name="id" value={row.id}/>
+                  <input className="field" name="company" placeholder="Company name" aria-label="Company name" defaultValue={lookup} required/>
+                  <button className="secondary">Find company</button>
+                </form>
+                {lookup&&!options.length&&<p>No companies found.</p>}
+                {options.filter(c=>!detail!.linked.some(link=>link.id===c.id)).map(c=><Command label={'Link '+c.legalName} key={c.id} data={{...base,
+                  action:'link',company:c.id,companyRevision:c.revision}}/>)}
+              </>}
+            </div>}
+            {!!detail.matches.length&&<div><h3>Matching contact details</h3>{detail.matches.map(m=><div key={String(m.id)}>
+              <Link className={s.link} href={path(String(m.id))}>{String(m.name)}</Link> · {String(m.email)} · {String(m.mobile)}
+              {m.signature&&<details><summary>Review duplicate profile</summary>
+                <p>Keep this customer and link {m.refs.join(', ')}. The duplicate profile will be archived.</p>
+                <Command label="Confirm merge" data={{...base,action:'merge',duplicate:m.id,signature:m.signature}}>
+                  <input className="field" name="reason" aria-label="Management note" placeholder="Management note" minLength={5} maxLength={255} required/>
+                </Command>
+              </details>}
+            </div>)}</div>}
+            {detail.firm&&<div><h3>Linked contacts</h3>
+              {!detail.contacts.length&&<p>No linked contacts.</p>}
+              {detail.contacts.map(c=><p key={String(c.id)}><Link className={s.link} href={'/customers?id='+c.id+'#profile'}>{String(c.name)}</Link>{c.archived?' · Archived':''}</p>)}
+            </div>}
+          </article>
+        </DetailPanel>
+        <DetailPanel name="History">
+          <article className={d.profile}>
+            <h3>Booking history · {detail.history.length}</h3>
+            {!detail.history.length&&<p>No bookings linked to this {label}.</p>}
             {detail.history.map(b=><div key={String(b.ref)} className={w.panel}>
               {manage?<Link className={s.link} href={'/bookings?selected='+b.ref}>{String(b.ref)}</Link>:<b>{String(b.ref)}</b>}
               <p>{showDate(String(b.date))} · {venues[b.venue as Venue]} · {String(b.status)}{b.archived?' · Archived':''}</p>
@@ -155,17 +175,14 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
               <dl className={w.figures}><dt>{Number(b.guests)} {Number(b.guests)===1?'guest':'guests'}</dt><dd>{money(Number(b.total))}</dd>
                 <dt>Paid</dt><dd>{money(Number(b.paid))}</dd><dt>Balance</dt><dd>{money(Number(b.balance))}</dd></dl>
             </div>)}
-          </details>
-          {!!detail.actions.length&&<details><summary>Profile history</summary>
-            {detail.actions.map(a=><div className={s.row} key={String(a.created)+String(a.action)}>
-              <p>{String(a.action)} · {JSON.parse(String(a.changes)).join(', ')}</p><small>{String(a.actor)} · {String(a.created)} UTC</small>
-            </div>)}
-          </details>}
-          {owner&&<details><summary>{row.archived?'Restore':'Archive'} {label}</summary><Command data={{...base,action:row.archived?'restore':'archive'}} label={row.archived?'Restore':'Archive'}>
-            <input className="field" required minLength={3} maxLength={255} name="reason" placeholder="Reason" aria-label="Archive reason"/>
-          </Command></details>}
-        </>}
-      </article>
+            {!!detail.actions.length&&<details><summary>Profile history</summary>
+              {detail.actions.map(a=><div className={s.row} key={String(a.created)+String(a.action)}>
+                <p>{String(a.action)} · {JSON.parse(String(a.changes)).join(', ')}</p><small>{String(a.actor)} · {String(a.created)} UTC</small>
+              </div>)}
+            </details>}
+          </article>
+        </DetailPanel>
+      </>}
     </Detail>}
   </div>
 }

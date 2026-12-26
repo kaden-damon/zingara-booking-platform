@@ -25,7 +25,7 @@
 .counts b{font-size:14px}
 .evidence form{margin-top:14px}
 .log{display:grid;gap:10px;margin-top:12px}
-.log article{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0}
+.log article{padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);margin:0}
 .log a{min-height:28px}
 .links a{display:inline-flex;gap:6px;align-items:center;justify-content:space-between;padding:0 4px;font-weight:700;font-size:13px;min-height:36px}
 .links a:hover{color:var(--accent-ink)}

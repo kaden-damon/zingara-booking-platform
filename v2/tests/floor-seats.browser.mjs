@@ -185,6 +185,7 @@ export async function floorZoneCheck(page,show,ref,units){
     assert.deepEqual(latest.claims,[selected.code]);
     if(adjust){
       await page.goto('/bookings?selected='+encodeURIComponent(ref));
+      await page.getByRole('tab',{name:'Activity',exact:true}).click();
       const activity=page.getByRole('region',{name:'Booking activity'});
       await activity.getByText('Seating zone changed · '+(selected.financial.decision==='charge'?'Upgrade charged':'Price reduced'),
         {exact:true}).first().waitFor();

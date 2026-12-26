@@ -61,6 +61,7 @@ export async function importedCheck(page,qa){
     await list.getByText(/2 of 2 checked in/).waitFor();
     await list.getByText(/Imported · Unreconciled/).waitFor();
     await list.getByRole('link').filter({hasText:sample.ref}).click();
+    await page.getByRole('tab',{name:'Activity',exact:true}).click();
     const activity=page.getByRole('region',{name:'Booking activity'});
     await activity.getByText('Ticket admitted',{exact:true}).first().waitFor();
     assert.equal(await activity.getByText('Ticket admitted',{exact:true}).count(),2);

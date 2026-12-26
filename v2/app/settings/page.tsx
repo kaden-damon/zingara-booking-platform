@@ -34,17 +34,17 @@ export default async function Settings(){
     </div>
     <OperationsNav user={user}/>
     <div className={c.workspace}>
-      <SettingsIndex>
-        <nav aria-label="Settings sections">
-          <p className="eyebrow">On this page</p>
-          <a href="#windows"><CalendarDays aria-hidden/>Booking windows</a>
-          {owner&&<a href="#family-rate"><TicketPercent aria-hidden/>Friends &amp; Family</a>}
-          <a href="#experience"><KeyRound aria-hidden/>Guest experience</a>
-          <a href="#sessions"><Fingerprint aria-hidden/>Access &amp; sessions</a>
-          {owner&&<a href="#scam-access"><ShieldAlert aria-hidden/>Scam Reports</a>}
-          {owner&&<a href="#staff"><UserRoundCog aria-hidden/>Staff assignments</a>}
-          <a href="#activity"><Activity aria-hidden/>Security activity</a>
-        </nav>
+      <SettingsIndex categories={[
+        {id:'windows',title:'Booking windows',icon:<CalendarDays aria-hidden/>},
+        ...owner?[{id:'family-rate',title:'Friends & Family',icon:<TicketPercent aria-hidden/>}]:[],
+        {id:'experience',title:'Guest experience',icon:<KeyRound aria-hidden/>},
+        {id:'sessions',title:'Access & sessions',icon:<Fingerprint aria-hidden/>},
+        ...owner?[
+          {id:'scam-access',title:'Scam Reports',icon:<ShieldAlert aria-hidden/>},
+          {id:'staff',title:'Staff assignments',icon:<UserRoundCog aria-hidden/>}
+        ]:[],
+        {id:'activity',title:'Security activity',icon:<Activity aria-hidden/>}
+      ]}>
         {(owner||managesSecret(user))&&<nav aria-label="Guest settings">
           <p className="eyebrow">Booking tools</p>
           {owner&&<Link href="/settings/promotions"><BadgePercent aria-hidden/>Promo codes</Link>}
@@ -53,18 +53,18 @@ export default async function Settings(){
         </nav>}
       </SettingsIndex>
       <div className={c.sections}>
-        <section id="windows">
+        <section tabIndex={-1} id="windows">
           <h2>Public booking windows</h2>
           <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
             <VenueForm key={venue} initial={venueSales(user,venue)}/>)}</div>
         </section>
-        {owner&&<section id="family-rate">
+        {owner&&<section tabIndex={-1} id="family-rate">
           <h2>Friends &amp; Family</h2>
           <p className={s.sub}>Optional staff-only rate for future manual bookings. Existing bookings keep their agreed price.</p>
           <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
             <FamilyRateForm key={venue} initial={familyRate(user,venue)}/>)}</div>
         </section>}
-        <section id="experience">
+        <section tabIndex={-1} id="experience">
           <h2>Guest experience</h2>
           {owner&&(['cape-town','johannesburg'] as const).map(venue=>{
             const desk=phraseDesk(user,venue);
@@ -72,14 +72,14 @@ export default async function Settings(){
           })}
           <PrivacyForm key={privacy.revision} {...privacy}/>
         </section>
-        <section id="sessions">
+        <section tabIndex={-1} id="sessions">
           <h2>Access and sessions</h2>
           <div className={s.list}>{users.map(u=><div className={s.row} key={String(u.id)}><div>
             <b>{String(u.id)} · {u.role==='owner'?'Owner':'Reviewer'}</b>
             <small>{!u.enabled?'Disabled':u.paired?'Authenticator paired':'Enrolment pending'} · {String(u.sessions)} active {u.sessions===1?'session':'sessions'}</small>
           </div>{u.id===user.id?<Link className={s.link} href="/security">Manage my devices</Link>:Number(u.sessions)>0&&<EndSessions target={String(u.id)}/>}</div>)}</div>
         </section>
-        {owner&&<section className={s.card} id="scam-access">
+        {owner&&<section tabIndex={-1} className={s.card} id="scam-access">
           <div className={s.top}><h2>Scam Reports · Access Management</h2>
             {canPreview(user)&&<a className={s.link} href="/scam-reports">Scam Reports</a>}</div>
           <p className={s.sub}>Preview Access covers fictional reports and booking verification. Genuine cases, public intake and external alerts remain off.</p>
@@ -90,14 +90,14 @@ export default async function Settings(){
           </details>
           <VerificationCleanup/>
         </section>}
-        {owner&&<section className={s.card} id="staff">
+        {owner&&<section tabIndex={-1} className={s.card} id="staff">
           <h2>Staff assignments</h2>
           <p className={s.sub}>Assign a role and venues to a paired account. Changes end active sessions.</p>
           {staffList(user).map(person=><StaffForm key={person.id+'-'+person.version+'-'+person.revision} initial={person}/>)}
           <details><summary>Platform terms register</summary>
           {termsRegister(user).map((item,i)=><p key={i}>{item.actor} · {item.version} · {item.accepted} UTC</p>)}</details>
         </section>}
-        <section id="activity">
+        <section tabIndex={-1} id="activity">
           <div className={s.top}><h2>Security activity</h2>{!!auditVenues(user).length&&<Link href="/audit?category=security-alerts" className={s.link}>View security alerts</Link>}</div>
           <div className={s.list}>{alerts.length===0&&<p className={s.row}>No security alerts.</p>}
           {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{a.label}</b>

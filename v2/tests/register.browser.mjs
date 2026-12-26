@@ -20,6 +20,14 @@ export async function registerCheck(page,qa){
   await apply();
   await page.waitForURL(url=>url.searchParams.get('kind')==='corporate');
   await page.getByText(secondary.ref,{exact:true}).click();
+  const tab=name=>dialog.getByRole('tab',{name,exact:true});
+  await tab('Booking').press('ArrowRight');
+  await dialog.getByRole('tabpanel',{name:'Payment'}).waitFor();
+  assert.equal(await dialog.getByRole('tabpanel').count(),1);
+  await tab('Payment').press('End');
+  await dialog.getByRole('region',{name:'Booking activity'}).waitFor();
+  await tab('Activity').press('Home');
+  await dialog.getByRole('tabpanel',{name:'Booking'}).waitFor();
   const middle=dialog.locator('dt').filter({hasText:'Middle Ring'});
   assert.equal(await middle.locator('+ dd').innerText(),secondary.pax+' '+(secondary.pax===1?'guest':'guests'));
   await page.getByRole('button',{name:'Close booking'}).click();
@@ -110,6 +118,7 @@ export async function registerEditCheck(page,qa){
     assert.deepEqual(finance(),before);
     await page.reload();
     await dialog(page).getByText(mark,{exact:true}).waitFor();
+    await page.getByRole('tab',{name:'Activity',exact:true}).click();
     const history=dialog(page).getByRole('region',{name:'Booking activity'});
     await history.locator('summary').first().click();
     await history.getByText('After · '+mark,{exact:true}).waitFor();
@@ -137,6 +146,7 @@ export async function registerEditCheck(page,qa){
     const params=new URL(page.url()).searchParams;
     assert.deepEqual([params.get('q'),params.get('source'),params.get('status')],[order.ref,'customer_public','confirmed']);
     await page.getByRole('link',{name:'Edit booking filters',exact:true}).click();
+    await page.getByRole('button',{name:'Search & filters'}).click();
     await page.locator('summary').filter({hasText:/^Add-ons$/}).click();
     for(const name of ['Kosher','Strictly Halaal']){
       await page.getByRole('checkbox',{name,exact:true}).check();

@@ -2,7 +2,7 @@
   display:grid;
   grid-template-columns:218px minmax(0,1fr);
   align-items:start;
-  gap:clamp(18px,2.6vw,36px);
+  gap:20px;
 }
 .index{
   display:grid;
@@ -20,9 +20,9 @@
   flex-wrap:nowrap;
   gap:10px;
   align-items:center;
-  padding:10px;
-  min-height:42px;
-  border-radius:10px;
+  padding:6px 10px;
+  min-height:var(--control);
+  border-radius:var(--curve);
   font-size:13px;
   font-weight:680;
 }
@@ -30,9 +30,8 @@
 .index svg{width:17px;height:17px;flex-shrink:0;color:var(--muted)}
 .index a:hover svg,.index a:focus-visible svg{color:inherit}
 .index nav+nav{border-top:1px solid var(--line);padding-top:16px}
-.sections{display:grid;gap:28px;min-width:0}
+.sections{display:grid;gap:var(--section-gap);min-width:0}
 .sections>section{min-width:0;display:grid;gap:13px;scroll-margin-top:calc(var(--header) + 16px)}
-.sections>section:target{outline:2px solid var(--accent-ink);outline-offset:6px;border-radius:var(--radius)}
 .sections>section>p{margin-top:-6px}
 .sections form>button{justify-self:start}
 .sections .venue{gap:14px}
@@ -63,7 +62,7 @@
   .index nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
   .index p{padding:0 8px 0 0}
   .index nav+nav{padding-top:8px}
-  .index a{padding:6px;gap:6px;min-height:38px}
+  .index a{padding:6px;gap:6px;min-height:44px}
 }
 @media(max-width:600px){
   .index nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -83,7 +82,7 @@
   border-radius:var(--radius) 0 0 var(--radius);
   overflow-y:auto;
   overscroll-behavior:contain;
-  --inset:clamp(16px,3vw,28px);
+  --inset:var(--panel-pad);
 }
 .editor[open]{animation:reveal .18s ease-out}
 @keyframes reveal{from{opacity:0;transform:translateX(20px)}}
@@ -91,7 +90,7 @@
   display:flex;
   align-items:center;
   justify-content:space-between;
-  padding:14px var(--inset);
+  padding:10px var(--inset);
   background:var(--panel);
   position:sticky;
   z-index:1;
@@ -99,7 +98,7 @@
 }
 .heading{top:0;border-bottom:1px solid var(--line)}
 .footer{bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap;margin-inline:calc(-1 * var(--inset))}
-.editor form{padding:var(--inset) var(--inset) 0;gap:22px}
+.editor form{padding:var(--inset) var(--inset) 0;gap:16px}
 .editor form>div:not(.footer){display:grid;gap:12px}
 .editor form h3{color:var(--muted)}
 .editor input,.editor select{scroll-margin:90px 0}
@@ -109,7 +108,7 @@
 .groups{display:grid;gap:20px}
 .jump{display:none}
 @media(max-width:980px){
-  .jump{display:flex;align-items:center;gap:10px;font-weight:700;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .jump{display:flex;align-items:center;gap:10px;font-weight:700;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
   .jump svg:last-child{margin-inline-start:auto}
   .jump[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
   .jump[aria-expanded=false]+.groups{display:none}
@@ -118,3 +117,10 @@
 @media(min-width:680px) and (max-width:800px){
   .sections>section>div:has(.venue){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Native fragments keep direct links and Back working without unmounting editors. */
+.sections:has(>section:target)>section:not(:target),
+.sections:not(:has(>section:target))>section:not(:first-child){display:none}
+.index a[aria-current]{background:var(--tint);color:var(--accent-ink)}
+.index a[aria-current] svg{color:inherit}
+.sections>section:target{animation:category .15s ease-out}
+@keyframes category{from{opacity:0}}

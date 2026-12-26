@@ -8,7 +8,7 @@
 .record>span{width:fit-content}
 .pager,.total{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 .editor{border:0;margin:0;padding:0;container-type:inline-size}
-.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:end;padding:12px 16px;background:var(--soft);border-radius:12px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:end;padding:12px 16px;background:var(--soft);border-radius:var(--radius)}
 .line>div>label{flex-basis:92px}
 .line>div>button{font-size:13px;padding-inline:14px}
 .total span{white-space:nowrap}

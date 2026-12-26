@@ -1,3 +1,4 @@
+import {FilterPanel} from '../filter-panel';
 import {Inbox,Settings2} from 'lucide-react';
 import {CommunicationsNav} from './navigation';
 import {FilterChips} from '../filter-chips';
@@ -69,21 +70,23 @@ export default async function Communications({searchParams}:{searchParams:Promis
       </div>
     </>}
     <div className={c.head}><h2>{personal?'Inbox':'Communication history'}</h2><span>{count.toLocaleString('en-ZA')} {count===1?'message':'messages'}</span></div>
-    <form className={c.tools} action="/communications" key={link(1)}>
-      {personal&&<input type="hidden" name="mine" value="1"/>}
-      <input className="field" type="search" name="q" placeholder="Booking reference" aria-label="Booking reference" defaultValue={filter.q} maxLength={90}/>
-      <input className="field" type="search" name="search" placeholder="Subject or message" aria-label="Message search" defaultValue={filter.search} maxLength={90}/>
-      <select className="field" name="show" defaultValue={filter.show} aria-label="Performance">
-        <option value="">All performances</option>
-        {shows.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
-      </select>
-      <select className="field" name="topic" defaultValue={filter.topic} aria-label="Notification type"><option value="">All types</option>
-        {allowedTopics.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
-      {!personal&&<select name="state" aria-label="Message status" defaultValue={filter.state} className="field"><option value="">All statuses</option>
-        {Object.entries(labels).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>}
-      <button className="secondary">Search</button>
-      <Link href={personal?'/communications?mine=1':'/communications'} className={s.link}>Clear</Link>
-    </form>
+    <FilterPanel>
+      <form className={c.tools} action="/communications" key={link(1)}>
+        {personal&&<input type="hidden" name="mine" value="1"/>}
+        <input className="field" type="search" name="q" placeholder="Booking reference" aria-label="Booking reference" defaultValue={filter.q} maxLength={90}/>
+        <input className="field" type="search" name="search" placeholder="Subject or message" aria-label="Message search" defaultValue={filter.search} maxLength={90}/>
+        <select className="field" name="show" defaultValue={filter.show} aria-label="Performance">
+          <option value="">All performances</option>
+          {shows.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
+        </select>
+        <select className="field" name="topic" defaultValue={filter.topic} aria-label="Notification type"><option value="">All types</option>
+          {allowedTopics.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
+        {!personal&&<select name="state" aria-label="Message status" defaultValue={filter.state} className="field"><option value="">All statuses</option>
+          {Object.entries(labels).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>}
+        <button className="secondary">Search</button>
+        <Link href={personal?'/communications?mine=1':'/communications'} className={s.link}>Clear</Link>
+      </form>
+    </FilterPanel>
     <FilterChips path="/communications" params={new URLSearchParams({...filter,page:'',id:'',...(personal?{mine:'1'}:{})})}
       labels={{q:'Reference',search:'Search',show:'Performance',topic:'Type',state:'Status'}}
       values={{show:show?showDate(show.date)+' · '+show.time:undefined,topic:allowedTopics.find(([key])=>key===filter.topic)?.[1],state:labels[filter.state as keyof typeof labels]}}/>

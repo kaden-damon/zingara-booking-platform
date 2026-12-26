@@ -1,3 +1,4 @@
+import {FilterPanel} from '../filter-panel';
 import {OperationsNav} from '../operations/navigation';
 import {FilterChips} from '../filter-chips';
 import c from '../operations/operations.module.css';
@@ -26,26 +27,28 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
   return <section className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Audit Trail</h1></div><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
     <OperationsNav user={actor}/>
-    <form className={s.form+' '+r.filters} key={search.toString()} action="/audit">
-      <div className={s.tools}>
-        <input className="field" name="q" type="search" aria-label="Search activity" placeholder="Search activity" defaultValue={filters.q}/>
-        <select className="field" name="venue" aria-label="Venue" defaultValue={filters.venue}>
-          <option value="">All permitted locations</option>{Object.entries(venues).filter(([k])=>scope.includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="field" name="outcome" aria-label="Outcome" defaultValue={filters.outcome}>
-          <option value="">All outcomes</option><option value="success">Success</option><option value="blocked">Blocked</option><option value="failed">Failed</option>
-        </select>
-        <button className="primary">Apply</button>
-      </div>
-      <details open={!!(filters.actor||filters.from||filters.to||filters.reference||filters.category||filters.action)}>
-        <summary>More filters</summary>
+    <FilterPanel>
+      <form className={s.form+' '+r.filters} key={search.toString()} action="/audit">
         <div className={s.tools}>
-          {(['actor','category','action','reference','from','to'] as const).map(key=><label key={key}>
-            {key[0].toUpperCase()+key.slice(1)}<input className="field" type={key==='from'||key==='to'?'date':'text'} name={key} defaultValue={filters[key]}/>
-          </label>)}
+          <input className="field" name="q" type="search" aria-label="Search activity" placeholder="Search activity" defaultValue={filters.q}/>
+          <select className="field" name="venue" aria-label="Venue" defaultValue={filters.venue}>
+            <option value="">All permitted locations</option>{Object.entries(venues).filter(([k])=>scope.includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+          </select>
+          <select className="field" name="outcome" aria-label="Outcome" defaultValue={filters.outcome}>
+            <option value="">All outcomes</option><option value="success">Success</option><option value="blocked">Blocked</option><option value="failed">Failed</option>
+          </select>
+          <button className="primary">Apply</button>
         </div>
-      </details>
-    </form>
+        <details open={!!(filters.actor||filters.from||filters.to||filters.reference||filters.category||filters.action)}>
+          <summary>More filters</summary>
+          <div className={s.tools}>
+            {(['actor','category','action','reference','from','to'] as const).map(key=><label key={key}>
+              {key[0].toUpperCase()+key.slice(1)}<input className="field" type={key==='from'||key==='to'?'date':'text'} name={key} defaultValue={filters[key]}/>
+            </label>)}
+          </div>
+        </details>
+      </form>
+    </FilterPanel>
     <FilterChips path="/audit" params={search} labels={{actor:'Actor',action:'Action',category:'Category',reference:'Reference',from:'From',to:'To',venue:'Venue',outcome:'Outcome',q:'Search'}} values={{venue:venues[filters.venue as keyof typeof venues]}}/>
     <div className={s.list+' '+c.events}>
       {!rows.length&&<p className={s.row}>No matching activity.</p>}

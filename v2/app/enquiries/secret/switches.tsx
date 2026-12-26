@@ -3,7 +3,6 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import type {secretSettings} from '../../../lib/enquiry-secret';
 import s from '../../desk.module.css';
-import styles from '../enquiries.module.css';
 
 type Settings=ReturnType<typeof secretSettings>;
 const labels={'secret-guest-list':'The Secret Guest List','secret-acknowledgement':'Customer acknowledgement','secret-staff':'Box Office notification'};
@@ -30,8 +29,8 @@ export function Switches({initial}:{initial:Settings}){
   return <div className={s.list}>
     {rows.map(row=><div className={s.row} key={row.topic}>
       <b>{labels[row.topic]}</b>
-      <button role="switch" aria-checked={row.enabled} aria-label={labels[row.topic]} className={styles.switch}
-        disabled={saving} onClick={()=>change(row)}>{row.enabled?'ON':'OFF'}</button>
+      <button role="switch" aria-checked={row.enabled} aria-label={labels[row.topic]} className="secondary"
+        disabled={saving} onClick={()=>change(row)}>{row.enabled?'On':'Off'}</button>
     </div>)}
     {error&&<div className={s.row}><span className={s.error} role="alert">{error}</span>
       <a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again ↗</a></div>}

@@ -70,6 +70,7 @@ export async function forecastCheck(page){
           first.depositPaid,first.fullyPaid,first.complimentary]);
       assert.equal(cells.getCell(14).value??'',first.attention);
     }finally{await file.delete()}
+    await button('Report filters').click();
     await select('Show scope').selectOption('future');
     await main.getByLabel('Performance from',{exact:true}).fill('2000-01-01');
     await main.getByLabel('Performance to',{exact:true}).fill('2000-01-01');

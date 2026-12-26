@@ -20,6 +20,7 @@ export async function promoRegisterCheck(page,ref,code){
   await page.waitForURL(url=>url.searchParams.get('promo')===saved&&url.searchParams.get('q')===ref,{timeout:10000});
   await main.getByText(ref,{exact:true}).click({timeout:10000});
   const details=page.getByRole('dialog',{name:'Booking details'});
+  await details.getByRole('tab',{name:'Payment',exact:true}).click();
   await details.getByText(saved,{exact:true}).waitFor({timeout:10000});
   assert.equal(await details.locator('dt').filter({hasText:/^Redemption$/}).locator('xpath=following-sibling::dd[1]').innerText({timeout:10000}),'Confirmed');
   const label=await details.locator('dt').filter({hasText:/^Discount$/}).locator('xpath=following-sibling::dd[1]').innerText({timeout:10000});

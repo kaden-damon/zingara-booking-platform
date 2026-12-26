@@ -107,6 +107,7 @@ export async function admissionCheck(page,qa){
     await page.getByText('2 of 2 checked in').waitFor();
     await badge.waitFor();
     await page.getByRole('link',{name:'Booking details'}).click();
+    await page.getByRole('tab',{name:'Activity',exact:true}).click();
     const activity=page.getByRole('region',{name:'Booking activity'});
     await activity.getByText('Ticket admitted',{exact:true}).first().waitFor();
     assert.equal(await activity.getByText('Ticket admitted',{exact:true}).count(),2);

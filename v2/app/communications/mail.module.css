@@ -52,7 +52,7 @@
 @media(min-width:374px) and (max-width:580px){
   .tools select:not([name=show]){flex-basis:calc(50% - 5px)}
 }
-.stars{display:flex;align-items:center;gap:4px;background:var(--bg);padding:7px 10px;border-radius:12px;border:1px solid var(--line)}
+.stars{display:flex;align-items:center;gap:4px;background:var(--bg);padding:7px 10px;border-radius:var(--radius);border:1px solid var(--line)}
 .stars label{cursor:pointer;white-space:nowrap}
 .stars:has(:checked){border-color:var(--accent-ink);background:var(--tint)}
 .stars:has(:checked) label{color:var(--accent-ink)}

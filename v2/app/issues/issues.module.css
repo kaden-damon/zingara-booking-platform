@@ -11,7 +11,7 @@
 .workspace section>form+form{border-top:1px solid var(--line);padding-top:18px}
 .workspace section form label:has(input[type=file]){min-width:0}
 .workspace section input[type=file]{width:100%;max-width:100%;font-size:13px}
-.workspace section video,.workspace section img{border-radius:10px}
+.workspace section video,.workspace section img{border-radius:var(--radius)}
 .workspace section>form:has(select[name=priority]){grid-template-columns:repeat(2,minmax(0,1fr))}
 .workspace section>form:has(select[name=priority])>:is(div,button,label:not(:has(select)),p){grid-column:1/-1}
 @media(max-width:920px){

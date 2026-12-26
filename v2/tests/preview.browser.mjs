@@ -131,6 +131,7 @@ try{
       await page.reload();
       await page.locator('aside').getByRole('link',{name:/Pat Guest/}).first().click();
       await page.getByRole('dialog').getByText(String(assignment[0].code),{exact:true}).waitFor();
+      await page.getByRole('tab',{name:'Activity',exact:true}).click();
       const timeline=page.getByRole('region',{name:'Booking activity'});
       await timeline.getByText('Table '+assignment[0].code+' assigned',{exact:true}).waitFor();
       await timeline.getByText('Ticket name updated',{exact:true}).waitFor();
