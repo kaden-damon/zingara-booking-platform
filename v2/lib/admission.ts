@@ -8,6 +8,7 @@ import {requiresFullPayment} from './availability';
 import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {atomic,audit,db} from './db';
 import {sealLocal,openLocal} from './auth-store';
+import {verifyZeroPromo} from './promotions';
 import {verifyComplimentary} from './comp-proof';
 import {activeReceiptSql} from './receipt-evidence';
 import {assertShow,assertStaff} from './staff';
@@ -157,6 +158,23 @@ function verifyPayment(b:Booking,receipts:Receipt[]){
   const detail=JSON.parse(b.details),summary=JSON.parse(b.summary);
   const standard=detail?.paymentPolicy==='standard' && detail.publicPaymentPolicy===publicStandardPaymentPolicy;
   const full=detail?.paymentPolicy==='full-payment-only';
+  if(b.total===0){
+    const [receipt]=receipts;
+    expectInput((standard||full)&&detail.bookingOrigin==='customer_public'&&!isAuthoritativeCorporateBooking(detail)&&
+      b.guests>0&&b.guests<corporatePartySizeThreshold&&Object.hasOwn(zones,b.zone)&&b.payment==='fully_paid'&&
+      b.paid===0&&b.balance===0&&summary?.kind==='booking'&&summary.guests===b.guests&&summary.showId===b.show_id&&
+      summary.total===0&&summary.payment===0&&summary.fee===0&&summary.balance===0&&
+      summary.promoCode===detail.promoRedemption?.code&&summary.discount>0&&
+      summary.discount===summary.price*b.guests+summary.addons&&receipts.length===1&&receipt.amount===0&&
+      receipt.fee===0&&receipt.status==='fully_paid',denied,409);
+    verifyZeroPromo(b.id);
+    const events=db().prepare(`SELECT e.data FROM events e JOIN guest_orders o ON o.ref=e.target AND o.actor=e.actor
+      WHERE e.target=? AND e.action='booking.created' AND o.booking_id=?`).all(b.ref,b.id);
+    const event=events.length===1?JSON.parse(String(events[0].data)):null;
+    expectInput(event?.receipt===receipt.id&&event.show===b.show_id&&event.guests===b.guests&&
+      event.paid===0&&event.fee===0&&event.discount===summary.discount,denied,409);
+    return;
+  }
   const mustSettle=full || summary?.fullOnly===true || requiresFullPayment(b.date,normalizeShowCustomPricing(JSON.parse(b.pricing)));
   expectInput((standard||full) && detail.bookingOrigin==='customer_public' && !isAuthoritativeCorporateBooking(detail) &&
     summary?.kind==='booking' && summary.guests===b.guests && summary.showId===b.show_id &&

@@ -34,6 +34,7 @@ export default async function Settings(){
       return <Phrases key={venue+'-'+desk.revision} desk={desk}/>;
     })}
     <PrivacyForm key={privacy.revision} {...privacy}/>
+    {user.id==='owner'&&<Link href="/settings/promotions" className={s.link}>Promo codes</Link>}
     <Link href="/enquiries/secret" className={s.link}>The Secret Guest List</Link>
     <h2>Access and sessions</h2>
     <div className={s.list}>{users.map(u=><div className={s.row} key={String(u.id)}><div>

@@ -1,3 +1,4 @@
+import {expirePromo,confirmPromo,authorisePromo} from './promotions';
 import {randomUUID} from 'node:crypto';
 import {publicPaymentHoldMinutes} from '@/lib/workflows/publicPaymentHolds';
 import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
@@ -52,6 +53,7 @@ function release(id:number,ref:string,reason:'expired'|'failed'|'cancelled',now:
   const changed=store.prepare(`UPDATE bookings AS b SET status='cancelled',payment='cancelled',archived=1
     WHERE b.id=? AND ${untouched}`).run(id);
   expectInput(changed.changes===1,unavailable,409);
+  expirePromo(id);
   audit('local-checkout','checkout.'+reason,ref,{booking:id});
 }
 export function expireHolds(now=Date.now()){
@@ -114,6 +116,7 @@ export function decideLocalCheckout(actor:string,key:string,outcome:'approved'|'
       release(Number(row.id),String(row.ref),outcome==='approved'?'expired':outcome,now);
       return;
     }
+    authorisePromo(Number(row.id));
     db().prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)")
       .run(row.id,randomUUID(),summary.payment+summary.fee,now);
   },check);
@@ -133,6 +136,31 @@ export function fulfilCheckout(actor:string,key:string){
   const result=store.prepare(`UPDATE bookings AS b SET status='confirmed',payment=?,paid=?,balance=?
     WHERE b.id=? AND ${untouched}`).run(payment,summary.payment,summary.balance,row.id);
   expectInput(result.changes===1,unavailable,409);
+  issueOrder(actor,{id:Number(row.id),ref:String(row.ref),details:String(row.details)},summary);
+}
+
+// A completely discounted order has no external transaction, hold or provider decision.
+// The single reservation transaction also confirms the redemption and issues every pass.
+export function completeZeroOrder(actor:string,id:number,ref:string,summary:Summary){
+  const store=db();
+  expectInput(store.isTransaction&&summary.total===0&&summary.payment===0&&summary.fee===0&&summary.balance===0&&
+    summary.discount&&summary.discount===summary.guests*summary.price+summary.addons,unavailable,409);
+  installCheckout();
+  const order=store.prepare(`SELECT b.details FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+    WHERE b.id=? AND b.ref=? AND o.actor=? AND b.show_id=? AND b.total=0 AND b.subtotal=b.discount AND b.discount=?
+    AND b.guests=? AND b.balance=0 AND b.paid=0 AND b.source='online' AND b.archived=0 AND b.imported=0
+    AND b.payment='pending_payment' AND b.status='pending_payment'
+    AND NOT EXISTS(SELECT 1 FROM checkout_holds WHERE booking_id=b.id)
+    AND NOT EXISTS(SELECT 1 FROM receipts WHERE booking_id=b.id)
+    AND NOT EXISTS(SELECT 1 FROM tickets WHERE booking_id=b.id)`).get(id,ref,actor,summary.showId,summary.discount,summary.guests);
+  expectInput(order,unavailable,409);
+  authorisePromo(id);
+  store.prepare("UPDATE bookings SET status='confirmed',payment='fully_paid' WHERE id=?").run(id);
+  issueOrder(actor,{id,ref,details:String(order.details)},summary);
+}
+function issueOrder(actor:string,row:{id:number;ref:string;details:string},summary:Summary){
+  const store=db(),payment=summary.balance?'deposit_paid':'fully_paid';
+  confirmPromo(row.id);
   const details=JSON.parse(String(row.details));
   const receipt=store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
     .run(row.id,summary.payment,summary.fee,payment);
@@ -144,9 +172,10 @@ export function fulfilCheckout(actor:string,key:string){
     issueAdmissionTicket(Number(id),summary.showId);
   }
   const ref=String(row.ref);
+  audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,
+    receipt:receipt.lastInsertRowid,...summary.discount&&{discount:summary.discount}});
   verifyTicketBooking(ref,summary.showId);
   store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
     .run(row.id,JSON.stringify({...summary,ref}));
-  audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,receipt:receipt.lastInsertRowid});
   placeConfirmedPartyInTransaction(Number(row.id));
 }

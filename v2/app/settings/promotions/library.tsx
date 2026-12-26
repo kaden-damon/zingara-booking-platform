@@ -1,0 +1,94 @@
+'use client';
+import Link from 'next/link';
+import {useRouter} from 'next/navigation';
+import {useState,useTransition,type FormEvent} from 'react';
+import {money,venues} from '../../../lib/common';
+import type {PromotionDesk} from '../../../lib/promotions-settings';
+import s from '../../desk.module.css';
+
+type Promotion=PromotionDesk['promotions'][number];
+const display=(input:string)=>input.replace('T',' ');
+export function PromotionLibrary({data}:{data:PromotionDesk}){
+  const router=useRouter();
+  const [form,edit]=useState<Promotion|'new'|null>(null);
+  const [location,choose]=useState('');
+  const [show,select]=useState('');
+  const [busy,run]=useTransition();
+  const [error,fail]=useState('');
+  const [notice,notify]=useState('');
+  const current=form&&form!=='new'?form:null;
+  function open(promo:Promotion|'new'|null){
+    edit(promo);fail('');notify('');
+    choose(promo&&promo!=='new'?promo.location??'':'');
+    select(promo&&promo!=='new'&&promo.showId?String(promo.showId):'');
+  }
+  function save(body:Record<string,unknown>,message:string){
+    if(busy)return;
+    run(async()=>{
+      fail('');notify('');
+      try{
+        const res=await fetch('/api/settings/promotions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if([401,403].includes(res.status)){fail('reauth');return}
+        if(!res.ok){fail((await res.json()).error||'Check the promotion details.');return}
+        open(null);notify(message);router.refresh();
+      }catch{fail('Refresh and check the saved promotion before trying again.')}
+    });
+  }
+  function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const fields=Object.fromEntries(new FormData(e.currentTarget));
+    save({...fields,location:location||null,showId:show?Number(show):null,discountValue:Number(fields.discountValue),
+      usageLimit:fields.usageLimit?Number(fields.usageLimit):null,
+      ...(current?{action:'edit',id:current.id,revision:current.revision}:{action:'create'})},
+      current?'Changes saved.':'Promo code saved disabled.');
+  }
+  const shows=data.shows.filter(row=>!location||row.venue===location);
+  return <>
+    <div className={s.top}><h2>Promo Library</h2>
+      {!form&&<button className="primary" disabled={busy} onClick={()=>open('new')}>New promo code</button>}</div>
+    {form&&<form key={current?.id??'new'} className={s.card+' '+s.form} onSubmit={submit} aria-label="Promotion">
+      <h2>{current?'Edit promo code':'New promo code'}</h2>
+      <div className={s.grid}>
+        <label>Promo code<input name="code" className="field" maxLength={80} autoComplete="off" required defaultValue={current?.code}/></label>
+        <label>Internal name<input name="name" className="field" maxLength={254} required defaultValue={current?.name}/></label>
+        <label>Discount type<select name="discountType" className="field" defaultValue={current?.discountType}>
+          <option value="percentage">Percentage</option><option value="fixed">Fixed amount (R)</option></select></label>
+        <label>Discount value<input name="discountValue" className="field" type="number" min="0.01" step="0.01" required defaultValue={current?.discountValue}/></label>
+        <label>Valid from (SAST)<input name="validFrom" className="field" type="datetime-local" defaultValue={current?.validFrom}/></label>
+        <label>Valid until (SAST)<input name="validUntil" className="field" type="datetime-local" defaultValue={current?.validUntil}/></label>
+        <label>Venue<select className="field" value={location} onChange={e=>{choose(e.target.value);select('')}}>
+          <option value="">All venues</option>{Object.entries(venues).map(([id,v])=><option key={id} value={id}>{v}</option>)}</select></label>
+        <label>Performance<select className="field" value={show} onChange={e=>select(e.target.value)}>
+          <option value="">All performances</option>
+          {show&&!shows.some(s=>s.id===Number(show))&&<option value={show}>Performance #{show}</option>}
+          {shows.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+        <label>Usage limit<input name="usageLimit" className="field" type="number" min="1" step="1" placeholder="Unlimited" defaultValue={current?.usageLimit??''}/></label>
+      </div>
+      {!current&&<p className={s.sub}>New promo codes are saved disabled. Activate the code from the Promo Library after review.</p>}
+      {current?.active&&<p className={s.sub}>This code is enabled. Changes apply immediately.</p>}
+      <div className={s.actions}><button className="primary" disabled={busy}>Save promo code</button>
+        <button type="button" className="secondary" disabled={busy} onClick={()=>open(null)}>Cancel</button></div>
+    </form>}
+    {notice&&<p role="status" className={s.ok}>{notice}</p>}
+    {error==='reauth'?<a className={s.link} target="_blank" rel="noopener" href="/login?reauth=1">Sign in again to save ↗</a>:
+      error&&<p className={s.error} role="alert">{error}</p>}
+    <div className={s.list}>
+      {!data.promotions.length&&<p className={s.row}>No promo codes.</p>}
+      {data.promotions.map(p=><article key={p.id} className={s.row}>
+        <div><b>{p.code}</b> <span className={s.pill}>{p.status}</span>
+          <small>{p.name} · {p.discountType==='percentage'?p.discountValue+'%':money(Math.round(p.discountValue*100))}
+            {' · '}{p.location?venues[p.location]:'All venues'}{p.showId?' · #'+p.showId:''}</small>
+          {(p.validFrom||p.validUntil)&&<small>{display(p.validFrom)||'No start date'} – {display(p.validUntil)||'No end date'} SAST</small>}
+          <small>{p.redemptionCount} redeemed · {p.reserved} held · {p.usageLimit?'Limit '+p.usageLimit:'Unlimited'} · {money(p.totalDiscountGiven)} given</small>
+        </div>
+        <div className={s.actions}>
+          {p.redeemedAs.map(code=><Link key={code} className={s.link} href={'/bookings?promo='+encodeURIComponent(code)}>
+            {code===p.code?'Bookings':'Bookings · '+code}</Link>)}
+          <button className="secondary" disabled={busy||!!form} onClick={()=>open(p)}>Edit</button>
+          <button className="secondary" disabled={busy||!!form} onClick={()=>save({action:p.active?'disable':'activate',id:p.id,revision:p.revision},
+            p.active?'Promo code disabled.':'Promo code activated.')}>{p.active?'Disable':'Activate'}</button>
+        </div>
+      </article>)}
+    </div>
+  </>;
+}

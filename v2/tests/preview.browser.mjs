@@ -105,7 +105,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','promotions'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -154,6 +154,7 @@ try{
     if(task==='floor-operations')await (await import('./floor-operations.browser.mjs')).floorOperationsCheck(page);
     if(task==='management')await (await import('./management.browser.mjs')).managementCheck(page,qa);
     if(task==='reviews')await (await import('./communications.browser.mjs')).reviewsCheck(page);
+    if(task==='promotions')console.log('Promotions',await (await import('./promotions.browser.mjs')).promotionsCheck(page));
     if(task==='routing')await (await import('./staff-notices.browser.mjs')).routingCheck(page);
     if(task==='training')console.log('Academy',await (await import('./training.browser.mjs')).trainingCheck(page));
     if(task==='issues')await (await import('./issues.browser.mjs')).issuesCheck(page,qa);

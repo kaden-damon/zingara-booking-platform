@@ -2,7 +2,8 @@ import {performancePhrase} from './experience-phrase';
 import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
 import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
 import {currentLink} from './balance-links';
-import {expireHolds,holdOrder,checkoutProgress,decideLocalCheckout,fulfilCheckout} from './checkout';
+import {validatedPromo,reservePromo} from './promotions';
+import {installCheckout,completeZeroOrder,expireHolds,holdOrder,checkoutProgress,decideLocalCheckout,fulfilCheckout} from './checkout';
 import { createHash } from 'node:crypto';
 import { ageRestrictionPolicy, createAgePolicyAcknowledgement } from '@/lib/ageRestrictionPolicy';
 import { getPublicDietaryAddonCatalogue } from '@/lib/bookingAddons';
@@ -66,6 +67,7 @@ export function guestInfo(): GuestInfo {
 
 function validateDraft(d: GuestDraft) {
   check(d && ['booking','corporate','waitlist'].includes(d.kind) && Number.isSafeInteger(d.showId), 'Choose a performance.');
+  check(d.promoCode===undefined||typeof d.promoCode==='string'&&d.promoCode.length<=80&&(!d.promoCode.trim()||d.kind==='booking'),'Promo code is not valid for this booking.');
   check(d.secret===undefined||typeof d.secret==='boolean','Check the enquiry source.');
   if(d.secret)check(d.kind==='waitlist'&&secretEnabled(),'The Secret Guest List is currently unavailable.',409);
   for (const key of ['first','last','email','phone','company','attending','requests'] as const) {
@@ -95,6 +97,7 @@ function validateDraft(d: GuestDraft) {
     check(getDietaryAddonOrderingState({date,time}).isOrderable, 'These meals require at least 72 hours’ notice. Remove them to continue.', 409);
     return {...meal, quantity, price:(meal.unitPrice ?? meal.price) * quantity};
   });
+  let promoRedemption:{promoCodeId:string;code:string;revision:number;subtotalAmount:number;discountAmount:number}|undefined;
   const summary: Summary = {
     kind:d.kind, showId:show.id, date, time, venue, guests:d.guests, section:'', fullOnly,
     price:0, addons:0, total:0, payment:0, fee:0, balance:0,
@@ -118,14 +121,24 @@ function validateDraft(d: GuestDraft) {
     } else {
       check(d.guests < corporatePartySizeThreshold && fits(show,d.zone,d.guests), stale, 409);
       check(Number.isSafeInteger(offer.price) && offer.price > 0, 'Pricing is unavailable.', 409);
-      const price = calculatePublicBookingPricing({
+      const pricing={
         authoritativePricePerPerson:offer.price / 100, partySize:d.guests, zoneId:d.zone, settings:config,
-        paymentOption:fullOnly ? 'full' : 'deposit', includeGratuity:false, addons:selected,
-      });
-      const applied = fullOnly ? price.total : getPublicStandardDepositDue({
+        paymentOption:fullOnly ? 'full' as const : 'deposit' as const, includeGratuity:false, addons:selected,
+      };
+      let price=calculatePublicBookingPricing(pricing);
+      if(d.promoCode?.trim()){
+        const promo=validatedPromo(d.promoCode,show.id,d.zone,price.subtotal);
+        check(promo.status==='valid'&&promo.discountAmount>0,'Promo code is not valid for this booking.',409);
+        price=calculatePublicBookingPricing({...pricing,promo});
+        promoRedemption={promoCodeId:promo.promoCodeId,code:promo.code,revision:promo.revision,
+          subtotalAmount:price.subtotal,discountAmount:price.discountAmount};
+        summary.discount=cents(price.discountAmount);
+        summary.promoCode=promo.code;
+      }
+      const applied = fullOnly||price.total===0 ? price.total : getPublicStandardDepositDue({
         publicPaymentPolicy:publicStandardPaymentPolicy, partySize:d.guests, totalPrice:price.total,
       });
-      check(applied && applied > 0, 'Payment is unavailable.', 409);
+      check((applied&&applied>0)||(applied===0&&price.total===0&&promoRedemption),'Payment is unavailable.',409);
       const amounts = calculatePayFastTransactionAmounts(applied);
       summary.price = offer.price;
       summary.addons = cents(price.addonsTotal);
@@ -135,12 +148,12 @@ function validateDraft(d: GuestDraft) {
       summary.balance = summary.total - summary.payment;
     }
   }
-  return {summary,customer,selected};
+  return {summary,customer,selected,promoRedemption};
 }
 
 export function reviewGuest(draft: GuestDraft) {
-  const {summary} = validateDraft(draft);
-  return {summary, version:digest([draft,summary])};
+  const {summary,promoRedemption} = validateDraft(draft);
+  return {summary, version:digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary])};
 }
 
 export function ledger() {
@@ -208,7 +221,7 @@ export function ownOrder(actor: string, ref: string): GuestOrder {
   const cancellation=row.status==='cancelled'&&connection.prepare("SELECT 1 FROM sqlite_schema WHERE name='cancellations'").get()?
     connection.prepare('SELECT policy FROM cancellations WHERE booking_id=?').get(row.booking_id):undefined;
   const details=JSON.parse(String(row.details));
-  const manageable=row.status==='confirmed'&&!details.valueAllocation&&isGuestManageableStandardBooking({
+  const manageable=row.status==='confirmed'&&Number(row.total)>0&&!details.valueAllocation&&isGuestManageableStandardBooking({
     bookingOrigin:details.bookingOrigin,bookingSource:String(row.source),bookingStatus:String(row.status),
     paymentStatus:String(row.payment),corporateRequestId:details.corporateRequestId,
     performanceDate:String(row.date),performanceTime:String(row.time),now:new Date()});
@@ -238,8 +251,8 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
       check(previous.fingerprint === fingerprint, 'This request was already processed. Check My bookings.',409);
       return String(previous.ref);
     }
-    const {summary,customer,selected} = validateDraft(draft);
-    check(version === digest([draft,summary]), 'The price or details changed. Review your booking again.',409);
+    const {summary,customer,selected,promoRedemption} = validateDraft(draft);
+    check(version === digest(promoRedemption?[draft,summary,promoRedemption]:[draft,summary]), 'The price or details changed. Review your booking again.',409);
     const duplicate = draft.kind === 'waitlist' ? digest([actor,draft.showId,customer.email,customer.phone]) : null;
     if (duplicate) {
       const conflicts=connection.prepare(`SELECT ref,actor FROM guest_orders WHERE duplicate IS NOT NULL AND booking_id IS NULL
@@ -265,20 +278,25 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     if (draft.kind === 'booking') {
       const customerId = connection.prepare('INSERT INTO customers(name) VALUES(?)').run(customer.name).lastInsertRowid;
       requireTicketStorage();
-      const stored = { ...details, addons:selected, customer, bookingOrigin:'customer_public', gratuityPolicy:'pay-at-venue',
+      const stored = { ...details,promoRedemption, addons:selected, customer, bookingOrigin:'customer_public', gratuityPolicy:'pay-at-venue',
         publicPaymentPolicy:summary.fullOnly ? undefined : publicStandardPaymentPolicy,
         paymentPolicy:summary.fullOnly ? 'full-payment-only' : 'standard',
         pricingProvenance:{agreedPricePerPerson:summary.price / 100, bookingFeeAmount:0, depositPerPerson:summary.payment / 100 / draft.guests},
       };
       bookingId = Number(connection.prepare(`INSERT INTO bookings
         (ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,subtotal,gratuity,discount,addons,details)
-        VALUES(?,?,?,'online',?,'pending_payment','pending_payment',?,?,0,?,?,0,0,?,?)`)
-        .run(ref,summary.showId,customerId,draft.guests,draft.zone,summary.total,summary.total,summary.total,summary.addons,JSON.stringify(stored)).lastInsertRowid);
-      holdOrder(bookingId,summary);
+        VALUES(?,?,?,'online',?,'pending_payment','pending_payment',?,?,0,?,?,0,?,?,?)`)
+        .run(ref,summary.showId,customerId,draft.guests,draft.zone,summary.total,summary.total,summary.total+(summary.discount??0),summary.discount??0,summary.addons,JSON.stringify(stored)).lastInsertRowid);
+      if(summary.total>0)holdOrder(bookingId,summary);
+      else installCheckout();
     }
     const enquiry = bookingId ? null : JSON.stringify({...details,customer,company:draft.company.trim(),callback:draft.callback===true});
     connection.prepare(`INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary,enquiry,duplicate)
       VALUES(?,?,?,?,?,?,?,?)`).run(actor,key,fingerprint,ref,bookingId,JSON.stringify(summary),enquiry,duplicate);
+    if(bookingId!==null&&promoRedemption){
+      reservePromo(bookingId,promoRedemption.code,promoRedemption.revision);
+      if(summary.total===0)completeZeroOrder(actor,bookingId,ref,summary);
+    }
     if(bookingId===null){
       const queue=connection.prepare('INSERT INTO outbox(booking_id,topic,payload) VALUES(NULL,?,?)');
       if(summary.secret){

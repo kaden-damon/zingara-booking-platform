@@ -1,3 +1,5 @@
+import {promoStateLabel} from '../../lib/register-promo';
+import {PromoFilter} from '../bookings/promo-filter';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
@@ -21,7 +23,8 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   const params=await searchParams;
   const filters=reportFilters(params);
   const basis=params.basis==='created'?'created':'performance';
-  const {sum,byStatus,records}=report(actor,filters,basis);
+  const {sum,byStatus,records,promotions}=report(actor,filters,basis);
+  const confirmed=promotions.reduce((total,item)=>total+item.uses,0);
   const pages=Math.max(1,Math.ceil(records.length/30));
   const page=Math.min(pages,Math.max(1,Math.trunc(Number(params.page)||1)));
   const link=(p=1,mode:string=basis)=>'/reports?'+new URLSearchParams({...filters,basis:mode,page:String(p)});
@@ -31,11 +34,25 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
       {analytics&&<Link className="secondary" href="/reports/financial" prefetch={false}>Box Office financials</Link>}
       {analytics&&<Link className="secondary" href="/communications/reviews/report" prefetch={false}>Reviews</Link>}
       {manage&&<Link className="secondary" href={back} prefetch={false}>Edit booking filters</Link>}</div>
+    <form className={s.tools} action="/reports" key={link()}>
+      <input type="hidden" name="basis" value={basis}/>
+      {Object.entries(filters).filter(([k])=>k!=='promo').map(([k,v])=><input type="hidden" key={k} name={k} value={v}/>)}
+      <PromoFilter actor={actor} selected={filters.promo}/>
+      <button className="secondary">Apply</button>
+    </form>
     <div className={s.bar}><p className={s.sub}>{Object.entries(filters).map(([k,v])=>k.replace(/[A-Z]/g,c=>' '+c.toLowerCase())+' · '+(k==='addons'?selectedAddons(v).join(', '):v)).join('  /  ')||'All active records'}</p>
       {manage&&sum.count>0&&<DownloadReport filters={filters}/>}</div>
     <div className={s.tiles}>{[['Bookings',sum.count],['Guests',sum.guests],['Booking value',money(sum.total)],['Paid',money(sum.paid)],['Outstanding',money(sum.balance)]].map(([k,v])=>
       <div key={k} className={s.tile}><span>{k}</span><strong>{v}</strong></div>)}</div>
     {records.length===0?<p>No matching bookings.</p>:<>
+      {!!promotions.length&&<details className={s.list} open={!!filters.promo&&filters.promo!=='all'}>
+        <summary className={s.row}>Promo codes · {confirmed} confirmed {confirmed===1?'redemption':'redemptions'}</summary>
+        {promotions.map(item=><div className={s.row} key={item.code+':'+item.state}>
+          <Link className={s.link+' '+s.copy} prefetch={false} href={'/reports?'+new URLSearchParams({...filters,basis,promo:item.code})}>{item.code}</Link>
+          <span>{promoStateLabel(item.state)} · {item.records} {item.records===1?'booking':'bookings'}</span>
+          {(item.state==='confirmed'||item.state==='historical')&&<span>{item.state==='confirmed'?'Discount Value':'Recorded discount'} · {item.documented===item.records&&item.discount!==null?money(item.discount):'Incomplete'}</span>}
+        </div>)}
+      </details>}
       <h2>By booking status</h2>
       <p className={s.sub}>Totals include every matching record, including cancellations. Transaction fees are separate.</p>
       <div className={s.list+' '+s.tabular}><table><thead><tr><th>Status</th>{columns}</tr></thead>

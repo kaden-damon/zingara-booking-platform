@@ -3,7 +3,7 @@ import {forward} from './qa-browser.mjs';
 import assert from 'node:assert/strict';
 
 // Requires an already authenticated QA-only browser context and the 26 December snapshot.
-async function prepareGuest(page) {
+async function prepareGuest(page,promotion) {
   const target = new URL('/book?location=cape-town',page.url());
   assert.equal(target.origin,'http://localhost:4270');
   const main = page.getByRole('main');
@@ -33,9 +33,15 @@ async function prepareGuest(page) {
   await main.getByLabel('Email address').fill('pat@example.invalid');
   await main.getByLabel('Mobile number').fill('+27 82 123 4567');
   await main.getByRole('checkbox').check();
+  if(promotion)await main.getByLabel('Promo Code',{exact:true}).fill(promotion.code);
   const quote=await api(button('Review booking'));
   assert.equal(quote.qa,true,'Guest writes are permitted only on the QA server');
-  assert.deepEqual([quote.summary.payment,quote.summary.fee,quote.summary.balance],[110000,1000,198000]);
+  if(promotion){
+    const remaining=308000-promotion.discount;
+    const paid=Math.min(110000,remaining);
+    assert.deepEqual([quote.summary.discount,quote.summary.payment,quote.summary.fee,quote.summary.balance],
+      [promotion.discount,paid,remaining?1000:0,remaining-paid]);
+  }else assert.deepEqual([quote.summary.payment,quote.summary.fee,quote.summary.balance],[110000,1000,198000]);
   for(const text of [
     'Payment and gratuity:',
     'A deposit of R550 per guest is required to secure your booking. The remaining ticket balance, plus additional drinks and a discretional gratuity on dinner and drinks, is payable on the night',
@@ -58,6 +64,18 @@ async function prepareGuest(page) {
   await api(button('Review booking'));
   await main.getByRole('checkbox').check();
   return {main,button,api,quote};
+}
+
+export async function purchaseWithPromo(page,code,discountCents){
+  const {main,api,quote}=await prepareGuest(page,{code,discount:discountCents});
+  await main.getByText('Discount',{exact:true}).waitFor();
+  const order=await api(main.getByRole('button',{name:quote.summary.total?/^Pay /:'Confirm Booking'}));
+  assert.equal(order.total,308000-discountCents);
+  assert.equal(order.promoCode,code);
+  await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
+  await main.getByText(/Ticket 2 of 2/).click();
+  await main.getByRole('img',{name:'Admission QR for ticket 2'}).waitFor();
+  return {ref:order.ref,show:quote.summary.showId};
 }
 
 export async function guestCheck(page) {

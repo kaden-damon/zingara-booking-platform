@@ -1,3 +1,4 @@
+import {promoFilter,promoCodeSql,promoStateSql,promoClause,promoAmounts,type PromoEvidence} from './register-promo';
 import {isExactBookingReferenceSearch,type AdminBookingListKind} from '@/lib/adminBookingList';
 import {expandBookingAddonFilter,getBookingAddonFilterOptions,normalizeBookingAddonFilter} from '@/lib/bookingAddons';
 import type {CorporateZoneEntitlement} from '@/lib/corporateZoneEntitlements';
@@ -18,7 +19,7 @@ export const statuses={
 };
 const keys=['q','venue','show','payment','page','selected','archived','zone','status','source','attendance',
   'performanceFrom','performanceTo','createdFrom','createdTo'] as const;
-export type Filters=Partial<Record<typeof keys[number]|'addons',string>> & {kind?:AdminBookingListKind};
+export type Filters=Partial<Record<typeof keys[number]|'addons'|'promo',string>> & {kind?:AdminBookingListKind};
 export function selectedAddons(input?:string):string[]{
   if(!input||input.length>22000)return [];
   try{return normalizeBookingAddonFilter(JSON.parse(input))}catch{return []}
@@ -48,6 +49,8 @@ export function filtersFromParams(params:Record<string,string|string[]|undefined
     const value=params[key];
     if(typeof value==='string'&&value.trim())filter[key]=value.trim().slice(0,90);
   }
+  const promo=promoFilter(params.promo);
+  if(promo)filter.promo=promo;
   if(params.kind==='standard'||params.kind==='corporate')filter.kind=params.kind;
   if(params.addon!==undefined || params.addons!==undefined){
     const submitted=params.addon!==undefined&&params.addons===undefined
@@ -60,10 +63,10 @@ export function filtersFromParams(params:Record<string,string|string[]|undefined
   }
   return filter;
 }
-export type Result={id:number;name:string;ref:string;date:string;venue:Venue;guests:number;zone:Zone;
+export type Result=Pick<PromoEvidence,'promoCode'|'promoState'>&{id:number;name:string;ref:string;date:string;venue:Venue;guests:number;zone:Zone;
   payment:keyof typeof states;balance:number;status:string;show_id:number;total:number;paid:number;source:string;archived:number};
 const join=' FROM bookings b JOIN shows s ON b.show_id=s.id JOIN customers c ON b.customer_id=c.id ';
-const columns=()=>`b.id,${bookingNameSql()} AS name,b.ref,s.date,s.venue,b.guests,b.zone,b.payment,b.balance,b.status,b.show_id,b.total,b.paid,b.source,b.archived`;
+const columns=(promotion=true)=>`b.id,${bookingNameSql()} AS name,b.ref,s.date,s.venue,b.guests,b.zone,b.payment,b.balance,b.status,b.show_id,b.total,b.paid,b.source,b.archived${promotion?','+promoCodeSql()+' promoCode,'+promoStateSql()+' promoState':''}`;
 const origin="coalesce(json_extract(b.details,'$.bookingOrigin'),json_extract(b.details,'$.origin'))";
 
 // Same source precedence as bookingSalesFilters and get_admin_booking_page.
@@ -80,7 +83,7 @@ const attendanceSql=`(SELECT substr(response.action,12) FROM events response
   WHERE response.target=b.ref AND response.action IN ('attendance.confirmed','attendance.declined')
     AND json_extract(response.data,'$.show')=b.show_id ORDER BY response.id DESC LIMIT 1)`;
 
-export function registerQuery(filter:Filters){
+export function registerQuery(filter:Filters,promotion=true){
   const parameters:(number|string)[]=[];
   const clauses:string[]=[];
   const q=filter.q?.trim().slice(0,90)??'';
@@ -106,6 +109,8 @@ export function registerQuery(filter:Filters){
     clauses.push('('+search.map(column=>column+" LIKE ? ESCAPE '!'").join(' OR ')+')');
     parameters.push(...search.map(()=>match));
   }
+  const promo=filter.promo&&promoClause(filter.promo);
+  if(promo){clauses.push(promo.sql);parameters.push(...promo.values)}
   if(filter.attendance){
     // Imported records have no projected attendance history. Do not report them as unanswered.
     clauses.push(`b.imported=0 AND coalesce(${attendanceSql},'awaiting')=?`);
@@ -148,7 +153,7 @@ export function registerQuery(filter:Filters){
   const textSearch=q&&!reference;
   const counting=' FROM bookings b'+(filter.venue||filter.performanceFrom||filter.performanceTo||textSearch?' JOIN shows s ON b.show_id=s.id':'')+
     (textSearch?' JOIN customers c ON b.customer_id=c.id':'')+searching+where;
-  return {parameters,source,counting,fields:columns()};
+  return {parameters,source,counting,fields:columns(promotion)};
 }
 
 export function register(filter:Filters){
@@ -162,7 +167,7 @@ export function register(filter:Filters){
 }
 
 export function lookup(reference:string,actor?:Actor){
-  const row=db().prepare('SELECT '+columns()+',b.entitlements,b.imported,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & {entitlements:string;imported:number;attendance:'confirmed'|'declined'|null})|undefined;
+  const row=db().prepare('SELECT '+columns()+','+promoAmounts+',b.entitlements,b.imported,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & PromoEvidence & {entitlements:string;imported:number;attendance:'confirmed'|'declined'|null})|undefined;
   if(!row||actor&&!canStaff(actor,'bookings:manage',row.venue))return;
   const {entitlements:stored,...booking}=row;
   const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);

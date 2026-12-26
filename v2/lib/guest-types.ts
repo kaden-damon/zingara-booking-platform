@@ -17,6 +17,7 @@ export type GuestDraft = {
   attending: string;
   requests: string;
   meals: Record<string, number>;
+  promoCode?:string;
   consent: boolean;
   ageVersion: string;
 };
@@ -31,6 +32,8 @@ export type Summary = {
   section: string;
   fullOnly: boolean;
   price: number;
+  discount?:number;
+  promoCode?:string;
   addons: number;
   total: number;
   payment: number;

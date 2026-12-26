@@ -79,11 +79,12 @@ function Bill({summary:b,paid=false}:{summary:Summary;paid?:boolean}) {
   return <dl className={s.bill}>
     <div><dt>{b.guests} × {money(b.price)}</dt><dd>{money(b.guests*b.price)}</dd></div>
     {b.addons > 0 && <div><dt>Meals</dt><dd>{money(b.addons)}</dd></div>}
+    {!!b.discount&&<div><dt>Discount</dt><dd>−{money(b.discount)}</dd></div>}
     <div><dt>Booking total</dt><dd>{money(b.total)}</dd></div>
-    <div><dt>{paid ? 'Paid towards booking' : b.fullOnly ? 'Full payment' : 'Deposit'}</dt><dd>{money(b.payment)}</dd></div>
+    {b.total>0&&<><div><dt>{paid ? 'Paid towards booking' : b.fullOnly ? 'Full payment' : 'Deposit'}</dt><dd>{money(b.payment)}</dd></div>
     <div><dt>Transaction fee</dt><dd>{money(b.fee)}</dd></div>
     <div><dt>Balance due</dt><dd>{money(b.balance)}</dd></div>
-    <div><dt>{paid ? 'Amount charged' : 'Pay now'}</dt><dd>{money(b.payment+b.fee)}</dd></div>
+    <div><dt>{paid ? 'Amount charged' : 'Pay now'}</dt><dd>{money(b.payment+b.fee)}</dd></div></>}
   </dl>;
 }
 
@@ -271,7 +272,7 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
   function chooseVenue(venue:Venue) {
     try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
     window.history.replaceState(null,'','/book?venue='+venue);
-    update({venue,showId:0,kind:'booking',secret:false,zone:'',meals:{},consent:false});
+    update({venue,showId:0,kind:'booking',secret:false,zone:'',meals:{},promoCode:'',consent:false});
   }
   const pending = 'z2.booking.'+scope;
   const [recovery,setRecovery] = useState<'ready'|'checking'|'blocked'|'resume'>('ready');
@@ -341,13 +342,13 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
     update({showId:show.id,kind:sold ? 'waitlist' : draft.guests >= info.corporateThreshold ? 'corporate' : 'booking',
       guests:sold?Math.min(19,Math.max(1,draft.guests)):draft.guests,secret:sold&&secret,
       ...(sold&&secret?{requests:'',company:'',callback:false,attending:''}:{}),
-      zone:'',meals:{},consent:false});
+      zone:'',meals:{},promoCode:'',consent:false});
     move(sold ? 2 : 1);
   }
   function party(next:number) {
     const guests = Math.max(0,Math.min(next,limit));
     const kind = waitingList ? 'waitlist' : guests >= info.corporateThreshold ? 'corporate' : 'booking';
-    update({guests,kind,meals:kind!=='booking'?{}:draft.meals,consent:false});
+    update({guests,kind,promoCode:kind==='booking'?draft.promoCode:'',meals:kind!=='booking'?{}:draft.meals,consent:false});
   }
   async function review(event:FormEvent) {
     event.preventDefault();
@@ -500,6 +501,7 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
               <label>Attending guest, if different<input className="field" value={draft.attending} maxLength={120} onChange={e=>update({attending:e.target.value})}/></label>
               <label>Dietary needs and other requests<textarea className="field" value={draft.requests} maxLength={2000} onChange={e=>update({requests:e.target.value})}/></label>
             </details>}
+            {purchase&&<label>Promo Code<input className="field" value={draft.promoCode??''} maxLength={80} autoComplete="off" onChange={e=>update({promoCode:e.target.value})}/></label>}
             {group && <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>}
             <details className={s.fold}>
               <summary>{info.policy.explanationHeading}</summary>
@@ -539,7 +541,7 @@ export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;in
           <label className={s.check}><input type="checkbox" disabled={waiting} checked={accepted} onChange={e=>accept(e.target.checked)}/>
             {purchase?agreement:<span>I have reviewed the request and <a href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">cancellation policy</a>.</span>}
           </label>
-          <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?'Pay '+money(quote.summary.payment+quote.summary.fee):draft.secret?"See If There's Room":'Send request'} <ArrowRight size={16}/></button>
+          <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?(quote.summary.total===0?'Confirm Booking':'Pay '+money(quote.summary.payment+quote.summary.fee)):draft.secret?"See If There's Room":'Send request'} <ArrowRight size={16}/></button>
         </>}
         {error && <p role="alert">{error}</p>}
       </>}

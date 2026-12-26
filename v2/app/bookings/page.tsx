@@ -1,3 +1,5 @@
+import {PromoFilter} from './promo-filter';
+import {promoDiscountLabel,promoStateLabel} from '../../lib/register-promo';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Search} from 'lucide-react';
@@ -25,7 +27,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const scope=new URLSearchParams(filter);
   scope.delete('page');scope.delete('selected');
   const addons=selectedAddons(filter.addons);
-  const expanded=!!(filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
+  const expanded=!!(filter.promo||filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
   const {page,pages,total,rows}=register(scopedFilters(actor,'bookings:manage',filter));
   const detail=filter.selected?lookup(filter.selected,actor):undefined;
   function href(changes:Filters={}){
@@ -61,6 +63,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
             <option value="confirmed">Confirmed</option><option value="declined">Declined</option>
           </select></label>
           <label>Sales source<select className="field" name="source" defaultValue={filter.source}><option value="">All sources</option>{options(bookingSalesSourceLabels)}</select></label>
+          <label>Promo Code<PromoFilter actor={actor} selected={filter.promo}/></label>
           <label>Performance from<input className="field" type="date" name="performanceFrom" defaultValue={filter.performanceFrom}/></label>
           <label>Performance to<input className="field" type="date" name="performanceTo" defaultValue={filter.performanceTo}/></label>
           <label>Booked from<input className="field" type="date" name="createdFrom" defaultValue={filter.createdFrom}/></label>
@@ -83,7 +86,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
     {rows.length?<div className={s.list}>
       <div className={s.head}><span>Guest</span><span>Performance</span><span>Guests</span><span>Seating</span><span>Payment</span><span>Balance</span></div>
       {rows.map(row=><Link className={s.entry} key={row.ref} prefetch={false} scroll={false} href={href({selected:row.ref})}>
-        <div><strong>{row.name}</strong><small>{row.ref}</small>{!!row.archived&&<small>Archived</small>}</div>
+        <div><strong>{row.name}</strong><small>{row.ref}</small>{row.promoCode&&<small>{label(row.source)} · {row.promoCode} · {promoStateLabel(row.promoState)}</small>}{!!row.archived&&<small>Archived</small>}</div>
         <div>{venues[row.venue]}<small>{showDate(row.date)}</small></div>
         <span>{row.guests}<em> guests</em></span>
         <span>{zones[row.zone]??label(row.zone)}</span>
@@ -133,6 +136,13 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
       {actor.role==='owner'&&!b.imported&&b.source==='online'&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
+      {b.promoCode&&<dl>
+        <dt>Promo Code</dt><dd>{b.promoCode}</dd>
+        <dt>Redemption</dt><dd>{promoStateLabel(b.promoState)}</dd>
+        <dt>Discount</dt><dd>{promoDiscountLabel(b)||'Unavailable'}</dd>
+        <dt>Discount Value</dt><dd>{b.promoDiscount===null?'Unavailable':money(b.promoDiscount)}</dd>
+      </dl>}
+      {b.promoCode===null&&<p>Promo history unavailable</p>}
       <h3>Payment entries</h3>
       {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd>{money(Number(r.amount))}</dd>
         {!!r.fee&&<><dt>Transaction fee</dt><dd>{money(Number(r.fee))}</dd></>}</div>)}</dl>:<p>No recorded entries</p>}

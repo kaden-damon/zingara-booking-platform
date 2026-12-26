@@ -1,3 +1,4 @@
+import {limitPromo} from '../../../lib/promotions';
 import { RequestError } from '../../../lib/access';
 import { saveAttendance } from '../../../lib/attendance';
 import { AuthError, requestAccess } from '../../../lib/auth';
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
     check();
     if ((body?.action==='place' || body?.action==='recover' || body?.action==='resume') && body.scope!==guestJourneyScope(user.id))
       return reply({error:'Your account changed. Reopen My bookings to continue.'},409);
+    if((body?.action==='review'||body?.action==='place')&&body.draft?.promoCode)limitPromo(user.id);
     switch (body?.action) {
       case 'review': return reply({...reviewGuest(body.draft),qa:process.env.Z2_QA==='1'});
       case 'recover': return reply(recoverGuest(user.id,body.key));
