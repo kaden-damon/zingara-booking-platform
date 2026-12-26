@@ -2,7 +2,16 @@
 
 The owner approved the existing visual direction and both themes. Continue implementation and end-to-end verification on `codex/zingara-2` from the latest local application checkpoint below. Keep gallery generation, hosted management review and all releases deferred. No calls to live environments or providers, real payments, customer messages, Production migrations, pushes or changes to other worktrees. Use a separate private test copy for browser and restore checks. Local code and documentation checkpoints only. Preserve existing application state and the review package.
 
-## Current isolated position · 26 December 2026 · 90f84e17
+## Current isolated position · 26 December 2026 · 329d354b
+
+**Read first.** See the [consolidated programme](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-progress--e96c7281-and-42d1b66b--26-december), [route and capability matrix](archive/Z2_INDEX_2026-12-26.md#changes-after-the-90f84e17-reconciliation--26-december) and [verification evidence](archive/Z2_EVIDENCE_2026-12-26.md). Retain the previous handoffs below.
+
+- After ce81e848, 72e076d8 corrected three isolated fixture routines after reproducing the original failures. e96c7281 connects paid and mixed staff sales, Corporate Direct seating edits, Floor fit review, staff claims, accounting evidence, daily and management reports and released correspondence. 42d1b66b protects the first paid receipt and recovery. 329d354b verifies staff cancellation after restart. The [integrated run](archive/Z2_EVIDENCE_2026-12-26.md#local-integration-through-329d354b--26-december-2026) passed 454 tests, 52 browser tasks, the restore drill and restart. Local only.
+- Keep the [independent owner preview](http://localhost:4270/login) and its access intact. Use QA copies for development. Do not touch 1.0, any hosted environment or the gallery. No real provider operations or customer contact.
+- Keep milestones 1–5 open at their existing boundaries. Continue 3 with verified staff variants, original agreements, amendments, split amounts, customers and accounting prerequisites. Use the same events through 4 and 5. Preserve imported provenance and venue approval for unresolved geometry. Continue A–D in authorised private infrastructure only.
+- Hosted integration, named profile authority, external provider evidence, independently verified recovery and physical phone acceptance remain unresolved. No release, global cosmetic changes, management preview or stakeholder work. Do not request another decision on Standard deposit admission.
+
+## Prior isolated position · 26 December 2026 · 90f84e17
 
 **Read first.** The latest local release assessment is in [Programme](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-position--90f84e17--26-december-2026), [Traceability](archive/Z2_INDEX_2026-12-26.md#current-route-reconciliation--90f84e17--26-december) and [Evidence](archive/Z2_EVIDENCE_2026-12-26.md#isolated-continuation-after-ef4d4ffa--26-december-2026). Use [Operations](archive/Z2_OPERATIONS_2026-12-26.md), [Guest](archive/Z2_GUEST_2026-12-26.md), [Floor](archive/Z2_FLOOR_2026-12-26.md), [Schema](archive/Z2_SCHEMA_2026-12-26.md), [Security](archive/Z2_SECURITY_2026-12-26.md) and the original decisions for detail. Earlier checkpoints below remain historical evidence.
 
@@ -50,6 +59,14 @@ The owner requested the remaining functional work in the same programme. Reconfi
 - 2 G07 G24–26 C06. Pin every source-default channel, trigger, subject and body from the unchanged 4e676c08 zingaraDemo. Extend the ordinary Waitlist acknowledgement test to compare every line. Keep recovered defaults separate from individual approval and hosted saved-template status.
 
 - 3 C02 S01. Independent review found a venue transfer could leave a linked profile outside the new manager’s CRM scope. Redact the prior association at the destination and protect edits across both original and current venues. Verify scope and rollback without changing the booking’s original identity.
+
+- 3 O03–04 O10 F01–03 FL13. The Standard staff journey in src/app/book/page.tsx and api/bookings retains admin source, pays only for paid quantities, sets zone entitlements, no Corporate gratuity, excludes automatic table assignment and permits immediate payment. Extend the private local checkout with saved paid/COMP evidence. Recheck capacity, role, price, account freshness and fee under the same transaction as receipt, tickets and summary. Preserve full-only agreements and require proven receipts before admission. Keep merchant transport disabled.
+
+- 3 O03–05, F04–15, FL13. Follow the released admin/bookings cancellation, bookingManagementPolicy, xero/bookingInvoice and payment evidence rules through native paid Standard staff sales. Require staff ownership of the operation, intact receipts, no admission and exact release of that party’s claims. Preserve the receipt, audit, mixed quantities, original tickets and provider hold. Reconcile private refund and credit authority in disposable fixtures only, including the recorded negative controls. Check released G13 and G24–26 communications against full rendered variants as well as stored templates.
+
+- 5 R01. Reuse managementAnalytics.ts, supabase/managementAnalyticsServer and dailyAnalytics with the existing reports access gates and filters. Preserve the release distinction between acquisition date, receipt date and demand. Show a limitation for missing timestamps and customer provenance, and do not infer a receipt. Keep the source template intact, no broad export or delivery.
+
+- O03 S01 C07 F01 R01. Check staff creation against release duplicateIntegrityServer.ts 300–349, api/bookings/route.ts 1812–1828, 2184–2202 and 2251–2311, and book/page.tsx 3114–3130. Recheck the original creator assignment for daily reviews. Keep admission, receipt integrity and ledger history separate when a subsequent exclusive show blocks new operations.
 
 ## Current isolated position · 26 December 2026 · aa638638
 
