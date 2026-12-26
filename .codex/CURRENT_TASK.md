@@ -1,3 +1,23 @@
+# Zingara 2.0 · Owner design review · 26 December 2026
+
+The owner requested rendered desktop/mobile comparisons, dark and light, every
+implemented module and relevant interaction states, plus invalidation and fresh
+enrolment of the isolated owner’s previously displayed MFA factor. No product
+design changes. Use the existing private operator reset in `v2/scripts/auth.mjs`
+and the standard enrolment path. Keep private data, credentials, tokens, QR
+codes, recovery values and browser state out of all captures. Build screenshots
+against a separate fictional dataset. Deliver the review gallery and ZIP locally.
+Preserve the earlier work, keep all external integrations and Production untouched.
+
+**Delivered for local review.** Open `~/Desktop/Zingara 2.0 Design Review/index.html`.
+The ZIP is alongside it. The gallery covers all eight current page routes in 12
+sections, with 134 states and 532 PNGs. See the [capture inventory, QA findings
+and outstanding screens](archive/Z2_EVIDENCE_2026-12-26.md#owner-design-review)
+and [private owner reset](archive/Z2_SECURITY_2026-12-26.md#owner-preview-factor-replacement).
+The application remains at `8e4517b2`. No design change, push or Production action.
+Only the local owner can finish pairing. Keep the first sign-in file and all
+authentication material off the Desktop, out of the gallery and out of Git.
+
 # Zingara 2.0 · 26 December 2026 · January target
 
 **In progress. Local redevelopment only.** The 26 December owner brief governs
