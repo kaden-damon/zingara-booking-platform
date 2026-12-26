@@ -1,8 +1,22 @@
-# Zingara 2.0 · Full redevelopment resumed · 26 December 2026
+# Zingara 2.0 · Paused for owner UX/UI instructions · 26 December 2026
+
+**Owner pause supersedes every continuation instruction below.** No further functional development, investigation, testing or design work until the owner supplies consolidated instructions. Preserve the independent [owner preview](http://localhost:4270/login) at application `4e88f8d0`, using its original account and private database. No change to Production, hosted services or existing deployments.
+
+The clean application baseline on `codex/zingara-2` is `4e88f8d0` with records at `781cdd3b`. All later application edits were saved outside the active branch in two local Git checkpoints and removed from the working tree. The pause records are Markdown only. See the [programme](archive/Z2_PROGRAMME_2026-12-26.md#owner-pause), [traceability](archive/Z2_INDEX_2026-12-26.md#paused-integration) and [verification](archive/Z2_EVIDENCE_2026-12-26.md#pause-evidence).
+
+When functional work is explicitly resumed, apply only `75973b7fc504d33e311c2f6f6407338c4b8652b5` without committing to recover the integrated work in this worktree. First unresolved failure is the nested test transaction at `v2/tests/staff-sale.test.ts:388`. The separate child `50075c3caf99adc5e96f2ce82ea5880d9b134b39` contains only unfinished C09 wiring relative to that checkpoint. It imports a missing feedback module. Leave it separate until that work resumes. Neither checkpoint was served to the owner or accepted as a verified build.
+
+## Historical continuation instructions
 
 The owner approved the existing visual direction and both themes. Continue implementation and end-to-end verification on `codex/zingara-2` from the latest local application checkpoint below. Keep gallery generation, hosted management review and all releases deferred. No calls to live environments or providers, real payments, customer messages, Production migrations, pushes or changes to other worktrees. Use a separate private test copy for browser and restore checks. Local code and documentation checkpoints only. Preserve existing application state and the review package.
 
-## Current isolated position · 26 December 2026 · 4e88f8d0
+## Prior isolated continuation · 26 December 2026 · 781cdd3b
+
+The owner requested the verified application on 4270. Matched run 27/28 to 4e88f8d0, retained the former build privately and switched only the build, using the original account, enrolled factor and database. Keep that listener independent. Continue in the same milestones and only in v2, with private QA and targeted checks. No external action, release or visual work.
+
+O05 F02–07. Extend the existing Direct editor and proof, receipt, ticket and reporting readers for preserved payments above revised prices (20261216092000 and the released reconciliation handler). Extend amend.ts and the immutable guest ledger for subsequent changes under the 20261126180000 named exception and 20261216090000 component rules. Keep local roles distinct from verified profile bindings. Recheck the live lock, cents, issued identities, stale attempts and rollback. O08 FL08–15. Resolve the mixed zero checkout restriction against 20261119090000 and the released booking route, and extend the existing Floor rate review for mixed prices without manufacturing seats or receipts. C06–07. Extend communications-daily and its existing settings for independent Standard and Corporate copies following dailyBookingReview. Keep the broadcast hold. R04 G23. Extend website-events, conversion and management for the released consented referral and campaign paths with scoped local evidence only. Reuse the prior verification for unchanged paths.
+
+## Prior isolated position · 26 December 2026 · 4e88f8d0
 
 Read the [consolidated owner report](archive/Z2_PROGRAMME_2026-12-26.md#owner-completion-report--4e88f8d0), [inventory](archive/Z2_INDEX_2026-12-26.md#functional-reconciliation--4e88f8d0) and [verification](archive/Z2_EVIDENCE_2026-12-26.md#integrated-checks--4e88f8d0). Local `4e88f8d0` extends Corporate Direct checkout, settlement, duplicate handling, ticket holds, staff pricing and inventory, multi-table Floor moves, the two-guest guard, scheduled reviews and conversion reporting. All 566 tests, 52 browser tasks, 11 navigation budgets, restart and private recovery passed. The independent [owner preview](http://localhost:4270/login) is available on its earlier build. Keep application, QA and owner state separate.
 

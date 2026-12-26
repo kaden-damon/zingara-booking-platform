@@ -1,6 +1,14 @@
 # Zingara 2.0 redevelopment programme
 
-**26 December 2026 · In progress · Isolated local review only**
+**26 December 2026 · Paused for consolidated owner UX/UI instructions · Isolated local review only**
+
+## Owner pause
+
+The earlier first-sign-in steps apply only to new installations. [Owner sign-in](http://localhost:4270/login) now serves the verified `4e88f8d0` build from runs 27–28 with the existing account, factor and isolated data. Keep this process independent. No owner reset or re-enrolment. The previous build was retained under ignored `local-evidence/owner-4e88f8d0/previous`. Never roll back the database or run older code on new receipts.
+
+Functional work is paused by the owner. Await consolidated UX/UI instructions. Leave design, 3D seating, global chevrons, gallery regeneration, stakeholder workspace, Production and all existing deployments untouched. The [last verified matrix](#owner-completion-report--4e88f8d0) remains the acceptance baseline. The [paused work](Z2_INDEX_2026-12-26.md#paused-integration) and [evidence](Z2_EVIDENCE_2026-12-26.md#pause-evidence) do not advance milestone acceptance.
+
+The remaining external dependencies stay grouped below under [Remaining decisions and external acceptance](#remaining-decisions-and-external-acceptance). They include isolated hosted services and verified identities, the Accounts grant discrepancy, PayFast and Xero sandboxes, redacted originals and enabled wording, venue conflicts, phone and Wallet checks, authorised delivery, independent assurance and witnessed recovery. The open staff link and historical day-before processes remain separate from the settled Standard deposit policy. No owner decision is required to maintain the pause.
 
 January 2027 is the target. Management acceptance and Kaden’s explicit release approval are both outstanding. Continue on `codex/zingara-2` in `.worktrees/zingara-2`. The first integrated build is `73105b26` with register parity updates at `8e4517b2`. Open [the dated handoff](../CURRENT_TASK.md) first in future sessions.
 
