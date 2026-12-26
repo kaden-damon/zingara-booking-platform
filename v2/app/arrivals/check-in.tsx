@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Camera,CheckCircle2,ImagePlus,Search} from 'lucide-react';
+import {Camera,CheckCircle2,ImagePlus,Search,ScanLine,ClipboardList,LayoutGrid} from 'lucide-react';
 import {importedTicketCode,issuedTicketCode,money,showDate,venues,type Show} from '../../lib/common';
 import type {AdmissionResult} from '../../lib/admission';
 import s from '../desk.module.css';
@@ -148,8 +148,8 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
   const admit=(selection:Selection)=>check(last.current,{request:crypto.randomUUID(),selection});
   const pending=!!retry||busy;
 
-  return <div className={s.grid}>
-    <div className={s.card}>
+  return <div className={css.desk}>
+    <div className={s.card+' '+css.reader}>
       <form className={s.form} onSubmit={e=>{e.preventDefault();void check(text);}}>
         <label>Performance<select className="field" required value={show} disabled={busy}
           onChange={e=>{reset();setShow(Number(e.target.value));}}>
@@ -171,10 +171,7 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
         </label>
         <button className="primary" disabled={busy||!show||camera||!text.trim()}><Search size={16}/>Check ticket</button>
       </form>
-      <div className={s.tools}>
-        {/* Leave the camera-enabled document, as in the main navigation. */}
-        {manage&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
-        {floor&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show+'&kind=floor'}>Floor manifest</a>}
+      <div className={css.scan}>
         <button className="secondary" disabled={!show||busy} onClick={()=>{reset();setCamera(!camera);}}><Camera size={16}/>{camera?'Stop camera':'Scan QR'}</button>
         <button className="secondary" disabled={!show||busy} onClick={()=>{setCamera(false);file.current?.click();}}><ImagePlus size={16}/>QR image</button>
         <input hidden type="file" accept="image/png,image/jpeg,image/webp" ref={file} onChange={e=>{
@@ -185,13 +182,21 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
       {busy && <p role="status">Checking…</p>}
       {error && <p className={s.error} role="alert">{error}</p>}
       {retry && <button className="primary" disabled={busy} onClick={()=>check(last.current,retry)}>Retry check-in</button>}
+      {show>0&&(manage||floor)&&<nav className={css.manifests} aria-label="Performance manifests">
+        {manage&&<a className={s.link} href={'/arrivals/manifest?show='+show}><ClipboardList size={16}/>Daily manifest</a>}
+        {floor&&<a className={s.link} href={'/arrivals/manifest?show='+show+'&kind=floor'}><LayoutGrid size={16}/>Floor manifest</a>}
+      </nav>}
     </div>
-
+    {!current&&<div className={css.ready}>
+      <ScanLine size={38} aria-hidden/>
+      <h2>{show?'Ticket details':'Choose a performance'}</h2>
+      <p>{show?'Scan a ticket or enter a booking reference to review the guest list and check-in status.':'Select the venue and date before scanning tickets.'}</p>
+    </div>}
     {current && result && <section className={s.list} aria-label="Ticket details">
       <div className={s.card}>
         <div className={s.top}>
           <div><p className="eyebrow">{current.ref}</p><h2>{current.name}</h2></div>
-          {current.balance>0?<strong className={css.balance}>Balance Due · {money(current.balance)}</strong>:<strong className={s.ok}>Paid in full</strong>}
+          {current.balance>0?<strong className={css.balance}>Balance Due · <span className="money">{money(current.balance)}</span></strong>:<strong className={s.ok}>Paid in full</strong>}
         </div>
         <div><p>{current.zone} · {current.tables.length?'Tables '+current.tables.join(', '):'Unassigned'}</p>
           <p className={s.sub}>{current.entered} of {current.guests} checked in</p></div>

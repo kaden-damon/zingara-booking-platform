@@ -11,6 +11,7 @@ import type {CompAllocation} from '../../lib/comp-proof';
 import type {CompDesk} from '../../lib/comp-desk';
 import {money,showDate,venues,zones} from '../../lib/common';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
 
 const categories={standard:'Standard',media:'Media',tradex:'Tradex'} as const;
 type Performance=NonNullable<CompDesk['selected']>;
@@ -24,7 +25,7 @@ function AllocationFields({show,rows,change,busy}:{show:Performance;rows:CompAll
     change(rows.map((row,index)=>i===index?{...row,...patch}:row));
   }
   return <>
-    {rows.map((row,i)=><div className={s.form} key={i}>
+    {rows.map((row,i)=><div className={s.form+' '+w.panel} key={i}>
       <label>Section {i+1}<select className="field" value={row.zoneId} disabled={busy}
         onChange={e=>update(i,{zoneId:e.target.value as CompAllocation['zoneId']})}>
         {show.sections.map(area=><option key={area.zone} value={area.zone}
@@ -134,7 +135,8 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             {rows.length?<><AllocationFields show={show} rows={rows} change={change} busy={busy}/>
               <button type="button" className="secondary" disabled={busy} onClick={()=>change([])}>Use one section</button>
             </>:<>
-            <div className={s.grid}>
+            <h3>Seating</h3>
+            <div className={w.fields}>
               <label>Category<select name="category" className="field" required defaultValue="">
                 <option value="" disabled>Choose category</option>
                 {Object.entries(categories).map(([key,value])=><option key={key} value={key}>{value}</option>)}
@@ -155,18 +157,21 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
                   complimentaryPax:Math.max(1,Number(values.get('guests'))-1)},allocation(next.zone)]);
               }}>Split by section</button>}
             </>}
-            <div className={s.grid}>
+            <h3>Guest details</h3>
+            <div className={w.fields}>
               <label>First name<input className="field" name="first" required maxLength={120}/></label>
               <label>Last name<input className="field" name="last" required maxLength={120}/></label>
             </div>
+            <div className={w.fields}>
             <label>Email<input type="email" className="field" name="email" maxLength={254}/></label>
             <label>Mobile<input type="tel" className="field" name="phone" maxLength={40}/></label>
+            </div>
             <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
             <button className="primary" disabled={busy||(rows.length?count(rows)>19:!show.sections.some(a=>a.remaining>=a.min))}>Create complimentary booking</button>
           </form>}
         </section>
-        <section className={s.card}><h2>Reservations</h2>
-          {!bookings.length&&<p className={s.sub}>No internal complimentary bookings for this performance.</p>}
+        <section className={w.reservations}><div className={s.bar}><h2>Reservations</h2><span className={s.pill}>{bookings.length}</span></div>
+          {!bookings.length&&<p className={s.card}>No internal complimentary bookings for this performance.</p>}
           {bookings.map(b=>{
             const identity={ref:b.ref,revision:b.revision};
             return <article key={b.ref+'-'+b.revision} className={s.card}>

@@ -3,6 +3,7 @@ import {useEffect,useState,useSyncExternalStore} from 'react';
 import type {CookieConsentConfig} from '@/lib/cookieConsentConfig';
 import {cookieConsentStorageKey,parseStoredConsent,createConsent,isConsentCurrent,cookieConsentChangedEvent,cookieConsentReadyEvent} from '@/lib/cookieConsent';
 import s from '../desk.module.css';
+import book from './book.module.css';
 import {qaChoiceSaved} from './funnel';
 
 const key='z2.'+cookieConsentStorageKey;
@@ -35,7 +36,7 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
     }
   }
   if(value===null)return null;
-  return <footer className={s.wrap}>
+  return <footer className={s.wrap+' '+book.privacy}>
     {edit?<form className={s.card} onSubmit={event=>{
       event.preventDefault();const form=new FormData(event.currentTarget);save(form.has('analytics'),form.has('marketing'));
     }}>
@@ -43,7 +44,7 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
       <p><b>Essential</b> · {c.essentialDescription}</p>
       <label><input name="analytics" type="checkbox" defaultChecked={analytics}/> Analytics · {c.analyticsDescription}</label>
       <label><input name="marketing" type="checkbox" defaultChecked={marketing}/> Marketing · {c.marketingDescription}</label>
-      <div className={s.actions}>
+      <div className={book.actions}>
         <button className="primary">{c.savePreferencesLabel||'Save preferences'}</button>
         <button type="button" className="secondary" onClick={()=>setEdit(false)}>Cancel</button>
       </div>
@@ -51,7 +52,7 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
     <section className={s.card}>
       {c.bannerHeading&&<h2>{c.bannerHeading}</h2>}
       <p>{c.bannerDescription}</p>
-      <div className={s.actions}>
+      <div className={book.actions}>
         <button className="primary" onClick={()=>save(true,true)}>{c.acceptAllLabel}</button>
         <button className="secondary" onClick={()=>save(false,false)}>{c.essentialOnlyLabel}</button>
         <button className={s.link} onClick={()=>setEdit(true)}>{c.managePreferencesLabel||'Manage preferences'}</button>

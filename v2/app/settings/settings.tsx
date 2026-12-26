@@ -3,6 +3,7 @@ import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {venues} from '../../lib/common';
 import type {venueSales,familyRate} from '../../lib/settings';
+import c from './settings.module.css';
 import s from '../desk.module.css';
 
 function useSave(){
@@ -37,11 +38,13 @@ export function VenueForm({initial}:{initial:ReturnType<typeof venueSales>}){
       opensAt:fields.get('opensAt'),cutoff:fields.get('cutoff')});
     if(result)setVersion(result.version);
   };
-  return <form aria-label={venues[initial.venue]} className={s.form+' '+s.card} onSubmit={submit} onChange={clear}>
-    <h2>{venues[initial.venue]}</h2>
+  return <form aria-label={venues[initial.venue]} className={s.form+' '+s.card+' '+c.venue} onSubmit={submit} onChange={clear}>
+    <div className={s.bar}>
+      <h3>{venues[initial.venue]}</h3>
     <label><span><input name="enabled" type="checkbox" defaultChecked={initial.enabled}/> Online bookings</span></label>
-    <label>Open from (SAST)<input name="opensAt" className="field" type="datetime-local" defaultValue={initial.opensAt}/></label>
-    <p className={s.sub}>Leave blank to open immediately when enabled.</p>
+    </div>
+    <label>Open from (SAST)<input aria-describedby={initial.venue+'-hint'} name="opensAt" className="field" type="datetime-local" defaultValue={initial.opensAt}/></label>
+    <p id={initial.venue+'-hint'} className={s.sub}>Leave blank to open immediately when enabled.</p>
     <label><span><input name="sameDay" type="checkbox" defaultChecked={initial.sameDay}/> Close on the day of the show</span></label>
     <label>Cutoff time (SAST)<input type="time" name="cutoff" className="field" required defaultValue={initial.cutoff}/></label>
     {feedback}<button className="primary" disabled={busy}>{busy?'Saving…':'Save changes'}</button>
@@ -61,9 +64,11 @@ export function FamilyRateForm({initial}:{initial:ReturnType<typeof familyRate>}
       setRate(saved.ratePerPerson?String(saved.ratePerPerson):'');
     }
   };
-  return <form role="group" aria-label={'Friends & Family · '+venues[initial.venue]} className={s.form+' '+s.card} onSubmit={submit} onChange={clear}>
-    <b>{venues[initial.venue]}</b>
+  return <form role="group" aria-label={'Friends & Family · '+venues[initial.venue]} className={s.form+' '+s.card+' '+c.venue} onSubmit={submit} onChange={clear}>
+    <div className={s.bar}>
+      <h3>{venues[initial.venue]}</h3>
     <label><span><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Enabled</span></label>
+    </div>
     <label>Rate per person (R)<input className="field" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01"
       disabled={busy||!enabled} required value={rate} onChange={e=>setRate(e.target.value)}/></label>
     {feedback}<button className="primary" disabled={busy}>{busy?'Saving…':'Save rate'}</button>

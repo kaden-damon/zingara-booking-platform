@@ -1,3 +1,6 @@
+import {FilterChips} from '../../filter-chips';
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {AuthError,requestAccess} from '../../../lib/auth';
@@ -34,12 +37,13 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
   const pages=Math.max(1,Math.ceil(receipts.length/30));
   const page=Math.min(pages,Math.max(1,Math.trunc(Number(requested))||1));
   const link=(page:number)=>path+'?'+new URLSearchParams({...filters,page:String(page)});
+  const performance=shows.find(show=>String(show.id)===filters.showId);
   const methods=new Map(receipts.map(r=>[r.id,r.method]));
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Box Office financials</h1></div>
-      <Link className="secondary" href="/reports" prefetch={false}>Booking report</Link>
     </div>
-    <form className={s.form} method="get" key={link(page)}>
+    <ReportNav/>
+    <form className={s.form+' '+r.filters} method="get" key={link(page)}>
       <div className={s.tools}>
         <label>From<input name="from" type="date" className="field" defaultValue={filters.from} required/></label>
         <label>To<input name="to" type="date" className="field" defaultValue={filters.to} required/></label>
@@ -63,6 +67,10 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
         <button className="primary">Apply</button><Link className={s.link} href={path} prefetch={false}>Reset</Link>
       </div>
     </form>
+    <FilterChips path={path} params={new URLSearchParams(filters)}
+      labels={{location:'Venue',bookingType:'Type',paymentStatus:'Payment',showId:'Performance',search:'Search'}}
+      skip={(['location','bookingType','paymentStatus','showId'] as const).filter(key=>filters[key]==='all'||key==='location'&&permitted.length<2)}
+      values={{showId:performance?performance.date+' · '+performance.time:undefined,location:filters.location==='all'?undefined:venues[filters.location as keyof typeof venues],paymentStatus:filters.paymentStatus.replaceAll('_',' ')}}/>
     <p className={s.sub}>{coverage} All dates use South African time.</p>
     <div className={s.bar}><h2>Receipts by payment date</h2>
       {!!receipts.length&&!reconciliation.warning&&<Download filters={filters}/>}</div>
@@ -71,7 +79,7 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
       ['Settled refunds',cash(received.refunds)],['Net receipts',cash(received.netReceipts)]]}/>
     {reconciliation.warning?<p className={s.error} role="alert">Reconciliation difference · {cash(reconciliation.difference)}</p>:
       !!receipts.length&&<p className={s.sub}>Applied amounts and transaction fees reconcile to gross receipts. Cancellation reviews do not count as settled refunds.</p>}
-    {!receipts.length?<p>No matching payments.</p>:<>
+    {!receipts.length?<p className={r.empty}>No matching payments.</p>:<>
       <div className={s.list+' '+s.tabular}><table aria-label="Successful payments">
         <thead><tr><th>Payment date</th><th>Customer</th><th>Reference</th><th>Venue</th><th>Guests</th>
           <th>Method</th><th>Payment type</th><th>Ticket sale</th><th>Show gratuity</th><th>Booking fee</th><th>Amount paid</th></tr></thead>
@@ -86,9 +94,9 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
       <p className={s.sub}>Ticket sale and show gratuity repeat for each payment on a booking. Booking fee and amount paid apply to the individual receipt.</p>
       <div className={s.grid}>
         <section className={s.card}><h3>Gross by method</h3>{report.paymentMethods.map(row=>
-          <div className={s.bar} key={row.label}><span>{row.label} · {row.count}</span><b>{cash(row.amount)}</b></div>)}</section>
+          <div className={s.bar} key={row.label}><span>{row.label} · {row.count}</span><b className="money">{cash(row.amount)}</b></div>)}</section>
         <section className={s.card}><h3>Applied by payment type</h3>{report.paymentClassifications.map(row=>
-          <div className={s.bar} key={row.label}><span>{row.label} · {row.count}</span><b>{cash(row.amount)}</b></div>)}</section>
+          <div className={s.bar} key={row.label}><span>{row.label} · {row.count}</span><b className="money">{cash(row.amount)}</b></div>)}</section>
       </div>
     </>}
     <h2>Sales by booking date</h2>

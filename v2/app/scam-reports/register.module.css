@@ -46,3 +46,12 @@
  .footer{justify-content:center}
  .footer nav button{min-width:38px}
 }
+.segment{display:inline-flex;gap:3px;padding:4px;border-radius:28px;border:1px solid var(--line);background:var(--panel)}
+.segment button{border:0;background:none;color:var(--muted);font-size:13px;padding:6px 16px;min-height:36px}
+.segment button[aria-pressed=true]{color:var(--accent-ink);background:var(--tint)}
+.empty{display:grid;justify-items:center;padding:40px 20px;text-align:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.empty svg{color:var(--muted)}
+.empty h2{font-size:18px}
+.detail{animation:enter .18s ease-out}
+@keyframes enter{from{transform:translateX(12px);opacity:0}}
+@media(max-width:700px){.search{max-width:none}.search label{flex:1}.segment{width:100%}.segment button{flex:auto}}

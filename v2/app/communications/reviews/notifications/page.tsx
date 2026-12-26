@@ -1,3 +1,4 @@
+import {CommunicationsNav} from '../../navigation';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../../lib/auth';
@@ -15,8 +16,8 @@ export default async function ReviewNotifications(){
   const desk=reviewNoticeDesk(user);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Staff emails</p><h1>Review notifications</h1></div>
-      <Link className="secondary" href="/communications/reviews">Guest reviews</Link>
     </div>
+    <CommunicationsNav user={user} review/>
     <NoticeEditor workflows={desk.settings} routes={desk.routes} subscriptions={desk.subscriptions}/>
     <section className={s.list}>
       <div className={s.row}><h2>My review notifications</h2></div>

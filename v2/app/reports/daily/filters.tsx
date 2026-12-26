@@ -4,6 +4,7 @@ import {useState,type ReactNode} from 'react';
 import type {dailyAnalytics} from '../../../lib/daily-analytics';
 import {venues} from '../../../lib/common';
 import {Download} from '../financial/Download';
+import r from '../reports.module.css';
 import s from '../../desk.module.css';
 
 type Props=Omit<Awaited<ReturnType<typeof dailyAnalytics>>,'report'>&{children:ReactNode};
@@ -12,7 +13,7 @@ export function Filters({first,last,permitted,selected,children}:Props){
   const [venue,setVenue]=useState<string>(selected.venue);
   const current=date===selected.date&&venue===selected.venue;
   return <>
-    <form className={s.form} action="/reports/daily">
+    <form className={s.form+' '+r.filters} action="/reports/daily">
       <div className={s.tools}>
         <label>Reporting date<input className="field" type="date" name="date" required min={first} max={last}
           value={date} onChange={e=>setDate(e.target.value)}/></label>

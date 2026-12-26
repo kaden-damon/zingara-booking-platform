@@ -4,6 +4,7 @@ import {useRef,useState,type FormEvent} from 'react';
 import {money} from '../../lib/common';
 import type {corporateRecord} from '../../lib/corporate-desk';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
 
 type Props={record:ReturnType<typeof corporateRecord>;save:(input:Record<string,unknown>)=>void;busy:boolean};
 const numbers=[
@@ -42,20 +43,25 @@ export function Agreement({record,busy,save}:Props){
   }
   return <form className={s.card+' '+s.form} onSubmit={submit}>
     <h2>Reconcile Buyout</h2>
-    <p>Current total · {money(record.state.total)}</p>
+    <p>Current total · <strong className="money">{money(record.state.total)}</strong></p>
+    <section className={w.group}>
     <label>Source document<input ref={file} type="file" className="field" required onChange={readSource}/></label>
     <small className={s.sub}>Only the file name and SHA-256 fingerprint are saved.</small>
     <label>Documented package name<input className="field" required name="packageName"/></label>
-    <div className={s.grid}>{numbers.map(([name,label])=><label key={name}>{label} (R)
+    </section>
+    <section className={w.group}><h3>Package amounts</h3>
+    <div className={w.fields}>{numbers.map(([name,label])=><label key={name}>{label} (R)
       <input name={name} type="number" required min={name==='originalBase'||name==='total'?'0.01':'0'} step="0.01" className="field"/>
     </label>)}</div>
-    {lines.map(id=><div className={s.grid} key={id}>
+    {lines.map(id=><div className={w.fields+' '+w.panel} key={id}>
       <label>Charge name<input required className="field" name={id}/></label>
       <label>Amount (R)<input className="field" type="number" step="0.01" required min="0" name={id+'-price'}/></label>
       <label>Description<input name={id+'-detail'} className="field"/></label>
       <button className="secondary" type="button" onClick={()=>update(lines.filter(v=>v!==id))}>Remove charge</button>
     </div>)}
     {lines.length<40&&<button type="button" className="secondary" onClick={()=>update([...lines,'custom-'+crypto.randomUUID()])}>Add charge</button>}
+    </section>
+    <section className={w.group}>
     <h3>Meal requirements</h3>
     <small className={s.sub}>For reconciliation only. Supplier orders remain unchanged.</small>
     <label>Quantity as recorded<input className="field" name="quantity" required={unconfirmed}/></label>
@@ -64,6 +70,7 @@ export function Agreement({record,busy,save}:Props){
       <label>Strictly Halaal<input required min="0" max={record.state.guests} type="number" name="halaal" className="field"/></label>
       <label>Kosher<input required min="0" max={record.state.guests} type="number" name="kosher" className="field"/></label>
     </div>}
+    </section>
     {error&&<p role="alert" className={s.error}>{error}</p>}
     <button className="primary" disabled={busy||hashing||!evidence}>{hashing?'Reading document…':'Save reconciliation'}</button>
   </form>;

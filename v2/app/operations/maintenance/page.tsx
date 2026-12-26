@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import {OperationsNav} from '../navigation';
 import {redirect} from 'next/navigation';
 import {requestAccess} from '../../../lib/auth';
 import {maintenanceDesk} from '../../../lib/maintenance';
@@ -14,8 +14,8 @@ export default async function Maintenance({searchParams}:{searchParams:Promise<{
   return <div className={s.wrap}>
     <div className={s.top}>
       <div><p className="eyebrow">Platform Operations</p><h1>Maintenance Controls</h1></div>
-      <Link className="secondary" href="/operations">Platform Operations</Link>
     </div>
+    <OperationsNav user={access.user}/>
     <Controls key={[data.page,data.revision].join('-')} initial={data}/>
   </div>;
 }

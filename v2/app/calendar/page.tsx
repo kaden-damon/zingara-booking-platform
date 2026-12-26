@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {ChevronLeft,ChevronRight} from 'lucide-react';
+import {Armchair,ChartNoAxesCombined,ChevronLeft,ChevronRight,NotebookTabs,ScanLine} from 'lucide-react';
 import {requireActor} from '../../lib/auth';
 import {RequestError} from '../../lib/access';
 import {calendar,calendarVenues} from '../../lib/calendar';
@@ -11,6 +11,7 @@ import {TablePlan} from './TablePlan';
 import {Sales} from './Sales';
 import s from '../desk.module.css';
 import c from './calendar.module.css';
+import {ActiveFilters} from '../filter-chips';
 
 function offset(month:string,n:number){
   const date=new Date(month+'-01T00:00:00Z');
@@ -42,7 +43,8 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Performance calendar</h1></div>
       <Link className="secondary" href="/calendar" prefetch={false}>This month</Link>
     </div>
-    <form className={s.tools} method="get">
+    <div className={c.toolbar}>
+    <form className={c.filters} method="get">
       <input className="field" type="month" name="month" aria-label="Month" defaultValue={month} key={month} required/>
       <select className="field" aria-label="Venue" name="venue" defaultValue={venue} key={venue}>
         <option value="all">All venues</option>
@@ -55,8 +57,11 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
       <button className="primary">Apply</button>
     </form>
     {data.createVenues.length>0 && <PerformanceForm action="create" venues={data.createVenues}/>}
-    <div className={s.grid}>
-      <section className={s.card}>
+    </div>
+    <ActiveFilters path="/calendar" filters={{month,venue,status}} names={{venue:'Venue',status:'Status'}}
+      display={{venue:Object.entries(venues).find(([key])=>venue===key)?.[1]}} defaults={{venue:'all',status:'all'}}/>
+    <div className={c.layout}>
+      <section className={s.card+' '+c.month}>
         <div className={s.bar}>
           <Link aria-label="Previous month" className="icon" href={link(offset(month,-1))} prefetch={false}><ChevronLeft size={18}/></Link>
           <h2>{label}</h2>
@@ -68,37 +73,46 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
           {Array.from({length:count},(_,i)=>{
             const date=month+'-'+String(i+1).padStart(2,'0');
             const shows=performances.filter(p=>p.date===date);
-            return shows.length?<Link key={date} prefetch={false} href={link(month,shows[0].id)}
+            return shows.length?<Link key={date} prefetch={false} scroll={false} href={link(month,shows[0].id)}
+              title={shows.map(item=>venues[item.venue]+' · '+item.time).join(', ')}
               aria-label={showDate(date)+' · '+shows.length+' performances'} aria-current={selected?.date===date?'date':undefined}>
-              {i+1}<small>{shows.length}</small>
+              {i+1}<small aria-hidden>{shows.length} <span>{shows.length===1?'show':'shows'}</span></small>
             </Link>:<span key={date}>{i+1}</span>;
           })}
         </div>
-        <p className={s.sub}>{performances.length} performances · {across} guests this month</p>
-        {selected&&<div className={s.actions}>{performances.filter(p=>p.date===selected.date).map(p=>
-          <Link className={p.id===selected.id?'primary':'secondary'} key={p.id} prefetch={false}
-            href={link(month,p.id)}>{venues[p.venue]} · {p.time}</Link>)}</div>}
+        <p className={s.sub}>{performances.length.toLocaleString('en-ZA')} performances · {across.toLocaleString('en-ZA')} guests this month</p>
+        {selected&&<nav aria-label="Performances on selected date" className={c.performances}>{performances.filter(p=>p.date===selected.date).map(p=>
+          <Link aria-current={p.id===selected.id?'true':undefined} key={p.id} prefetch={false} scroll={false}
+            href={link(month,p.id)}>{venues[p.venue]} · {p.time}</Link>)}</nav>}
       </section>
       {selected?<section className={s.card} aria-label="Selected performance">
+        <div className={c.summary}>
         <div><p className="eyebrow">{venues[selected.venue]} · {selected.time}</p>
           <h2>{showDate(selected.date)}</h2>
           <p className={s.sub}>{selected.buyout?'Buyout · ':''}{selected.status.replaceAll('_',' ')} · {data.bookable?'Public bookings open':'Public bookings closed'}</p>
         </div>
-        <div><h3>{selected.guests} guests · {selected.bookings} bookings</h3>
+        <div><h3>{selected.guests} {selected.guests===1?'guest':'guests'} · {selected.bookings} {selected.bookings===1?'booking':'bookings'}</h3>
           <p className={s.sub}>{selected.corporate} Corporate · {selected.complimentary} complimentary</p></div>
-        <div><p>Booking value · {money(selected.value)}</p>
-          {stats?<><p>Received · {money(stats.paid)}</p><p>Outstanding · {money(stats.due)}</p>
-            <p className={s.sub}>{stats.deposits} verified checkout deposits · {money(stats.depositTotal)}</p>
+        </div>
+        <div className={c.figures}>
+          <p>Booking value <strong className="money">{money(selected.value)}</strong></p>
+          {stats?<><p>Received <strong className="money">{money(stats.paid)}</strong></p>
+            <p>Outstanding <strong className="money">{money(stats.due)}</strong></p>
+            <p className={s.sub}>{stats.deposits} verified checkout deposits <span className="money">{money(stats.depositTotal)}</span></p>
             {stats.partial&&<p className={s.sub}>Receipts without a verified deposit type are excluded from that count.</p>}</>:
             <p role="alert">Receipt details are currently unavailable.</p>}
         </div>
-        <div className={s.actions}>
-          {canStaff(user,'bookings:manage',selected.venue)&&<Link href={'/bookings?show='+selected.id} prefetch={false} className="secondary">Bookings</Link>}
-          {canStaff(user,'analytics:read',selected.venue)&&<TablePlan key={'plan-'+selected.id} show={selected.id}/>}
-          <Link href={'/reports?show='+selected.id} prefetch={false} className="secondary">Report</Link>
-          {canStaff(user,'tables:manage',selected.venue)&&!['archived','venue_closure'].includes(selected.status)&&
-            <Link href={'/floor?show='+selected.id} prefetch={false} className="secondary">Floor Studio</Link>}
-          {canStaff(user,'tickets:validate',selected.venue)&&<Link href={'/arrivals?show='+selected.id} prefetch={false} className="secondary">Arrivals</Link>}
+        <div className={c.quick}>
+          <nav aria-label="Performance tools">
+            {canStaff(user,'bookings:manage',selected.venue)&&<Link href={'/bookings?show='+selected.id} prefetch={false}><NotebookTabs size={16}/>Bookings</Link>}
+            {canStaff(user,'tables:manage',selected.venue)&&!['archived','venue_closure'].includes(selected.status)&&
+              <Link href={'/floor?show='+selected.id} prefetch={false}><Armchair size={16}/>Floor Studio</Link>}
+            {canStaff(user,'tickets:validate',selected.venue)&&<a href={'/arrivals?show='+selected.id}><ScanLine size={16}/>Arrivals</a>}
+          </nav>
+          <div>
+            <Link href={'/reports?show='+selected.id} prefetch={false} className="icon" title="Report" aria-label="Report"><ChartNoAxesCombined size={18}/></Link>
+            {canStaff(user,'analytics:read',selected.venue)&&<TablePlan key={'plan-'+selected.id} show={selected.id}/>}
+          </div>
         </div>
         {data.configuration && <>
           {data.configuration.editableSchedule&&<PerformanceForm key={'schedule-'+selected.id+'-'+selected.revision}
@@ -106,11 +120,14 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
           <PerformanceForm key={'pricing-'+selected.id+'-'+selected.revision} action="pricing"
             show={selected} configuration={data.configuration}/>
         </>}
+        <section className={c.sales} aria-label="Sales by section">
         {selected.sections.map(t=><div key={selected.id+'-'+t.zone+'-'+selected.revision} className={s.bar}>
-          <div><b>{zones[t.zone]} · {t.guests}/{t.capacity}</b>
+          <div><b>{zones[t.zone]} · <span className={t.guests>t.capacity?s.error:'nowrap'}>{t.guests}/{t.capacity}</span></b>
+            {t.capacity>0&&<div className={c.bar} aria-hidden><span style={{width:Math.min(100,t.guests/t.capacity*100)+'%'}}/></div>}
             <p className={s.sub}>{!t.open?'Zone closed':data.offers.some(o=>o.zone===t.zone&&o.open)?'Open for sale':'Unavailable for online booking'}</p></div>
           {data.canChange && <Sales show={selected.id} revision={selected.revision} open={t.open} zone={t.zone}/>}
         </div>)}
+        </section>
       </section>:<section className={s.card}><h2>No matching performances</h2></section>}
     </div>
     <section className={s.card}>
@@ -118,7 +135,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
         <p className={s.sub}>Confirmed, checked-in and pending payment bookings across your venues.</p></div>
       <div className={s.tiles}>{[['Bookings',global.bookings],['Guests',global.guests],['Value',money(global.value)],
         ['Received',money(global.paid)],['Outstanding',money(global.due)]].map(([k,v])=>
-        <div key={k} className={s.tile}><span>{k}</span><strong>{v}</strong></div>)}</div>
+        <div key={k} className={s.tile}><span>{k}</span><strong className="money">{typeof v==='number'?v.toLocaleString('en-ZA'):v}</strong></div>)}</div>
     </section>
   </div>;
 }

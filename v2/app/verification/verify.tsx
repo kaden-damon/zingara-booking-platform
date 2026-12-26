@@ -3,7 +3,7 @@
 import {usePrivateView} from './use-private-view';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
-import {CircleAlert,CircleCheck,CircleX} from 'lucide-react';
+import {ArrowLeft,CircleAlert,CircleCheck,CircleX,LockKeyhole,ShieldAlert,Ticket} from 'lucide-react';
 import {money,venues} from '../../lib/common';
 import type {verificationFixtures,verificationResult} from '../../lib/verification-records';
 import d from '../desk.module.css';
@@ -69,15 +69,15 @@ export function Verify({fixtures,office}:{fixtures:typeof verificationFixtures;o
   const presentation=result?.presentation;
   const title=error?'Unable to Verify':presentation?.heading??(challenge?'Enter Verification Code':'Verify Your Booking');
   const Icon=icons[error?'notice':presentation?.icon??'notice'];
-  return <article className={d.wrap+' '+s.wrap}>
+  return <article className={d.wrap+' '+s.wrap+' '+s.assistance}>
     <div className={d.top}><div>
-      <p className="eyebrow">Private preview · Fictional information only</p>
+      <p className="eyebrow"><LockKeyhole size={14} aria-hidden/>Private preview · Fictional information only</p>
       <h1 ref={heading} tabIndex={-1}>{(error||presentation)&&<Icon className={s[presentation?.tone??'amber']} size={26} aria-hidden/>}{title}</h1>
     </div></div>
     <div className={d.card}>
       {!verified && <form className={d.form} autoComplete="off" method="post" action={endpoint} onSubmit={e=>void act(challenge?'confirm-code':'request-code',e)}>
         {!challenge ? <>
-          <details><summary>Fictional booking</summary>
+          <details className={s.fixture}><summary>Fictional booking</summary>
             <label>Fictional booking<select aria-label="Fictional booking" className="field" disabled={busy} value={fixtures.some(f=>f.reference===reference)?reference:''}
               onChange={e=>{
                 const selected=fixtures.find(f=>f.reference===e.currentTarget.value);
@@ -89,11 +89,11 @@ export function Verify({fixtures,office}:{fixtures:typeof verificationFixtures;o
           </details>
           <label>Booking reference<input className="field" required disabled={busy} maxLength={100} value={reference}
             onChange={e=>{request.current='';setReference(e.target.value);setTicket('');setError('');}}/></label>
-          <label>Booking email<input className="field" required disabled={busy} type="email" maxLength={254} value={email}
+          <label>Booking email<input className="field" required disabled={busy} type="email" maxLength={254} value={email} aria-describedby="email-hint"
             onChange={e=>{request.current='';setEmail(e.target.value);setError('');}}/></label>
-          <p className={d.sub}>Use the email saved on your booking.</p>
+          <p className={d.sub+' '+s.hint} id="email-hint">Use the email saved on your booking.</p>
         </> : <>
-          <label>Verification code<input className="field" type="text" disabled={busy} required autoComplete="off" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+          <label>Verification code<input className={'field '+s.pin} type="text" disabled={busy} required autoComplete="off" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
             value={code} onChange={e=>{setCode(e.target.value);setError('');}}/></label>
           {previewCode ? <p className={d.sub}>Private preview code: <strong>{previewCode}</strong>. No email was sent.</p>:
             message && <p role="status" className={d.sub}>{message}</p>}
@@ -112,21 +112,21 @@ export function Verify({fixtures,office}:{fixtures:typeof verificationFixtures;o
         <dl className={s.totals}><div><dt>Paid</dt><dd>{display(result.recordedPaid)}</dd></div>
           <div><dt>Balance Due</dt><dd>{display(result.outstanding)}</dd></div></dl>
         <p>{result.presentation.guidance}</p>
-        <details><summary>{result.ticketChecked?'Check another ticket':'Check a ticket'}</summary>
+        <details><summary><Ticket size={17} aria-hidden/>{result.ticketChecked?'Check another ticket':'Check a ticket'}</summary>
           <form autoComplete="off" action={endpoint} method="post" className={d.form} onSubmit={e=>void act('verify',e)}>
             <label>Ticket code<input className="field" value={ticket} disabled={busy} maxLength={500} required onChange={e=>setTicket(e.target.value)}/></label>
             <button className="primary" disabled={busy}>Check ticket</button>
           </form>
         </details>
       </section>}
-      <div className={d.actions}>
-        {challenge && <button className="secondary" disabled={busy} onClick={()=>void act('clear')}>Back</button>}
-        <button className={d.link} disabled={busy} onClick={()=>void act('clear',undefined,true)}>Report a Scam</button>
+      <div className={d.actions+' '+s.actions}>
+        {challenge && <button className="secondary" disabled={busy} onClick={()=>void act('clear')}><ArrowLeft size={16} aria-hidden/>Back</button>}
+        <button className={d.link} disabled={busy} onClick={()=>void act('clear',undefined,true)}><ShieldAlert size={16} aria-hidden/>Report a Scam</button>
       </div>
     </div>
     <footer className={d.sub}>
       <a className={d.link} href="/book?policy=all" target="_blank" rel="noreferrer">Legal Centre</a>
-      <p>{office.email} · {office.phone}</p>
+      <p>{office.email} · <span className="nowrap">{office.phone}</span></p>
     </footer>
   </article>;
 }

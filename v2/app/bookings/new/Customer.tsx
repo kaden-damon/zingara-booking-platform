@@ -3,6 +3,7 @@
 import {useEffect,useState} from 'react';
 import type {SaleCustomer} from '../../../lib/staff-sale-customer';
 import s from '../../desk.module.css';
+import w from '../workspace.module.css';
 
 const empty={first:'',last:'',email:'',phone:''};
 type Results={lookup:string;matches:SaleCustomer[];more?:boolean;error?:string};
@@ -44,12 +45,14 @@ export function Customer({show,clear}:{show:number;clear:()=>void}){
     onChange:(event:React.ChangeEvent<HTMLInputElement>)=>setValues({...values,[name]:event.target.value})
   });
   return <>
-    <div className={s.grid}>
+    <div className={w.fields}>
       <label>First name<input {...field('first')} required maxLength={120}/></label>
       <label>Last name<input {...field('last')} required maxLength={120}/></label>
     </div>
+    <div className={w.fields}>
     <label>Email (optional)<input {...field('email')} type="email" maxLength={254}/></label>
     <label>Mobile (optional)<input {...field('phone')} type="tel" maxLength={40}/></label>
+    </div>
     {selected&&<div className={s.bar}>
       <input type="hidden" name="customerId" value={selected.id}/>
       <input type="hidden" name="customerStamp" value={selected.stamp}/>

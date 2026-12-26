@@ -5,6 +5,7 @@ import type {ForecastFilters,forecast} from '../../../lib/forecast';
 import {venues,zones} from '../../../lib/common';
 import {weekdayNames} from '@/lib/managementAnalytics';
 import {Download} from '../financial/Download';
+import r from '../reports.module.css';
 import s from '../../desk.module.css';
 
 type Props=Omit<ReturnType<typeof forecast>,'rows'>&{children:ReactNode;activity?:{bookingCreatedFrom:string;bookingCreatedTo:string}};
@@ -17,6 +18,7 @@ export function Filters({selected,permitted,options,children,activity}:Props){
   function update(name:keyof ForecastFilters,value:string){
     setDraft(previous=>({...previous,[name]:value,...(name==='venue'?{performanceId:''}:{})}));
   }
+  const refinements=[draft.seatingZone,draft.bookingType,draft.bookingStatus,draft.paymentStatus,draft.source].filter(value=>value!=='all').length;
   const days=draft.dayOfWeek?draft.dayOfWeek.split(',').map(Number):[];
   function select(name:keyof ForecastFilters,label:string,values:Record<string,string>){
     return <label>{label}<select name={name} className="field" value={draft[name]} onChange={e=>update(name,e.target.value)}>
@@ -24,7 +26,7 @@ export function Filters({selected,permitted,options,children,activity}:Props){
     </select></label>;
   }
   return <>
-    <form className={s.form} action={path}>
+    <form className={s.form+' '+r.filters} action={path}>
       <div className={s.tools}>
         <label>Venue<select name="venue" className="field" value={draft.venue} onChange={e=>update('venue',e.target.value)}>
           {permitted.length>1&&<option value="all">All venues</option>}
@@ -43,7 +45,9 @@ export function Filters({selected,permitted,options,children,activity}:Props){
           {choices.map(o=><option value={o.id} key={o.id}>{o.date} · {o.time.slice(0,5)} · {venues[o.venue]}</option>)}
         </select></label>
       </div>
-      <div className={s.tools}>
+      <details className={r.refine} open={!!activity||refinements>0||undefined}>
+        <summary>Seating, booking and payment filters{refinements>0?' · '+refinements:''}</summary>
+        <div className={s.tools}>
         {select('seatingZone','Seating zone',{all:'All',...Object.fromEntries(Object.values(zones).map(z=>[z,z]))})}
         {select('bookingType','Booking type',{all:'All',standard:'Standard',corporate:'Corporate'})}
         {select('bookingStatus','Booking status',{all:activity?'All':'Active bookings',confirmed:'Confirmed',checked_in:'Checked in',
@@ -51,14 +55,19 @@ export function Filters({selected,permitted,options,children,activity}:Props){
         {select('paymentStatus','Payment status',{all:'All',fully_paid:'Fully paid',deposit_paid:'Deposit paid',
           pending_payment:'Pending payment',comp_vip:'Complimentary'})}
         {select('source','Booking source',{all:'All',public:'Public online',staff:'Staff / Manual',corporate:'Corporate',imported:'Imported legacy'})}
-      </div>
+        </div>
+      </details>
       <input type="hidden" name="dayOfWeek" value={draft.dayOfWeek}/>
-      <div className={s.actions} role="group" aria-label="Day of week">
+      <div className={r.filterActions}>
+        <div className={r.week} role="group" aria-label="Day of week">
         {[1,2,3,4,5,6,0].map(day=><button type="button" key={day} className="secondary" aria-label={weekdayNames[day]}
           aria-pressed={days.includes(day)} onClick={()=>update('dayOfWeek',(days.includes(day)?
             days.filter(d=>d!==day):[...days,day]).sort().join(','))}>{weekdayNames[day].slice(0,3)}</button>)}
-        <button className="primary" type="submit">Generate Report</button>
-        <a className={s.link} href={path}>Clear</a>
+        </div>
+        <div className={s.actions}>
+          <button className="primary" type="submit">Generate Report</button>
+          <a className={s.link} href={path}>Clear</a>
+        </div>
       </div>
     </form>
     {current?<>{!activity&&<div className={s.bar}><h2>Performance demand</h2><Download kind="forecast" filters={selected}/></div>}

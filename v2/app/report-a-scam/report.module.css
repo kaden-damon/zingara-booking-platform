@@ -1,14 +1,18 @@
 .wrap {max-width:620px}
-.wrap h1:focus {outline:none}
 .wrap fieldset {padding:0;margin:0;border:0;min-width:0}
 .wrap textarea {resize:vertical}
-.wrap details {border-top:1px solid var(--line);min-width:0}
-.wrap summary {font-weight:650;padding:13px 0}
+.wrap details+details {margin-top:-14px}
+.wrap details[open] {padding-bottom:16px}
+.wrap details:last-of-type {border-bottom:1px solid var(--line)}
 .wrap summary:hover,.wrap a {color:var(--accent-ink)}
 .wrap a {text-decoration:underline;text-underline-offset:2px}
 .wrap details>label {margin-bottom:12px}
-.wrap fieldset .check {display:flex;align-items:flex-start;gap:10px;line-height:1.55;color:var(--ink)}
-.check input {flex-shrink:0;margin:2px 0 0}
-.wrap input[type=file] {font-size:13px}
+.wrap fieldset label.check:has(>input) {display:flex;align-items:flex-start;gap:10px;line-height:1.55;color:var(--ink);font-weight:500}
+.wrap fieldset label.check input {flex-shrink:0;margin:2px 0 0}
+.wrap input[type=file] {font-size:13px;max-width:100%;border-style:dashed;padding:12px;cursor:pointer}
 .wrap input::file-selector-button {padding:7px 12px;margin-right:9px;border:none;border-radius:24px;color:var(--ink);background:var(--raised);cursor:pointer}
 .wrap h2 {display:flex;align-items:center;gap:8px}
+.wrap .notice {display:flex;align-items:flex-start;gap:8px;margin-top:-5px}
+.notice svg {margin-top:2px;color:var(--accent-ink)}
+.wrap .actions {justify-content:space-between}
+.actions :global(.primary) {flex:1}

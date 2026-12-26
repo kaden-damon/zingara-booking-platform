@@ -2,7 +2,7 @@ import '@fontsource-variable/manrope';
 import './globals.css';
 import {actor} from '../lib/auth';
 import {db} from '../lib/db';
-import {staffLinks} from '../lib/staff';
+import {canStaff,staffLinks} from '../lib/staff';
 import {Header} from './header';
 import {Suspense} from 'react';
 import {staffMaintenance} from '../lib/maintenance';
@@ -14,7 +14,7 @@ export default async function Layout({children}:{children:React.ReactNode}){
   const theme=user?db().prepare('SELECT theme FROM preferences WHERE actor=?').get(user.id)?.theme:'dark';
   const status=user?staffMaintenance(user):null;
   return <html lang="en-ZA" data-theme={theme==='light'?'light':'dark'}>
-    <body>{user&&<Header user={user} permitted={staffLinks(user)}/>}<main>{status?<Suspense fallback={<p role="status">Loading…</p>}>
+    <body>{user&&<><a href="#content" className="skip">Skip to content</a><Suspense><Header user={user} permitted={staffLinks(user)} analytics={canStaff(user,'analytics:read')}/></Suspense></>}<main id="content" tabIndex={-1}>{status?<Suspense fallback={<p role="status">Loading…</p>}>
       <StaffMaintenanceBoundary key={status.actor} initial={status}>{children}</StaffMaintenanceBoundary>
     </Suspense>:children}</main></body>
   </html>;

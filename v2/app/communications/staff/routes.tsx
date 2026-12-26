@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import type {reviewNoticeDesk} from '../../../lib/communications-review-notices';
 import type {staffNotices} from '../../../lib/communications-staff';
 import {venues} from '../../../lib/common';
+import c from '../mail.module.css';
 import s from '../../desk.module.css';
 
 type Workflows=ReturnType<typeof reviewNoticeDesk>['settings'];
@@ -58,7 +59,7 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
       <div className={s.row}><h2>Recipient settings</h2><small>Local staff inboxes only</small></div>
       {routes.map(item=><details key={item.venue+item.topic+item.revision} className={s.row}>
         <summary>{item.label} · {venues[item.venue]} · {item.members.filter(m=>m.copy).length} selected</summary>
-        <form className={s.form} onSubmit={e=>save(e,item)}>
+        <form className={s.form+' '+c.recipients} onSubmit={e=>save(e,item)}>
           {!!item.unavailable&&<p>{item.unavailable} unavailable recipients will be removed on save.</p>}
           {item.members.map((person,index)=><label key={person.id}>{person.name}
             <select className="field" name={'recipient'+index} defaultValue={person.copy}>

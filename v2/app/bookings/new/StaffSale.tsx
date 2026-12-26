@@ -14,6 +14,7 @@ import {validateBookingGuestAllocations,type BookingGuestAllocationDraft} from '
 import {money,showDate,venues,zones,type Zone} from '../../../lib/common';
 import type {CompDesk} from '../../../lib/comp-desk';
 import s from '../../desk.module.css';
+import w from '../workspace.module.css';
 
 type Seating=BookingGuestAllocationDraft&{zoneId:Zone};
 const initial=(zoneId:Zone):Seating=>({zoneId,paidPax:'1',complimentaryPax:'0',complimentaryCategory:'standard'});
@@ -116,19 +117,20 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
       </select>
       <Link href={'/complimentary?show='+show.id} className="secondary" prefetch={false}>Complimentary booking</Link>
     </div>
-    {reauth?<Link className={s.link} href={login}>Sign in again to manage bookings</Link>:
+    {reauth?<div className={s.card}><h2>Confirm your identity</h2><Link className={s.link} href={login}>Sign in again to manage bookings</Link></div>:
       !show.eligible||!available.length?<p>This performance is unavailable for new bookings.</p>:
-    <form className={s.grid} method="post" onSubmit={post} onChange={clear} aria-busy={busy}>
+    <form className={s.grid+' '+w.sale} method="post" onSubmit={post} onChange={clear} aria-busy={busy}>
+      <div className={w.stack}>
       <section className={s.card} inert={busy||uncertain}>
         <div className={s.bar}><h2>Seating</h2><span className={s.pill} aria-live="polite">{guests} {guests===1?'guest':'guests'}</span></div>
         {rows.map((row,index)=>{
           const area=available.find(a=>a.zone===row.zoneId)!;
-          return <div key={row.zoneId} className={s.form}>
+          return <div key={row.zoneId} className={s.form+' '+w.group}>
             <label>Section<select className="field" value={row.zoneId} onChange={e=>change(index,{zoneId:e.target.value as Zone})}>
               {sections.map(a=><option key={a.zone} value={a.zone}
                 disabled={!a.remaining||rows.some((r,i)=>index!==i&&r.zoneId===a.zone)}>{zones[a.zone]} · {a.limit} available{a.hint}</option>)}
             </select></label>
-            <div className={s.tiles}>
+            <div className={w.numbers}>
               <label>Paid<input type="number" className="field" required min="0" max={Math.min(19,area.limit)}
                 value={row.paidPax} onChange={e=>change(index,{paidPax:e.target.value})}/></label>
               <label>COMP<input type="number" className="field" required min="0" max={Math.min(19,area.remaining)}
@@ -149,6 +151,12 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
         <div className={s.form} inert={busy||uncertain}>
           <h2>Guest details</h2>
           <Customer show={show.id} clear={clear}/>
+        </div>
+      </section>
+      </div>
+      <section className={s.card+' '+w.checkout}>
+        <div className={s.form} inert={busy||uncertain}>
+          <h2>Payment</h2>
           <Extras choices={choicesOfExtras} value={extras} onChange={value=>{clear();setExtras(value)}} disabled={busy||uncertain}/>
           {rateKey!=='friends-family'&&<label>Promo code<input className="field" name="promoCode" maxLength={80} autoComplete="off"/></label>}
           <label>Payment<select className="field" name="option" defaultValue={fullOnly?'full':'deposit'}>
@@ -160,7 +168,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
             <p role="alert">This performance has reached its two-guest limit.</p>)}
           <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
         </div>
-        {review&&<div className={s.list} role="status">
+        {review&&<div className={s.list+' '+w.review} role="status">
           {review.duplicates.length>0&&<div><b>Potential duplicate booking found.</b>{review.duplicates.map(ref=>
             <a className={s.link} key={ref} href={'/bookings?selected='+encodeURIComponent(ref)} target="_blank" rel="noopener noreferrer"> {ref}</a>)}</div>}
           <div className={s.row}><b>{review.paidGuests} Paid · {review.compGuests} COMP</b><strong>{money(review.total)}</strong></div>

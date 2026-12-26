@@ -4,13 +4,14 @@ import {useRouter} from 'next/navigation';
 import {venues} from '../../lib/common';
 import {adminRoleLabels} from '@/lib/zingaraAccess';
 import type {StaffGrant} from '../../lib/staff';
+import c from './settings.module.css';
 import s from '../desk.module.css';
 
 export function StaffForm({initial}:{initial:StaffGrant}){
   const router=useRouter();
   const [role,setRole]=useState<string>(initial.role),[scope,setScope]=useState(initial.venues);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
-  return <form className={s.row} onSubmit={async e=>{
+  return <form className={s.row+' '+c.staff} onSubmit={async e=>{
     e.preventDefault();setBusy(true);setError('');
     try{
       const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},

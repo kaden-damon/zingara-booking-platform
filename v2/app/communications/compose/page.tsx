@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import {CommunicationsNav} from '../navigation';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
 import {canStaff} from '../../../lib/staff';
@@ -11,9 +11,9 @@ export default async function Compose(){
   if(!canStaff(actor,'communications:manage'))redirect('/');
   return <div className={s.wrap}>
     <div className={s.top}>
-      <h1>Guest messages</h1>
-      <Link href="/communications" className="secondary">Communications</Link>
+      <div><p className="eyebrow">Communications</p><h1>Guest messages</h1></div>
     </div>
+    <CommunicationsNav user={actor}/>
     <Composer {...composeOptions(actor)}/>
   </div>
 }

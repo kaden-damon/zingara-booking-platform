@@ -1,3 +1,5 @@
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
@@ -13,7 +15,7 @@ function Results({title,labels,rows}:{title:string;labels:string[];rows:Cell[][]
     {rows.length?<div className={s.list+' '+s.tabular} role="region" aria-label={title} tabIndex={0}>
       <table aria-label={title}><thead><tr>{labels.map(label=><th key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((cells,i)=><tr key={i}>{cells.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody>
-      </table></div>:<p>No matching records.</p>}</section>;
+      </table></div>:<p className={r.empty}>No matching records.</p>}</section>;
 }
 
 const currency=(n:number)=>money(Math.round(n*100));
@@ -27,11 +29,11 @@ function Conversion({data}:{data:ReturnType<typeof managementAnalytics>['convers
   return <section className={s.card}>
     <h2>{title}</h2>
     <p className={s.sub}>{report.from} – {report.to} SAST · Public online bookings only. Excludes test profiles and imports.</p>
-    <dl>{([['Completed online bookings',t.completed_bookings],['Guests booked',t.completed_guests],
+    <dl className={r.metrics}>{([['Completed online bookings',t.completed_bookings],['Guests booked',t.completed_guests],
       ['Online booking value',currency(t.completed_booking_value)],['Other incomplete',t.active_incomplete_bookings],
       ['Abandoned holds',t.abandoned_holds],['Hold abandonment',rate===null?'Not available':
         rate.toFixed(2)+'% · '+t.abandoned_holds+' / '+denominator]] as const)
-      .map(([label,value])=><div className={s.row} key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <p className={s.sub}>Completed includes deposits and full payments, even after cancellation. Hold abandonment compares expired unpaid holds with all recorded online bookings.</p>
     {report.trafficScope==='fictional-qa'?
       <details><summary>Anonymous booking activity · Fictional QA only</summary>
@@ -68,18 +70,19 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
   const peak=h.strongestPerformance;
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Management Analytics</h1></div>
-      <Link className="secondary" prefetch={false} href="/reports">Reports</Link></div>
+    </div>
+    <ReportNav/>
     <p className={s.sub}>Booking dates filter sales and receipts by their own dates in SAST. Website conversion uses booking dates and venue only.</p>
     <Filters key={JSON.stringify([selected,activity])} selected={selected} options={options} permitted={permitted} activity={activity}>
       <section className={s.card}>
         <h2>Booking activity</h2>
         <p className={s.sub}>Includes cancelled and archived records. Select Imported legacy to include that source on its own.</p>
-        <dl>{([['Bookings',c.bookings],['Guests',c.guests],['Confirmed',c.confirmed],['Cancelled',c.cancelled],
+        <dl className={r.metrics}>{([['Bookings',c.bookings],['Guests',c.guests],['Confirmed',c.confirmed],['Cancelled',c.cancelled],
           ['Pending payment',c.pendingPayment],['Complimentary',c.complimentaryBookings],['Corporate',c.corporateBookings],
           ['Booking value',currency(c.bookingValue)],['Active value',currency(c.activeBookingValue)],
           ['Amount paid',currency(c.amountPaid)],['Outstanding',currency(c.outstanding)],
           ['Average booking',currency(c.averageBookingValue)],['Average party',c.averagePartySize.toFixed(1)]] as const)
-          .map(([label,value])=><div className={s.row} key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {report.snapshot>0&&<p className={s.sub}>{report.snapshot} bookings from the snapshot have no verified receipt dates.</p>}
       </section>
       <Results title="Receipts" labels={['Payment','Count','Value']} rows={[

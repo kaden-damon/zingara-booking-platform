@@ -147,3 +147,19 @@
   .actions :global(.icon) {min-width:36px;}
   .actions button:last-child svg {display:none;}
 }
+.empty{display:grid;justify-items:center;gap:10px;padding:26px 15px;margin:12px 14px;background:var(--soft);color:var(--muted);border-radius:14px;text-align:center;font-size:13px}
+.empty button{font-size:13px;min-height:38px}
+.scope{padding-bottom:4px}
+.scope select:first-child{flex:1.25}
+.tabs button,.row,.tools button{transition:background .16s,color .16s}
+.tabs button:hover{color:var(--accent-ink)}
+.detail{animation:showPanel .18s ease-out}
+@keyframes showPanel{from{opacity:0;transform:translateX(10px)}}
+.studio .tools select{max-width:min(44%,160px)}
+@media(max-width:480px){
+ .pickers select{max-width:42%;flex:1}
+ .pickers select:last-child{max-width:66%;flex:1.8}
+ .scope{flex-wrap:wrap}.scope select{flex-basis:120px}
+ .tools button{min-width:36px;min-height:40px}.tools output{min-width:40px}
+}
+@media(max-width:359px){.tools{gap:8px;flex-wrap:wrap}.tools button{min-width:34px}.pickers{flex-wrap:wrap}.pickers select,.pickers select:last-child{flex:1 1 100%;max-width:100%}.tabs{font-size:13px;padding-inline:10px}}

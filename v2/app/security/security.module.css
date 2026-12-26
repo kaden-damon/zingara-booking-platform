@@ -1,4 +1,4 @@
-.page { max-width:880px; padding:clamp(28px,5vw,64px) clamp(16px,4vw,40px); margin:auto; display:grid; gap:20px; }
+.page { width:min(100% - 2 * var(--gutter),890px); padding:32px 0; margin:auto; display:grid; gap:20px; }
 .page h1 { margin-top:8px; }
 .panel,.notice { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
 .row,.notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; padding:clamp(18px,3vw,28px); }
@@ -15,3 +15,11 @@
   .row>button,.actions,.notice a { width:100%; }
   .actions button { flex:auto; }
 }
+.terms{max-width:760px;line-height:1.7}
+.terms h1{font-size:clamp(24px,3vw,32px)}
+.terms svg{color:var(--accent-ink)}
+.terms>div{padding:clamp(18px,3.6vw,42px);gap:15px}
+.terms label{border-radius:12px;background:var(--soft);padding:16px}
+.page>*,.row>div,.row strong,.notice>*{min-width:0;overflow-wrap:anywhere}
+.empty{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:0 0 var(--radius) var(--radius);font-size:13px}
+.empty::before{content:'';display:block;width:6px;height:6px;background:var(--muted);border-radius:50%}

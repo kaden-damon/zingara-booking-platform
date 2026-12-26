@@ -1,3 +1,6 @@
+import {ArrowLeft} from 'lucide-react';
+import {FinanceNav} from './navigation';
+import c from './finance.module.css';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
 import {requestAccess,requireActor} from '../../lib/auth';
@@ -27,6 +30,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   try{record=collectionRecord(access.user,ref)}catch(e){if(e instanceof RequestError||e instanceof AuthError)notFound();throw e}
   const {booking:b,receipts,eligible,version}=record;
   const corporate=b.source==='corporate-direct';
+  const hasControls=!!(record.gratuity||record.correctable||eligible||record.unpaidOverride||record.lateEft);
   const links=b.source!=='online'?null:linkPanel(access.user,ref);
   const reduction=corporate||!privateView?null:reductionReviews(access.user,ref)[0];
   const cancelled=privateView&&b.status==='cancelled'?cancellations(access.user,ref)[0]:undefined;
@@ -34,36 +38,43 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   try{access.checkFresh()}catch{fresh=false}
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">{ref}</p><h1>Payments</h1></div>
-      <Link className="secondary" href={(corporate?'/corporate?ref=':'/bookings?selected=')+encodeURIComponent(ref)}>Back to booking</Link></div>
+      <Link className="secondary" href={(corporate?'/corporate?ref=':'/bookings?selected=')+encodeURIComponent(ref)}><ArrowLeft size={16} aria-hidden/>Back to booking</Link></div>
+    <FinanceNav user={access.user} reference={ref}/>
     <div className={s.tiles}>{[['Booking total',b.total],['Amount paid',b.paid],[b.status==='cancelled'?'Original balance':'Outstanding',b.balance],
       ['Transaction fees',receipts.reduce((sum,r)=>sum+Number(r.fee),0)]].map(([label,value])=>
       <div key={String(label)} className={s.tile}><span>{String(label)}</span><strong>{money(Number(value))}</strong></div>)}</div>
-    <div className={s.grid}><div className={s.list}>
-      <div className={s.row}><h2>Receipts</h2><span className={s.pill}>{b.status==='cancelled'?'Cancelled':Number(b.balance)===0?'Paid in full':'Balance due'}</span></div>
-      {receipts.map(r=><div key={Number(r.id)} className={s.row}><div><b>{r.bank?'EFT · '+r.bank:r.received?'EFT':Number(r.amount)===0?'No payment required':'Online payment'}</b>
-        {r.received?<small>{showDate(String(r.received))}{r.actor&&' · '+String(r.actor)}</small>:null}
-        {r.note?<small>{String(r.note)}</small>:null}</div><div><strong>{money(Number(r.amount))}</strong>
-        {Number(r.fee)>0&&<small>Fee {money(Number(r.fee))}</small>}</div></div>)}
-    </div>
-    {record.gratuity&&<Gratuity key={version} reference={ref} version={version} fresh={fresh} {...record.gratuity}/>}
-    {record.corrections.length>0&&<div className={s.list}><div className={s.row}><h2>EFT corrections</h2></div>
-      {record.corrections.map((c,i)=><div className={s.row} key={i}>
-        <div><b>Receipt {String(c.receipt)}</b><small>{String(c.actor)} · {String(c.recorded)} UTC</small></div>
-        <strong>{money(Number(c.before_amount))} → {money(Number(c.after_amount))}</strong>
-      </div>)}</div>}
-    {record.correctable&&<details className={s.card}><summary>Correct Payment Details</summary>
-      <Eft reference={ref} version={version} fresh={fresh} today={todaySA()} entry={record.correctable}/>
-    </details>}
-    {!!record.unpaidOverride&&<p className={s.sub}>Required before ticket issue · {money(record.unpaidOverride)}</p>}
-    {record.lateEft&&<p className={s.sub}>Recording an EFT leaves this booking cancelled.
-      {' '}<Link className={s.link} href={'/corporate?ref='+encodeURIComponent(ref)}>Review reinstatement</Link></p>}
-    {eligible&&<Eft reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
+    <div className={hasControls?s.grid:undefined}>
+      <div className={c.ledger}>
+        <div className={s.list}>
+          <div className={s.row}><h2>Receipts</h2><span className={s.pill}>{b.status==='cancelled'?'Cancelled':Number(b.balance)===0?'Paid in full':'Balance due'}</span></div>
+          {!receipts.length&&<p className={s.row}>No receipts recorded.</p>}
+          {receipts.map(r=><div key={Number(r.id)} className={s.row}><div><b>{r.bank?'EFT · '+r.bank:r.received?'EFT':Number(r.amount)===0?'No payment required':'Online payment'}</b>
+            {r.received?<small>{showDate(String(r.received))}{r.actor&&' · '+String(r.actor)}</small>:null}
+            {r.note?<small>{String(r.note)}</small>:null}</div><div className={c.amount}><strong>{money(Number(r.amount))}</strong>
+            {Number(r.fee)>0&&<small>Fee {money(Number(r.fee))}</small>}</div></div>)}
+        </div>
+        {record.corrections.length>0&&<div className={s.list}><div className={s.row}><h2>EFT corrections</h2></div>
+          {record.corrections.map((c,i)=><div className={s.row} key={i}>
+            <div><b>Receipt {String(c.receipt)}</b><small>{String(c.actor)} · {String(c.recorded)} UTC</small></div>
+            <strong><span className="money">{money(Number(c.before_amount))}</span> → <span className="money">{money(Number(c.after_amount))}</span></strong>
+          </div>)}</div>}
+        {!record.displaced&&accountVenues(access.user).length>0&&b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
+      </div>
+      {hasControls&&<div className={c.ledger}>
+        {!!record.unpaidOverride&&<p className={s.sub}>Required before ticket issue · {money(record.unpaidOverride)}</p>}
+        {record.lateEft&&<p className={s.sub}>Recording an EFT leaves this booking cancelled.
+          {' '}<Link className={s.link} href={'/corporate?ref='+encodeURIComponent(ref)}>Review reinstatement</Link></p>}
+        {eligible&&<Eft reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
+        {record.gratuity&&<Gratuity key={version} reference={ref} version={version} fresh={fresh} {...record.gratuity}/>}
+        {record.correctable&&<details className={s.card}><summary>Correct Payment Details</summary>
+          <Eft reference={ref} version={version} fresh={fresh} today={todaySA()} entry={record.correctable}/>
+        </details>}
+      </div>}
     </div>
     {links&&<Links panel={links} fresh={fresh}/>}
     {b.status==='confirmed'&&fresh&&record.manageable&&<ManageBooking reference={ref} staff/>}
     {b.status==='confirmed'&&!fresh&&record.manageable&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+ref)}>Sign in again to manage cancellation</Link>}
     {record.displaced&&<p role="status">This show has a Full Show Buyout. Review the existing agreement before collecting payment.</p>}
-    {!record.displaced&&accountVenues(access.user).length>0&&b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
     {reduction&&<section className={s.card}><h2>Guest reduction</h2><strong>Refund review · {money(reduction.amount)}</strong>
       {reduction.notes.map((n,i)=><p key={i}>{String(n.note)} · {String(n.actor)} · {String(n.created)} UTC</p>)}
       {fresh?<><RefundCheck reference={ref}/><ReviewNote reference={ref} version={reduction.version} reduction/></>:

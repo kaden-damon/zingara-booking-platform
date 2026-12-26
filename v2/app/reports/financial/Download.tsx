@@ -4,6 +4,7 @@ import {useState} from 'react';
 import type {BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
 import type {ForecastFilters} from '../../../lib/forecast';
 import type {TicketSalesFilters} from '@/lib/ticketSalesReport';
+import {Download as DownloadIcon} from 'lucide-react';
 import s from '../../desk.module.css';
 
 type Props={filters:BoxOfficeReportFilters;kind?:'financial'}|{filters:TicketSalesFilters;kind:'tickets'}
@@ -32,7 +33,7 @@ export function Download({filters,kind='financial'}:Props){
     finally{setBusy(false);}
   }
   return <>
-    <button className="secondary" type="button" disabled={busy} onClick={download}>{busy?'Preparing…':kind==='financial'?'Successful payments (XLSX)':'Download Excel'}</button>
+    <button className="secondary" type="button" disabled={busy} onClick={download}><DownloadIcon size={16} aria-hidden/>{busy?'Preparing…':kind==='financial'?'Successful payments (XLSX)':'Download Excel'}</button>
     {error==='reauth'?<a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again to download</a>:
       error&&<p className={s.error} role="alert">{error}</p>}
   </>;

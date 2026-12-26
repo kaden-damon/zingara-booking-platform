@@ -1,0 +1,37 @@
+.ledger{display:grid;gap:14px;min-width:0}
+.ledger>section,.ledger>div{min-width:0}
+.amount{text-align:right;margin-inline-start:auto;white-space:nowrap}
+.amount small{display:block}
+.invoice{font-variant-numeric:tabular-nums}
+.invoice>div:last-child{background:var(--soft)}
+.invoice>div>span{margin-inline-start:auto}
+.invoice>div:last-child>span{display:flex;flex-wrap:wrap;gap:8px 16px;margin-inline-start:0}
+.invoice>div>strong{margin-inline-start:auto}
+.invoice small{line-height:1.8}
+.upload{display:grid;grid-template-columns:minmax(220px,1fr) minmax(202px,1fr) auto;align-items:center}
+.upload label:has(input[type=file]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.upload input[type=file]{padding:6px;font-size:13px}
+.upload input::file-selector-button{font:inherit;font-weight:700;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 12px;margin-right:10px;cursor:pointer;background:var(--raised)}
+.reconcile{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+.reconcile:has(aside){grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr)}
+.reconcile aside{position:sticky;top:calc(var(--header) + 12px);max-height:calc(100dvh - var(--header) - 26px);overflow:auto}
+.reconcile aside h2{overflow-wrap:anywhere}
+.reconcile aside>div:not(:first-child){border-top:1px solid var(--line);padding-top:12px}
+.reconcile select[aria-label=Result]{width:min(100%,235px)}
+.reconcile tr[data-active=true]{background:var(--tint)}
+.reconcile tr[data-active=true] td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
+.reconcile td[data-matched=true]{color:var(--success)}
+.reconcile .table td{padding-block:7px}
+.reconcile .table td button{min-height:36px}
+.reconcile .table td:nth-child(2),.reconcile .table th:nth-child(2),.reconcile .table td:nth-child(3),.reconcile .table th:nth-child(3){text-align:start}
+.venueTabs a[aria-current=page]{background:var(--tint);border-color:var(--accent-ink);color:var(--accent-ink)}
+@media(max-width:920px){
+  .upload{grid-template-columns:1fr auto}
+  .upload label:has(input[type=file]){grid-column:1/-1}
+  .reconcile:has(aside){grid-template-columns:minmax(0,1fr)}
+  .reconcile aside{position:static;max-height:unset;scroll-margin-top:calc(var(--header) + 14px);grid-row:1}
+}
+@media(max-width:550px){
+  .upload{grid-template-columns:minmax(0,1fr)}
+  .upload label:has(input[type=file]){grid-template-columns:minmax(0,1fr);gap:6px}
+}

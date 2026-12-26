@@ -13,3 +13,18 @@
   .sheet .item>div:last-child{grid-column:auto}
   .sheet :is(small,strong){font-size:9pt;padding:0}
 }
+.trail{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.trail a{min-height:32px;font-size:13px}
+@media screen{
+ .item>div:last-child{text-align:right}
+ .item>div:last-child strong{display:inline-flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+ .sheet .item{font-size:13px;padding-block:14px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(140px,1.5fr)}
+ .sheet .item :is(b,strong){font-size:14px}
+ .sheet .item small{font-size:12px}
+ .sheet .item:focus-visible{outline-offset:-3px}
+}
+@media screen and (max-width:840px){
+ .sheet .item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ .item>div:last-child{grid-column:1/-1;text-align:left;border-top:1px solid var(--line);padding-top:8px}
+ .item>div:last-child strong{justify-content:flex-start}
+}

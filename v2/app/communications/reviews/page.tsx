@@ -1,3 +1,6 @@
+import {CommunicationsNav} from '../navigation';
+import {FilterChips} from '../../filter-chips';
+import c from '../mail.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
@@ -53,30 +56,37 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
     return path+'?'+next+(id?'#review':'');
   }
   const options={...filters,venue:[['all','All venues'],...data.venues.map(v=>[v,venues[v as Venue]])]};
+  const selectedFilters=new URLSearchParams(query);
+  selectedFilters.delete('id');selectedFilters.delete('page');
   const bulk=rows.filter(r=>publication(r).named||publication(r).anonymous);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Communications</p><h1>Guest reviews</h1></div>
-      <div className={s.actions}><Link href="/communications" className="secondary">Messages</Link>
+      <div className={s.actions}>
         <Link href={path+'/notifications'} className="secondary">Review notifications</Link>
         {canStaff(user,'analytics:read')&&<Link href={path+'/report'} className="secondary">Monthly report</Link>}
         <Link href={path+'/published'} className={s.link}>Published reviews</Link>
       </div>
     </div>
+    <CommunicationsNav user={user}/>
     <details className={s.list}><summary className={s.row}>Invite a guest</summary><div className={s.card}><Invite/></div></details>
-    <form action={path} className={s.tools}>
+    <form action={path} className={c.tools} key={link('',1)}>
       <input className="field" name="q" type="search" maxLength={100} placeholder="Name, reference or review" aria-label="Search reviews" defaultValue={query.get('q')??''}/>
       {Object.entries(options).map(([key,list])=><select className="field" name={key} aria-label={'Filter by '+key} defaultValue={query.get(key)??list[0][0]} key={key}>
         {list.map(([value,label])=><option value={value} key={value}>{label}</option>)}
       </select>)}
       <button className="secondary">Search</button><Link className={s.link} href={path}>Clear</Link>
     </form>
-    <div className={item?s.grid:undefined}>
+    <FilterChips path={path} params={selectedFilters}
+      labels={{q:'Search',status:'Status',rating:'Rating',contact:'Contact',reply:'Reply',privacy:'Privacy',venue:'Venue'}}
+      skip={Object.entries(options).filter(([key,list])=>query.get(key)===list[0][0]).map(([key])=>key)}
+      values={Object.fromEntries(Object.entries(options).map(([key,list])=>[key,list.find(([value])=>value===query.get(key))?.[1]]))}/>
+    <div className={item?s.grid+' '+c.split+' '+c.reviewBoard:c.reviewBoard}>
       <div className={s.list}>
         <div className={s.row}><b>{count} {count===1?'review':'reviews'}</b>{!!bulk.length&&<Bulk/>}</div>
         {rows.map(row=>{
           const allowed=publication(row),response=reviewContent(row);
           const action=allowed.named?'publish':allowed.anonymous?'publish_anonymous':null;
-          return <div className={s.row} key={row.id}>
+          return <div className={s.row} key={row.id} data-selected={item?.id===row.id}>
             <div><Link className={s.link} href={link(item?.id===row.id?'':row.id)} prefetch={false}>{row.ref} · {row.display}</Link>
               <small>{row.alert}</small><small>{venues[row.venue]} · {showDate(row.date)} · {row.status.replaceAll('_',' ')}
                 {row.contacted?' · Contacted':response.contactRequested?' · Contact requested':''}{row.featured?' · Featured':''}</small>
@@ -88,10 +98,10 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
         {pages>1&&<div className={s.row}>{page>1&&<Link href={link('',page-1)}>Previous</Link>}<span>{page} of {pages}</span>
           {page<pages&&<Link href={link('',page+1)}>Next</Link>}</div>}
       </div>
-      {item&&content&&<article className={s.card} id="review">
-        <div className={s.top}><h2>{item.display} · {content.rating} ★</h2><Link href={link()}>Close</Link></div>
+      {item&&content&&<article className={s.card} id="review" tabIndex={-1}>
+        <div className={s.top}><h2>{item.display} · {content.rating} ★</h2><Link className="secondary" href={link()}>Close</Link></div>
         <p className={s.sub}>{item.verified?'Verified':'Invited'} · {content.privacyRequested?'Private':'Public'} · {item.mode??'Unpublished'}</p>
-        <p className={s.copy}>{content.reviewText}</p>
+        <p className={s.copy+' '+c.content}>{content.reviewText}</p>
         <p>Food {content.foodRating} · Value {content.valueRating} · Service {content.serviceRating} · Ambience {content.ambienceRating}</p>
         {content.contactRequested&&<p>Contact requested · {item.email}</p>}
         {item.note&&<p>Internal note · {item.note}</p>}

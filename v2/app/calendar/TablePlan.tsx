@@ -1,5 +1,6 @@
 'use client';
 
+import {FileDown,LoaderCircle} from 'lucide-react';
 import {useState} from 'react';
 import s from '../desk.module.css';
 
@@ -25,7 +26,9 @@ export function TablePlan({show}:{show:number}){
     finally{setBusy(false);}
   }
   return <>
-    <button className="secondary" disabled={busy} onClick={download}>{busy?'Preparing…':'Table plan (XLSX)'}</button>
+    <button className="icon" title="Table plan (XLSX)" aria-label={busy?'Preparing…':'Table plan (XLSX)'} disabled={busy} onClick={download}>
+      {busy?<LoaderCircle size={18}/>:<FileDown size={18}/>}
+    </button>
     {error==='reauth'?<a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again to download</a>:
       error&&<p className={s.error} role="alert">{error}</p>}
   </>;

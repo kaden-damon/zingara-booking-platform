@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import type {composeOptions} from '../../../lib/communications-compose';
 import {venues,showDate} from '../../../lib/common';
+import c from '../mail.module.css';
 import s from '../../desk.module.css';
 
 type Options=ReturnType<typeof composeOptions>;
@@ -47,7 +48,7 @@ export function Composer({manage,versions,venues:scope,shows,resendVenues}:Optio
     }catch{setError('Check the saved state before trying again.')}
     finally{setBusy(false)}
   }
-  return <div className={s.grid}>
+  return <div className={c.compose}>
     <form className={s.card} onSubmit={submit}>
       <fieldset className={s.form} disabled={busy}>
         <label>Message type<select className="field" value={mode} onChange={event=>{reset();setMode(event.target.value)}}>
@@ -99,12 +100,12 @@ export function Composer({manage,versions,venues:scope,shows,resendVenues}:Optio
         <button type="button" className="secondary" disabled={busy} onClick={clear}>Close preview</button>
       </section>}
     </form>
-    <div className={s.card}>
+    <aside className={s.card}>
       <h2>{broadcast?'Operational Broadcast':editing?'Custom templates':'Guest inbox'}</h2>
       <p className={s.sub}>{broadcast?'Preview active bookings only. Bulk delivery is unavailable.':editing?
         'Save custom messages separately from approved booking emails. Choose any previous version to restore it as a new version.':
         'Use a confirmed local booking. The message stays in the signed-in guest inbox.'}</p>
       {editing&&<p className={s.copy}>{subject}{'\n\n'}{message}</p>}
-    </div>
+    </aside>
   </div>
 }

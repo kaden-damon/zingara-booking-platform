@@ -1,9 +1,24 @@
+.assistance h1 {margin-top:10px;font-size:clamp(25px,3vw,32px);font-weight:640;scroll-margin-top:calc(var(--header) + 32px)}
+.assistance h1:focus {outline:none}
+.assistance :global(.eyebrow) {display:flex;align-items:center;gap:8px;letter-spacing:.09em}
+.assistance :global(.eyebrow) svg {color:var(--accent-ink)}
+.assistance summary {display:flex;align-items:center;gap:8px;font-weight:650;min-height:46px;padding-block:10px}
+.assistance summary svg {color:var(--muted)}
+.assistance details {border-top:1px solid var(--line);min-width:0}
+.assistance details[open] summary {margin-bottom:6px;color:var(--accent-ink)}
+.assistance>form,.assistance>div:has(form),.assistance form,.assistance fieldset {grid-template-columns:minmax(0,1fr)}
+.assistance button {font-size:14px}
+.assistance :global(.field) {min-height:46px}
+.assistance [role=alert] {padding:12px;background-color:color-mix(in srgb,var(--danger) 7%,transparent);border-radius:12px}
 .wrap {max-width:530px}
 .wrap h1,.badge {display:flex;align-items:center;gap:8px}
-.wrap h1:focus {outline:none}
-.wrap summary {font-weight:650;min-height:40px;padding:9px 0}
-.wrap summary:hover {color:var(--accent-ink)}
-.wrap details[open] summary {margin-bottom:8px}
+.wrap .fixture {border:1px solid var(--line);border-radius:12px;padding-inline:14px}
+.wrap .fixture[open] {padding-bottom:14px}
+.wrap .fixture summary {font-size:13px}
+.wrap .pin {font-weight:700;text-align:center;letter-spacing:.45em;font-variant-numeric:tabular-nums}
+.wrap .hint {margin-top:-8px}
+.wrap .actions {justify-content:space-between;gap:6px}
+.wrap .actions button:only-child {margin:auto}
 .wrap footer {text-align:center}
 .green {color:var(--success)}
 .amber {color:var(--accent-ink)}
@@ -12,4 +27,7 @@
 .totals {display:grid;gap:8px;margin:0;padding:14px;border-radius:12px;background:var(--bg)}
 .totals div {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
 .totals dt {color:var(--muted)}
-.totals dd {margin:0;font-weight:700;font-size:16px}
+.totals dd {margin-left:auto;font-weight:700;font-size:16px;white-space:nowrap}
+@media(max-width:420px) {
+  .assistance :global(.eyebrow) {font-size:10px;letter-spacing:.06em}
+}

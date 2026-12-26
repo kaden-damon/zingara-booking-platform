@@ -4,6 +4,8 @@ import {useState} from 'react';
 import {money,venues,zones,type Show,type Venue,type Zone} from '../../lib/common';
 import type {configuration} from '../../lib/calendar-configuration';
 import s from '../desk.module.css';
+import c from './calendar.module.css';
+import w from '../bookings/workspace.module.css';
 
 type Current=Show & {revision:number};
 type Props={action:'create';venues:Venue[]}|{action:'schedule';show:Current}|
@@ -49,10 +51,10 @@ export function PerformanceForm(props:Props){
       window.location.assign(target);
     }catch{setError('Save could not be confirmed. Retry or refresh.');setBusy(false);}
   }
-  return <details className={s.card}>
+  return <details className={w.disclosure}>
     <summary><b>{title}</b></summary>
     <div hidden={!!review}>
-      <form className={s.form} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
+      <form className={w.fields+' '+c.configure} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
         {props.action==='create' && <label>Performance venue<select name="venue" className="field">
           {props.venues.map(v=><option key={v} value={v}>{venues[v]}</option>)}
         </select></label>}

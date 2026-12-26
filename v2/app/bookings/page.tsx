@@ -3,7 +3,7 @@ import {promoDiscountLabel,promoStateLabel} from '../../lib/register-promo';
 import {StaffTickets} from './StaffTickets';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Search} from 'lucide-react';
+import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Building2,Gift,Tickets,Search,ListFilter,SearchX} from 'lucide-react';
 import {getDisplayZoneTitle} from '@/lib/zingaraDemo';
 import {bookingSalesSourceLabels} from '@/lib/bookingSalesFilters';
 import {requireActor} from '../../lib/auth';
@@ -13,7 +13,9 @@ import {venues,zones,showDate,money} from '../../lib/common';
 import {register,lookup,states,statuses,bookingActivity,filtersFromParams,registerAddonOptions,selectedAddons,type Filters} from '../../lib/register';
 import {readBookingContact} from '../../lib/register-edits';
 import {contactLabels} from '../../lib/register-fields';
+import {ActiveFilters} from '../filter-chips';
 import {Detail} from './detail';
+import {BookingActions} from './booking-actions';
 import {Reinstate} from './Reinstate';
 import {LinkedCustomer} from './LinkedCustomer';
 import {canReassign} from '../../lib/reassign-customer';
@@ -35,7 +37,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const scope=new URLSearchParams(filter);
   scope.delete('page');scope.delete('selected');
   const addons=selectedAddons(filter.addons);
-  const expanded=!!(filter.promo||filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
+  const expanded=!!(filter.archived==='1'||filter.promo||filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
   const {page,pages,total,rows}=register(scopedFilters(actor,'bookings:manage',filter));
   const detail=filter.selected?lookup(filter.selected,actor):undefined;
   function href(changes:Filters={}){
@@ -47,26 +49,35 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const cursor=typeof params.older==='string'?params.older:undefined;
   const history=b?bookingActivity(actor,b.ref,cursor):undefined;
   const service=history?.service;
+  const available=shows().filter(show=>permitted.includes(show.venue)).reverse();
+  const show=available.find(item=>String(item.id)===filter.show);
+  const mapped=(map:Record<string,string>,key?:string)=>key&&Object.hasOwn(map,key)?map[key]:undefined;
   const contact=b?readBookingContact(actor,b.ref):undefined;
   return <div className={s.wrap}>
-    <div className={s.heading}><h1>Bookings</h1><span>{total.toLocaleString('en-ZA')} {total===1?'result':'results'}</span>
-      <Link prefetch={false} className="secondary" href="/bookings/new">New booking</Link>
-      <Link prefetch={false} className="secondary" href="/corporate">Corporate Direct</Link>
-      {canStaff(actor,'settings:manage')&&<Link prefetch={false} className="secondary" href="/corporate?mode=buyout">Full Show Buyout</Link>}
-      <Link prefetch={false} className="secondary" href={'/reports?'+scope}>Report <ArrowUpRight size={15}/></Link>
+    <div className={s.heading}><div><h1>Bookings</h1><span>{total.toLocaleString('en-ZA')} {total===1?'result':'results'}</span></div>
+      <div className={s.actions}>
+        <Link prefetch={false} className="secondary" href={'/reports?'+scope}>Report <ArrowUpRight size={15}/></Link>
+        <BookingActions>
+          <Link prefetch={false} href="/complimentary"><Gift size={16} aria-hidden/>Complimentary booking</Link>
+          <Link prefetch={false} href="/corporate"><Building2 size={16} aria-hidden/>Corporate Direct</Link>
+          {canStaff(actor,'settings:manage')&&<Link prefetch={false} href="/corporate?mode=buyout"><Tickets size={16} aria-hidden/>Full Show Buyout</Link>}
+        </BookingActions>
+      </div>
     </div>
     <form className={s.filters} key={href()} action="/bookings">
+      <div className={s.criteria}>
       <label className={s.search}><Search size={17}/><input className="field" name="q" aria-label="Booking reference or guest" placeholder="Reference or guest" defaultValue={filter.q} maxLength={90}/></label>
-      <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(Object.fromEntries(Object.entries(venues).filter(([id])=>permitted.includes(id))))}</select>
       <select className="field" name="show" aria-label="Performance" defaultValue={filter.show}><option value="">All performances</option>
-        {shows().filter(show=>permitted.includes(show.venue)).reverse().map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
+        {available.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
+      <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(Object.fromEntries(Object.entries(venues).filter(([id])=>permitted.includes(id))))}</select>
       <select className="field" name="zone" aria-label="Seating" defaultValue={filter.zone}><option value="">All areas</option>{options(zones)}<option value="buyout">Buyout</option></select>
       <select className="field" name="payment" aria-label="Payment" defaultValue={filter.payment}><option value="">All payments</option>{options(states)}</select>
       <select className="field" name="kind" aria-label="Booking type" defaultValue={filter.kind??'all'}>
         <option value="all">All types</option><option value="standard">Standard</option><option value="corporate">Corporate</option>
       </select>
+      </div>
       <details className={s.more} open={expanded}>
-        <summary>More filters</summary>
+        <summary><ListFilter size={16} aria-hidden/>More filters</summary>
         <div>
           <label>Booking status<select className="field" name="status" defaultValue={filter.status}><option value="">All statuses</option>{options(statuses)}</select></label>
           <label>Attendance<select className="field" name="attendance" defaultValue={filter.attendance}>
@@ -80,6 +91,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
           <label>Booked from<input className="field" type="date" name="createdFrom" defaultValue={filter.createdFrom}/></label>
           <label>Booked to<input className="field" type="date" name="createdTo" defaultValue={filter.createdTo}/></label>
         </div>
+        <label className={s.check}><input type="checkbox" name="archived" value="1" defaultChecked={filter.archived==='1'}/> Archived</label>
         <details className={s.addons} open={!!filter.addons}>
           <summary>Add-ons{addons.length?' · '+addons.length:''}</summary>
           <div>{registerAddonOptions(actor).map(item=><label key={item.value} className={s.check}>
@@ -89,9 +101,15 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         </details>
       </details>
       <div className={s.actions}>
-        <label className={s.check}><input type="checkbox" name="archived" value="1" defaultChecked={filter.archived==='1'}/> Archived</label>
         <button className="primary" type="submit">Apply</button><Link prefetch={false} href="/bookings">Clear</Link>
       </div>
+      <ActiveFilters path="/bookings" filters={filter} defaults={{promo:'all',kind:'all',archived:'0'}}
+        names={{q:'Search',venue:'Venue',show:'Performance',zone:'Seating',payment:'Payment',kind:'Type',archived:'Archived',status:'Status',
+          attendance:'Attendance',source:'Sales source',promo:'Promo code',performanceFrom:'Performance from',performanceTo:'Performance to',
+          createdFrom:'Booked from',createdTo:'Booked to',addons:'Add-ons'}}
+        display={{venue:mapped(venues,filter.venue),zone:mapped(zones,filter.zone),status:mapped(statuses,filter.status),payment:mapped(states,filter.payment),
+          show:show?showDate(show.date)+' · '+venues[show.venue]+' · '+show.time:undefined,source:mapped(bookingSalesSourceLabels,filter.source),
+          archived:'',addons:String(addons.length)}}/>
     </form>
     {filter.selected&&!b&&<p role="alert">Booking unavailable.</p>}
     {rows.length?<div className={s.list}>
@@ -99,12 +117,12 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {rows.map(row=><Link className={s.entry} key={row.ref} prefetch={false} scroll={false} href={href({selected:row.ref})}>
         <div><strong>{row.name}</strong><small>{row.ref}</small>{row.promoCode&&<small>{label(row.source)} · {row.promoCode} · {promoStateLabel(row.promoState)}</small>}{!!row.archived&&<small>Archived</small>}</div>
         <div>{venues[row.venue]}<small>{showDate(row.date)}</small></div>
-        <span>{row.guests}<em> guests</em></span>
+        <span>{row.guests}<em> {row.guests===1?'guest':'guests'}</em></span>
         <span>{zones[row.zone]??label(row.zone)}</span>
         <span className={s.state} data-state={row.payment}>{states[row.payment]??label(row.payment)}</span>
-        <span>{money(row.balance)}</span><ChevronRight size={16}/>
+        <span className="money">{money(row.balance)}</span><ChevronRight size={16}/>
       </Link>)}
-    </div>:<section className={s.empty}><h2>No matching bookings</h2><Link href="/bookings" className="secondary">Clear filters</Link></section>}
+    </div>:<section className={s.empty}><SearchX size={28} aria-hidden/><h2>No matching bookings</h2><Link href="/bookings" className="secondary">Clear filters</Link></section>}
     <nav className={s.pager} aria-label="Booking pages">
       {[1,page-1,0,page+1,pages].map((n,i)=>{
         const Icon=[ChevronFirst,ChevronLeft,ChevronLeft,ChevronRight,ChevronLast][i];
@@ -112,15 +130,18 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         return (i<2?page>1:page<pages)?<Link key={i} prefetch={false} className="icon" href={href({page:String(n)})} aria-label={['First page','Previous page','','Next page','Last page'][i]}><Icon size={18}/></Link>:<button key={i} className="icon" disabled aria-hidden><Icon size={18}/></button>;
       })}
     </nav>
-    {b&&detail&&<Detail key={b.ref} back={href()}>
-      <p className="eyebrow">{b.ref}</p><h2>{b.name}</h2>
-      <p>{venues[b.venue]} · {showDate(b.date)}</p>
+    {b&&detail&&<Detail key={b.ref} back={href()}
+      heading={<><p className="eyebrow">{b.ref}</p><h2>{b.name}</h2><p>{venues[b.venue]} · {showDate(b.date)}</p></>}
+      jumps={[{id:'reservation',label:'Booking'},{id:'payment',label:'Payment'},{id:'tickets',label:'Tickets'},{id:'history',label:'Activity'}]}>
       {contact&&<section className={s.service}>
         {contact.values.email&&<p>{contact.values.email}</p>}
         {contact.values.phone&&<p>{contact.values.phone}</p>}
+        <div className={s.operations}>
         {!b.archived&&<EditBooking key={contact.ref} initial={contact}/>}
         {!b.archived&&canReassign(actor,b.venue)&&<LinkedCustomer reference={b.ref}/>}
+        </div>
       </section>}
+      <h3 id="reservation" tabIndex={-1}>Booking</h3>
       <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
         {detail.distribution&&<><dt>Guest allocation</dt><dd>{detail.distribution.summary}</dd>
@@ -132,6 +153,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         {!b.imported&&<><dt>Attendance</dt><dd>{b.attendance||'Awaiting response'}</dd></>}
         <dt>Tables</dt><dd>{detail.tables.map(t=>String(t.code)).join(', ')||'Unassigned'}</dd>
       </dl>
+      <div className={s.operations}>
       {!b.imported&&b.source==='online'&&b.status==='cancelled'&&(!b.archived&&b.paid>0||!!b.archived&&b.payment==='pending_payment'&&!b.paid&&!b.promoCode)&&
         <Reinstate key={b.ref} reference={b.ref}/>}
       {!b.imported&&b.source==='corporate-direct'&&<Link className="secondary" prefetch={false} href={'/corporate?ref='+encodeURIComponent(b.ref)}>Corporate booking</Link>}
@@ -149,6 +171,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         (b.paid>0&&detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)||
           !detail.tickets.length&&canTransferUnissued(actor,b.ref))&&
         <Transfer reference={b.ref} show={b.show_id}/>}
+      </div>
       {service&&(service.attending||service.requests||service.meals.length>0)&&<section className={s.service}>
         <h3>Guest requirements</h3>
         {service.attending&&<p>Attending guest · {service.attending}</p>}
@@ -158,9 +181,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {contact?.values.notes&&<section className={s.service}>
         <h3>Operational notes</h3><p>{contact.values.notes}</p>
       </section>}
-      <h3>Payment</h3><p>{states[b.payment]??label(b.payment)}</p>
-      <dl><dt>Booking total</dt><dd>{money(b.total)}</dd><dt>Recorded paid</dt><dd>{money(b.paid)}</dd>
-        <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
+      <h3 id="payment" tabIndex={-1}>Payment</h3><p className={s.state} data-state={b.payment}>{states[b.payment]??label(b.payment)}</p>
+      <dl><dt>Booking total</dt><dd className="money">{money(b.total)}</dd><dt>Recorded paid</dt><dd className="money">{money(b.paid)}</dd>
+        <dt>Balance</dt><dd className="money">{money(b.balance)}</dd></dl>
       {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)))&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
       {b.promoCode&&<dl>
@@ -171,14 +194,14 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       </dl>}
       {b.promoCode===null&&<p>Promo history unavailable</p>}
       <h3>Payment entries</h3>
-      {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd>{money(Number(r.amount))}</dd>
-        {!!r.fee&&<><dt>Transaction fee</dt><dd>{money(Number(r.fee))}</dd></>}</div>)}</dl>:<p>No recorded entries</p>}
-      <h3>Ticket records</h3>
+      {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd className="money">{money(Number(r.amount))}</dd>
+        {!!r.fee&&<><dt>Transaction fee</dt><dd className="money">{money(Number(r.fee))}</dd></>}</div>)}</dl>:<p>No recorded entries</p>}
+      <h3 id="tickets" tabIndex={-1}>Ticket records</h3>
       {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)&&
         ['confirmed','checked_in'].includes(b.status)&&<StaffTickets reference={b.ref}/>}
       {detail.tickets.length?<dl>{detail.tickets.map(r=><div key={String(r.status)}><dt>{label(String(r.status))}</dt><dd>{String(r.n)}</dd></div>)}</dl>:<p>No ticket records</p>}
       <section aria-label="Booking activity" className={s.activity}>
-        <h3>Activity timeline</h3>
+        <h3 id="history" tabIndex={-1}>Activity timeline</h3>
         {!history?.activity.length&&<p>No activity recorded.</p>}
         {history?.activity.map(event=>{
           const when=new Date(event.created.replace(' ','T')+'Z');

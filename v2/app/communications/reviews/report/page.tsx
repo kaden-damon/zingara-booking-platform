@@ -1,3 +1,6 @@
+import c from '../../mail.module.css';
+import {ReportNav} from '../../../reports/navigation';
+import r from '../../../reports/reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {reviewCategories,reviewReportBasisLabel} from '@/lib/reviews/reviewRatingFilters';
@@ -41,7 +44,8 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         <a className="primary" href={'/api/communications/reviews?'+pdf} download>Download PDF</a>
       </div>
     </div>
-    <form action={path} className={s.form}>
+    <ReportNav/>
+    <form action={path} className={s.form+' '+r.filters}>
       <div className={s.tools}>
         <input type="month" name="month" aria-label="Review month" defaultValue={report.month} required className="field"/>
         <select name="venue" className="field" aria-label="Venue" defaultValue={report.venue}>
@@ -55,7 +59,7 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         </select>
       </div>
       <div className={s.actions}>
-        {[5,4,3,2,1].map(n=><span key={n}><input id={'star-'+n} type="checkbox" name="stars" value={n} defaultChecked={report.stars.includes(n)}/>
+        {[5,4,3,2,1].map(n=><span className={c.stars} key={n}><input id={'star-'+n} type="checkbox" name="stars" value={n} defaultChecked={report.stars.includes(n)}/>
           <label htmlFor={'star-'+n}>{n} ★</label></span>)}
         <button className="secondary">Apply filters</button><Link href={path}>Clear</Link>
       </div>

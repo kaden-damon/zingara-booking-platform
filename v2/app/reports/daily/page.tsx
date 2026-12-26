@@ -1,3 +1,5 @@
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
@@ -32,12 +34,12 @@ export default async function Daily({searchParams}:{searchParams:Promise<Record<
   const {summary,payments,operations,excluded,strongestPerformance:show,strongestSeating:seating}=report;
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Daily Analytics</h1></div>
-      <Link className="secondary" href="/reports" prefetch={false}>Booking report</Link>
     </div>
+    <ReportNav/>
     <p className={s.sub}>Public online bookings created on a completed SAST day. Isolated records only. Imported history is excluded.</p>
     <Filters key={report.filename} {...filters}>
       <h2>Day {report.dayNumber} · Online bookings</h2>
-      {!summary.totalBookings&&<p>No qualifying bookings for this day.</p>}
+      {!summary.totalBookings&&<p className={r.empty}>No qualifying bookings for this day.</p>}
       <Totals rows={[[ 'Bookings',summary.totalBookings],['Guests',summary.guests],['Gross value',cash(summary.grossValue)],
         ['Applied by cutoff',cash(payments.successfulApplied)],['Confirmed',summary.confirmed],['Pending payment',summary.pending],
         ['Cancelled',summary.cancelled],['Outstanding',cash(summary.outstanding)]]}/>
@@ -53,7 +55,7 @@ export default async function Daily({searchParams}:{searchParams:Promise<Record<
         ['Checkout gross',cash(payments.providerGross)]]}/>
       <p className={s.sub}>{payments.paymentsReceivedOnReportDate} receipts across all local bookings that day.
         {' '}{payments.olderBookingPaymentsReceived} on older bookings ({cash(payments.olderBookingPaymentsReceivedValue)}).</p>
-      <details><summary>Coverage and exclusions</summary>
+      <details className={s.card}><summary>Coverage and exclusions</summary>
         <p>{operations.tickets} ticket records · {operations.queued} local queue entries. Wallet registrations and external delivery are unavailable.</p>
         <p>{excluded.checkoutResidues} archived checkouts · {excluded.synthetic} test entries · {excluded.otherActivity} other bookings excluded.</p>
         <p>Each local checkout creates a customer record. EFT uses the recorded receipt day. No live settlement or refund data is included.</p>

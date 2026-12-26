@@ -276,6 +276,7 @@ try{
       console.log('Johannesburg Corporate and Cape Town Waitlist readback passed');
     }
     if(task==='floor') console.log('Floor',await floorCheck(page));
+    if(task==='navigation')await (await import('./navigation.browser.mjs')).navigationCheck(page);
     if(task==='theme'){
       await page.goto('/');
       const change=async()=>{const res=page.waitForResponse(r=>r.url().endsWith('/api/profile'));await page.getByRole('button',{name:'Change theme'}).click();assert.equal((await res).status(),200);await page.reload()};

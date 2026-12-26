@@ -1,0 +1,58 @@
+.preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.preferences details[open]{grid-column:1/-1}
+.preferences:has(details[open]){grid-template-columns:100%}
+.preferences summary b{display:inline-flex;align-items:center;gap:10px}
+.preferences summary svg,.mailbox svg{color:var(--muted);flex:none}
+.mailbox,.reviewBoard{align-items:start}
+.mailbox>div:first-child>div[data-selected=true],.reviewBoard div[data-selected=true]{
+  box-shadow:inset 3px 0 var(--accent-ink);
+  background:color-mix(in srgb,var(--accent) 6%,var(--panel));
+}
+.mailbox .entry{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.entry>div:first-child{min-width:0;flex:1 1 220px}
+.entry>div:first-child>a{min-height:28px}
+.entry small{margin-top:5px}
+.mailbox .entry [data-state]{color:var(--muted);font-weight:650}
+.mailbox .entry [data-state=failed]{color:var(--danger)}
+.mailbox .entry [data-state=delivered]{color:var(--success)}
+.split article{position:sticky;top:calc(var(--header) + 14px);scroll-margin-top:calc(var(--header) + 14px);max-height:calc(100dvh - var(--header) - 28px);overflow:auto}
+.split article h2{overflow-wrap:anywhere}
+.split .content{border-block:1px solid var(--line);padding-block:16px;line-height:1.7}
+.split article>a:last-child{justify-self:start}
+.empty{display:grid;gap:9px;justify-items:center;padding:34px 14px;color:var(--muted)}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tools :is(input,select){flex:1 1 154px;min-width:0}
+.tools input[type=search]:nth-of-type(2){flex-grow:1.4}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.head span{font-size:13px;color:var(--muted)}
+.compose{display:grid;gap:18px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+.compose fieldset{padding:0;min-width:0;margin:0;border:none}
+.compose fieldset small{line-height:1.7}
+.compose>form+aside{position:sticky;top:calc(var(--header) + 14px)}
+.compose h2{overflow-wrap:anywhere}
+.compose textarea{resize:vertical}
+.compose fieldset > button{justify-self:start}
+.compose fieldset :is(button,label:has(textarea),label:has(input[maxlength="180"]),small){grid-column:1/-1}
+.compose section{padding-top:14px;border-top:1px solid var(--line)}
+.compose section p{overflow-wrap:anywhere}
+.recipients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));padding-top:14px;align-items:end}
+.recipients>button,.recipients>p{grid-column:1/-1;justify-self:start}
+@media(min-width:1080px){
+  .compose fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+  .preferences,.compose{grid-template-columns:100%}
+  .mailbox.split,.reviewBoard.split{display:flex;flex-direction:column;align-items:stretch}
+  .split article{order:-1;position:static;max-height:unset}
+  .compose>form+aside{position:static}
+}
+@media(max-width:580px){
+  .tools :is(input,select){flex-basis:100%}
+}
+@media(min-width:374px) and (max-width:580px){
+  .tools select:not([name=show]){flex-basis:calc(50% - 5px)}
+}
+.stars{display:flex;align-items:center;gap:4px;background:var(--bg);padding:7px 10px;border-radius:12px;border:1px solid var(--line)}
+.stars label{cursor:pointer;white-space:nowrap}
+.stars:has(:checked){border-color:var(--accent-ink);background:var(--tint)}
+.stars:has(:checked) label{color:var(--accent-ink)}

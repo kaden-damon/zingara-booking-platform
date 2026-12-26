@@ -1,3 +1,5 @@
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {bookingFailureReasonLabels} from '@/lib/bookingFailureRecovery';
@@ -32,9 +34,9 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
   return <div className={s.wrap}>
     <div className={s.top}>
       <div><p className="eyebrow">Reports</p><h1>{title}</h1></div>
-      <Link className="secondary" href="/reports" prefetch={false}>Reports</Link>
     </div>
-    <form className={s.form} key={link(page)} action={path} method="get">
+    <ReportNav/>
+    <form className={s.form+' '+r.filters} key={link(page)} action={path} method="get">
       <div className={s.tools}>
         <label>From<input name="from" className="field" type="date" required defaultValue={filters.from}/></label>
         <label>To<input name="to" className="field" type="date" required defaultValue={filters.to}/></label>
@@ -65,13 +67,13 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
     ].map(([label,value])=><div className={s.tile} key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <p className={s.sub}>Dates and times use SAST. Each journey contributes its highest guest count and highest saved quote in the period.
       Potential value is an estimate. Actual revenue and confirmed losses require separate evidence.</p>
-    {!rows.length?<p>No tracked failures match these filters.</p>:
+    {!rows.length?<p className={r.empty}>No tracked failures match these filters.</p>:
       <div className={s.list+' '+s.tabular}><table aria-label="Booking failures">
         <thead><tr>{['Last Failure','Venue / Performance','Zone','Reason','Attempts','Guests','Potential','Outcome','Booking']
           .map(heading=><th key={heading}>{heading}</th>)}</tr></thead>
         <tbody>{rows.map((row,index)=><tr key={index}>
           <td>{sast(row.lastFailedAt)}
-            <details><summary>View attempts</summary>
+            <details className={r.attempts}><summary>View attempts</summary>
               {row.failedAttempts>row.timeline.length&&<p>Showing the latest {row.timeline.length} attempts.</p>}
               {row.timeline.map((entry,n)=><p className={s.sub} key={n}>
                 {sast(entry.at)} · {bookingFailureReasonLabels[entry.failureReason]} ({entry.statusCode}) · {entry.performanceDate}
@@ -81,7 +83,7 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
           </td>
           <td>{venues[row.venue as Venue]}<br/>{row.performanceDate}</td><td>{row.seatingZone??'—'}</td>
           <td>{bookingFailureReasonLabels[row.latestFailureReason]}</td><td>{row.failedAttempts}</td><td>{row.requestedGuests||'—'}</td>
-          <td>{row.hasQuote?cash(row.potentialValue):'—'}</td><td>{row.outcome}</td>
+          <td>{row.hasQuote?cash(row.potentialValue):'—'}</td><td><span className={s.pill}>{row.outcome}</span></td>
           <td>{row.successfulBookingReference??'—'}{row.paymentStatus&&<><br/><small>
             {row.paymentStatus.replaceAll('_',' ')} · {cash(row.amountPaid)}</small></>}</td>
         </tr>)}</tbody>

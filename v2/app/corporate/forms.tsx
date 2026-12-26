@@ -17,6 +17,7 @@ import type {Split,Terms} from '../../lib/corporate-proof';
 import {money,showDate,venues,zones,type Venue,type Zone} from '../../lib/common';
 import {useEditorAccess} from '../bookings/editor-access';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
 import {Agreement} from './agreement';
 
 type NewData=ReturnType<typeof corporateCreate>;
@@ -78,16 +79,21 @@ export function PackageEditor({venue,item}:{venue:Venue;item:CorporateBuyoutPack
     const v=form(e);
     save({action:'package',venue,package:item.id,displayName:v.title,description:v.description,total:toCents(v.total)});
   }
-  return <form className={fields} onSubmit={submit}>
-    <h2>{item.displayName} · v{item.version}</h2>
-    <p>{item.venueKey==='all'?'Shared package':'Venue package'} · {item.includedGuestCount} included</p>
+  return <details className={w.disclosure}>
+    <summary className={w.package}>
+      <span>{item.displayName} · v{item.version}
+        <small>{item.venueKey==='all'?'Shared package':'Venue package'} · {item.includedGuestCount} included</small></span>
+      <span className="money">{money(Math.round(item.totalAmount*100))}</span>
+    </summary>
+    <form className={s.form} onSubmit={submit}>
     <div className={s.grid}>
       <label>Package name<input className="field" required name="title" defaultValue={item.displayName} maxLength={120}/></label>
       <label>Package total (R)<input className="field" name="total" type="number" required min="0.01" step="0.01" defaultValue={item.totalAmount}/></label>
     </div>
     <label>Description<textarea className="field" rows={4} maxLength={1000} name="description" defaultValue={item.description}/></label>
-    {message}<button className="primary" disabled={busy}>{busy?'Saving…':'Save new version'}</button>
-  </form>;
+    {message}<div className={s.actions}><button className="primary" disabled={busy}>{busy?'Saving…':'Save new version'}</button></div>
+    </form>
+  </details>;
 }
 
 type SeatingProps={show:Pick<NewData['show'],'sections'>;seating:Split[];set:(value:Split[])=>void;assigned?:string[];rates?:NewData['rates'];rateKey?:string};
@@ -99,7 +105,7 @@ function Seating({show,seating,set,assigned,rates=[],rateKey=''}:SeatingProps){
     else set(seating.map(a=>a.zoneId===zoneId?{zoneId,pax}:a));
   }
   return <><h3>Seating · {seating.reduce((n,a)=>n+a.pax,0)} allocated</h3>
-    <div className={s.grid}>{show.sections.map(a=>saleSection(a,rates,rateKey)).map(({zone,limit,hint})=><label key={zone}>{zones[zone]} · {limit} available{hint}
+    <div className={w.fields}>{show.sections.map(a=>saleSection(a,rates,rateKey)).map(({zone,limit,hint})=><label key={zone}>{zones[zone]} · {limit} available{hint}
       <input className="field" type="number" min={0} max={limit} readOnly={assigned?.includes(zone)} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
         onChange={e=>update(zone,Number(e.target.value))}/></label>)}</div>
     {seating.length>1&&<label>Primary seating<select className="field" value={seating[0].zoneId}
@@ -119,7 +125,7 @@ function Extras({show,items,change,fromEnquiry}:{show:NewData['show'];items:Book
     {items.map(a=>{
       const source=fromEnquiry&&!!getBookingDietaryAddonId(a);
       const bar=a.id==='corporate-bar-tab';
-      return <div className={s.form} key={a.id}>
+      return <div className={w.panel} key={a.id}>
         <div className={s.bar}><b>{a.name}</b>{!source&&<button type="button" className="secondary" onClick={()=>change(items.filter(i=>i.id!==a.id))}>Remove</button>}</div>
         <div className={s.grid}>
           {!bar&&<label>Quantity<input className="field" required type="number" min="1" max="10000" readOnly={source} value={a.quantity||''}
@@ -197,6 +203,7 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
   }
   return <form className={fields} onSubmit={submit}>
     {data&&<Contact data={data}/>}
+    <section className={w.group}>
     <label>Guests<input className="field" type="number" min="1" required name="guests" value={count} onChange={e=>{setCount(e.target.value);setRate('')}} readOnly={!!source?.quote}/></label>
     <Seating show={show} seating={seating} rates={!mixed&&seating.length<=1?data?.rates:undefined} rateKey={rateKey} set={value=>{set(value);setRate('')}}/>
     {data&&!source&&!mixed&&seating.length===1&&Number(count)===seating[0].pax&&<StaffPricing choices={data.rates} guests={Number(count)}
@@ -214,8 +221,14 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
         <span>{Math.max(0,pax-comp)} Paid</span>
       </div>;
     })}
+    </section>
+    <section className={w.group}>
+      <Extras show={show} items={extras} change={change} fromEnquiry={!!source}/>
+      <p>Meals and add-ons · <strong className="money">{money(addonTotal)}</strong></p>
+    </section>
+    <section className={w.group}>
     <h3>Reviewed amounts</h3>
-    <div className={s.grid}>{!priced&&<><label>Ticket total (R)<input className="field" type="number" min="0.01" step="0.01" required value={ticket}
+    <div className={w.fields}>{!priced&&<><label>Ticket total (R)<input className="field" type="number" min="0.01" step="0.01" required value={ticket}
       onChange={e=>price(e.target.value)}/></label>
       <label>Gratuity (R)<input className="field" type="number" min={0} step="0.01" required value={gratuity} onChange={e=>service(e.target.value)}/></label>
       {show.prices&&<label>Discount (R)<input className="field" type="number" min={0} step="0.01" required value={discount}
@@ -228,8 +241,6 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
         <option value="invoice-outstanding">Invoice outstanding</option>
         {show.prices&&<option value="invoice-paid">Invoiced – Paid In Full</option>}</select></label>}
     </div>
-    <Extras show={show} items={extras} change={change} fromEnquiry={!!source}/>
-    <p>Meals and add-ons · {money(addonTotal)}</p>
     {limited&&(pairOverride?<label>Two-guest limit override reason<input className="field" required minLength={3} maxLength={500} name="override"/></label>:
       <p role="alert">The two-guest booking limit has been reached.</p>)}
     {priced&&rateKey!=='friends-family'&&<label>Promo code<input className="field" maxLength={80} autoComplete="off"
@@ -239,9 +250,10 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     {priced&&message&&<p role="alert">{message}</p>}
     {result?.promoCode&&<p>Discount · {result.promoCode} · {money(result.discount)}</p>}
     {result&&<p>Tickets {money(result.ticket)} · Gratuity {money(result.gratuity)}</p>}
-    {(!priced||result)&&<h2>Agreed total · {money(total)}</h2>}
+    {(!priced||result)&&<h2 className={s.bar}>Agreed total · <span className="money">{money(total)}</span></h2>}
     {result?.checkout&&<p>Payment {money(result.checkout.payment)} · Transaction fee {money(result.checkout.fee)} · Outstanding {money(total-result.checkout.payment)}</p>}
     {!!record?.paid&&<p className={s.sub}>Received {money(record.paid)} · {total<record.paid?'Review excess payment':('Outstanding '+money(total-record.paid))}</p>}
+    </section>
     {!record&&data&&show.prices&&basis==='invoice-paid'&&<EftFields today={data.today} key={total}/>}
     {!record&&<>
       {show.restricted&&<label>Management approval reason<input name="approval" className="field" minLength={3} maxLength={500} required/></label>}
@@ -256,14 +268,17 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
 
 function Contact({data}:{data:NewData}){
   const source=data.source;
-  return <>
+  return <section className={w.group}>
+    <h3>Contact details</h3>
+    <div className={w.fields}>
     <label>Company and Contact<select className="field" required name="contact" defaultValue={source&&data.contacts.length===1?data.contacts[0].key:''}>
       <option value="">Choose a linked contact</option>
       {data.contacts.map(c=><option key={c.key} value={c.key}>{c.company} · {c.name} · {c.email||c.phone}</option>)}
     </select></label>
     <label>Attending guest<input name="attending" maxLength={120} className="field" defaultValue={source?.attending}/></label>
+    </div>
     <label>Requests<textarea name="requests" className="field" maxLength={2000} defaultValue={source?.requests}/></label>
-  </>;
+  </section>;
 }
 
 function FullShow({data,save,busy}:{data:NewData;save:Commit;busy:boolean}){
@@ -282,7 +297,10 @@ function FullShow({data,save,busy}:{data:NewData;save:Commit;busy:boolean}){
     </select></label>
     <p className={s.sub}>{pkg.description}</p>
     {pkg.exclusions.length>0&&<p>Excluded · {pkg.exclusions.join(', ')}</p>}
-    <p>{pkg.includedGuestCount} guests included · Base {money(Math.round(pkg.baseAmount*100))} · Gratuity {money(Math.round(pkg.gratuityAmount*100))} · VAT {money(Math.round(pkg.vatAmount*100))}</p>
+    <dl className={w.figures}>
+      <dt>{pkg.includedGuestCount} guests included · Base</dt><dd>{money(Math.round(pkg.baseAmount*100))}</dd>
+      <dt>Gratuity</dt><dd>{money(Math.round(pkg.gratuityAmount*100))}</dd><dt>VAT</dt><dd>{money(Math.round(pkg.vatAmount*100))}</dd>
+    </dl>
     <div className={s.grid}>
       <label>Expected guests<input name="expected" type="number" min="1" className="field" required/></label>
       <label>Final guests<input name="final" type="number" min="1" className="field"/></label>
@@ -309,18 +327,26 @@ export function Create({data,buyout}:{data:NewData;buyout:boolean}){
     <form className={fields} method="get" action="/corporate">
       {source&&<input type="hidden" name="enquiry" value={source.ref}/>}
       {buyout&&<input type="hidden" name="mode" value="buyout"/>}
-      <div className={s.grid}>
+      <div className={w.fields}>
         <label>Performance<select name="show" className="field" defaultValue={show.id}>
           {data.choices.map(c=><option key={c.id} value={c.id}>{showDate(c.date)} · {c.time} · {venues[c.venue]} · {c.buyout?'Buyout':c.status.replaceAll('_',' ')}</option>)}
         </select></label>
         {!source&&<label>Find company or contact<input name="q" className="field" defaultValue={data.search} maxLength={160}/></label>}
       </div>
       <div className={s.actions}><button className="secondary">Apply selection</button>
-        <Link className={s.link} href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link></div>
+        {(!allowed||contacts.length>0)&&<Link className={s.link} href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link>}</div>
     </form>
-    <h2>{showDate(show.date)} · {show.time} · {venues[show.venue]}</h2>
+    <div className={s.top}><h2>{showDate(show.date)} · {show.time} · {venues[show.venue]}</h2>
+      <span className={s.pill}>{show.buyout?'Buyout':show.status.replaceAll('_',' ')}</span>
+    </div>
     {data.more&&<p className={s.sub}>Showing 50 matches. Narrow your search.</p>}
-    {!allowed?<p role="alert">Choose an eligible performance.</p>:!contacts.length?<p role="alert">Link the company and contact at this venue in Customers first.</p>:
+    {!allowed?<p className={s.card} role="alert">Choose an eligible performance.</p>:!contacts.length?
+      <section className={s.card}><h3>{data.search?'No matching contacts':'No linked contacts'}</h3>
+        <p role="alert">Link the company and contact at this venue in Customers first.</p>
+        <div className={s.actions}><Link className="secondary" href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link>
+          {data.search&&<Link prefetch={false} className={s.link} href={'/corporate?show='+show.id+(buyout?'&mode=buyout':'')+(source?'&enquiry='+encodeURIComponent(source.ref):'')}>Clear search</Link>}
+        </div>
+      </section>:
       buyout?<FullShow data={data} busy={busy} save={submit}/>:<DirectTerms data={data} show={show} save={submit} source={source} busy={busy}/>}
     {message}
   </>;
@@ -343,10 +369,21 @@ function FunctionPlan({record,save,busy}:EditProps){
     save({action:'operations',operations});
   }
   return <form onSubmit={submit} className={fields}>
-    <div className={s.grid}>
-      {(Object.keys(notes) as (keyof typeof notes)[]).map(k=><label key={k}>{notes[k]}
-        <textarea className="field" name={k} defaultValue={plan[k]} maxLength={['managerName','employeeName'].includes(k)?200:
-          ['wristbandDetails','settlementContact'].includes(k)?500:4000}/></label>)}
+    <h2>Function details</h2>
+    {([
+      ['Guest arrangements',['eventRequirements','runningOrder','dietaryNotes','accessibilityNotes','specialRequests','wristbandDetails']],
+      ['Service and settlement',['barRequests','barLimitInstructions','alcoholRestrictions','settlementContact','gratuityAllocation','functionNotes']],
+      ['Team',['employeeName','managerName']],
+    ] as const).map(([name,keys])=><section key={name} className={w.group}>
+      <h3>{name}</h3>
+      <div className={s.grid}>
+        {keys.map(k=><label key={k}>{notes[k]}
+          <textarea className="field" name={k} defaultValue={plan[k]} maxLength={['managerName','employeeName'].includes(k)?200:
+            ['wristbandDetails','settlementContact'].includes(k)?500:4000}/></label>)}
+      </div>
+    </section>)}
+    <div className={w.group}><h3>Bar service</h3>
+    <div className={w.fields}>
       <label>Bar service<select className="field" name="barServicePlan" defaultValue={plan.barServicePlan}>
         <option value="not-confirmed">Not confirmed</option><option value="limited">Limited</option>
         <option value="no-bar-tab">No Bar Tab</option><option value="open">Open Bar Tab</option>
@@ -354,7 +391,8 @@ function FunctionPlan({record,save,busy}:EditProps){
       <label>Operational bar limit (R)<input className="field" type="number" min="0" step="0.01" name="limit" defaultValue={plan.operationalBarLimit??''}/></label>
     </div>
     <p className={s.sub}>Service limits and checklist entries do not record a payment.</p>
-    <details><summary>Function checklist</summary><div className={s.form}>
+    </div>
+    <details className={w.disclosure}><summary>Function checklist</summary><div className={s.form}>
       {corporateChecklistItems.map(item=><div key={item.id} className={s.grid}>
         <label>{item.label}<select className="field" name={item.id} defaultValue={plan.checklist[item.id].status}>
           {(['needs-attention','complete','not-applicable'] as CorporateBookingOperations['checklist']['payment-full']['status'][]).map(status=>
@@ -401,7 +439,7 @@ export function Editor({record}:{record:RecordData}){
   </>;
   return <>
     {panel?<div className={s.actions}><button className="secondary" disabled={busy} onClick={()=>{lock.dispose();select('')}}>Cancel editing</button>{lock.controls}</div>:
-      <div className={s.actions}>
+      <div className={w.actionGrid}>
         {record.active&&<button className="secondary" onClick={()=>begin('function')}>Edit function details</button>}
         {record.active&&!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
         {record.increase&&<button className="secondary" onClick={()=>{setCount('');begin('increase')}}>Add guests</button>}

@@ -32,8 +32,8 @@ export function Eft({reference,version,today,fresh,entry}:{reference:string,vers
     }catch{setError('Payment could not be confirmed. Retry with the same details to check the saved receipt.')}
     finally{lock.current=false;setBusy(false)}
   }
-  return <form className={s.card+' '+s.form} onSubmit={save} onChange={()=>{attempt.current='';setError('')}}>
-    {entry?<><h2>Correct Payment Details</h2>
+  return <form className={entry?s.form:s.card+' '+s.form} onSubmit={save} onChange={()=>{attempt.current='';setError('')}}>
+    {entry?<>
       <p>{entry.bank} · {money(entry.amount)}</p>
       <label>Corrected EFT amount (R)<input name="amount" className="field" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00"/></label>
       <p className={s.sub}>The original bank evidence stays on file. No refund is issued.</p></>:<>

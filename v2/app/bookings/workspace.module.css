@@ -1,0 +1,50 @@
+/* Local form groups adapt to the available panel width, including drawers. */
+.fields,.choices{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));align-items:start}
+.fields>*{min-width:0}
+.fields>label{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--muted);font-weight:650}
+.fields :is(input,textarea,select){min-width:0;max-width:100%;color:var(--ink);font-weight:500}
+.full{grid-column:1/-1}
+.choices{gap:6px 16px}
+.choices label{display:flex;align-items:center;gap:9px;min-height:38px;cursor:pointer;font-size:13px;font-weight:650}
+.choices input{margin:0;flex:none}
+.group{min-width:0;margin:0;display:grid;gap:12px;padding:0;border:none}
+.group+.group{padding-top:16px;border-top:1px solid var(--line)}
+.group h3{font-size:16px}
+.group p{margin:0;font-size:13px;color:var(--muted)}
+.figures{display:grid;gap:7px;grid-template-columns:minmax(0,1fr) minmax(min-content,auto);margin:0}
+.figures dt{color:var(--muted)}
+.figures dd{margin:0;text-align:right;font-weight:720;white-space:nowrap}
+.figures dt:first-child,.figures dd:nth-child(2){color:var(--ink);font-weight:750}
+.panel{border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--raised) 70%,var(--panel));display:grid;gap:10px;min-width:0}
+.panel+.panel{margin-top:10px}
+.disclosure{border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}
+.disclosure>summary{font-size:14px;font-weight:720;padding:14px 42px 14px 18px}
+.disclosure>summary::after{right:20px}
+.package{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;overflow-wrap:anywhere}
+.package small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.disclosure>summary:hover{color:var(--accent-ink)}
+.disclosure[open]>summary{border-bottom:1px solid var(--line)}
+.disclosure>:not(summary){padding:16px}
+@media(max-width:500px){.choices{gap:4px}.choices label{min-height:42px}.fields{gap:12px}.disclosure>:not(summary){padding:12px}.panel{padding:12px}}
+.actionGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));gap:8px}
+.actionGrid>button{padding:12px 16px;font-size:13px;border-radius:12px}
+.actionGrid:empty{display:none}
+.sale{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.stack{min-width:0;display:grid;gap:14px}
+.checkout{position:sticky;top:calc(var(--header) + 16px)}
+.sale .numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.review>div{padding:12px 15px}
+.review>div:has(>strong+strong){background:var(--tint);color:var(--accent-ink)}
+.review>div>:last-child:is(b,strong){white-space:nowrap}
+.extra{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.extra+.extra{border-top:1px solid var(--line);padding-top:12px}
+.extra>label:first-child{flex:1 1 165px;cursor:pointer}
+.extra>label:first-child>span{display:flex;align-items:center;gap:8px;min-height:38px}
+.extra>label:nth-child(2){flex:0 0 90px}
+.extra>label:has(input:checked) span{color:var(--ink)}
+.reservations{display:grid;gap:16px;min-width:0}
+.reservations article{background:var(--panel)}
+.reservations article>div:first-child a{min-height:32px}
+.reservations article>div:last-child button{min-height:42px;padding-inline:14px;font-size:13px}
+@media(max-height:760px){.checkout{position:static}}
+@media(max-width:810px){.checkout{position:static}.sale{grid-template-columns:minmax(0,1fr)}}

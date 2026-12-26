@@ -1,3 +1,4 @@
+import c from './academy.module.css';
 import Link from 'next/link';
 import {getDefaultOpenQuickStartSections,type QuickStartSectionId} from '@/lib/quickStartGuide';
 import s from '../desk.module.css';
@@ -23,7 +24,7 @@ const guides:Record<QuickStartSectionId,[string,string,string?]>={
 
 export function QuickStart({sections}:{sections:QuickStartSectionId[]}){
   const open=getDefaultOpenQuickStartSections(sections);
-  return <div className={s.grid}>{sections.map(key=>{
+  return <div className={s.grid+' '+c.guides}>{sections.map(key=>{
     const [title,copy,href]=guides[key];
     return <details key={key} className={s.card} open={open.has(key)}>
       <summary><b>{title}</b></summary><p>{copy}</p>

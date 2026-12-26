@@ -3,6 +3,7 @@ import {useRouter} from 'next/navigation';
 import {useState,type FormEvent} from 'react';
 import type {phraseDesk} from '../../lib/experience-phrase';
 import {venues} from '../../lib/common';
+import c from './settings.module.css';
 import s from '../desk.module.css';
 
 type Desk=ReturnType<typeof phraseDesk>;
@@ -42,14 +43,15 @@ export function Phrases({desk}:{desk:Desk}){
       <label>Instruction<input className="field" name="instruction" required maxLength={240} defaultValue={config.instruction}/></label>
       <button className="secondary" disabled={pending}>Save preferences</button>
     </form>
-    <div className={s.list}>{schedules.map(item=><div className={s.row} key={item.id}>
+    {!!schedules.length&&<div className={s.list}>{schedules.map(item=><div className={s.row} key={item.id}>
       <div><b>{item.phrase}</b><small>{item.startDate}{item.scopeType==='range'?' – '+item.endDate:''}
         {item.showId?' · #'+item.showId:''}{item.startTime?' · '+item.startTime+'–'+item.endTime:''} · {item.status}</small></div>
       {item.status!=='expired'&&<div className={s.actions}>
         <button className="secondary" disabled={pending} onClick={()=>reset(item)}>Edit</button>
         <button className="secondary" disabled={pending} onClick={()=>change(item.enabled?'disable':'enable',{id:item.id})}>{item.enabled?'Disable':'Reactivate'}</button>
       </div>}
-    </div>)}</div>
+    </div>)}</div>}
+    <h3 className={c.scheduleHeading}>{editing?'Edit schedule':'New schedule'}</h3>
     <form className={s.form} key={editing?.id??'new'} onSubmit={save}>
       <label>Phrase<input className="field" required name="phrase" minLength={2} maxLength={80} defaultValue={editing?.phrase}/></label>
       <label>Applies to<select className="field" value={scope} onChange={e=>choose(e.target.value)}>

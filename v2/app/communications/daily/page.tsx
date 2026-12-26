@@ -1,3 +1,4 @@
+import {CommunicationsNav} from '../navigation';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
@@ -14,8 +15,8 @@ export default async function Daily(){
   return <div className={s.wrap}>
     <div className={s.top}>
       <div><p className="eyebrow">{enabled?time+' SAST':'Schedule off'}</p><h1>Daily Booking Review</h1></div>
-      <Link className="secondary" href="/communications">Communications</Link>
     </div>
+    <CommunicationsNav user={user}/>
     <div className={s.grid}>
       <DailySettings settings={settings} subscription={subscription}/>
       <section className={s.card}>

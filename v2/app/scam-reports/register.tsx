@@ -301,7 +301,7 @@ export function Register({owner}:{owner:boolean}){
   }
   return <>
     <div className={s.bar}>
-      <div className={s.actions} role="group" aria-label="Report status">
+      <div className={css.segment} role="group" aria-label="Report status">
         {[['','All'],['new','New'],['reviewed','Reviewed']].map(([value,label])=>
           <button className={query.status===value?'primary':'secondary'} key={label} aria-pressed={query.status===value}
             disabled={busy} onClick={()=>change(value)}>{label}</button>)}
@@ -322,7 +322,8 @@ export function Register({owner}:{owner:boolean}){
           <button className="secondary" onClick={()=>setQuery({...query})}>Retry</button>
         </div>}
         {shown?.data&&<>
-          {!shown.data.rows.length?<p className={s.sub}>No reports match these filters.</p>:
+          {!shown.data.rows.length?<div className={css.empty}><Search size={25} aria-hidden/><h2>No reports match these filters.</h2>
+            {(query.status||query.search)&&<button className={s.link} onClick={()=>change('',1,'')}>View all reports</button>}</div>:
             <div className={s.list}>
               {shown.data.rows.map(row=><button className={css.entry} key={row.id} disabled={busy||typing}
                 aria-pressed={row.id===selected} onClick={()=>{setSelected(row.id);setMessage('')}}>

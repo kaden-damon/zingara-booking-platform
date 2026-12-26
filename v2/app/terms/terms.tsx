@@ -2,6 +2,8 @@
 import {useState} from 'react';
 import {adminIpUndertaking as terms} from '@/lib/adminIpUndertaking';
 import s from '../desk.module.css';
+import {ShieldCheck} from 'lucide-react';
+import css from '../security/security.module.css';
 
 export function Terms(){
   const [agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -14,7 +16,7 @@ export function Terms(){
       throw Error();
     }catch{setError('Unable to confirm. Please try again.');setBusy(false)}
   }
-  return <section className={s.wrap}><div className={s.card}>
+  return <section className={s.wrap+' '+css.terms}><div className={s.card}><ShieldCheck size={26} aria-hidden/>
     <p className="eyebrow">Version 1.0 Platform Update</p>
     <h1>{terms.title}</h1>
     <p>We&apos;ve updated our platform access terms.</p>

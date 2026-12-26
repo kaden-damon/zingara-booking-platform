@@ -3,9 +3,10 @@
 import {usePrivateView} from '../verification/use-private-view';
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { CircleCheck } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CreditCard, Images, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { parseScamReport, scamPrivacyNotice, scamReportDisclaimer } from '@/lib/scamReports';
 import desk from '../desk.module.css';
+import safety from '../verification/verify.module.css';
 import styles from './report.module.css';
 
 const endpoint='/api/admin/scam-reports/submit';
@@ -67,10 +68,10 @@ export function ReportForm() {
     }
   }
 
-  const back=<button type="button" className="secondary" disabled={busy} onClick={()=>router.replace('/scam-reports')}>Back</button>;
-  return <article className={desk.wrap+' '+styles.wrap}>
+  const back=<button type="button" className="secondary" disabled={busy} onClick={()=>router.replace('/scam-reports')}><ArrowLeft size={16} aria-hidden/>Back</button>;
+  return <article className={desk.wrap+' '+styles.wrap+' '+safety.assistance}>
     <div className={desk.top}><div>
-      <p className="eyebrow">Private preview · Fictional information only</p>
+      <p className="eyebrow"><LockKeyhole size={14} aria-hidden/>Private preview · Fictional information only</p>
       <h1 tabIndex={-1} ref={heading}>{complete?'Report Received':'Report a Scam'}</h1>
     </div></div>
     {complete && report ? <section role="status" className={desk.card}>
@@ -83,9 +84,10 @@ export function ReportForm() {
           <label>Your name<input className="field" name="contactName" maxLength={120}/></label>
           <label>Your email<input className="field" type="email" name="contactEmail" required maxLength={254}/></label>
         </div>
-        <label>What happened?<textarea className="field" name="description" required maxLength={3000} rows={4}/></label>
+        <label>What happened?<textarea className="field" name="description" aria-describedby="safety-note" required maxLength={3000} rows={4}/></label>
+        <p className={desk.sub+' '+styles.notice} id="safety-note"><ShieldCheck size={16} aria-hidden/>Do not include passwords, PINs, card or banking details.</p>
         <details>
-          <summary>Contact and payment details (optional)</summary>
+          <summary><CreditCard size={17} aria-hidden/>Contact and payment details (optional)</summary>
           <label>Website or listing<input className="field" type="url" name="website" maxLength={1000} placeholder="https://"/></label>
           <div className={desk.grid}>
             <label>Telephone or WhatsApp<input className="field" type="tel" name="reportedPhone" maxLength={50}/></label>
@@ -95,8 +97,8 @@ export function ReportForm() {
           </div>
         </details>
         <details>
-          <summary>Supporting images (optional)</summary>
-          <label>Supporting images (optional)<input className="field" type="file" multiple accept={types.join(',')} onChange={event=>{
+          <summary><Images size={17} aria-hidden/>Supporting images (optional)</summary>
+          <label><input aria-label="Supporting images (optional)" aria-describedby="attachment-guide" className="field" type="file" multiple accept={types.join(',')} onChange={event=>{
             const selected=Array.from(event.currentTarget.files??[]);
             const problem=selected.length>5 || selected.some(file=>file.size>4194304)?
               'Choose up to five images, each smaller than 4 MB.':
@@ -105,19 +107,18 @@ export function ReportForm() {
             setFiles(problem?[]:selected);
             setError(problem);
           }}/></label>
-          <p className={desk.sub}>Up to five JPEG, PNG or WebP images, 4 MB each. Use screenshots of PDF tickets.</p>
+          <p className={desk.sub} id="attachment-guide">Up to five JPEG, PNG or WebP images, 4 MB each. Use screenshots of PDF tickets.</p>
         </details>
-        <p className={desk.sub}>Do not include passwords, PINs, card or banking details.</p>
         <details>
-          <summary>Privacy and safety</summary>
+          <summary><LockKeyhole size={17} aria-hidden/>Privacy and safety</summary>
           <p className={desk.sub}>{scamPrivacyNotice} <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</a></p>
         </details>
         <label className={styles.check}><input type="checkbox" required name="acknowledged"/>I understand that a report does not verify a booking, guarantee admission or establish fraud.</label>
       </fieldset> : <p role="status">Report saved: {report.reference}</p>}
       {error && <p className={desk.error} role="alert">{error}</p>}
-      <div className={desk.actions}>
-        <button className="primary" type="submit" disabled={busy}>{busy?'Saving...':report?'Retry images':'Submit report'}</button>
+      <div className={desk.actions+' '+styles.actions}>
         {back}
+        <button className="primary" type="submit" disabled={busy}>{busy?'Saving...':report?'Retry images':'Submit report'}</button>
       </div>
     </form>}
   </article>;

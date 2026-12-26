@@ -1,14 +1,58 @@
-.wrap{width:min(92%,1100px);margin:36px auto}
-.wrap h1{margin:6px 0 24px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
-.wrap h2{font-size:19px}
-.wrap h3,.wrap b{font-size:14px}
-.wrap b{display:block;margin-bottom:3px}
-.wrap b::first-letter{text-transform:uppercase}
-.wrap p:not(:first-child),.wrap small{color:var(--muted);margin-top:6px;white-space:pre-line;overflow-wrap:anywhere}
-.status,.wrap section{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:24px;margin-bottom:20px}
-.status{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.status{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 22px}
 .status h2{color:var(--accent-ink)}
-.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-.columns article{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
-@media(max-width:720px){.columns{display:block}.status{flex-direction:column}}
+.status p,.evidence p,.evidence small,.feed small{display:block;font-size:13px;color:var(--muted);margin-top:5px}
+.evidence section,.feed{
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--panel);
+  padding:18px 22px;
+  min-width:0;
+}
+.evidence summary{display:flex;align-items:center;gap:10px;font-size:15px}
+.evidence summary svg{color:var(--muted);flex:none}
+.evidence details[open] summary{margin-bottom:14px}
+.evidence,.evidence>div,.stack{display:grid;align-items:start;gap:14px;min-width:0}
+.evidence{grid-template-columns:repeat(2,minmax(0,1fr))}
+.feed article,.evidence article{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.feed article b{display:block}
+.feed article b::first-letter{text-transform:uppercase}
+.feed p,.feed small,.evidence small{white-space:pre-line;overflow-wrap:anywhere}
+.feed .more{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.feed .more summary{color:var(--accent-ink)}
+.feed article p{margin-block:6px}
+.counts{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px;margin-top:14px}
+.counts span{overflow-wrap:anywhere;text-transform:capitalize}
+.counts b{font-size:14px}
+.evidence form{margin-top:14px}
+.log{display:grid;gap:10px;margin-top:12px}
+.log article{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0}
+.log a{min-height:28px}
+.links a{display:inline-flex;gap:6px;align-items:center;justify-content:space-between;padding:0 4px;font-weight:700;font-size:13px;min-height:36px}
+.links a:hover{color:var(--accent-ink)}
+.links svg{width:16px;height:16px;color:var(--muted)}
+.events article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.events time{white-space:nowrap}
+.events [data-outcome=success]{background:color-mix(in srgb,var(--success) 9%,var(--panel));color:var(--success)}
+.events [data-outcome=failed]{background:color-mix(in srgb,var(--danger) 9%,var(--panel));color:var(--danger)}
+.events article>div+div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.events p{margin-top:6px;font-size:13px}
+.events p span{white-space:nowrap}
+.controls>section{gap:14px}
+.controls>section label:has(input[type=checkbox]){color:var(--ink)}
+.save{padding:14px 18px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
+.save[data-dirty=true]{border-color:var(--accent-ink);position:sticky;bottom:8px;z-index:1}
+.confirm{border-inline-start:4px solid var(--accent-ink)}
+@media(min-width:1000px){
+  .log{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .evidence:has(details[open] .log){grid-template-columns:100%}
+}
+@media(max-width:800px){
+  .evidence,.events article{grid-template-columns:minmax(0,1fr)}
+  .status,.feed,.evidence section{padding:16px}
+  .status{align-items:start}
+}
+.overview strong[data-missing=true]{display:inline-flex;color:var(--muted);font-size:1.05rem;font-weight:650;min-height:32px;align-items:center}
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:4px 8px}
+.links a:hover{background:var(--soft);border-radius:8px}
+.links a svg{flex:none}
+@media(max-width:440px){.links a{font-size:12px;line-height:1.35}}

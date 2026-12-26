@@ -3,7 +3,7 @@
 import {returnTo} from '../../lib/destination';
 import Image from 'next/image';
 import { useState, useRef, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { PasskeyButton } from './passkey-button';
 import styles from './sign-in.module.css';
 
@@ -78,7 +78,7 @@ export function SignIn({next='/'}:{next?:string}) {
         maxLength={256} autoComplete={fresh?'new-password':'current-password'}
         placeholder={fresh?'At least 14 characters':'Password or first sign-in key'} />
       <button type="button" className={styles.visibility} onClick={()=>setVisible(v=>!v)}
-        aria-label={visible?'Hide password':'Show password'} aria-pressed={visible}>
+        aria-label={visible?'Hide password':'Show password'} title={visible?'Hide password':'Show password'} aria-pressed={visible}>
         {visible?<EyeOff size={17}/>:<Eye size={17}/>}
       </button>
     </span>
@@ -90,7 +90,7 @@ export function SignIn({next='/'}:{next?:string}) {
       <div className={styles.content}>
         <Image src="/brand/zingara-logo-landing.svg" alt="Zingara" width={138} height={138}
           unoptimized loading="eager" className={step==='start'?styles.logo:styles.mark}/>
-        <div className={styles.labelLine}><LockKeyhole size={13} aria-hidden="true"/>Private access</div>
+        <div className={styles.labelLine}><LockKeyhole size={14} aria-hidden/>Private access</div>
         <h1 tabIndex={-1} ref={title} className={styles.heading}>{heading[step]}</h1>
         <form key={step} onSubmit={submit} className={styles.form} aria-busy={busy}>
           {step==='start' && <>
@@ -127,7 +127,7 @@ export function SignIn({next='/'}:{next?:string}) {
             <div className={styles.codes}>{recoveryCodes.map((code,index)=><code key={index}>{code}</code>)}</div>
             <label className={styles.check}><input type="checkbox" required/>I’ve saved my recovery codes</label>
           </>}
-          {error && <div role="alert" className={styles.error}>{error}</div>}
+          {error && <div role="alert" className={styles.error}><CircleAlert size={17} aria-hidden/>{error}</div>}
           <button className={'primary '+styles.submit} type="submit" disabled={busy}>
             {busy?'Checking…':step==='challenge'||step==='enrol'?'Verify':'Continue'}
             {step==='challenge'||step==='enrol'?<ShieldCheck size={17} aria-hidden="true"/>:<ArrowRight size={17} aria-hidden="true"/>}
@@ -139,7 +139,7 @@ export function SignIn({next='/'}:{next?:string}) {
           {step==='recover' && <button type="button" className={styles.link} disabled={busy}
             onClick={()=>change('challenge')}>Use my authenticator</button>}
           {step!=='start' && step!=='signed-in' && <button type="button" className={styles.link} disabled={busy}
-            onClick={()=>change('start')}>Back to sign in</button>}
+            onClick={()=>change('start')}><ArrowLeft size={15} aria-hidden/>Back to sign in</button>}
         </form>
       </div>
     </div>

@@ -6,6 +6,7 @@ import {canManifest,exclusiveBooking} from '../../lib/manifest-scope';
 import {ArrivalRuntime} from './runtime';
 import {CheckIn} from './check-in';
 import s from '../desk.module.css';
+import css from './check-in.module.css';
 
 export const metadata={title:'Arrivals · Zingara'};
 export default async function Arrivals({searchParams}:{searchParams:Promise<{show?:string}>}){
@@ -16,9 +17,9 @@ export default async function Arrivals({searchParams}:{searchParams:Promise<{sho
   const choices=shows().filter(s=>scope.includes(s.venue)&&!['archived','venue_closure'].includes(s.status)
     &&(!s.buyout||exclusiveBooking(s.id)));
   const selected=choices.find(s=>s.id===Number(params.show));
-  return <section className={s.wrap}>
+  return <section className={s.wrap+' '+css.wrap}>
     <ArrivalRuntime/>
-    <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Arrivals</h1></div>
+    <div className={s.top}><div><p className="eyebrow">Performances</p><h1>Arrivals</h1></div>
       {canManifest(staff,'floor')&&<a className={s.link} href="/communications/operations">Operational notices</a>}
     </div>
     {choices.length?<CheckIn manage={canStaff(staff,'bookings:manage')} owner={staff.role==='owner'} floor={canManifest(staff,'floor')}

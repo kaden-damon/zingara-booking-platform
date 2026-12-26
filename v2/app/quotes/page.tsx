@@ -1,3 +1,4 @@
+import {FileText} from 'lucide-react';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requestAccess,AuthError} from '../../lib/auth';
@@ -8,6 +9,8 @@ import {showDate,venues} from '../../lib/common';
 import {QuoteEditor,RecordAcceptance} from './actions';
 import {Quotation} from './quotation';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
+import q from './quote.module.css';
 
 export default async function Quotes({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
@@ -50,19 +53,24 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
       {desk.acceptance&&<section className={s.card}><h2>Accepted by {desk.acceptance.acceptedBy}</h2>
         <p className={s.copy}>{desk.acceptance.evidence}</p><small>Recorded by {desk.acceptance.recorder}</small></section>}
       {current.open&&!latest&&current.version===0&&<QuoteEditor key={current.ref} enquiry={current} today={todaySA()}/>}
-      {current.open&&latest&&latest.status!=='accepted'&&<details key={current.ref+latest.version} className={s.card}>
+      {current.open&&latest&&latest.status!=='accepted'&&<details key={current.ref+latest.version} className={w.disclosure}>
         <summary>Revise quotation</summary>
         <QuoteEditor enquiry={current} previous={latest} today={todaySA()}/>
       </details>}
-      {history.filter(q=>q!==latest).map(q=><details key={q.version} className={s.card}><summary>Version {q.version} · {q.status}</summary><Quotation quote={q}/></details>)}
+      {history.filter(q=>q!==latest).map(q=><details key={q.version} className={w.disclosure}><summary>Version {q.version} · {q.status}</summary><Quotation quote={q}/></details>)}
     </>:ref!==undefined?<p role="alert">Enquiry unavailable.</p>:<>
-      <div className={s.list}>{enquiries.map(item=><Link key={item.ref} className={s.row} prefetch={false} href={'/quotes?ref='+item.ref+'&page='+page}>
+      {!!enquiries.length&&<div className={s.list}>
+        <div className={q.heading}><span>Company</span><span>Performance</span><span>Quotation</span></div>
+        {enquiries.map(item=><Link key={item.ref} className={q.record} prefetch={false} href={'/quotes?ref='+item.ref+'&page='+page}>
         <div><b>{item.company}</b><small>{item.ref} · {item.name}</small></div>
         <div>{showDate(item.date)}<small>{item.guests} guests · {venues[item.venue]}</small></div>
         <span className={s.pill}>{item.version?'Version '+item.version:item.open?'Create quotation':'Closed'}</span>
-      </Link>)}</div>
-      {!enquiries.length&&<p>No Corporate enquiries yet.</p>}
-      {pages>1&&<div className={s.actions}>
+      </Link>)}</div>}
+      {!enquiries.length&&<section className={s.card+' '+q.empty}>
+        <FileText size={28} aria-hidden/><h2>No Corporate enquiries yet.</h2>
+        <p className={s.sub}>Corporate enquiries will appear here when you can prepare a quotation.</p>
+      </section>}
+      {pages>1&&<div className={q.pager}>
         {page>1&&<Link href={'/quotes?page='+(page-1)} prefetch={false} className="secondary">Previous</Link>}
         <span>{page} of {pages}</span>{page<pages&&<Link href={'/quotes?page='+(page+1)} prefetch={false} className="secondary">Next</Link>}
       </div>}

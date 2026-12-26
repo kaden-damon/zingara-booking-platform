@@ -1,3 +1,6 @@
+import {ArrowRight,CircleCheck} from 'lucide-react';
+import {OperationsNav} from '../operations/navigation';
+import c from './academy.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {trainingStatusLabels,type TrainingStatus} from '@/lib/staffTraining';
@@ -32,10 +35,10 @@ export default async function Training({searchParams}:{searchParams:Promise<Reco
     <div className={s.top}><div><p className="eyebrow">{role}</p><h1>{register?'Training register':'Academy'}</h1></div>
       <div className={s.actions}>
         {register&&manager&&!!count&&<DownloadTraining query={query}/>}
-        {!exercise&&<Link className="secondary" href={register?'/training':'/training?register=1'} prefetch={false}>
-          {register?'Academy':'Training register'}</Link>}
+        {!exercise&&!register&&<Link className="secondary" href="/training?register=1" prefetch={false}>Training register</Link>}
       </div>
     </div>
+    <OperationsNav user={access.user}/>
     {exercise?<>
       <p className={s.sub}>Training only · No operational records, payments or messages are created.</p>
       <Exercise key={exercise.id+':'+exercise.revision} lesson={exercise}/>
@@ -71,13 +74,14 @@ export default async function Training({searchParams}:{searchParams:Promise<Reco
         {!record.correction&&!record.acknowledged&&record.subject===me&&<Respond id={record.id}/>}
         {manager&&!record.correction&&<RecordTraining people={people} me={me} today={today} previous={record}/>}
       </article>)}
-      {pages>1&&<nav className={s.bar}>{page>1&&<Link className="secondary" href={path(page-1)}>Previous</Link>}
+      {pages>1&&<nav className={s.bar} aria-label="Training register pages">{page>1&&<Link className="secondary" href={path(page-1)}>Previous</Link>}
         <span>Page {page} of {pages}</span>{page<pages&&<Link className="secondary" href={path(page+1)}>Next</Link>}</nav>}
     </>:<>
       <h2>Guided training</h2>
-      <div className={s.grid}>{modules.map(m=><Link key={m.id} prefetch={false} className={s.card} href={'/training?exercise='+m.id}>
-        <h3>{m.title}</h3><p className={s.sub}>{m.completed?'Completed':m.skipped?'Skipped':m.cursor?'Resume at step '+(m.cursor+1):'Start'}
+      <div className={c.modules}>{modules.map(m=><Link key={m.id} data-complete={m.completed} prefetch={false} className={s.card} href={'/training?exercise='+m.id}>
+        <h3>{m.title}{m.completed?<CircleCheck size={18} aria-hidden/>:<ArrowRight size={18} aria-hidden/>}</h3><p className={s.sub}>{m.completed?'Completed':m.skipped?'Skipped':m.cursor?'Resume at step '+(m.cursor+1):'Start'}
           {' · '}{m.count} steps{m.earned>0?' · '+m.earned+' completed':''}</p>
+        <progress value={m.completed?m.count:m.earned} max={m.count} aria-label={m.title+' progress'}/>
       </Link>)}</div>
       {!!history.length&&<details className={s.card}><summary>Training history</summary>
         {history.map((item,i)=><p key={i}>{modules.find(m=>m.id===item.module)?.title??item.module} · {item.version} · {item.action==='skip'?'Skipped':'Completed'} · {timestamp(item.date)}</p>)}

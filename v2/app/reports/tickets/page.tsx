@@ -1,3 +1,5 @@
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import type {TicketSalesSummary} from '@/lib/ticketSalesReport';
@@ -35,8 +37,8 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
   const manage=canStaff(access.user,'bookings:manage');
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Ticket Sales</h1></div>
-      <Link className="secondary" href="/reports" prefetch={false}>Booking report</Link>
     </div>
+    <ReportNav/>
     <p className={s.sub}>Ticket entitlements on paid and deposit-paid bookings by sale date in SAST. Amounts reflect current payments and balances.</p>
     <SalesFilters key={link(page)} filters={filters} performances={performances} ranges={ranges} permitted={permitted} pageSize={pageSize}>
       <div className={s.tiles}>{[['Tickets sold',summary.ticketsSold],['Bookings',summary.bookings],
@@ -47,7 +49,7 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
       <p className={s.sub}>Excluded in this sale range and venue scope · {excluded.complimentary} complimentary bookings, {excluded.inactiveLifecycle} inactive,
         {' '}{excluded.importedUnreliableSaleDate} imports without a reliable sale time and {report.unsupportedBuyouts} buyouts without ticket evidence.
         {' '}Imported counts use the recorded day. Unpaid bookings contribute no sold tickets.</p>
-      {!totalRows?<p>No matching bookings.</p>:<>
+      {!totalRows?<p className={r.empty}>No matching bookings.</p>:<>
         {report.venues.length>1&&<div className={s.list+' '+s.tabular}><table aria-label="Venue comparison">
           <thead><tr><th>Venue</th>{columns}</tr></thead>
           <tbody>{report.venues.map(row=><tr key={row.venue}><td>{venues[row.venue]}</td><Totals row={row}/></tr>)}</tbody>

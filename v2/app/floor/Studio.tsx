@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, ChevronRight, Redo2, RotateCcw, RotateCw, Search, Undo2 } from 'lucide-react';
+import { Armchair, ArrowLeft, Check, ChevronRight, Redo2, RotateCcw, RotateCw, Search, Undo2 } from 'lucide-react';
 import { money, showDate, venues, zones, type Show, type Zone } from '../../lib/common';
 import { mergeSource, assignmentEdit, assignmentProblem, canRelease, different, editOf, missingSingleFit, placementError, seatFits, type Command, type Edit, type LayoutPreview, type LayoutRef, type Party, type Plan, type Unit } from '../../lib/floor-model';
 import { Operations,type Panel } from './Operations';
@@ -422,7 +422,9 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
                   {p.contract&&<small>{p.contract.zones.reduce((n,z)=>n+(z.tables.length?z.guests:0),0)} of {p.guests} seated</small>}
                   {!!claims(p).length && <small>Tables · {claims(p).join(', ')}</small>}</span>
                 <span className={style.count}>{p.guests}</span><ChevronRight size={15}/>
-              </button>) : <p>{filter||scope!=='queue'?'No matching bookings':'No bookings eligible for single-table seating.'}</p>
+              </button>) : <div className={style.empty}><Armchair size={24} aria-hidden/><p>{filter||scope!=='queue'?'No matching bookings':'No bookings eligible for single-table seating.'}</p>
+                {(filter||scope!=='queue'||zone)&&<button type="button" className="secondary" onClick={()=>{setFilter('');setScope('queue');setZone('')}}>Reset filters</button>}
+              </div>
               : <>
                 {visible.map(t=><button className={style.row} key={t.id} onClick={()=>choose(t)}>
                   <span><b>Table {t.code}</b><small>{zones[t.zone]} · {t.capacity} chairs{t.kind?' · '+t.kind:''}</small></span>

@@ -1,3 +1,7 @@
+import {OperationsNav} from '../operations/navigation';
+import {FilterChips} from '../filter-chips';
+import c from '../operations/operations.module.css';
+import r from '../reports/reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
@@ -20,10 +24,11 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
   const {rows,scope,older,platform}=auditLog(actor,filters);
   const search=new URLSearchParams(filters);search.delete('older');
   return <section className={s.wrap}>
-    <div className={s.top}><h1>Audit Trail</h1><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
-    <form className={s.form} key={search.toString()} action="/audit">
+    <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Audit Trail</h1></div><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
+    <OperationsNav user={actor}/>
+    <form className={s.form+' '+r.filters} key={search.toString()} action="/audit">
       <div className={s.tools}>
-        <input className="field" name="q" aria-label="Search activity" placeholder="Search activity" defaultValue={filters.q}/>
+        <input className="field" name="q" type="search" aria-label="Search activity" placeholder="Search activity" defaultValue={filters.q}/>
         <select className="field" name="venue" aria-label="Venue" defaultValue={filters.venue}>
           <option value="">All permitted locations</option>{Object.entries(venues).filter(([k])=>scope.includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}
         </select>
@@ -41,19 +46,20 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
         </div>
       </details>
     </form>
-    <div className={s.list}>
+    <FilterChips path="/audit" params={search} labels={{actor:'Actor',action:'Action',category:'Category',reference:'Reference',from:'From',to:'To',venue:'Venue',outcome:'Outcome',q:'Search'}} values={{venue:venues[filters.venue as keyof typeof venues]}}/>
+    <div className={s.list+' '+c.events}>
       {!rows.length&&<p className={s.row}>No matching activity.</p>}
       {rows.map(row=><article className={s.row} key={row.id}>
         <div><b>{row.action}</b>
           <small>{row.actor||'Unknown actor'} · <time title={row.created+' UTC'} dateTime={row.created.replace(' ','T')+'Z'}>{when(row.created)} SAST</time></small>
           <small>{row.target} · {row.venue?venues[row.venue]:'Platform'} · #{row.id}</small>
-          {row.amount!==null&&<p>Payment {money(row.amount)} · Fee {money(row.fee??0)}</p>}
-          {row.beforeBalance!==null&&row.afterBalance!==null&&<p>Balance {money(row.beforeBalance)} → {money(row.afterBalance)}</p>}
-          {row.refund!==null&&<p>Refundable {money(row.refund)} · Forfeited {money(row.forfeited??0)}</p>}
+          {row.amount!==null&&<p>Payment <span className="money">{money(row.amount)}</span> · Fee <span className="money">{money(row.fee??0)}</span></p>}
+          {row.beforeBalance!==null&&row.afterBalance!==null&&<p>Balance <span className="money">{money(row.beforeBalance)}</span> → <span className="money">{money(row.afterBalance)}</span></p>}
+          {row.refund!==null&&<p>Refundable <span className="money">{money(row.refund)}</span> · Forfeited <span className="money">{money(row.forfeited??0)}</span></p>}
           {row.ack&&<small>Acknowledged by {row.ack} · {when(row.acknowledged!)} SAST</small>}
         </div>
-        <span className={s.pill}>{row.outcome}</span>
-        {platform&&!!row.alert&&!row.ack&&<Acknowledge id={row.id}/>}
+        <div><span className={s.pill} data-outcome={row.outcome}>{row.outcome}</span>
+        {platform&&!!row.alert&&!row.ack&&<Acknowledge id={row.id}/>}</div>
       </article>)}
     </div>
     <nav className={s.bar} aria-label="Activity pages">

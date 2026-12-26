@@ -4,6 +4,7 @@ import {useState,type ReactNode} from 'react';
 import type {TicketSalesReport,TicketSalesFilters} from '@/lib/ticketSalesReport';
 import {venues,type Venue} from '../../../lib/common';
 import {Download} from '../financial/Download';
+import r from '../reports.module.css';
 import s from '../../desk.module.css';
 
 type Props={
@@ -19,7 +20,7 @@ export function SalesFilters({permitted,filters,performances,ranges,pageSize,chi
     setDraft(d=>({...d,[key]:value,...(key==='venue'?{performanceId:''}:{})}));
   }
   return <>
-    <form className={s.form} action="/reports/tickets">
+    <form className={s.form+' '+r.filters} action="/reports/tickets">
       <div className={s.actions}>
         {Object.entries(ranges).map(([label,days])=>
           <button key={label} type="button" className="secondary"

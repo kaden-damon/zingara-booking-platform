@@ -3,7 +3,7 @@
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {Printer,RefreshCw} from 'lucide-react';
+import {Printer,RefreshCw,Download,ArrowLeft,ArrowRight} from 'lucide-react';
 import type {Manifest} from '../../../lib/manifest';
 import {arrivalLabel,manifestFloor,manifestView} from '../../../lib/manifest-filter';
 import type {ManifestKind} from '../../../lib/manifest-scope';
@@ -45,16 +45,18 @@ export function Sheet({data:{show,rows,tables},kind,daily}:{data:Manifest;kind:M
     finally{wait(false);}
   }
   return <section className={s.wrap+' '+m.sheet+' '+(floor?m.floor:m.daily)}>
+    <nav className={m.trail+' '+m.hide} aria-label="Manifests">
+      <a className={s.link} href={'/arrivals?show='+show.id}><ArrowLeft size={15}/>Back to arrivals</a>
+      {daily&&<Link className={s.link} prefetch={false} href={'/arrivals/manifest?show='+show.id+(floor?'':'&kind=floor')}>
+        {floor?'Daily':'Floor'} manifest <ArrowRight size={15}/></Link>}
+    </nav>
     <div className={s.top}>
       <div><p className="eyebrow">{venues[show.venue]} · {showDate(show.date)} · {show.time}</p><h1>{floor?'Floor':'Daily'} manifest</h1></div>
       <div className={s.actions+' '+m.hide}>
-        <a className={s.link} href={'/arrivals?show='+show.id}>Back to arrivals</a>
-        {daily&&<Link className={s.link} prefetch={false} href={'/arrivals/manifest?show='+show.id+(floor?'':'&kind=floor')}>
-          {floor?'Daily':'Floor'} manifest</Link>}
         <button className="icon" aria-label="Refresh manifest" disabled={pending}
           onClick={()=>refresh(()=>router.refresh())}><RefreshCw size={17}/></button>
         <button className="secondary" disabled={pending||empty} onClick={()=>window.print()}><Printer size={16}/>Print</button>
-        <button className="secondary" disabled={busy||pending||empty} onClick={download}>{busy?'Preparing…':'Download Excel'}</button>
+        <button className="primary" disabled={busy||pending||empty} onClick={download}><Download size={16}/>{busy?'Preparing…':'Download Excel'}</button>
       </div>
     </div>
     {error==='reauth'?<a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again to download</a>:
@@ -79,10 +81,13 @@ export function Sheet({data:{show,rows,tables},kind,daily}:{data:Manifest;kind:M
         <option value="status">Booking status</option><option value="balance">Balance due</option>
       </select>}
     </div>
+    {(query||status!=='active'||area||reply||sort!=='table')&&<div className={s.actions+' '+m.hide}>
+      <button className={s.link} onClick={()=>{search('');filter('active');zone('');rsvp('');order('table')}}>Clear filters</button>
+    </div>}
     <div className={s.tiles}>
       {[['Bookings',selected.length],['Guests',totals.guests],['Verified arrivals',totals.entered],
         ['Unreconciled bookings',totals.review],['Recorded balances',money(totals.balance)]].map(([title,value])=>
-        <div className={s.tile} key={title}><span>{title}</span><strong>{value}</strong></div>)}
+        <div className={s.tile} key={title}><span>{title}</span><strong className="money">{value}</strong></div>)}
     </div>
     <p className={s.sub} role="status">{pending?'Refreshing…':selected.length+' of '+rows.length+' bookings shown'} · Check tickets in Arrivals.</p>
     {floor?<div className={s.list} role="region" aria-label="Floor tables">
@@ -93,7 +98,7 @@ export function Sheet({data:{show,rows,tables},kind,daily}:{data:Manifest;kind:M
         <div>{party?.name??'Vacant'}<small>{party?.company}</small><small>{party?.ref}</small></div>
         <div>{status!==code&&status}{guests>0&&<small>{guests} {guests===1?'guest':'guests'}</small>}</div>
         <div>{party&&arrivalLabel(party)}<small>{notes}</small></div>
-        <div>{party&&primary&&party.balance>0&&<strong className={party.collect?css.balance:undefined}>{party.collect?'Balance Due':'Outstanding'} · {money(party.balance)}</strong>}
+        <div>{party&&primary&&party.balance>0&&<strong className={party.collect?css.balance:undefined}>{party.collect?'Balance Due':'Outstanding'} · <span className="money">{money(party.balance)}</span></strong>}
           <small>{party?.payment}</small></div>
       </div>)}
     </div>:<div className={s.list} role="region" aria-label="Manifest bookings">
@@ -107,7 +112,7 @@ export function Sheet({data:{show,rows,tables},kind,daily}:{data:Manifest;kind:M
         <div>{r.label}<small>RSVP · {r.rsvp}</small></div>
         <div>{arrivalLabel(r)}
           {r.valid!==null&&<small>Ticket status · {r.valid} valid</small>}</div>
-        <div>{r.balance>0&&<strong className={r.collect?css.balance:undefined}>{r.collect?'Balance Due':'Outstanding'} · {money(r.balance)}</strong>}<small>{r.payment}</small></div>
+        <div>{r.balance>0&&<strong className={r.collect?css.balance:undefined}>{r.collect?'Balance Due':'Outstanding'} · <span className="money">{money(r.balance)}</span></strong>}<small>{r.payment}</small></div>
       </Link>)}
     </div>}
   </section>;

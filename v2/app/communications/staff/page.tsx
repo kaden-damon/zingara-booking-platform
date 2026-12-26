@@ -1,3 +1,4 @@
+import {CommunicationsNav} from '../navigation';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
@@ -12,8 +13,8 @@ export default async function Staff(){
   const {history,routes,subscriptions}=staffNotices(user);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Staff emails</p><h1>Enquiry notifications</h1></div>
-      <Link className="secondary" href="/communications">Communications</Link>
     </div>
+    <CommunicationsNav user={user}/>
     <NoticeEditor routes={routes} subscriptions={subscriptions}/>
     <section className={s.list}>
       <div className={s.row}><h2>My latest notifications</h2></div>

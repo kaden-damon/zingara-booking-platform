@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {ArrowLeft} from 'lucide-react';
 import {notFound} from 'next/navigation';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {requireActor} from '../../../lib/auth';
@@ -18,8 +19,9 @@ export default async function Balance({searchParams}:{searchParams:Promise<{link
   const item=typeof link==='string'&&ownBalance(user,link);
   if(!item)notFound();
   const order=ownOrder(user.id,item.ref);
-  return <article className={s.wrap}>
-    <p className="eyebrow">{item.ref} · {showDate(item.date)}</p><h1>Booking balance</h1>
+  return <article className={s.wrap+' '+book.balance}>
+    <Link href={'/book?ref='+item.ref} className={book.back}><ArrowLeft size={16} aria-hidden/>Booking details</Link>
+    <header><p className="eyebrow">{item.ref} · {showDate(item.date)}</p><h1>Booking balance</h1></header>
     {item.status==='active'?<MaintenanceFallback initial={publicMaintenance()} action="payment"><section className={s.card}>
       <p>{venues[order.venue]} · {order.section} · {order.guests} {order.guests===1?'guest':'guests'}</p>
       <div className={s.bar}><span>{item.deposit?'Deposit due':'Balance due'}</span><strong>{money(item.amount)}</strong></div>
@@ -38,6 +40,5 @@ export default async function Balance({searchParams}:{searchParams:Promise<{link
       <p className={s.sub}>Isolated checkout. No money will be taken.</p>
       <PayBalance reference={item.ref} id={item.id} gross={item.amount+item.fee}/>
     </section></MaintenanceFallback>:<p>{item.status==='used'?'Payment received.':'This payment link is no longer available.'}</p>}
-    <Link href={'/book?ref='+item.ref} className={s.link}>Booking details</Link>
   </article>
 }

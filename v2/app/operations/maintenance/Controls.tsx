@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useState} from 'react';
 import type {PlatformMaintenanceConfig,PublicMaintenanceScope} from '@/lib/platformMaintenance';
 import type {maintenanceDesk} from '../../../lib/maintenance';
+import c from '../operations.module.css';
 import s from '../../desk.module.css';
 
 type Desk=ReturnType<typeof maintenanceDesk>;
@@ -63,9 +64,9 @@ export default function Controls({initial}:{initial:Desk}){
       if(!dirty||disabled)return;
       setReview(true);setError('');setMessage('');
     }}>
-      <div className={s.grid}>
+      <div className={s.grid+' '+c.controls}>
         <section className={s.card}>
-          <h2>Public Maintenance</h2>
+          <div className={s.bar}><h2>Public Maintenance</h2><span className={s.pill}>{config.public.enabled?'Active':'Off'}</span></div>
           <label><span className={s.actions}><input type="checkbox" disabled={disabled} checked={draft.public.enabled}
             onChange={e=>edit('public',{enabled:e.target.checked})}/>Enable Public Maintenance</span></label>
           <label>Scope<select className="field" disabled={disabled} value={draft.public.scope}
@@ -85,7 +86,7 @@ export default function Controls({initial}:{initial:Desk}){
           <Enabled item={config.public}/>
         </section>
         <section className={s.card}>
-          <h2>Staff Maintenance</h2>
+          <div className={s.bar}><h2>Staff Maintenance</h2><span className={s.pill}>{config.staff.enabled?'Active':'Off'}</span></div>
           <label><span className={s.actions}><input type="checkbox" disabled={disabled} checked={draft.staff.enabled}
             onChange={e=>edit('staff',{enabled:e.target.checked})}/>Enable Staff Maintenance</span></label>
           <label>Message / reason<textarea className="field" required rows={4} disabled={disabled} value={draft.staff.message} maxLength={4000}
@@ -94,7 +95,7 @@ export default function Controls({initial}:{initial:Desk}){
           <p className={s.sub}>The owner and Super Admins retain access. Maintenance stays active until disabled.</p>
         </section>
       </div>
-      {review?<section className={s.card}>
+      {review?<section className={s.card+' '+c.confirm}>
         <h2>Confirm maintenance changes</h2>
         {confirmations.map(prompt=><p key={prompt}>{prompt}</p>)}
         <p>Public · {draft.public.enabled?draft.public.scope==='full'?'Full Booking Journey':draft.public.scope==='payments'?'Payments':'Bookings':'Off'} · Staff · {draft.staff.enabled?'On':'Off'}</p>
@@ -103,7 +104,7 @@ export default function Controls({initial}:{initial:Desk}){
             onClick={()=>submit('save',{config:draft,revision:saved.revision,confirmed:true})}>Confirm changes</button>
           <button type="button" className="secondary" disabled={busy} onClick={()=>setReview(false)}>Back</button>
         </div>
-      </section>:<div className={s.actions}>
+      </section>:<div className={s.actions+' '+c.save} data-dirty={dirty}>
         <button className="primary" disabled={busy||!dirty}>Save Maintenance</button>
         {dirty&&<button type="button" className="secondary" disabled={busy}
           onClick={()=>{setDraft(config);setError('');setMessage('');}}>Discard changes</button>}

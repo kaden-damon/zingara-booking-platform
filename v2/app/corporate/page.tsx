@@ -12,6 +12,8 @@ import {showPreference} from '../../lib/corporate-request';
 import {getCorporateOperationsReadiness} from '@/lib/corporateBookingOperations';
 import {Create,Editor,PackageEditor} from './forms';
 import s from '../desk.module.css';
+import {SectionNav} from '../section-nav';
+import w from '../bookings/workspace.module.css';
 
 const localTime=(at:number|string)=>new Date(at).toLocaleString('en-ZA',{
   timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short',
@@ -48,7 +50,8 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
         <p>Package v{plan.package.version} · {money(Math.round(plan.package.totalAmount*100))} · {plan.expected} expected
           {plan.final!=null&&' · '+plan.final+' final'}</p>
         <p>{plan.package.description}</p>{plan.package.exclusions.length>0&&<p>Excluded · {plan.package.exclusions.join(', ')}</p>}
-        <p>Base {money(plan.base)} · VAT {money(plan.vat)} · Additional guests {money(plan.additional)}</p>
+        <dl className={w.figures}><dt>Base</dt><dd>{money(plan.base)}</dd><dt>VAT</dt><dd>{money(plan.vat)}</dd>
+          <dt>Additional guests</dt><dd>{money(plan.additional)}</dd></dl>
         {record.agreement&&<p style={{overflowWrap:'anywhere'}}>Source · {record.agreement.sourceDocument}<br/>
           SHA-256 · {record.agreement.sourceSha256}</p>}
         {requirements&&<p>Meal requirements · {requirements.allocationUnconfirmed?
@@ -61,8 +64,12 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
         {!state.released&&<div className={s.tile}><span>{record.cancelled?'Original balance':'Outstanding'}</span><strong>{money(balance)}</strong></div>}
       </div>
       <p>{record.cancelled?'Cancelled':state.checkout?(balance?'Deposit received':!state.total?'Promotion applied':'Paid in full'):state.basis!=='unpaid'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
-        {!!state.checkout?.payment&&<> · Local checkout {money(state.checkout.payment)} · Transaction fee {money(state.checkout.fee)}</>}
-        {' · '}Tickets {money(state.ticket)} · Discount {state.promotion?.code} {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
+      </p>
+      <dl className={w.figures}>
+        {!!state.checkout?.payment&&<><dt>Local checkout</dt><dd>{money(state.checkout.payment)}</dd><dt>Transaction fee</dt><dd>{money(state.checkout.fee)}</dd></>}
+        <dt>Tickets</dt><dd>{money(state.ticket)}</dd><dt>Discount {state.promotion?.code}</dt><dd>{money(state.discount)}</dd>
+        <dt>Gratuity</dt><dd>{money(state.gratuity)}</dd>
+      </dl>
       {!state.released&&!record.recovery&&!record.cancelled&&record.followup&&<details>
         <summary>{record.paymentStatus==='payment-received'?'Payment received':
           record.paymentStatus==='payment-follow-up-due'?'Payment follow-up due':'Awaiting payment follow-up'}</summary>
@@ -88,6 +95,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
           'Check the performance, table assignments and ticket history before reinstating.'}</p>}
     </article>}
     {!state.released&&!record.recovery&&!record.cancelled&&<>
+      <div className={s.grid}>
       <article className={s.card}><h2>Function documents</h2>
         <div className={s.actions}>{([['function-brief','Function Brief',ready.function],['bar-brief','Bar Brief',ready.bar],['checklist','Checklist',ready.checklist]] as const)
           .map(([doc,title,status])=><a key={doc} className="secondary" href={'/api/corporate/brief?ref='+ref+'&document='+doc}>{title} · {status.completed}/{status.total}</a>)}</div>
@@ -101,6 +109,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
               target="_blank" rel="noreferrer" className={s.link}>Ticket {i+1} · QR</a>:<span key={t.id}>Ticket {i+1} · {t.status.replaceAll('_',' ')}</span>)}
           </div></details>}
       </article>
+      </div>
       {(record.active||record.canReseat)&&<Editor record={record}/>}
       {record.cancellable&&<ManageBooking reference={ref} staff register/>}
     </>}
@@ -117,7 +126,7 @@ function Buyouts({items}:{items:ReturnType<typeof activeBuyouts>}){
         </div>
         <span className={s.link}>{item.ref}</span>
       </Link>)}
-      {!items.length&&<p className={s.sub}>No active Buyouts.</p>}
+      {!items.length&&<p className={s.row}>No active Buyouts.</p>}
     </div></>;
 }
 
@@ -158,11 +167,16 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
         <p className={s.sub}>New versions apply to future agreements at {venues[current]}.</p>
         {packages.map(p=><PackageEditor key={current+p.id} item={p} venue={current}/>)}</>;
   }
-  return <div className={s.wrap}><div className={s.actions}>
-    <Link className="secondary" href="/bookings?kind=corporate" prefetch={false}>Corporate bookings</Link>
-    <Link className="secondary" href="/corporate" prefetch={false}>Corporate Direct</Link>
-    <Link className="secondary" href="/corporate?mode=active" prefetch={false}>Active Buyouts</Link>
-    {manage&&<><Link className="secondary" href="/corporate?mode=buyout" prefetch={false}>Full Show Buyout</Link>
-      <Link className="secondary" href="/corporate?mode=packages" prefetch={false}>Buyout packages</Link></>}
-  </div>{content}</div>;
+  return <div className={s.wrap}>
+    <SectionNav label="Corporate" items={[
+      {href:'/bookings?kind=corporate',label:'Corporate bookings',active:!!record},
+      {href:'/corporate',label:'Corporate Direct',active:!record&&!mode},
+      {href:'/corporate?mode=active',label:'Active Buyouts',active:mode==='active'},
+      ...manage?[
+        {href:'/corporate?mode=buyout',label:'Full Show Buyout',active:mode==='buyout'},
+        {href:'/corporate?mode=packages',label:'Buyout packages',active:mode==='packages'},
+      ]:[],
+    ]}/>
+    {content}
+  </div>;
 }

@@ -17,8 +17,8 @@ export default async function ManifestPage({searchParams}:{searchParams:Promise<
   try{result=dailyManifest(staff,Number(show),kind);}
   catch(error){
     if(!(error instanceof RequestError)||error.status!==409)throw error;
-    return <section><h1>Manifest unavailable</h1><p role="alert">Ask Box Office to review the saved agreement and table assignments.</p>
-      <a href={'/arrivals?show='+show}>Back to arrivals</a></section>;
+    return <section className="page-state"><h1>Manifest unavailable</h1><p role="alert">Ask Box Office to review the saved agreement and table assignments.</p>
+      <a className="secondary" href={'/arrivals?show='+show}>Back to arrivals</a></section>;
   }
   if(!result)redirect('/arrivals');
   return <Sheet key={kind+result.show.id} data={result} kind={kind} daily={canManifest(staff,'daily',result.show.venue)}/>;

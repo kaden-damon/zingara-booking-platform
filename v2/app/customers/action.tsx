@@ -6,6 +6,7 @@ import {archiveOptions,availableColumns,companyFields,defaultColumns,kinds,perso
 import type {DirectoryFilter} from '../../lib/customers';
 import {venues,type Venue} from '../../lib/common';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
 
 type Payload=Record<string,unknown>;
 type Props={tab:DirectoryTab;id:number|null;revision:number};
@@ -55,11 +56,18 @@ export function EditProfile({tab,id,revision,scope,values}:{scope:string[];value
       <option value="" disabled>Choose venue</option>
       {scope.map(v=><option value={v} key={v}>{venues[v as Venue]}</option>)}
     </select></label>}
-    <div className={s.grid}>{Object.entries(person?personFields:companyFields).map(([key,label])=><label key={key}>{label}
+    {(person?['Contact details','Guest preferences']:['Company details','Billing address']).map((section,index)=>
+      <section className={w.group} key={section}>
+      <h3>{section}</h3>
+      <div className={w.fields}>{Object.entries(person?personFields:companyFields).filter(([key])=>{
+        const secondary=person?['dietary','notes'].includes(key):key.startsWith('billing')&&key!=='billingEmail';
+        return secondary===(index===1);
+      }).map(([key,label])=><label className={['name','dietary','notes','billingCountry'].includes(key)?w.full:undefined} key={key}>{label}
       {['notes','dietary'].includes(key)?<textarea className="field" rows={3} maxLength={2000} name={key} defaultValue={values[key]}/>:
         <input className="field" name={key} type={key.toLowerCase().includes('email')?'email':'text'} required={['name','legalName'].includes(key)}
           maxLength={254} defaultValue={values[key]}/>}
     </label>)}</div>
+      </section>)}
     <button className="primary" disabled={busy}>{id?'Save changes':person?'Create customer':'Create company'}</button>{feedback}
   </form>
 }
@@ -83,8 +91,8 @@ export function ExportCustomers({filter,crm}:{filter:DirectoryFilter;crm:boolean
       archived:filter.archived||'active',venue:filter.venue||'all',from:form.get('from'),to:form.get('to'),kind:form.get('kind'),
       selectedIds,marketing:false,scopes:[form.get('scope')]});
   }
-  return <details className={s.list}><summary className={s.row}>Export customers</summary>
-    <form className={s.card} id="customers-export" onSubmit={submit}>
+  return <details className={w.disclosure}><summary>Export customers</summary>
+    <form className={s.form} id="customers-export" onSubmit={submit}>
       <div className={s.tools}>
         <select className="field" name="selection" aria-label="Export selection">
           <option value="all">All matching customers</option><option value="selected">Selected customers</option>
@@ -95,13 +103,13 @@ export function ExportCustomers({filter,crm}:{filter:DirectoryFilter;crm:boolean
           .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
         <select className="field" name="format" aria-label="Export format"><option value="csv">CSV</option><option value="xlsx">Excel</option></select>
       </div>
-      <div className={s.grid}><label>Performance from<input className="field" name="from" type="date"/></label>
+      <div className={w.fields}><label>Performance from<input className="field" name="from" type="date"/></label>
         <label>Performance to<input className="field" name="to" type="date"/></label></div>
-      <div className={s.grid}>{availableColumns(crm).map(key=><label key={key}>
+      <h3>Columns</h3><div className={w.choices}>{availableColumns(crm).map(key=><label key={key}>
         <input type="checkbox" name="columns" value={key} defaultChecked={defaultColumns.includes(key)}/> {customerExportColumns[key]}
       </label>)}</div>
       <p className={s.sub}>{archiveOptions[filter.archived as keyof typeof archiveOptions]??'Active'} · Refund data unavailable. Marketing consent unverified.</p>
-      <button className="primary" disabled={busy}>{busy?'Preparing…':'Download customers'}</button>
+      <div className={s.actions}><button className="primary" disabled={busy}>{busy?'Preparing…':'Download customers'}</button></div>
       {warning&&<p role="alert">{warning}</p>}{feedback}
     </form>
   </details>

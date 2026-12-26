@@ -10,7 +10,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
-  MapPin, Minus, Plus, Ticket, UsersRound, Utensils,
+  CircleX, Download, MapPin, Minus, Plus, ReceiptText, Ticket, UsersRound, Utensils,
 } from 'lucide-react';
 import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
 import {CorporateFields,Preference} from './corporate';
@@ -36,7 +36,7 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
   const [selectedMonth,setMonth] = useState(initial?.slice(0,7) ?? months[0]);
   const [selected,setSelected] = useState(initial ?? '');
   const month = months.includes(selectedMonth) ? selectedMonth : months[0];
-  if (!month) return <p className={s.subtle}>No upcoming performances available.</p>;
+  if (!month) return <div className={s.empty}><CalendarDays size={25} aria-hidden/><p>No upcoming performances available.</p></div>;
   const index = months.indexOf(month);
   const [year,number] = month.split('-').map(Number);
   const first = new Date(Date.UTC(year,number-1,1));
@@ -63,11 +63,11 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
       })}
     </div>
     <div aria-live="polite" className={s.list}>
-      {!date && <p>No performances available this month.</p>}
+      {!date && <p className={s.empty}>No performances available this month.</p>}
       {active.filter(show => show.date===date).map(show => {
         const sold = isSoldOut(show);
         return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice} onClick={() => choose(show)}>
-          <span><b>{showDate(show.date)}</b>
+          <span><b className="nowrap">{showDate(show.date)}</b>
             {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
             <small>{sold ? 'Sold out' : show.fullOnly ? 'Full payment required' : 'The Royal Countess'}</small></span>
           <span className={sold ? s.wait : 'primary'}>{sold ? 'Join Waitlist' : 'Continue'}<ArrowRight size={15}/></span>
@@ -84,7 +84,7 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
 
 function Bill({summary:b,paid=false,amendment,paymentRequired}:{summary:Summary;paid?:boolean;amendment?:GuestOrder['amendment'];paymentRequired?:number}) {
   return <dl className={s.bill}>
-    <div><dt>{b.guests} × {money(b.price)}</dt><dd>{money(b.guests*b.price)}</dd></div>
+    <div><dt>{b.guests} × <span className="money">{money(b.price)}</span></dt><dd>{money(b.guests*b.price)}</dd></div>
     {b.addons > 0 && <div><dt>Meals</dt><dd>{money(b.addons)}</dd></div>}
     {!!b.discount&&<div><dt>Discount</dt><dd>−{money(b.discount)}</dd></div>}
     {!!amendment?.barCredit&&<div><dt>Bar allocation</dt><dd>{money(amendment.barCredit)}</dd></div>}
@@ -142,7 +142,7 @@ export function BookingSearch({missing,venue:initial,lookupScope}:{missing:strin
     queueMicrotask(()=>{if(field.current && field.current.value!==missing) setFailed(false);});
   },[missing]);
   return <>
-    {lookupScope&&venue&&<p>{venues[venue]}</p>}
+    {lookupScope&&venue&&<p className={s.location}><MapPin size={16} aria-hidden/>{venues[venue]}</p>}
     <div className={s.tabs} role="group" aria-label="Find My Booking">
       {(['recent','email','mobile'] as const).filter(option=>!lookupScope||option!=='recent').map(option=><button key={option} type="button" disabled={searching}
         aria-pressed={mode===option} onClick={()=>{select(option);setFailed(false);setError('');}}>
@@ -201,7 +201,7 @@ function TicketPass({reference,id,index,used,children}:{reference:string;id:numb
   </div>;
 }
 
-export function Confirmation({initial}:{initial: GuestOrder}) {
+export function Confirmation({initial,quotations}:{initial: GuestOrder;quotations?:ReactNode}) {
   const [order,setOrder] = useState(initial);
   const [open,setOpen]=useState<Record<number,boolean>>({});
   useEffect(()=>{
@@ -256,56 +256,76 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
     } catch (err) {setError((err as Error).message);}
     finally {setSaving(false);}
   }
-  return <article className={s.document}>
+  const active=order.kind==='booking'&&(order.status==='confirmed'||order.status==='checked_in');
+  const closed=order.status==='cancelled'||order.status==='refunded';
+  return <article className={s.document+(active?' '+s.directory:'')}>
     <Link href={'/book?mine=1&venue='+order.venue} className={s.back}><ArrowLeft size={16}/> My bookings</Link>
-    <div className={s.result}><CircleCheck size={26}/> {order.ref}</div>
+    <div className={s.result} data-state={closed?'closed':order.paymentRequired?'pending':'received'}>
+      {closed?<CircleX size={20} aria-hidden/>:order.paymentRequired?<Clock3 size={20} aria-hidden/>:<CircleCheck size={20} aria-hidden/>}
+      {order.ref}
+    </div>
     <h1>{order.kind==='booking' ? order.paymentRequired?'Payment pending':order.status==='confirmed' ? 'Booking confirmed' : order.status==='cancelled'?'Booking cancelled':'Booking details' :
       order.secret?'Request received':order.kind==='waitlist' ? 'Waitlist request received' : 'Corporate enquiry received'}</h1>
     {order.secret&&<p>You&apos;re on the list. We&apos;ll be in touch if we can make a little magic happen.</p>}
-    <p>{venues[order.venue]} · {showDate(order.date)}</p>
-    <p>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
+    <div className={s.meta}>
+      <p><CalendarDays size={16} aria-hidden/>{venues[order.venue]} · {showDate(order.date)}</p>
+      <p><UsersRound size={16} aria-hidden/>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
+      {active&&order.tickets.length>0&&<a href="#tickets"><Ticket size={16} aria-hidden/>View tickets</a>}
+    </div>
+    {quotations}
     {order.corporate&&<Preference item={order.corporate}/>}
     {order.status==='cancelled'&&order.cancellation&&<Settlement policy={order.cancellation}/>}
-    {order.kind==='booking'&&(order.status==='confirmed'||order.status==='checked_in') && <>
-      <Bill summary={order} paid amendment={order.amendment} paymentRequired={order.paymentRequired}/>
-      {order.balanceLink&&<Link href={'/book/balance?link='+order.balanceLink} prefetch={false} className="secondary">
-        {order.linkAmount&&order.linkAmount<order.balance?'View payment link':'Pay outstanding balance'}</Link>}
-      {order.notice && <PaymentTerms heading={order.paymentHeading} lines={order.notice.split('\n')} className={s.terms}/>}
-      <h2>Your evening</h2>
-      {order.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
-      {order.inclusions.map(text=><p key={text}>{text}</p>)}
-      {order.tickets.length>0&&<h2>Tickets</h2>}
-      {order.experience&&<div className={s.fold}>
-        <strong>{order.experience.heading}</strong><p>{order.experience.phrase}</p><p>{order.experience.instruction}</p>
-      </div>}
-      {order.status==='confirmed' && order.tickets.length>1 && order.tickets.every(ticket=>ticket.status==='valid' && ticket.issued) &&
-        <button className={s.back} disabled={pending} onClick={()=>download(null)}>{downloading===null?'Preparing ticket ZIP…':'Download All Tickets'}</button>}
-      {order.tickets.map((ticket,index) => <details className={s.fold} key={ticket.id} open={!!open[ticket.id]}
-        onToggle={event=>{
-          const expanded=event.currentTarget.open;
-          setOpen(current=>!!current[ticket.id]===expanded?current:{...current,[ticket.id]:expanded});
-        }}>
-        <summary>Ticket {index+1} of {order.tickets.length} · {ticket.name || 'Add guest name'}</summary>
-        <p>{order.ref} · {order.section} · Table TBC</p>
-        {ticket.status==='valid' && order.status==='confirmed' ? <>
-          {open[ticket.id] && ticket.issued && <TicketPass reference={order.ref} id={ticket.id} index={index+1} used={used}>
-            <button className="secondary" disabled={pending} onClick={()=>download(ticket.id)}>{downloading===ticket.id?'Preparing PDF…':'Download Ticket'}</button>
-          </TicketPass>}
-          <form key={ticket.revision} onSubmit={event => rename(event,ticket.id,ticket.revision)}
-            onChange={()=>{setSaved(undefined);setError('');}} autoComplete="off">
-            <fieldset className={s.fields} disabled={pending}>
-              <label>Guest name<input className="field" name="name" maxLength={120} required defaultValue={ticket.name}/></label>
-              <label>Guest email (optional)<input className="field" name="email" type="email" maxLength={254} defaultValue={ticket.email}/></label>
-              <label>Guest mobile (optional)<input className="field" name="mobile" type="tel" maxLength={32} defaultValue={ticket.mobile}/></label>
-              <button className="secondary">Save ticket</button>
-            </fieldset>
-          </form></> : <p>{ticket.status==='checked_in'?'Checked in':ticket.status}</p>}
-      </details>)}
-      {order.manageable&&order.tickets.every(t=>t.status==='valid')&&<ManageBooking reference={order.ref} guests={order.guests} total={order.total} section={order.section}/>}
-      {saved!==undefined && <p role="status">Ticket saved.</p>}
-      {error && <p role="alert">{error}</p>}
-    </>}
-    <Link href={'/book?venue='+order.venue} className="primary">Book another evening <ArrowRight size={16}/></Link>
+    {active && <div className={s.receipt}>
+      <section className={s.surface}>
+        <h2><ReceiptText size={19} aria-hidden/> Payment summary</h2>
+        <Bill summary={order} paid amendment={order.amendment} paymentRequired={order.paymentRequired}/>
+        {order.balanceLink&&<Link href={'/book/balance?link='+order.balanceLink} prefetch={false} className="primary">
+          {order.linkAmount&&order.linkAmount<order.balance?'View payment link':'Pay outstanding balance'}</Link>}
+        {order.notice && <PaymentTerms heading={order.paymentHeading} lines={order.notice.split('\n')} className={s.terms}/>}
+      </section>
+      <div className={s.itinerary}>
+        <section className={s.surface}>
+          <h2><Clock3 size={19} aria-hidden/> Your evening</h2>
+          <div className={s.schedule}>
+            {order.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
+          </div>
+          {order.inclusions.map(text=><p key={text}>{text}</p>)}
+        </section>
+        {(order.tickets.length>0||order.experience)&&<section className={s.surface} id="tickets">
+          {order.tickets.length>0&&<h2><Ticket size={19} aria-hidden/> Tickets</h2>}
+          {order.experience&&<div className={s.terms}>
+            <strong>{order.experience.heading}</strong><p>{order.experience.phrase}</p><p>{order.experience.instruction}</p>
+          </div>}
+          {order.status==='confirmed' && order.tickets.length>1 && order.tickets.every(ticket=>ticket.status==='valid' && ticket.issued) &&
+            <button className={s.back} disabled={pending} onClick={()=>download(null)}><Download size={16} aria-hidden/>{downloading===null?'Preparing ticket ZIP…':'Download All Tickets'}</button>}
+          {order.tickets.map((ticket,index) => <details className={s.fold} key={ticket.id} open={!!open[ticket.id]}
+            onToggle={event=>{
+              const expanded=event.currentTarget.open;
+              setOpen(current=>!!current[ticket.id]===expanded?current:{...current,[ticket.id]:expanded});
+            }}>
+            <summary>Ticket {index+1} of {order.tickets.length} · {ticket.name || 'Add guest name'}</summary>
+            <p>{order.ref} · {order.section} · Table TBC</p>
+            {ticket.status==='valid' && order.status==='confirmed' ? <>
+              {open[ticket.id] && ticket.issued && <TicketPass reference={order.ref} id={ticket.id} index={index+1} used={used}>
+                <button className="secondary" disabled={pending} onClick={()=>download(ticket.id)}>{downloading===ticket.id?'Preparing PDF…':'Download Ticket'}</button>
+              </TicketPass>}
+              <form key={ticket.revision} onSubmit={event => rename(event,ticket.id,ticket.revision)}
+                onChange={()=>{setSaved(undefined);setError('');}} autoComplete="off">
+                <fieldset className={s.fields} disabled={pending}>
+                  <label>Guest name<input className="field" name="name" maxLength={120} required defaultValue={ticket.name}/></label>
+                  <label>Guest email (optional)<input className="field" name="email" type="email" maxLength={254} defaultValue={ticket.email}/></label>
+                  <label>Guest mobile (optional)<input className="field" name="mobile" type="tel" maxLength={32} defaultValue={ticket.mobile}/></label>
+                  <button className="secondary">Save ticket</button>
+                </fieldset>
+              </form></> : <p>{ticket.status==='checked_in'?'Checked in':ticket.status}</p>}
+          </details>)}
+          {saved!==undefined && <p role="status">Ticket saved.</p>}
+          {error && <p role="alert">{error}</p>}
+        </section>}
+        {order.manageable&&order.tickets.every(t=>t.status==='valid')&&<ManageBooking reference={order.ref} guests={order.guests} total={order.total} section={order.section}/>}
+      </div>
+    </div>}
+    <Link href={'/book?venue='+order.venue} className={order.balanceLink?'secondary':'primary'}>Book another evening <ArrowRight size={16}/></Link>
   </article>;
 }
 
@@ -530,6 +550,8 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
       <button aria-label="Add guest" type="button" disabled={draft.guests>=limit} onClick={() => party(draft.guests+1)}><Plus size={15}/></button>
     </div>
   </div>;
+  const stages=waitingList&&step>0?['Date','Details','Review']:['Date','Seats','Details','Review'];
+  const stage=waitingList&&step>0?step-1:step;
   return <MaintenanceFallback initial={maintenance}><div className={s.frame}>
     <div className={s.cover}>
       <Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
@@ -546,17 +568,22 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
         <Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}><Ticket size={16}/> My bookings</Link>
       </div>
       <SalesClock observed={info.observed} opensAt={step===0?data.opensAt:null}/>
+      <ol className={s.stages} aria-label="Booking progress">
+        {stages.map((label,index)=><li key={label} aria-current={index===stage?'step':undefined} data-complete={index<stage}>
+          {index<stage&&<Check size={13} aria-hidden/>}{label}
+        </li>)}
+      </ol>
       <h1 tabIndex={-1} ref={heading}>{step===0?'Book your evening':step===1?'Choose your seats':step===2 ?
         draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
-        <div className={s.tabs}>{(Object.keys(venues) as Venue[]).map(venue =>
+        <div className={s.tabs} role="group" aria-label="Venue">{(Object.keys(venues) as Venue[]).map(venue =>
           <button aria-pressed={draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
         {data.sales && <p>{data.sales}</p>}
         {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
-          <CalendarDays size={15}/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another performance'}
-          {step>=2 && <><UsersRound size={15}/>{draft.guests} {selected && ' · '+selected.name}</>}
+          <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another performance'}</p>
+          {step>=2 && <p><UsersRound size={15} aria-hidden/>{draft.guests} {selected && ' · '+selected.name}</p>}
         </div>
         {step===1 && <>
           {count}
@@ -586,6 +613,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
               <p>The tent may be full, but we might just have a trick up our sleeve. Tell us when you&apos;d like to join the magic and how many seats you&apos;re after. We&apos;ll see if we can squeeze you in!</p>
             </div>}
             {waitingList && count}
+            {group&&<h2 className={s.sectionTitle}>Contact details</h2>}
             <div className={s.columns}>
               <label>First name<input className="field" required maxLength={draft.secret?80:254} value={draft.first} autoComplete="given-name" onChange={e=>update({first:e.target.value})}/></label>
               <label>{draft.secret?'Surname':'Last name'}<input className="field" required maxLength={draft.secret?80:254} value={draft.last} autoComplete="family-name" onChange={e=>update({last:e.target.value})}/></label>
@@ -597,7 +625,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
             {purchase && <details className={s.fold}>
               <summary>Dietary requirements and special requests</summary>
               {data.meals.length>0 && !data.mealShows.includes(draft.showId) && <p>Kosher and Strictly Halaal meals must be ordered at least 72 hours before the performance.</p>}
-              {data.meals.map(meal => data.mealShows.includes(draft.showId) || draft.meals[meal.id] ? <label className={s.meal} key={meal.id}>{meal.name} · {money(meal.unit)}
+              {data.meals.map(meal => data.mealShows.includes(draft.showId) || draft.meals[meal.id] ? <label className={s.meal} key={meal.id}><span>{meal.name} · <span className="money">{money(meal.unit)}</span></span>
                 <input className="field" type="number" aria-label={meal.name} min={0} max={draft.guests} value={draft.meals[meal.id] ?? 0} onChange={e=>{
                   const meals={...draft.meals};
                   if(Number(e.target.value)>0) meals[meal.id]=Number(e.target.value);
@@ -609,8 +637,9 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
               <label>Dietary needs and other requests<textarea className="field" value={draft.requests} maxLength={2000} onChange={e=>update({requests:e.target.value})}/></label>
             </details>}
             {purchase&&<label>Promo Code<input className="field" value={draft.promoCode??''} maxLength={80} autoComplete="off" onChange={e=>update({promoCode:e.target.value})}/></label>}
-            {group&&<CorporateFields value={draft.corporate??blankCorporate()} venue={draft.venue} guests={draft.guests} extras={info.corporateExtras} onChange={corporate=>update({corporate})}/>}
-            {group && <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>}
+            {group&&<CorporateFields value={draft.corporate??blankCorporate()} venue={draft.venue} guests={draft.guests} extras={info.corporateExtras} onChange={corporate=>update({corporate})}>
+              <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>
+            </CorporateFields>}
             <details className={s.fold}>
               <summary>{info.policy.explanationHeading}</summary>
               <p>{info.policy.explanation}</p>
@@ -622,7 +651,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
           </fieldset>
         </form>}
         {step===3 && quote && <>
-          <p>{draft.first} {draft.last} · {draft.email}</p>
+          <p className={s.contact}>{draft.first} {draft.last} · {draft.email}</p>
           {group&&quote.corporate&&<Preference item={quote.corporate}/>}
           {purchase ? <>
             <Bill summary={quote.summary}/>

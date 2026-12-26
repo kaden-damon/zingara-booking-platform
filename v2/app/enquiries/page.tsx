@@ -1,7 +1,7 @@
 import {showPreference} from '../../lib/corporate-request';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronDown, ChevronLeft, ChevronRight, PhoneIncoming, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, PhoneIncoming, Search, ListFilter, Inbox } from 'lucide-react';
 import { requireActor } from '../../lib/auth';
 import {staffVenues,canStaff} from '../../lib/staff';
 import {enquiryLabels,actionLabels} from '../../lib/enquiry-labels';
@@ -9,6 +9,7 @@ import {reminders} from '../../lib/enquiry-actions';
 import {EnquiryAction} from './action';
 import { venues, showDate } from '../../lib/common';
 import { enquiries, type EnquiryFilters } from '../../lib/enquiries';
+import {ActiveFilters} from '../filter-chips';
 import register from '../bookings/register.module.css';
 import s from './enquiries.module.css';
 
@@ -27,16 +28,18 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
     if (typeof value==='string' && value.trim()) filters[key]=value.trim().slice(0,90);
   }
   const {rows,performances,page,pages,total} = enquiries(actor,filters);
+  const performance=performances.find(show=>String(show.id)===filters.show);
   const summaries=reminders(actor);
   const expanded=filters.view==='expanded';
   const toggle='/enquiries?'+new URLSearchParams({...filters,view:expanded?'compact':'expanded'});
   const href = (n:number) => '/enquiries?'+new URLSearchParams({...filters,page:String(n)});
   return <div className={register.wrap}>
-    <div className={register.heading}><h1>Enquiries</h1><span>{total} {total===1?'result':'results'}</span></div>
+    <div className={register.heading}><div><h1>Enquiries</h1><span>{total.toLocaleString('en-ZA')} {total===1?'result':'results'}</span></div>
     <div className={register.actions}>
-      <Link href="/quotes" prefetch={false}>Quotations</Link>
-      <Link href={toggle} prefetch={false}>{expanded?'Compact':'Expanded'} view</Link>
-      {filters.kind==='waitlist'&&<a href={'/api/enquiries?'+new URLSearchParams(filters)} target="_blank" rel="noopener">Print filtered Waitlist</a>}
+      <Link className="secondary" href="/quotes" prefetch={false}>Quotations</Link>
+      <Link className="secondary" href={toggle} prefetch={false}>{expanded?'Compact':'Expanded'} view</Link>
+      {filters.kind==='waitlist'&&<a className="secondary" href={'/api/enquiries?'+new URLSearchParams(filters)} target="_blank" rel="noopener">Print filtered Waitlist</a>}
+    </div>
     </div>
     {!!summaries.length&&<details className={s.digest}>
       <summary>Zingara Box Office — Your Daily Guest List</summary>
@@ -47,7 +50,12 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
       </details>)}
     </details>}
     <form className={register.filters} key={href(page)} action="/enquiries">
+      <div className={register.criteria}>
       <label className={register.search}><Search size={17}/><input className="field" name="q" aria-label="Reference" placeholder="Name, reference or contact" maxLength={90} defaultValue={filters.q}/></label>
+      <select className="field" name="show" aria-label="Performance" defaultValue={filters.show}>
+        <option value="">All performances</option>
+        {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
+      </select>
       <select className="field" name="kind" aria-label="Enquiry type" defaultValue={filters.kind}>
         <option value="">All enquiries</option><option value="corporate">Corporate</option><option value="waitlist">Waitlist</option>
       </select>
@@ -58,33 +66,44 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
         <option value="">Both venues</option>
         {Object.entries(venues).filter(([id])=>scope.includes(id)).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
-      <select className="field" name="show" aria-label="Performance" defaultValue={filters.show}>
-        <option value="">All performances</option>
-        {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
-      </select>
       <select className="field" name="status" aria-label="Enquiry status" defaultValue={filters.status}>
         <option value="">All statuses</option>
         {Object.entries(enquiryLabels).map(([key,name])=><option value={key} key={key}>{name}</option>)}
       </select>
-      <select className="field" name="size" aria-label="Guest count" defaultValue={filters.size}>
+      </div>
+      <details className={register.more} open={!!(filters.size||filters.follow||filters.owner||filters.archive)}>
+        <summary><ListFilter size={16} aria-hidden/>More filters</summary>
+        <div>
+      <label>Guest count<select className="field" name="size" aria-label="Guest count" defaultValue={filters.size}>
         <option value="">All guest counts</option><option value="1-2">1–2 guests</option><option value="3-4">3–4 guests</option>
         <option value="5-6">5–6 guests</option><option value="7-plus">7+ guests</option>
-      </select>
-      <select className="field" name="follow" aria-label="Follow-up" defaultValue={filters.follow}>
+      </select></label>
+      <label>Follow-up<select className="field" name="follow" aria-label="Follow-up" defaultValue={filters.follow}>
         <option value="">All follow-ups</option><option value="due">Due now</option><option value="scheduled">Scheduled</option>
         <option value="callback">Call requested</option>
-      </select>
-      <select className="field" name="owner" aria-label="Assignment" defaultValue={filters.owner}>
+      </select></label>
+      <label>Assignment<select className="field" name="owner" aria-label="Assignment" defaultValue={filters.owner}>
         <option value="">All assignments</option><option value="mine">Assigned to me</option><option value="free">Unassigned</option>
-      </select>
-      <select className="field" name="archive" aria-label="Archive" defaultValue={filters.archive}>
+      </select></label>
+      <label>Archive<select className="field" name="archive" aria-label="Archive" defaultValue={filters.archive}>
         <option value="">Current</option><option value="archived">Archived</option><option value="all">Include archived</option>
-      </select>
+      </select></label>
+        </div>
+      </details>
+      <div className={register.actions}>
       {expanded&&<input type="hidden" name="view" value="expanded"/>}
       <button className="primary" type="submit">Apply</button>
       <Link href="/enquiries" prefetch={false}>Clear</Link>
+      </div>
+      <ActiveFilters path="/enquiries" filters={filters}
+        names={{q:'Search',kind:'Type',source:'Source',venue:'Venue',show:'Performance',status:'Status',size:'Guest count',
+          follow:'Follow-up',owner:'Assignment',archive:'Archive'}}
+        display={{show:performance?showDate(performance.date)+' · '+venues[performance.venue]+' · '+performance.time:undefined,
+          venue:Object.entries(venues).find(([key])=>key===filters.venue)?.[1],
+          status:Object.entries(enquiryLabels).find(([key])=>key===filters.status)?.[1]}}/>
     </form>
     {rows.length ? <div className={register.list}>
+      <div className={s.columns}><span>Guest or company</span><span>Performance</span><span>Party</span><span>Enquiry</span></div>
       {rows.map(item=><details key={item.ref+expanded} open={expanded||undefined} className={s.row}>
         <summary>
           <span><strong>{item.company || item.name}</strong><small>{item.ref}</small></span>
@@ -120,7 +139,7 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
           {entry.note&&<p>{entry.note}</p>}
         </li>)}</ol>}
       </details>)}
-    </div> : <section className={register.empty}>
+    </div> : <section className={register.empty}><Inbox size={28} aria-hidden/>
       {Object.keys(filters).length ? <><h2>No matching enquiries</h2><Link prefetch={false} href="/enquiries" className="secondary">Clear filters</Link></> :
         <><h2>No enquiries yet</h2><p>Corporate and Waitlist requests will appear here.</p></>}
     </section>}

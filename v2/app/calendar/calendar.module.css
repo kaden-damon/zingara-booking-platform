@@ -1,8 +1,58 @@
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;color:var(--muted)}
+.toolbar,.summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filters{flex:1 1 560px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px}
+.filters>*{min-width:0}
+.toolbar>details{min-width:0}
+.toolbar>details[open]{flex-basis:100%}
+.toolbar>details:not([open]){border-radius:40px;background:var(--raised)}
+.toolbar>details>summary{padding:11px 42px 11px 18px}
+.configure>p,.configure>button,.configure>label:has(select[name=paymentPolicy]){grid-column:1/-1}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+.month{container-type:inline-size}
+.month>div:first-child{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;text-align:center}
+.month h2{font-size:clamp(16px,6cqi,20px)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;color:var(--muted)}
 .days b{font-size:12px;padding-bottom:8px}
-.days a,.days span{min-height:48px;display:grid;align-content:center;border-radius:12px}
-.days a{background:var(--raised);color:var(--ink);font-weight:720}
+.days a,.days>span{min-height:clamp(44px,12cqi,70px);display:grid;align-content:center;border-radius:12px}
+.days a{background:var(--raised);color:var(--ink);font-weight:720;transition:background .16s}
 .days a[aria-current]{background:var(--accent);color:#191a1e}
 .days a:hover{outline:1px solid var(--accent-ink)}
-.days small{font-size:10px}
-@media(max-width:450px){.days{gap:2px}.days a,.days span{min-height:44px}}
+.days small{font-size:11px;font-weight:600}
+.days a:not([aria-current]) small{color:var(--muted)}
+.performances{display:grid;gap:5px;background:var(--bg);border-radius:14px;padding:5px;grid-template-columns:repeat(auto-fit,minmax(min(156px,100%),1fr))}
+.performances a{border-radius:11px;display:grid;place-items:center;text-align:center;padding:8px;min-height:44px;font-weight:700;font-size:13px;color:var(--muted)}
+.performances a:hover{color:var(--ink)}
+.performances a[aria-current]{color:var(--accent-ink);background:var(--raised)}
+.summary{justify-content:space-between}
+.summary h2{margin-block:5px}
+.summary h3{margin-bottom:6px}
+.figures{padding:16px;background:color-mix(in srgb,var(--raised) 65%,var(--panel));border-radius:14px;display:grid;gap:6px}
+.figures>p{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.figures>p:first-child{font-weight:740;margin-bottom:4px}
+.figures>p:nth-child(4){border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.quick,.quick nav,.quick>div,.quick nav a{display:flex;align-items:center;flex-wrap:wrap}
+.quick{justify-content:space-between;gap:4px 10px}
+.quick nav{gap:2px 16px}
+.quick nav a{min-height:42px;gap:6px;font-size:13px;font-weight:720;color:var(--accent-ink)}
+.quick nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.quick>div{margin-left:auto;gap:4px}
+.quick :global(.icon){border:1px solid var(--line);min-width:40px;min-height:40px}
+.sales button{padding-inline:13px;font-size:13px}
+@media(max-width:530px){.quick nav{width:100%;justify-content:space-between;gap:8px}.quick>div{margin:0}.quick :global(.icon){font-size:13px;gap:7px;color:var(--ink);padding:0 12px}.quick :global(.icon)::after{content:attr(aria-label)}}
+.sales>div{border-top:1px solid var(--line);padding:14px 0}
+.sales>div:first-child{border:0;padding-top:0}
+.sales>div:last-child{padding-bottom:0}
+.sales>div>div{flex:1 1 165px}
+.sales form{flex-basis:100%;padding:14px;background:var(--raised);border-radius:12px}
+.bar{margin:8px 0;height:4px;border-radius:6px;background:var(--line);overflow:hidden;max-width:220px}
+.bar span{display:block;background:var(--accent-ink);height:100%}
+@container (max-width:430px){.days{gap:3px}.days small span{display:none}.days a,.days>span{border-radius:9px}}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:610px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.summary{gap:14px}.figures{font-size:13px;padding:12px}}
+@media(max-width:460px){
+ .toolbar{gap:8px}
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .filters input{padding-inline:8px}
+ .filters input,.filters select{font-size:16px}
+ .toolbar>details:not([open]){width:100%}
+}
+@media(max-width:368px){.filters{grid-template-columns:minmax(0,1fr)}}

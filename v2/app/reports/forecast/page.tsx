@@ -1,3 +1,5 @@
+import {ReportNav} from '../navigation';
+import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
@@ -23,11 +25,11 @@ export default async function Forecast({searchParams}:{searchParams:Promise<Reco
   return <div className={s.wrap}>
     <div className={s.top}>
       <div><p className="eyebrow">Reports</p><h1>Management Forecast</h1></div>
-      <Link className="secondary" href="/reports" prefetch={false}>Booking report</Link>
     </div>
+    <ReportNav/>
     <p className={s.sub}>Performance dates in SAST. Occupancy uses configured capacity. Payment figures reflect saved booking records.</p>
     <Filters key={JSON.stringify(selected)} selected={selected} options={options} permitted={permitted}>
-      {!rows.length?<p>No matching performances.</p>:<>
+      {!rows.length?<p className={r.empty}>No matching performances.</p>:<>
         <p className={s.sub}>{rows.length} {rows.length===1?'performance':'performances'}
           {selected.bookingStatus==='cancelled'?' · Cancelled bookings only':''}
           {selected.seatingZone!=='all'?' · Primary section filter includes all recorded guest allocations for matching bookings.':''}</p>
@@ -41,7 +43,7 @@ export default async function Forecast({searchParams}:{searchParams:Promise<Reco
             <tbody>{rows.map(row=><tr key={row.id}>
               <td>{row.date} · {row.showTime}</td><td>{venues[row.venue]}</td><td>{row.guests}</td>
               <td>{row.zoneGuests.gc}</td><td>{row.zoneGuests.mr}</td><td>{row.zoneGuests.pb}</td><td>{row.zoneGuests.rb}</td>
-              <td>{row.occupancy.toFixed(1)}%</td><td>{money(Math.round(row.amountPaid*100))}</td><td>{row.confirmed}</td>
+              <td><span className={r.occupancy}><progress aria-hidden max={100} value={Math.min(100,Math.max(0,row.occupancy))}/>{row.occupancy.toFixed(1)}%</span></td><td>{money(Math.round(row.amountPaid*100))}</td><td>{row.confirmed}</td>
               <td>{row.depositPaid}</td><td>{row.fullyPaid}</td><td>{row.complimentary}</td>
               <td>{row.attention?<b>{row.attention}</b>:'—'}</td>
             </tr>)}</tbody>

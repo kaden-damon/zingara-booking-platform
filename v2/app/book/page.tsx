@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {publicMaintenance} from '../../lib/maintenance';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, ClipboardList, Search, ShieldAlert, ShieldCheck, Ticket } from 'lucide-react';
 import {canPreview} from '../../lib/scam-access';
 import {guestQuotes} from '../../lib/quotes';
 import { requireActor,requestAccess } from '../../lib/auth';
@@ -50,29 +50,47 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       if(order&&(!venue||order.venue===venue)){
         const version=[order.ref,order.showId,order.status,order.guests,order.payment,order.balance,order.fee,
           order.linkAmount,...order.tickets.map(t=>t.status)].join(':');
-        return <>{links.length>0&&<div className={s.document}>{links}</div>}<Confirmation key={version} initial={order}/></>;
+        return <Confirmation key={version} initial={order} quotations={links}/>;
       }
     }
     const orders = ownOrders(user.id);
-    return <article className={s.document}>
-      <Link className={s.back} href={venue?'/book?venue='+venue:'/book'}><ArrowLeft size={16}/> Book your evening</Link>
+    const empty=!orders.length&&!query.ref;
+    const bookingLink=venue?'/book?venue='+venue:'/book';
+    return <article className={s.document+' '+s.directory}>
+      {!empty&&<Link className={s.back} href={bookingLink}><ArrowLeft size={16}/> Book your evening</Link>}
       <h1>My bookings</h1>
-      {canPreview(user)&&<div><a className="secondary" href="/verification">Verify a booking</a>{' '}
-        <a className="secondary" href="/report-a-scam">Report a Scam</a>{' '}
-        <a className="secondary" href="/scam-reports">Scam Reports</a></div>}
-      {links}
-      <BookingSearch key={String(query.ref)+':'+venue} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
-      {!orders.length && !query.ref && <p>No bookings yet.</p>}
-      {orders.map(({ref,summary,status}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
-        <span><b>{venues[summary.venue]} · {showDate(summary.date)}</b>
-          <small>{ref} · {summary.kind === 'booking' ? summary.section : summary.kind === 'waitlist' ? 'Waitlist' : 'Corporate enquiry'}</small>
-          {summary.kind==='booking'&&(status==='cancelled'?<small>Booking cancelled</small>:
-            status==='refunded'?<small>Refunded</small>:
-            (status==='confirmed'||status==='checked_in')&&summary.total>0&&<small>
-              Paid {money(summary.payment)} · Balance due {money(summary.balance)}
-            </small>)}</span>
-        <ChevronRight size={16}/>
-      </Link>)}
+      <div className={s.library}>
+        <div>
+          <section className={s.surface}>
+            <h2><Search size={18} aria-hidden/> Find a booking</h2>
+            <BookingSearch key={String(query.ref)+':'+venue} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
+          </section>
+          {canPreview(user)&&<nav className={s.safety} aria-label="Booking safety">
+            <a href="/verification"><ShieldCheck size={17} aria-hidden/>Verify a booking</a>
+            <a href="/report-a-scam"><ShieldAlert size={17} aria-hidden/>Report a Scam</a>
+            <a href="/scam-reports"><ClipboardList size={17} aria-hidden/>Scam Reports</a>
+          </nav>}
+        </div>
+        <div className={s.collection}>
+          {links.length>0&&<section><h2>Quotations</h2>{links}</section>}
+          {orders.length>0&&<h2>Booking history</h2>}
+          {empty&&<div className={s.empty}>
+            <Ticket size={28} aria-hidden/>
+            <p>No bookings yet.</p>
+            <Link className="secondary" href={bookingLink}>Book your evening <ArrowRight size={16} aria-hidden/></Link>
+          </div>}
+          {orders.map(({ref,summary,status}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
+            <span><b>{venues[summary.venue]} · <span className="nowrap">{showDate(summary.date)}</span></b>
+              <small>{ref} · {summary.kind === 'booking' ? summary.section : summary.kind === 'waitlist' ? 'Waitlist' : 'Corporate enquiry'}</small>
+              {summary.kind==='booking'&&(status==='cancelled'?<small>Booking cancelled</small>:
+                status==='refunded'?<small>Refunded</small>:
+                (status==='confirmed'||status==='checked_in')&&summary.total>0&&<small>
+                  <span className="money">Paid {money(summary.payment)}</span> · <span className="money">Balance due {money(summary.balance)}</span>
+                </small>)}</span>
+            <ChevronRight size={16}/>
+          </Link>)}
+        </div>
+      </div>
     </article>;
   }
   const scope = guestJourneyScope(user.id);

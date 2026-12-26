@@ -1,4 +1,5 @@
 'use client';
+import {CalendarClock} from 'lucide-react';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import type {dryRunSchedule} from '../../lib/communications';
@@ -58,7 +59,7 @@ export function ScheduleCheck(){
     finally{setBusy(false);}
   }
   return <details className={s.list}>
-    <summary className={s.row}><b>Guest notification schedule</b><span className={s.link}>Preview ⌄</span></summary>
+    <summary className={s.row}><b><CalendarClock size={17} aria-hidden/>Guest notification schedule</b></summary>
     <div className={s.row}>
       <p className={s.sub}>Check the current reminder and review batches without filing messages.</p>
       <button className="secondary" disabled={busy} onClick={check}>{busy?'Checking…':'Preview batch'}</button>

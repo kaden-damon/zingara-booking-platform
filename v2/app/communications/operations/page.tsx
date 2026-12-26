@@ -1,10 +1,10 @@
+import {CommunicationsNav} from '../navigation';
 import {activityDesk} from '../../../lib/communications-activity';
 import {ActivityCentre} from './activity';
 import {heldDietary} from '../../../lib/communications-dietary';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
-import {canStaff} from '../../../lib/staff';
 import {venues} from '../../../lib/common';
 import {operationalAccess,operationalDesk} from '../../../lib/communications-operational';
 import {NoticeEditor} from '../staff/routes';
@@ -21,8 +21,8 @@ export default async function Operations({searchParams}:{searchParams:Promise<{d
   const held=user.role==='owner'&&user.id==='owner'?heldDietary(user,dietary):[];
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Private staff inbox</p><h1>Operational notices</h1></div>
-      {canStaff(user,'communications:manage')&&<Link className="secondary" href="/communications">Communications</Link>}
     </div>
+    <CommunicationsNav user={user}/>
     {notifications&&<ActivityCentre value={notifications}/>}
     <section className={s.list}>
       <div className={s.row}><h2>My latest notices</h2></div>

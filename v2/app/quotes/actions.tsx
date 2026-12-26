@@ -7,6 +7,8 @@ import {type XeroDocumentLineInput,type XeroLineAmountType,calculateXeroDocument
 import {quoteByteLimit} from '../../lib/quote-size';
 import {money} from '../../lib/common';
 import s from '../desk.module.css';
+import w from '../bookings/workspace.module.css';
+import q from './quote.module.css';
 
 type Action='record-acceptance'|'draft'|'issue'|'request-invoice'|'accept';
 
@@ -46,7 +48,7 @@ function useDocumentSave(ref:string,version:number,invoice=false){
 
 export function RecordAcceptance({quote}:{quote:Quote}){
   const {waiting,error,save}=useDocumentSave(quote.ref,quote.version);
-  return <details className={s.card}>
+  return <details className={w.disclosure}>
     <summary>Record Acceptance</summary>
     <form className={s.form} onSubmit={e=>{
       e.preventDefault();
@@ -99,7 +101,9 @@ function DocumentEditor({enquiry,previous,today,venue}:{enquiry?:QuoteEnquiry;pr
   }
   return <form className={s.card} onSubmit={submit}>
     <h2>{previous?'New revision':enquiry?'Create quotation':'Create invoice draft'}</h2>
-    <fieldset disabled={waiting} className={s.form}>
+    <fieldset disabled={waiting} className={s.form+' '+q.editor}>
+      <section className={w.group}>
+      <h3>Billing details</h3>
       <div className={s.grid}>
         {enquiry?<><label>Customer or company<select className="field" name="customerName" defaultValue={previous?.customerName??enquiry.company}>
           {[...new Set([enquiry.company,enquiry.name])].filter(Boolean).map(name=><option key={name}>{name}</option>)}
@@ -109,15 +113,21 @@ function DocumentEditor({enquiry,previous,today,venue}:{enquiry?:QuoteEnquiry;pr
         <label>Billing email<input className="field" type="email" name="customerEmail" required maxLength={320} defaultValue={previous?.customerEmail}/></label></>}
       </div>
       <label>Billing address<textarea className="field" name="billingAddress" required maxLength={2000} defaultValue={previous?.billingAddress??''}/></label>
-      <div className={s.grid}>
+      </section>
+      <section className={w.group}>
+      <h3>Document details</h3>
+      <div className={w.fields}>
         <label>Document date<input className="field" type="date" name="documentDate" defaultValue={previous?.documentDate??today} required/></label>
         {enquiry?<label>Valid until<input className="field" type="date" name="validUntil" defaultValue={previous?.validUntil??''}/></label>:
           <label>Guests<input className="field" name="guests" type="number" min={0} step={1} defaultValue={previous?.guestCount??''}/></label>}
-      </div>
       <label>VAT treatment<select className="field" value={mode} onChange={e=>{setMode(e.target.value as XeroLineAmountType);setInvalid('')}}>
         <option value="no-tax">No tax</option><option value="inclusive">VAT inclusive</option><option value="exclusive">VAT exclusive</option>
       </select></label>
-      {lines.map((line,i)=><div key={i} className={s.form}>
+      </div>
+      </section>
+      <section className={w.group}>
+      <h3>Line items</h3>
+      {lines.map((line,i)=><div key={i} className={q.line}>
         <label>Description {i+1}<input className="field" required maxLength={2000} value={line.description} onChange={e=>change(i,{description:e.target.value})}/></label>
         <div className={s.tools}>
           <label>Quantity {i+1}<input className="field" required maxLength={32} inputMode="decimal" value={line.quantity} onChange={e=>change(i,{quantity:e.target.value})}/></label>
@@ -126,12 +136,17 @@ function DocumentEditor({enquiry,previous,today,venue}:{enquiry?:QuoteEnquiry;pr
           {lines.length>1&&<button className="secondary" type="button" aria-label={'Remove line '+(i+1)} onClick={()=>{setInvalid('');setLines(lines.filter((_,n)=>i!==n))}}>Remove</button>}
         </div>
       </div>)}
-      <div className={s.actions}>
+      <div className={s.bar}>
         <button className="secondary" type="button" disabled={lines.length>=100} onClick={()=>setLines([...lines,blank()])}>Add line</button>
-        {totals&&<b>VAT {money(totals.taxCents)} · Total {money(totals.totalCents)}</b>}
+        {totals&&<b className={q.total}><span>VAT {money(totals.taxCents)}</span> <span>Total {money(totals.totalCents)}</span></b>}
       </div>
+      </section>
+      <section className={w.group}>
+      <div className={w.fields}>
       <label>Payment terms<textarea className="field" name="paymentTerms" maxLength={2000} defaultValue={previous?.paymentTerms??''}/></label>
       <label>Customer notes<textarea className="field" name="customerNotes" maxLength={4000} defaultValue={previous?.customerNotes??''}/></label>
+      </div>
+      </section>
       {(error||invalid)&&<p role="alert" className={s.error}>{error||invalid}</p>}
       <div className={s.actions}><button className="primary" disabled={waiting}>{waiting?'Saving…':'Save draft'}</button></div>
     </fieldset>

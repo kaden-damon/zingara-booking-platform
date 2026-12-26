@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation';
 import {useRef,useState,useTransition} from 'react';
 import type {Academy,RegisterEntry} from '../../lib/training';
 import {venues} from '../../lib/common';
+import c from './academy.module.css';
 import s from '../desk.module.css';
 
 function useAction(){
@@ -50,7 +51,7 @@ export function Exercise({lesson}:{lesson:Academy['modules'][number]}){
   const {id,title,count,cursor,revision,version,step}=lesson;
   const [hint,setHint]=useState(false);
   const command={module:id,revision,version};
-  return <section className={s.card} aria-label="Guided training">
+  return <section className={s.card+' '+c.exercise} aria-label="Guided training">
     <div className={s.bar}><h2>{title}</h2><Link href="/training" prefetch={false} className={s.link}>Exit</Link></div>
     {step?<form className={s.form} onSubmit={e=>{
       e.preventDefault();
@@ -59,6 +60,7 @@ export function Exercise({lesson}:{lesson:Academy['modules'][number]}){
       void send({...command,action:'next',control:step.id,value});
     }}>
       <p className="eyebrow">Step {cursor+1} of {count}</p>
+      <progress aria-label="Step" max={count} value={cursor+1}/>
       <p>{step.instruction}</p>
       {step.context&&<p className={s.sub}>{step.context}</p>}
       {step.kind==='choice'&&<label>Selection<select className="field" required id={step.id} name="value" defaultValue="" disabled={busy}>
@@ -96,7 +98,7 @@ export function RecordTraining({people,me,previous,today}:{people:Academy['peopl
   const [message,setMessage]=useState('');
   const allowed=people.find(p=>p.id===subject)?.venues??[];
   if(!allowed.length)return null;
-  return <details className={s.card}><summary><b>{previous?'Correct record':'Record training'}</b></summary>
+  return <details className={s.card+' '+c.record}><summary><b>{previous?'Correct record':'Record training'}</b></summary>
     <form className={s.form} onSubmit={e=>{
       e.preventDefault();setMessage('');
       const form=e.currentTarget;
@@ -124,8 +126,8 @@ export function RecordTraining({people,me,previous,today}:{people:Academy['peopl
         <label>Start time<input className="field" type="time" name="start" defaultValue={previous?.start} required/></label>
         <label>Minutes<input className="field" type="number" name="minutes" min={1} max={1440} defaultValue={previous?.minutes} required/></label>
       </div>
-      <label>Description<textarea className="field" name="description" minLength={3} maxLength={4000} defaultValue={previous?.description} required/></label>
-      <label>Competencies, one per line<textarea className="field" name="skills" defaultValue={previous?.competencies.join('\n')}/></label>
+      <div className={s.grid}><label>Description<textarea className="field" name="description" minLength={3} maxLength={4000} defaultValue={previous?.description} required/></label>
+      <label>Competencies, one per line<textarea className="field" name="skills" defaultValue={previous?.competencies.join('\n')}/></label></div>
       {subject!==me&&<label><span><input type="checkbox" name="demonstrated" defaultChecked={previous?.demonstrated}/> Demonstrated independently</span></label>}
       {previous&&<label>Correction reason<input className="field" name="reason" minLength={3} maxLength={1000} required/></label>}
       <button className="primary" disabled={busy}>{previous?'Save correction':'Save training'}</button>
