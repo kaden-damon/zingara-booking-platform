@@ -1,6 +1,16 @@
-# Zingara 2.0 · Paused for owner UX/UI instructions · 26 December 2026
+# Zingara 2.0 · Awaiting owner visual approval · 26 December 2026
 
-**Owner pause supersedes every continuation instruction below.** No further functional development, investigation, testing or design work until the owner supplies consolidated instructions. Preserve the independent [owner preview](http://localhost:4270/login) at application `4e88f8d0`, using its original account and private database. No change to Production, hosted services or existing deployments.
+**Stop here.** Application `1fbc51b2` is running at [owner sign-in](http://localhost:4270/login) in the existing isolated worktree on `codex/zingara-2`. Keep the original private state and listener available. [Compare eight screens](../local-evidence/design-review/comparison.html) using private fictional captures. See [acceptance](archive/Z2_PROGRAMME_2026-12-26.md#product-design-acceptance), [route ownership](archive/Z2_INDEX_2026-12-26.md#design-integration) and [verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification). Apply the strengthened AGENTS and README criteria to every task.
+
+Await visual approval. Keep every functional phase, 3D seating, full gallery and stakeholder workspace suspended. No Production or online changes. Review any owner feedback against this build. Once authorised to resume parity, port the saved work from `75973b7f` with explicit reconciliation of the overlapping UI, then address the nested transaction at `v2/tests/staff-sale.test.ts:388`. Leave the unfinished child `50075c3c` separate. The [paused integration](archive/Z2_INDEX_2026-12-26.md#paused-integration), remaining phase requirements and external dependencies are unchanged. Do not restore an older UI over this checkpoint.
+
+## Restoration brief · completed for owner review
+
+Owner instructions supersede the design pause only. Functional work remains suspended at the local references below. Use the verified application at `a6d9e4e5`, initial implementation `73105b26` and `8e4517b2`, the original Desktop review, and Z2 programme Experience rules. The now-expanded flat header, exposed configuration and action collections, inconsistent widths, field and select treatments and mobile density need structural integration. Extend the existing shell, globals, shared desk and route modules. Retain the server's grants, control semantics, protected flows and original records. Use fictional side-by-side QA, rendered comparisons and targeted checks, then refresh the independent preview and stop for visual approval. No new functions, 3D seating, full gallery, hosting or stakeholder work.
+
+## Previous pause · 26 December 2026
+
+Historical record before design approval to proceed. The restored local build supersedes the former owner preview. Functional development remains paused.
 
 The clean application baseline on `codex/zingara-2` is `4e88f8d0` with records at `781cdd3b`. All later application edits were saved outside the active branch in two local Git checkpoints and removed from the working tree. The pause records are Markdown only. See the [programme](archive/Z2_PROGRAMME_2026-12-26.md#owner-pause), [traceability](archive/Z2_INDEX_2026-12-26.md#paused-integration) and [verification](archive/Z2_EVIDENCE_2026-12-26.md#pause-evidence).
 

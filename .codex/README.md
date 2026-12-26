@@ -1,5 +1,15 @@
 # Codex Task Instructions
 
+## Zingara 2.0 · Design and functional acceptance
+
+Apply the [mandatory product design criteria](../AGENTS.md#zingara-20--mandatory-product-design-acceptance)
+and [programme acceptance flow](archive/Z2_PROGRAMME_2026-12-26.md#product-design-acceptance)
+to each change in the existing phase sequence. Record the user journey, role
+and reuse decision in CURRENT_TASK before coding. Update the relevant Z2 index
+and evidence entries with rendered outcomes, affected workflow checks, gaps and
+continuation point. Keep a feature open until both gates pass. Use only private,
+fictional evidence and preserve the independent owner environment.
+
 ## Box Office Direct-Save Authority
 
 The 26 November approval and latest superseding follow-up in AGENTS.md govern

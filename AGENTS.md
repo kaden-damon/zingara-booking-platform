@@ -8,6 +8,43 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Zingara 2.0 · Mandatory product design acceptance
+
+Functional correctness and visual quality have equal weight for every task.
+Before implementation, identify the user's goal, permitted roles, route home,
+entry and return paths, primary action, secondary tasks and existing components.
+Use the approved gallery, original implementation and Z2 programme for identity.
+Use Linear, Stripe Dashboard, Shopify Admin, Notion and Vercel Dashboard as
+benchmarks for hierarchy, precision, discoverability and operational speed.
+Preserve Zingara's Manrope, venue art, gold, restrained cerise, light and dark
+surfaces and the distinct guest journey.
+
+- Integrate work into the relevant workspace. Extend permission-aware groups,
+  contextual subnavigation, breadcrumbs, search and the ⌘K / Ctrl K palette
+  where useful. Keep authorised actions reachable on touch and by keyboard.
+  Reuse notification inboxes, preferences and read state. Check server grants
+  independently for every action, projection and link target.
+- Reuse shared tokens, fields, icons, accessible tooltips and interaction
+  patterns. Give settings a category. Group secondary tasks in context through
+  menus, tabs, staged forms, disclosures or right-hand panels as appropriate.
+  Keep important facts and the primary next step easy to find. Never append a
+  control to an unrelated page, duplicate a workflow or create a row of competing
+  buttons to accommodate a new feature.
+- Check alignment, content width, field labels, chevrons, focus and return
+  behaviour, pagination, active filters, status, validation, empty and failure
+  states. Keep dates, quantities and monetary amounts readable and aligned.
+  Contain genuine wide tables locally. Prevent page overflow, clipping, hidden
+  actions and layout shifts. Honour reduced motion, colour contrast, zoom and
+  assistive technology. Keep permissions, financial precision, history, integrity,
+  concurrency and performance budgets intact.
+- Render the changed journey and its affected neighbours in an isolated browser
+  with realistic fixtures. Cover relevant roles, desktop, laptop, tablet and
+  phone, both themes, populated, empty, expanded and interactive states. Verify
+  keyboard, touch targets and focus. Correct visible defects and retain concise
+  evidence with functional results in the existing Markdown records. Reuse
+  evidence and scope checks to the change. Record unverified cases explicitly.
+  A passing build or correct business logic alone cannot close a feature.
+
 # Mandatory Zingara Development Doctrine
 
 These rules apply to every task, session and model, subject to higher-priority
