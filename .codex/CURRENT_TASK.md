@@ -2,7 +2,13 @@
 
 The owner approved the existing visual direction and both themes. Continue implementation and end-to-end verification on `codex/zingara-2` from the latest local application checkpoint below. Keep gallery generation, hosted management review and all releases deferred. No calls to live environments or providers, real payments, customer messages, Production migrations, pushes or changes to other worktrees. Use a separate private test copy for browser and restore checks. Local code and documentation checkpoints only. Preserve existing application state and the review package.
 
-## Current isolated position · 26 December 2026 · 774ff820
+## Current isolated position · 26 December 2026 · 8c53dae3
+
+Read the [consolidated owner report](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-owner-report--306a6ab7), [traceability update](archive/Z2_INDEX_2026-12-26.md#current-reconciliation-after-306a6ab7) and [integrated evidence](archive/Z2_EVIDENCE_2026-12-26.md#verification-at-306a6ab7). Local application commits 306a6ab7, e1e84b7b and 8c53dae3 add Corporate invoice settlement, subsequent agreed components, seven-day cancellation and Accounts review, repriced Floor moves, statement reversal review and controlled ticket and confirmation resends. The first Corporate EFT now retains its original payment classification. Booking details reuse prepared reads and original agreement verification within a single call. Cancellation and Accounts retain the original invoice and EFT binding. 524 tests passed. Review the recorded run boundaries before claiming coverage.
+
+Continue the established milestones in order. Prioritise remaining agreement and ledger cases, non-invoice staff checkout where authorised, mixed pricing and retained value, acquisition, permissions and configuration. Keep the outstanding hosted, provider, template, identity, inventory, device and independent security requirements in the report. Do not infer full parity from source mapping. Keep 1.0, all deployments, independent [owner preview](http://localhost:4270/login) and gallery untouched. Final cosmetic work, chevrons and stakeholder access remain deferred.
+
+## Prior isolated position · 26 December 2026 · 774ff820
 
 Read the [programme](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-functional-status), [traceability amendments](archive/Z2_INDEX_2026-12-26.md#additional-functional-reconciliation--198e4cfc-and-fa67d900) and [evidence](archive/Z2_EVIDENCE_2026-12-26.md#integrated-verification-after-198e4cfc). Local commits 198e4cfc, fa67d900 and 774ff820 extend staff, Corporate and Floor workflows, promotion, identity and incident controls, SQL contention and restart evidence. 499 automated tests, 52 browser tasks, 11 budgets, virtual-device checks, private restore and restart passed. Full parity remains open.
 
@@ -86,6 +92,22 @@ The owner requested the remaining functional work in the same programme. Reconfi
 - Exercise `reconcile_corporate_booking_guest_count_atomic` in the existing disposable PostgreSQL verification runners with only synthetic fixtures. Capture any disagreement with the source procedure or observed grants before relying on local evidence.
 
 - G11 O08–10 F01–03. Check the Corporate mixed calculation in `src/app/api/bookings/route.ts` 1597–1641 and the original promo insert in 20260826120000. Preserve one agreement redemption, no automatic receipt, the existing chargeable-only gratuity base and the hosted accounting boundaries. The 20261105171000 amendment supersedes the original Corporate active-show restriction. Apply current internal policy while retaining actual Buyout protection.
+
+- FL12 · Compare v2/lib/floor-zone.ts and app/floor/Manual.tsx with released bookingTableMoves and the archived 17 December Floor rules. Current moves preserve price. Investigate explicit charged upgrade and reduction with receipt, seat, ticket and timeline checks. Retain the existing rule wherever evidence conflicts.
+
+- C06 · src/app/admin/page.tsx and api/admin/communications expose authorised ticket resend. v2/lib/communications-compose.ts currently handles compose and retry only. Extend existing compose and guest copy with verified inbox, actor and ticket proof. Preserve original history and pause distinctions. No delivery.
+- F09 F12 · Compare 20261008170000_phase_48_4_payfast_itn_reliability with v2/lib/reconciliation.ts and payments/reconciliation/History.tsx. A reversal must match saved evidence and gross before classification. Preserve original rows and review conflicts across uploads.
+- O08 F03–09 · src/app/book/page.tsx payment selector, api/admin/bookings/route.ts and corporateInvoicePayments.ts permit invoiced and paid in full. v2/app/corporate/forms.tsx and lib/corporate-office.ts currently accept outstanding only. Use the existing verified EFT ledger and ticket path inside creation. Require fresh scoped reconciliation and complete bank evidence. Prove rollback, replay and payment separation. No provider effects.
+
+- F02 F04 F07 O08 · The released admin/bookings/reconciliation route, bookingOperationalAuthority and 20261209170000 allow explicitly agreed components against unchanged paid evidence. v2/lib/corporate-office.ts rejects any post-receipt financial amendment. Extend eligible unquoted native agreements, preserve original receipts and add-ons, validate cents, restrict seats and recheck ticket coverage. No unallocated excess, provider invoice changes or balance increases over issued tickets in this path.
+
+- O08 F05 F07 FL11–16 · 20260923120000 cancel_managed_booking_atomic, bookingManagementPolicy.ts, bookingManagementServer.ts and the later contractual review rules allow staff cancellation of eligible native Direct parties, seven-day terms and retained evidence. v2/lib/management.ts currently covers public and Standard staff receipts. Use the same controls and preview, verify claims via floor-contract and release in floor-store, retain Corporate settlement evidence and accounting history in corporate-proof, payments and refund-review. Separate staff cancellation strictly from historic expiry and Buyout. No provider refunds.
+
+- R01–04 F07 · calendar-financial.ts currently labels even the first native Corporate EFT as a balance payment. Use the first verified Corporate receipt's status for the deposit/full distinction, then report subsequent balance payments. Check against corporateInvoicePayments.ts and boxOfficeFinancialReport.ts.
+
+- O02 F03 R01 · The integrated run measured booking detail p95 1.549 ms against 1.5 ms. Review register.ts lookup, calendar-financial.ts evidence reads and staff-sale-proof.ts, including repeated staff promo proof. Keep every proof, data freshness and the same read budget. Measure against the same private copy, including cancelled staff parties.
+
+- F05 F07 R01 · Independent read-through of lib/corporate-proof.ts found that explicit cancellation retained receipt totals but did not repeat the invoice-paid creation request binding. Share that proof with active reads and validate on Accounts review. Include a disposable incomplete-restoration case and a successful read after rollback.
 
 ## Current isolated position · 26 December 2026 · aa638638
 

@@ -1947,3 +1947,7 @@ The private [staff sale and Corporate changes](Z2_OPERATIONS_2026-12-26.md) reta
 ## Zingara 2.0 · 198e4cfc and fa67d900
 
 The [staff variants and fixed-total increases](Z2_OPERATIONS_2026-12-26.md#o0306-o0812-f0110-c01-c06-r01--198e4cfc) use scoped local accounts. No named live profile is mapped to a preview account. Ordinary simulated accounts follow the source reason path. A named staff bypass must be tied to the verified active mapping before operational use. [Disposable PostgreSQL evidence](Z2_SCHEMA_2026-12-26.md#fixed-total-corporate-increases--fa67d900) includes concurrent capacity, rollback, ticket and receipt checks. Preserve the earlier named-account, approval and historical exceptions.
+
+## Isolated Direct and Floor amendments · 306a6ab7
+
+See [Operations](Z2_OPERATIONS_2026-12-26.md#corporate-settlement-cancellation-and-reconciliation--306a6ab7) and [Floor](Z2_FLOOR_2026-12-26.md#zone-pricing-and-cancellation--306a6ab7). Ordinary staff require the applicable current grants. A generated commercial adjustment reason is system wording. Preserve separate bank evidence and genuine cancellation, refund and access controls. No hosted staff binding or new authority was inferred.
