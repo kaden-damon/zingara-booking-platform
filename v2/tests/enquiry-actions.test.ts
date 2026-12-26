@@ -37,7 +37,7 @@ function place(patch:Partial<GuestDraft>={},user=guest){
 const input=(ref:string,revision:number,action:string,patch:Record<string,unknown>={})=>({ref,revision,action,request:randomUUID(),...patch});
 const run=(ref:string,revision:number,action:string,patch:Record<string,unknown>={})=>updateEnquiry(access(),input(ref,revision,action,patch));
 test('Corporate case remains separate from financial state. Assign, release, contact, reschedule, complete, archive and reopen',()=>{
-  const {ref}=place({kind:'corporate',showId:2,corporate:blankCorporate('johannesburg'),venue:'johannesburg',company:'Rainbow',callback:true,guests:22,zone:'golden-circle'});
+  const {ref}=place({kind:'corporate',showId:2,corporate:blankCorporate('johannesburg','2099-02-15'),venue:'johannesburg',company:'Rainbow',callback:true,guests:22,zone:'golden-circle'});
   const first=input(ref,0,'claim');
   assert.throws(()=>updateEnquiry(access(guest),first),{status:403});
   assert.deepEqual(updateEnquiry(access(),first),{revision:1,replay:false});

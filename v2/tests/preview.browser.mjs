@@ -105,7 +105,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','promotions','maintenance','ticket-sales'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','promotions','maintenance','ticket-sales','forecast','operations'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -148,17 +148,34 @@ try{
       await page.getByRole('heading',{name:'Booking cancelled'}).waitFor();
       assert.equal(await page.getByAltText(/Admission QR/).count(),0);
       await (await import('./cases.browser.mjs')).caseRestart(page,qa);
+      if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='quote_actions'").get())await (await import('./quotes.browser.mjs')).quoteRestart(page,qa);
       await (await import('./imported.browser.mjs')).importedRestart(page,qa);
+      if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='issue_media'").get()){
+        const saved=qa.prepare("SELECT issue,id,digest FROM issue_media WHERE filename='clip.mp4' ORDER BY rowid DESC LIMIT 1").get();
+        if(saved){
+          const file=await api(context,'/api/admin/issues?id='+saved.issue+'&attachment='+saved.id);
+          assert.equal(file.status(),200);
+          const {createHash}=await import('node:crypto');
+          assert.equal(createHash('sha256').update(await file.body()).digest('hex'),saved.digest);
+          console.log('Restart retained authorised original movie bytes, matched digest.');
+        }
+      }
     }
     if(task==='scanner')await (await import('./scanner.browser.mjs')).scannerCheck(page,qa);
+    if(task==='floor-detail')console.log('Floor details',await (await import('./floor-details.browser.mjs')).floorDetailCheck(page,qa));
     if(task==='floor-operations')await (await import('./floor-operations.browser.mjs')).floorOperationsCheck(page);
     if(task==='management')await (await import('./management.browser.mjs')).managementCheck(page,qa);
     if(task==='reviews')await (await import('./communications.browser.mjs')).reviewsCheck(page);
-    if(task==='ticket-sales')await (await import('./ticket-sales.browser.mjs')).ticketSalesCheck(page);
+    if(task==='quotes')console.log('Quotations',await (await import('./quotes.browser.mjs')).quoteCheck(page,qa));
+    if(task==='operations')console.log('Platform operations',await (await import('./operations.browser.mjs')).operationsCheck(page));
+    if(task==='opening')await (await import('./opening.browser.mjs')).openingCheck(page);
+    if(task==='forecast')console.log('Management Forecast',await (await import('./forecast.browser.mjs')).forecastCheck(page));
+    if(task==='ticket-sales')console.log('Ticket Sales',await (await import('./ticket-sales.browser.mjs')).ticketSalesCheck(page));
     if(task==='promotions')console.log('Promotions',await (await import('./promotions.browser.mjs')).promotionsCheck(page));
     if(task==='maintenance')console.log('Maintenance',await (await import('./maintenance.browser.mjs')).maintenanceCheck(page));
     if(task==='routing')await (await import('./staff-notices.browser.mjs')).routingCheck(page);
     if(task==='training')console.log('Academy',await (await import('./training.browser.mjs')).trainingCheck(page));
+    if(task==='issue-size')await (await import('./issue-size.browser.mjs')).issueSizeCheck(page,qa);
     if(task==='issues')await (await import('./issues.browser.mjs')).issuesCheck(page,qa);
     if(task==='experience')await (await import('./experience.browser.mjs')).phraseCheck(page,qa);
     if(task==='privacy')await (await import('./privacy.browser.mjs')).privacyCheck(page);
@@ -225,6 +242,7 @@ try{
       await (await import('./register.browser.mjs')).registerCheck(page,qa);
       console.log('Corporate secondary seating, combined filters, excluded Standard and exact archived search passed');
     }
+    if(task==='failures')console.log('Booking failures',await (await import('./failure-report.browser.mjs')).failuresCheck(page,qa));
     if(task==='issuance'){
       await (await import('./guest.browser.mjs')).issuanceRecoveryCheck(page,qa);
       console.log('Interrupted ticket issuance, reload and single settlement passed');

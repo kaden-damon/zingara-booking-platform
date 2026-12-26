@@ -2,7 +2,8 @@ import Link from 'next/link';
 import {publicMaintenance} from '../../lib/maintenance';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {canPreview} from '../../lib/scam-access';
-import { requireActor } from '../../lib/auth';
+import {guestQuotes} from '../../lib/quotes';
+import { requireActor,requestAccess } from '../../lib/auth';
 import { venues, showDate } from '../../lib/common';
 import { guestInfo, guestJourneyScope, ownOrder, ownOrders, GuestError } from '../../lib/guest';
 import { BookingAgreement, LegalCentre } from './policies';
@@ -33,6 +34,11 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
   }
   if (query.policy!==undefined) return <LegalCentre slug={query.policy}/>;
   if (query.mine || query.ref) {
+    const access=await requestAccess();
+    const quotations=access&&access.user.id===user.id?guestQuotes(access,typeof query.ref==='string'?query.ref.toUpperCase():undefined):[];
+    const links=quotations.filter(q=>!query.ref||!venue||q.venue===venue).map(q=><Link className={s.choice} key={q.ref} prefetch={false}
+      href={'/book/quotation?ref='+q.ref+'&version='+q.version}><span><b>Quotation {q.reference}</b>
+        <small>{q.ref} · {q.status==='accepted'?'Accepted':'View quotation'}</small></span><ChevronRight size={16}/></Link>);
     if (typeof query.ref === 'string') {
       let order;
       try {
@@ -40,7 +46,7 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       } catch (error) {
         if (!(error instanceof GuestError)) throw error;
       }
-      if(order) return <Confirmation key={order.ref} initial={order}/>;
+      if(order&&(!venue||order.venue===venue)) return <>{links.length>0&&<div className={s.document}>{links}</div>}<Confirmation key={order.ref} initial={order}/></>;
     }
     const orders = ownOrders(user.id);
     return <article className={s.document}>
@@ -49,7 +55,8 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       {canPreview(user)&&<div><a className="secondary" href="/verification">Verify a booking</a>{' '}
         <a className="secondary" href="/report-a-scam">Report a Scam</a>{' '}
         <a className="secondary" href="/scam-reports">Scam Reports</a></div>}
-      <BookingSearch key={String(query.ref)} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
+      {links}
+      <BookingSearch key={String(query.ref)+':'+venue} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
       {!orders.length && !query.ref && <p>No bookings yet.</p>}
       {orders.map(({ref,summary}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
         <span><b>{venues[summary.venue]} · {showDate(summary.date)}</b>

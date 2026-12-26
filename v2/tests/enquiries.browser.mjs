@@ -25,6 +25,9 @@ async function checkJourney(page,qa,verify){
       await button('Continue').click();
       await main.getByLabel('Company').fill('Autumn Studio');
       await main.getByLabel(/Request a call/).check();
+      await main.getByLabel('Alternative Event Date',{exact:true}).fill('2026-12-30');
+      await main.getByRole('combobox',{name:'Occasion / Purpose',exact:true}).selectOption('Other');
+      await main.getByLabel('Other Description',{exact:true}).fill('Autumn awards');
       await main.getByText('Dietary requirements',{exact:true}).click();
       await main.getByLabel('Vegan',{exact:true}).check();
       await main.getByLabel('Vegan quantity').fill('3');
@@ -42,6 +45,10 @@ async function checkJourney(page,qa,verify){
     await main.getByRole('checkbox').last().check();
     await button('Review request').click();
     await button('Send request').waitFor();
+    if(group){
+      await main.getByText('Autumn awards').waitFor();
+      await main.getByText(/30 Dec(?:ember)? 2026/).waitFor();
+    }
     await main.getByRole('checkbox').check();
     const placing=page.waitForResponse(r=>r.url().endsWith('/api/book'));
     await button('Send request').click();
@@ -52,6 +59,11 @@ async function checkJourney(page,qa,verify){
     await main.getByText(result.ref,{exact:true}).click();
     await main.getByText(kind+'@example.invalid',{exact:true}).waitFor();
     if(group){
+      assert.equal(result.corporate.alternativeDate,'2026-12-30');
+      assert.equal(result.corporate.occasion,'Other');
+      assert.equal(result.corporate.otherOccasion,'Autumn awards');
+      await main.getByText('Autumn awards',{exact:true}).waitFor();
+      await main.getByText(/30 Dec(?:ember)? 2026/).waitFor();
       await main.getByText('Vegetarian options').waitFor();
       await main.getByText('Vegan: 3').waitFor();
       await main.getByText('VIP Bar',{exact:true}).waitFor();

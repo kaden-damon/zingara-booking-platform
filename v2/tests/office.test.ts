@@ -186,6 +186,15 @@ test('venue-specific sales configuration rejects stale state and privilege loss,
   assert.deepEqual(venueSales(owner,'johannesburg'),other);
   const updated=saveVenue(access,{...before,version:next.version,opensAt:'2098-01-01T23:45'});
   assert.equal(updated.opensAt,'2098-01-01T23:45');
+  const opening='2098-01-01T21:45:00.000Z';
+  const scheduled=guestInfo(new Date(Date.parse(opening)-1));
+  assert.equal(scheduled.observed,Date.parse(opening)-1);
+  assert.equal(scheduled.venues['cape-town'].opensAt,opening);
+  assert.deepEqual(scheduled.venues['cape-town'].shows,[]);
+  assert.equal(scheduled.venues.johannesburg.opensAt,null);
+  const opened=guestInfo(new Date(opening)).venues['cape-town'];
+  assert.equal(opened.sales,'');
+  assert.ok(opened.shows.some(show=>show.bookable&&show.offers.some(o=>o.open)));
   saveVenue(access,{...before,version:updated.version});
   assert.ok(guestInfo().venues['cape-town'].shows.length>0);
 });
@@ -205,6 +214,10 @@ test('another account can be disconnected without granting access, exposing toke
 test('sign-in destinations cannot escape the local allowlist or forward sensitive queries',()=>{
   assert.equal(returnTo('/book?ref=ZNG-ABCDEF&token=hidden&show=24&attendance=confirmed'),'/book?ref=ZNG-ABCDEF&show=24&attendance=confirmed');
   assert.equal(returnTo('/arrivals/manifest?show=196&ignore=hidden'),'/arrivals/manifest?show=196');
+  assert.equal(returnTo('/reports/forecast?seatingZone=Golden+Circle&dayOfWeek=1,4&email=hidden'),'/reports/forecast?dayOfWeek=1%2C4&seatingZone=Golden+Circle');
+  assert.equal(returnTo('/reports/forecast?seatingZone=Customer+name&dayOfWeek=1,9'),'/reports/forecast');
+  assert.equal(returnTo('/find-booking?reference=zng-abcdef&location=Cape+Town&email=hidden&next=outside'),'/find-booking?reference=ZNG-ABCDEF&location=cape-town');
+  assert.equal(returnTo('/find-booking?reference=hidden&location=one&location=two'),'/find-booking');
   assert.equal(returnTo('/book?policy=payment-terms'),'/book?policy=payment-terms');
   assert.equal(returnTo('/bookings?selected=ZNG-ABCDEF&q=contact'),'/bookings?selected=ZNG-ABCDEF');
   for(const target of ['//outside.invalid','/book/../login','/api/auth','https://outside.invalid',null,'/login','/book%2fexample'])assert.equal(returnTo(target),'/');

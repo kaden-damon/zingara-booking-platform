@@ -1,6 +1,6 @@
 import {corporateDietaryOptions} from '@/lib/corporateDietaryRequirements';
 import {venues,type Venue} from '../../lib/common';
-import {barOptions,barTerms,corporateTerms,showPreference,type CorporateDraft,type CorporatePreference} from '../../lib/corporate-request';
+import {barOptions,barTerms,corporateTerms,occasionOptions,showPreference,type CorporateDraft,type CorporatePreference} from '../../lib/corporate-request';
 import s from './book.module.css';
 
 export function Preference({item}:{item:CorporatePreference}){
@@ -9,6 +9,16 @@ export function Preference({item}:{item:CorporatePreference}){
 export function CorporateFields({value,onChange,extras,guests,venue}:{value:CorporateDraft;onChange:(next:CorporateDraft)=>void;extras:string[];guests:number;venue:Venue}){
   function patch(change:Partial<CorporateDraft>){onChange({...value,...change});}
   return <>
+    <div className={s.columns}>
+      <label>Alternative Event Date<input className="field" type="date" required value={value.alternativeDate}
+        onChange={e=>patch({alternativeDate:e.target.value})}/></label>
+      <label>Occasion / Purpose<select className="field" value={value.occasion} required
+        onChange={e=>patch({occasion:e.target.value as CorporateDraft['occasion'],otherOccasion:''})}>
+        {occasionOptions.map(option=><option key={option}>{option}</option>)}
+      </select></label>
+    </div>
+    {value.occasion==='Other'&&<label>Other Description<input className="field" required maxLength={2000}
+      value={value.otherOccasion} onChange={e=>patch({otherOccasion:e.target.value})}/></label>}
     <details className={s.fold}>
       <summary>Dietary requirements</summary>
       {corporateDietaryOptions.map(({label,value:key})=><div className={s.meal} key={key}>

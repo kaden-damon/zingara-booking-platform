@@ -7,6 +7,7 @@ import {issueDesk} from '../../lib/issues';
 import {RequestError} from '../../lib/access';
 import {venues,type Venue} from '../../lib/common';
 import {IssueAction} from './action';
+import {IssueAttachment} from './media';
 import s from '../desk.module.css';
 
 const stamp=(date:string)=>new Date(date).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short'});
@@ -48,7 +49,7 @@ export default async function Issues({searchParams}:{searchParams:Promise<Record
         {item.scheduledAt&&<p>Scheduled for {item.scheduledAt.replace('T',' ')} SAST</p>}
         {item.elapsed&&<p>{item.elapsed} · Verified by {item.verifiedBy}</p>}
         {item.status==='completed'&&<p>{item.resolutionNotes}</p>}
-        {evidence.map((id,i)=><a className={s.link} key={id} href={'/api/admin/issues?id='+item.id+'&image='+id}>Download image {i+1}</a>)}
+        {evidence.map(file=><IssueAttachment key={file.id} id={item.id} file={file}/>)}
         {notice&&<details className={s.copy}><summary>Resolution notice · {String(notice.outcome)}</summary>
           <small>{stamp(String(notice.at))} · {String(notice.recipient)}{notice.cc?' · CC '+String(notice.cc):''}</small>
           <p>{String(notice.subject)}</p><p>{String(notice.message)}</p>

@@ -1,3 +1,4 @@
+import {installed,untouched} from './checkout-holds';
 import {assertPublicAvailable} from './maintenance';
 import {expirePromo,confirmPromo,authorisePromo} from './promotions';
 import {randomUUID} from 'node:crypto';
@@ -30,23 +31,12 @@ export function installCheckout(){
   CREATE TRIGGER IF NOT EXISTS decision_keep BEFORE DELETE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision retained'); END;
   CREATE TRIGGER IF NOT EXISTS decision_fixed BEFORE UPDATE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision immutable'); END;`);
 }
-const installed=()=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='checkout_holds' AND type='table'").get();
 export function holdOrder(id:number,summary:Summary,now=Date.now()){
   expectInput(db().isTransaction,unavailable,409);
   installCheckout();
   db().prepare('INSERT INTO checkout_holds VALUES(?,?,?,?,?)')
     .run(id,now,now+publicPaymentHoldMinutes*60_000,summary.payment,summary.fee);
 }
-
-// Never release an unrelated, paid, ticketed, communicated or seated reservation.
-// Public checkout cannot assign a table. Unexpected claims need review.
-const untouched=`b.imported=0 AND b.source='online' AND b.archived=0 AND b.status='pending_payment'
-  AND b.payment='pending_payment' AND b.paid=0 AND b.total=b.balance AND b.total>0
-  AND json_extract(b.details,'$.bookingOrigin')='customer_public'
-  AND NOT EXISTS(SELECT 1 FROM receipts WHERE booking_id=b.id)
-  AND NOT EXISTS(SELECT 1 FROM tickets WHERE booking_id=b.id)
-  AND NOT EXISTS(SELECT 1 FROM outbox WHERE booking_id=b.id)
-  AND NOT EXISTS(SELECT 1 FROM tables WHERE booking_id=b.id)`;
 
 function release(id:number,ref:string,reason:'expired'|'failed'|'cancelled',now:number){
   const store=db();
@@ -175,7 +165,7 @@ function issueOrder(actor:string,row:{id:number;ref:string;details:string},summa
   }
   const ref=String(row.ref);
   audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,
-    receipt:receipt.lastInsertRowid,...summary.discount&&{discount:summary.discount}});
+    receipt:receipt.lastInsertRowid,completedAt:Date.now(),...summary.discount&&{discount:summary.discount}});
   verifyTicketBooking(ref,summary.showId);
   store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
     .run(row.id,JSON.stringify({...summary,ref}));

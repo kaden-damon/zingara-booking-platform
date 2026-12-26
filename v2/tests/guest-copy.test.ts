@@ -211,7 +211,7 @@ test('both NYE reminder variants keep the final corrected wording, including the
 
 test('enquiry acknowledgements stay separate from financial bookings and escape stored contact content',()=>{
   const wait=create({kind:'waitlist',zone:''});
-  const corporate=create({kind:'corporate',guests:21,corporate:blankCorporate('cape-town'),company:'Example'});
+  const corporate=create({kind:'corporate',guests:21,corporate:blankCorporate('cape-town','2099-02-15'),company:'Example'});
   for (const output of outputs(renderGuestMessage(wait.ref,'waitlist-acknowledgement'))) {
     exact(output,["YOU'RE ON THE WAITLIST!",'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.']);
     assert.doesNotMatch(output,/R550|SECRET GUEST LIST|Table:|Your tickets/);

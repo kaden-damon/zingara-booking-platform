@@ -1,3 +1,4 @@
+import {activeClaim} from './checkout-holds';
 import {createHash} from 'node:crypto';
 import {buildShowCalendarOccupancySummaries} from '@/lib/showCalendarOccupancy';
 import {buildShowCalendarFinancialSummaries} from '@/lib/showCalendarFinancials';
@@ -24,12 +25,12 @@ function canChange(actor:Actor,show:Show){
     show.status!=='venue_closure' && Date.parse(show.date+'T'+show.time+':00+02:00')>Date.now();
 }
 
-function demand(ids:string[]){
+function demand(ids:string[],claim:ReturnType<typeof activeClaim>){
   return db().prepare(`SELECT id,show_id,guests,zone,entitlements,total,paid,balance,status,payment,source,
     coalesce(json_extract(details,'$.bookingOrigin'),json_extract(details,'$.origin')) AS origin,
     coalesce(json_extract(details,'$.corporateRequestId'),json_extract(details,'$.corporate')) AS corporate
-    FROM bookings WHERE show_id IN (SELECT value FROM json_each(?)) AND archived=0
-    AND status IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids),active).map(r=>({
+    FROM bookings b WHERE show_id IN (SELECT value FROM json_each(?)) AND archived=0
+    AND status IN (SELECT value FROM json_each(?)) ${claim.sql}`).all(JSON.stringify(ids),active,...claim.args).map(r=>({
       id:String(r.id),showId:String(r.show_id),bookingStatus:String(r.status),archivedAt:null,
       guestCount:Number(r.guests),section:r.zone===null?null:String(r.zone),
       zoneEntitlements:JSON.parse(String(r.entitlements)) as {pax:number;zoneId:string}[],
@@ -56,6 +57,34 @@ function financials(ids:string[],bookings:ReturnType<typeof demand>){
   }));
 }
 
+function showTotals(rows:ReturnType<typeof demand>){
+  return {bookings:rows.length,guests:rows.reduce((n,r)=>n+r.guestCount,0),value:rows.reduce((n,r)=>n+r.total,0),
+    corporate:rows.filter(r=>r.corporate).length,complimentary:rows.filter(r=>r.comp).length};
+}
+
+// Select one upcoming show before reading its claims. A damaged later show or
+// a missing receipt panel must not conceal other venue operations.
+export function nextPerformance(actor:Actor,venue:Venue,now=new Date()){
+  expectInput(calendarVenues(actor).includes(venue),'Calendar access is restricted.',403);
+  const day=today(now);
+  const time=now.toLocaleTimeString('en-GB',{timeZone:'Africa/Johannesburg',hourCycle:'h23'});
+  const store=db();
+  store.exec('BEGIN');
+  try{
+    const row=store.prepare(`SELECT id FROM shows WHERE venue=? AND date>=? AND (date>? OR time>?)
+      AND status IN ('active','sold_out','sold-out','special_event') ORDER BY date,time,id LIMIT 1`).get(venue,day,day,time);
+    if(!row)return null;
+    const show=performanceById(Number(row.id),now);
+    expectInput(show&&show.venue===venue,'Performance unavailable.',404);
+    const ids=[String(show.id)];
+    const rows=demand(ids,activeClaim(now.getTime()));
+    const provisional=store.prepare("SELECT count(*) n,coalesce(sum(guests),0) guests FROM bookings WHERE show_id=? AND archived=0 AND status='new'").get(show.id)!;
+    let financial=null;
+    try{financial=financials(ids,rows)[0];}catch{ /* Keep the performance visible without receipt data. */ }
+    return {show,summary:showTotals(rows),financial,provisional:{bookings:Number(provisional.n),guests:Number(provisional.guests)}};
+  }finally{if(store.isTransaction)store.exec('ROLLBACK')}
+}
+
 export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:string;status?:string}={}){
   const allowed=calendarVenues(actor);
   const {venue='all',status='all'}=input;
@@ -78,11 +107,12 @@ export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:st
       filtered.find(s=>s.id===show);
     expectInput(show===null || chosen,'The performance does not match this calendar.',404);
     const ids=filtered.map(s=>String(s.id));
+    const observed=new Date(),claim=activeClaim(observed.getTime());
     const global=store.prepare(`SELECT count(*) n,coalesce(sum(guests),0) guests,coalesce(sum(total),0) total,
-      coalesce(sum(paid),0) paid,coalesce(sum(balance),0) due FROM bookings WHERE archived=0
+      coalesce(sum(paid),0) paid,coalesce(sum(balance),0) due FROM bookings b WHERE archived=0
       AND show_id IN (SELECT id FROM shows WHERE venue IN (SELECT value FROM json_each(?)))
-      AND status IN (SELECT value FROM json_each(?))`).get(JSON.stringify(allowed),active)!;
-    const data=demand(ids);
+      AND status IN (SELECT value FROM json_each(?)) ${claim.sql}`).get(JSON.stringify(allowed),active,...claim.args)!;
+    const data=demand(ids,claim);
     const occupancy=buildShowCalendarOccupancySummaries(ids,data);
     let summaries:ReturnType<typeof financials>|undefined;
     try{summaries=financials(ids,data);}catch{ /* Occupancy remains available without receipt data. */ }
@@ -95,19 +125,17 @@ export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:st
     const areas=getEnabledSeatingZones(config).filter(z=>Object.hasOwn(zones,z.id));
     const performances=filtered.map(({controls,...s},i)=>{
       const active=bookings.get(String(s.id))??[];
-      const guests=active.reduce((n,r)=>n+r.guestCount,0);
       const remaining=occupancy[i].zoneGuests;
       const sales=JSON.parse(controls);
       const sections=areas.map(z=>{
         const zone=z.id as Zone;
         return {zone,capacity:getConfiguredZoneMaxSeats(config,z),guests:remaining[keys[zone]],open:sales[zone]!==false};
       });
-      return {...s,bookings:active.length,guests,value:active.reduce((n,r)=>n+r.total,0),
-        corporate:active.filter(r=>r.corporate).length,complimentary:active.filter(r=>r.comp).length,
+      return {...s,...showTotals(active),
         financial:summaries?.[i]??null,sections};
     });
     const selected=performances.find(s=>s.id===chosen?.id);
-    const live=selected?performanceById(selected.id):undefined;
+    const live=selected?performanceById(selected.id,observed):undefined;
     const manageable=!!selected&&canChange(actor,selected);
     const result={month,venue,status,allowed,statuses,performances,selected,bookable:live?.bookable??false,
       createVenues:allowed.filter(v=>canStaff(actor,'settings:manage',v)),

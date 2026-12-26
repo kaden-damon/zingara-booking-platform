@@ -1,6 +1,6 @@
 // Local offline drill in a new, private directory. No credentials are written into a backup.
 import { DatabaseSync, backup } from 'node:sqlite';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -18,10 +18,10 @@ const operational=['environment','shows','customers','bookings','tables','receip
   'outbox','events','feedback','preferences','floor_changes','floor_positions','guest_orders','guest_ticket_names',
   'booking_edits','floor_layouts','eft_evidence','eft_corrections','balance_links','balance_actions','message_deliveries','message_rules','admission_tickets','admissions','checkout_holds','checkout_decisions',
   'imported_admission_evidence','scam_reports','scam_evidence','scam_activity','customer_companies','customer_profiles','customer_links','customer_actions','staff_acceptances','cancellations','cancellation_reviews','floor_operational_units',
-  'maintenance_revisions','maintenance_enquiries','promo_codes','promo_redemptions','training_records','training_acknowledgements','training_progress','issue_changes','issue_evidence','issue_notices','staff_notice_routes','staff_notice_copies','message_templates','staff_subscriptions','booking_digest_settings','booking_digests','reconciliation_files','reconciliation_rows','reconciliation_reviews','performance_phrases','customer_pauses','enquiry_cases','enquiry_actions','enquiry_reminders','review_preferences','review_invitations','guest_reviews','review_replies'];
+  'booking_failures','booking_recoveries','review_notice_runs','quote_versions','quote_actions','quote_notifications','maintenance_revisions','maintenance_enquiries','promo_codes','promo_redemptions','training_records','training_acknowledgements','training_progress','issue_changes','issue_media','issue_evidence','issue_notices','staff_notice_routes','staff_notice_copies','message_templates','staff_subscriptions','booking_digest_settings','booking_digests','reconciliation_files','reconciliation_rows','reconciliation_reviews','performance_phrases','customer_pauses','enquiry_cases','enquiry_actions','enquiry_reminders','review_preferences','review_invitations','guest_reviews','review_replies'];
 const authentication=['auth_accounts','auth_sessions','auth_challenges','auth_limits','auth_recovery',
   'auth_passkeys','auth_passkey_requests','verification_grants','staff_grants','management_limits','scam_limits',
-  'verification_challenges','verification_sessions','verification_limits'];
+  'verification_challenges','verification_sessions','verification_limits','booking_edit_locks'];
 function health(store,clean){
   assert.equal(store.prepare('SELECT id FROM environment').get().id,'zingara-2-local');
   assert.equal(store.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
@@ -32,7 +32,12 @@ function health(store,clean){
   const data={};
   for(const table of operational){
     const hash=createHash('sha256');
-    for(const row of store.prepare('SELECT * FROM '+table+' ORDER BY rowid').iterate())hash.update(JSON.stringify(row)+'\n');
+    for(const row of store.prepare('SELECT * FROM '+table+' ORDER BY rowid').iterate()){
+      // Avoid expanding each byte into an object key for private attachments.
+      for(const [key,value] of Object.entries(row))if(value instanceof Uint8Array)
+        row[key]={length:value.byteLength,sha256:createHash('sha256').update(value).digest('hex')};
+      hash.update(JSON.stringify(row)+'\n');
+    }
     data[table]=hash.digest('hex');
   }
   data.totals=store.prepare('SELECT sum(total),sum(paid),sum(balance),(SELECT sum(amount) FROM receipts),(SELECT sum(fee) FROM receipts) FROM bookings').get();
@@ -42,9 +47,11 @@ source.exec('BEGIN');
 const before=health(source,false);
 const start=performance.now();
 // Only copy allowlisted business records into an empty schema. Omit all identity data
-// before writing a file. Restore into a third database with fresh operational access.
-const scratch=new DatabaseSync(':memory:');
-scratch.exec('PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY; BEGIN; PRAGMA defer_foreign_keys=ON;');
+// before writing any row. Stage in the same private directory so memory need
+// does not grow with total issue evidence. Publish only a checked, closed copy.
+const partial=folder+'/offline.partial';
+const scratch=new DatabaseSync(partial);
+scratch.exec('PRAGMA foreign_keys=ON; PRAGMA cache_size=-16384; PRAGMA temp_store=MEMORY; BEGIN; PRAGMA defer_foreign_keys=ON;');
 const schema=source.prepare("SELECT type,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all();
 for(const item of schema)if(item.type==='table'||item.type==='index')scratch.exec(item.sql);
 for(const table of operational){
@@ -57,9 +64,9 @@ source.close();
 for(const item of schema)if(item.type!=='table'&&item.type!=='index')scratch.exec(item.sql);
 scratch.exec('COMMIT');
 assert.equal(health(scratch,true)===before,true);
-await backup(scratch,file);
 scratch.close();
-chmodSync(file,0o600);
+chmodSync(partial,0o600);
+renameSync(partial,file);
 const copied=performance.now();
 const saved=new DatabaseSync(file,{readOnly:true});
 assert.equal(health(saved,true)===before,true);
@@ -70,4 +77,5 @@ const result=new DatabaseSync(restored,{readOnly:true});
 assert.equal(health(result,true)===before,true);
 result.close();
 console.log({database:'QA',backupMs:Math.round(copied-start),restoreAndCheckMs:Math.round(performance.now()-copied),
+  peakProcessMiB:Math.round(process.resourceUsage().maxRSS/1024),
   integrity:true,foreignKeys:true,operationalTables:operational.length,layoutAndTotals:true,emptyAuthTables:authentication.length});

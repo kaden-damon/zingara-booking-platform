@@ -41,10 +41,10 @@ test('saved customer submissions join the requested performance, combine filters
   };
   const send=(draft:GuestDraft)=>placeGuest(reviewer.id,draft,randomUUID(),reviewGuest(draft).version,true);
   const booking=send({...base,kind:'booking',guests:3,showId:3});
-  const first=send({...base,corporate:blankCorporate('cape-town')});
+  const first=send({...base,corporate:blankCorporate('cape-town','2099-02-15')});
   for(let i=0;i<20;i++){
     // Pagination with distinct originating accounts and contacts inside the release submission windows.
-    const next={...base,corporate:blankCorporate('cape-town'),company:'Guest company '+i,email:'company'+i+'@example.invalid'};
+    const next={...base,corporate:blankCorporate('cape-town','2099-02-15'),company:'Guest company '+i,email:'company'+i+'@example.invalid'};
     placeGuest('agent-'+i,next,randomUUID(),reviewGuest(next).version,true);
   }
   const waitlist:GuestDraft={...base,kind:'waitlist',venue:'johannesburg',showId:2,zone:'',guests:4,company:'',callback:false,requests:''};
@@ -75,6 +75,8 @@ test('saved customer submissions join the requested performance, combine filters
     assert.equal(row.section,'Golden Circle');
     assert.equal(row.guests,22);
     assert.equal(row.date,'2099-02-01');
+    assert.equal(JSON.parse(row.corporate!).alternativeDate,'2099-02-15');
+    assert.equal(JSON.parse(row.corporate!).occasion,'Year-End Function');
     assert.equal(row.time,'19:30');
     assert.equal(enquiries(owner,{show:'2',kind:'corporate'}).total,0);
     assert.equal(enquiries(owner,{show:'2',kind:'waitlist',venue:'johannesburg'}).rows[0].ref,waiting.ref);

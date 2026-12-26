@@ -18,6 +18,19 @@ export async function reviewsCheck(page){
     const status=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(endpoint));
     await press(name);assert.equal((await status).status(),200);
   }
+  await go('/communications');
+  await main.locator('summary').filter({hasText:'Guest notification schedule'}).click();
+  const preview=page.waitForResponse(r=>r.url().endsWith('/api/communications')&&r.request().method()==='POST');
+  await press('Preview batch');
+  const response=await preview;
+  assert.equal(response.status(),200);
+  const scheduled=await response.json();
+  assert.deepEqual(scheduled.workflows.map(row=>row.topic),['pre-show','post-show-review']);
+  assert.doesNotMatch(JSON.stringify(scheduled),/ZNG-|@|invitation=/);
+  await main.getByText(/Checked at .* SAST/).waitFor();
+  const forged=await api(page.context(),'/api/communications',{method:'POST',headers:{origin:'http://localhost:4270'},
+    data:{action:'dry-run',now:0}});
+  assert.equal(forged.status(),400);
   const path='/communications/reviews';
   await go(path);
   const ref=execFileSync(process.execPath,['--import','tsx','tests/communications-seed.ts'],{encoding:'utf8'}).trim();
@@ -52,6 +65,7 @@ export async function reviewsCheck(page){
   await main.getByLabel('Completed booking reference').fill(ref);
   await save('Create invitation');
   await main.getByText('Invitation filed',{exact:true}).waitFor();
+  await checkReviewNotices(page,go,async()=>{
   await go('/communications?mine=1&topic=post-show-review&q='+ref);
   await main.getByRole('link',{name:'Open',exact:true}).click();
   await main.getByRole('link',{name:/RATE YOUR EXPERIENCE/}).click();
@@ -66,6 +80,7 @@ export async function reviewsCheck(page){
   await main.getByRole('heading',{name:'Thank you. Your review has been received.'}).waitFor();
   await page.reload();
   await main.getByText('Your review is now with the Zingara team.').waitFor();
+  });
   const admin=path+'?contact=contact_requested&privacy=private&q='+ref;
   await go(admin);
   await main.getByRole('link',{name:new RegExp(ref)}).click();
@@ -92,4 +107,61 @@ export async function reviewsCheck(page){
   assert.ok(payload.reviews.some(r=>r.displayName==='Anonymous'&&r.rating===3));
   assert.ok(!JSON.stringify(payload).includes(ref));
   console.log('Review invitation, guest confirmation, anonymous moderation, reply, local feed and filtered PDF passed.');
+}
+
+async function checkReviewNotices(page,go,submit){
+  const main=page.getByRole('main'),path='/communications/reviews/notifications';
+  const alert='New Review Alerts',daily='Daily Review Summary';
+  const workflow=name=>main.getByRole('checkbox',{name:'Enable '+name,exact:true});
+  const subscription=main.getByRole('switch',{name:daily,exact:true});
+  async function save(button){
+    const [reply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/communications/staff')&&r.request().method()==='POST'),button.click()]);
+    assert.equal(reply.status(),200);
+    await go(path);
+  }
+  async function recipient(name,copy){
+    const summary=main.locator('summary').filter({hasText:name+' · Cape Town'});
+    await summary.click();
+    const form=summary.locator('..');
+    const owner=form.getByRole('combobox',{name:'Owner',exact:true});
+    if(await owner.inputValue()===copy){await summary.click();return;}
+    await owner.selectOption(copy);
+    await save(form.getByRole('button',{name:'Save recipients'}));
+  }
+  async function enable(name,on){
+    const flag=workflow(name);
+    if(await flag.isChecked()===on)return;
+    await flag.setChecked(on);
+    await save(main.getByRole('button',{name:'Save '+name,exact:true}));
+    assert.equal(await flag.isChecked(),on);
+  }
+  await go(path);
+  assert.equal(await workflow(alert).isChecked(),false);
+  assert.equal(await workflow(daily).isChecked(),false);
+  assert.equal(await subscription.getAttribute('aria-checked'),'false');
+  try{
+    await save(subscription);
+    assert.equal(await subscription.getAttribute('aria-checked'),'true');
+    await recipient(daily,'to');
+    await enable(daily,true);
+    assert.equal(await main.getByLabel('Summary time (SAST)').inputValue(),'08:00');
+    await enable(daily,false);
+    await recipient(alert,'to');
+    await enable(alert,true);
+    await submit();
+    await go(path);
+    const card=main.getByRole('article').filter({hasText:'Anonymous just submitted a 3 star private review'}).first();
+    await card.getByText(/Guest requested contact/).waitFor();
+    assert.doesNotMatch(await card.innerText(),/Lake Guest|Service was slow|@example/);
+    await card.getByRole('link',{name:'View review'}).click();
+    await main.getByLabel('Review action').waitFor();
+  }finally{
+    await go(path);
+    await enable(alert,false);
+    await enable(daily,false);
+    await recipient(alert,'');
+    await recipient(daily,'');
+    if(await subscription.getAttribute('aria-checked')==='true')await save(subscription);
+  }
+  console.log('Local review notifications, opt-in, protected guest handoff and restoration passed');
 }

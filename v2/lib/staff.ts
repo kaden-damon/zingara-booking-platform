@@ -128,7 +128,7 @@ export function staffAuthority(user:Actor){
 export function staffLinks(user:Actor){
   const links:string[]=[];
   if(canStaff(user,'bookings:manage')){
-    links.push('/bookings','/complimentary');
+    links.push('/bookings','/complimentary','/quotes');
     if(canStaff(user,'waitlist:manage'))links.push('/enquiries');
   }
   if(canStaff(user,'crm:read')||canStaff(user,'bookings:manage'))links.push('/customers');

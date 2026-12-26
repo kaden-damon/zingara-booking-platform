@@ -6,7 +6,7 @@ import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {db} from '../lib/db';
 import {ownOrder,placeGuest,reviewGuest} from '../lib/guest';
 import {corporateExtras} from '../lib/corporate-intake';
-import {barTerms,corporateTerms,blankCorporate,showPreference} from '../lib/corporate-request';
+import {barTerms,corporateTerms,occasionOptions,blankCorporate,showPreference} from '../lib/corporate-request';
 import type {GuestDraft} from '../lib/guest-types';
 
 process.env.Z2_MEMORY='1';
@@ -20,7 +20,7 @@ const draft:GuestDraft={
   kind:'corporate',showId:1,venue:'cape-town',zone:'golden-circle',guests:22,
   first:'Pat',last:'Guest',email:'guest@example.invalid',phone:'+27 82 123 4567',company:'Frost',
   callback:true,requests:'Step-free access',attending:'',meals:{},consent:true,ageVersion:ageRestrictionPolicy.version,
-  corporate:{...blankCorporate('cape-town'),dietary:{'Strict Halaal':2,Vegan:1,Other:1},other:'No onions',extras:['VIP Bar'],bar:'R1,000 pp'},
+  corporate:{...blankCorporate('cape-town','2099-02-15'),dietary:{'Strict Halaal':2,Vegan:1,Other:1},other:'No onions',extras:['VIP Bar'],bar:'R1,000 pp'},
 };
 const put=(actor:string,d=draft,id=randomUUID())=>placeGuest(actor,d,id,reviewGuest(d).version,true);
 
@@ -36,6 +36,31 @@ test('Corporate enquiry preserves exact payment terms and venue catalogue',()=>{
   assert.equal(barTerms,'The selected amount is pre-authorised during checkout and used as your upfront bar tab. Any additional spend is payable on the evening.');
   assert.deepEqual(corporateExtras,['Face Painting · Eye · R100','Face Painting · Half Face · R200','Face Painting · Mask · R200','Tarot Reading · R450','VIP Bar']);
 });
+test('alternative date and occasion remain separate preferences with required release labels, integrity checks and no seat allocation',()=>{
+  assert.deepEqual(occasionOptions,['Year-End Function','Client Entertainment','Team Celebration','Birthday',
+    'Product Launch','Corporate Hospitality','Other']);
+  const current=draft.corporate!;
+  for(const change of [{alternativeDate:''},{alternativeDate:'2099-02-29'},{alternativeDate:'2099-12-01T12:00'},
+    {alternativeDate:3},{occasion:undefined},{occasion:'Party'},{occasion:'Other',otherOccasion:'  '},
+    {occasion:'Other',otherOccasion:'two\nlines'},{occasion:'Other',otherOccasion:'x'.repeat(2001)},
+    {otherOccasion:'Stale detail'},{preferredDate:'2099-02-01'}]){
+    assert.throws(()=>reviewGuest({...draft,corporate:{...current,...change}} as GuestDraft),{status:400});
+  }
+  const reviewed=reviewGuest(draft);
+  assert.equal(reviewed.summary.date,'2099-02-01');
+  assert.equal(reviewed.corporate!.alternativeDate,'2099-02-15');
+  assert.equal(reviewed.corporate!.occasion,'Year-End Function');
+  for(const change of [{alternativeDate:'2099-02-17'},{occasion:'Other' as const,otherOccasion:'Autumn awards'}]){
+    assert.throws(()=>placeGuest('guest',{...draft,corporate:{...current,...change}},randomUUID(),reviewed.version,true),{status:409});
+  }
+  const requested=reviewGuest({...draft,corporate:{...current,occasion:'Other',otherOccasion:' Autumn awards '}});
+  const fields=Object.fromEntries(showPreference(requested.corporate!));
+  assert.match(fields['Alternative Event Date'],/15 Feb(?:ruary)? 2099/);
+  assert.equal(fields['Occasion / Purpose'],'Other');
+  assert.equal(fields['Other Description'],'Autumn awards');
+  assert.equal(connection.prepare('SELECT count(*) n FROM tables').get()?.n,0);
+});
+
 test('Direct intake rejects invalid quantities, wrong acknowledgement, obsolete or duplicated extras, supplied money and wrong intent',()=>{
   const details=draft.corporate!;
   for(const change of [{location:''},{location:'johannesburg'},{dietary:{Vegan:1.3}},{dietary:{Vegan:23}},

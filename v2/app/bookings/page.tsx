@@ -107,7 +107,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {contact&&<section className={s.service}>
         {contact.values.email&&<p>{contact.values.email}</p>}
         {contact.values.phone&&<p>{contact.values.phone}</p>}
-        {!b.archived&&<EditBooking initial={contact}/>}
+        {!b.archived&&<EditBooking key={contact.ref} initial={contact}/>}
       </section>}
       <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>

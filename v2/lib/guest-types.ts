@@ -63,8 +63,10 @@ export type Opening = {
   mealShows: number[];
   schedule: string[][];
   sales: string;
+  opensAt: string|null;
 };
 export type GuestInfo = {
+  observed: number;
   secretGuestList: boolean;
   corporateExtras:string[];
   venues: Record<Venue, Opening>;

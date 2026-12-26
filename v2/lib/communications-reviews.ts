@@ -1,3 +1,4 @@
+import {notifySubmittedReview} from './communications-review-notices';
 import {pausedFor} from './communications-pauses';
 import {randomUUID} from 'node:crypto';
 import {
@@ -106,7 +107,7 @@ function matches(invitation:Invitation,now:number){
     current.time===invitation.time&&current.venue===invitation.venue&&current.actor===invitation.actor&&
     current.email===invitation.email&&current.name===invitation.name&&(!invitation.verified||current.attended);
 }
-export function reviewSchedule(now:number,activation:number){
+export function reviewSchedule(now:number,activation:number,cutoff=now){
   if(!ordersExist())return [];
   const rows=db().prepare(candidates+` AND s.date BETWEEN date(?/1000,'unixepoch','+2 hours','-2 days')
     AND date(?/1000,'unixepoch','+2 hours','-1 day')
@@ -115,7 +116,7 @@ export function reviewSchedule(now:number,activation:number){
     ORDER BY s.date,s.time,b.id`).all(now,now) as unknown as Candidate[];
   return rows.filter(row=>{
     const show=Date.parse(row.date+'T'+row.time.slice(0,5)+':00+02:00');
-    return show>=activation&&Math.floor((now-show)/day)===1&&eligible(row,now);
+    return show>=activation&&show+day<=cutoff&&Math.floor((now-show)/day)===1&&eligible(row,now);
   });
 }
 
@@ -144,12 +145,17 @@ function file(row:Pick<Candidate,'ref'|'booking'|'actor'|'show'>,topic:'post-sho
     .run(id,row.ref,topic,row.show,row.actor,body?'delivered':'suppressed',envelope?JSON.stringify(envelope):null,now,reason??null);
   return id;
 }
-function issue(row:Candidate,kind:Invitation['kind'],issuer:string,now:number){
+export function reviewDisposition(row:Candidate,now:number){
   const recipient=validateManualReviewRecipient({action:'send_email',email:row.email,name:row.name}).value;
-  const paused=pausedFor(row.booking,'post_show_review',now);
-  if(!recipient||paused||!reviewPreference(row.actor).enabled){
+  const reason=pausedFor(row.booking,'post_show_review',now)?'Email operational updates are temporarily paused.':
+    !recipient?'Recipient unavailable.':!reviewPreference(row.actor).enabled?'Review invitations declined.':null;
+  return {recipient,reason};
+}
+function issue(row:Candidate,kind:Invitation['kind'],issuer:string,now:number){
+  const {recipient,reason}=reviewDisposition(row,now);
+  if(!recipient||reason){
     expectInput(kind==='automated_verified','This booking cannot receive review invitations.',409);
-    file(row,'post-show-review',now,null,paused?'Email operational updates are temporarily paused.':recipient?'Review invitations declined.':'Recipient unavailable.');
+    file(row,'post-show-review',now,null,reason??'Recipient unavailable.');
     return null;
   }
   const id=randomUUID(),url='http://localhost:4270/communications/reviews/guest?invitation='+id;
@@ -163,8 +169,8 @@ function issue(row:Candidate,kind:Invitation['kind'],issuer:string,now:number){
   return id;
 }
 // Called only inside the same IMMEDIATE transaction as the rest of the outbox.
-export function inviteDue(now:number,activation:number,result:{delivered:number;suppressed:number}){
-  for(const row of reviewSchedule(now,activation).slice(0,50)){
+export function inviteDue(now:number,rows:Candidate[],result:{delivered:number;suppressed:number}){
+  for(const row of rows){
     if(issue(row,'automated_verified','local-scheduler',now))result.delivered++;
     else result.suppressed++;
   }
@@ -206,6 +212,7 @@ function submit(user:Actor,input:Input,now:number){
   const alert=buildImmediateReviewSubject({publicDisplayName:row.display,rating:result.value.rating,reviewPrivacyRequested:input.privacyRequested});
   db().prepare('INSERT INTO guest_reviews(id,submitted,content,alert) VALUES(?,?,?,?)').run(row.id,now,JSON.stringify(result.value),alert);
   audit(user.id,'review.submitted',row.id,{policy:result.value.publicationPolicyVersion});
+  notifySubmittedReview(now);
 }
 export function reviewContent(row:Review):Submission{return JSON.parse(row.content)}
 export const reviewSelect=`SELECT i.*,r.content,r.submitted,r.status,r.revision,r.mode,r.published,r.featured,r.contacted,r.note,r.alert

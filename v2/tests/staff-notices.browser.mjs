@@ -81,6 +81,8 @@ export async function withCorporateNotice(page,qa,journey){
       const body=JSON.parse(saved.body);
       assert.equal(body.subject,'New Johannesburg Corporate enquiry · '+ref);
       assert.match(body.message,/Dietary requirements: Vegan: 3/);
+      assert.match(body.message,/Alternative: 2026-12-30/);
+      assert.match(body.message,/Occasion: Autumn awards/);
       assert.match(body.message,/Bar tab: R500 pp/);
       await page.goto('/communications/staff');
       await main.getByText(body.subject,{exact:true}).waitFor();

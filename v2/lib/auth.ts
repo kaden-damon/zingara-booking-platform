@@ -50,7 +50,7 @@ export async function requireActor():Promise<Actor> {
   if(current&&requiresTerms(current))redirect('/terms');
   if (!current) {
     const route=returnTo((await headers()).get('x-z2-route'));
-    redirect(route.includes('?')||route==='/arrivals'?'/login?next='+encodeURIComponent(route):'/login');
+    redirect(route.includes('?')||route==='/arrivals'||route==='/find-booking'?'/login?next='+encodeURIComponent(route):'/login');
   }
   return current;
 }

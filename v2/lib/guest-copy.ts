@@ -135,8 +135,8 @@ function corporateNotice(ref:string,summary:Summary,row:OrderRow,customer:DemoBo
   const message=createCorporateEnquiryNotificationMessage({
     id:ref,requestType:callback?'agent-contact':'corporate-booking',locationAcknowledgement:location,
     companyName:company,contactName:customer.name,email:customer.email,contactNumber:customer.phone,
-    guestCount:summary.guests,preferredDate:summary.date,alternativeDate:'',seatingPreference:summary.section,
-    occasion:'',barTab:corporate.bar,addons:corporate.extras,
+    guestCount:summary.guests,preferredDate:summary.date,alternativeDate:corporate.alternativeDate,seatingPreference:summary.section,
+    occasion:corporate.occasion==='Other'?corporate.otherOccasion:corporate.occasion,barTab:corporate.bar,addons:corporate.extras,
     dietaryRequirements:[dietary,corporate.other].filter(Boolean),notes:requests,
     createdAt:row.created.includes('T')?row.created:row.created.replace(' ','T')+'Z',
   });

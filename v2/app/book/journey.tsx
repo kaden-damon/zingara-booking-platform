@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import PublicBookingCountdown from '@/app/PublicBookingCountdown';
 import Form from 'next/form';
 import MaintenanceFallback from '../operations/maintenance/MaintenanceFallback';
 import type {publicMaintenance} from '../../lib/maintenance';
@@ -92,20 +93,74 @@ function Bill({summary:b,paid=false}:{summary:Summary;paid?:boolean}) {
   </dl>;
 }
 
-export function BookingSearch({missing,venue}:{missing:string;venue:Venue|null}) {
-  const [failed,setFailed]=useState(!!missing);
+export function BookingSearch({missing,venue:initial,lookupScope}:{missing:string;venue:Venue|null;lookupScope?:string}) {
+  const [venue,changeVenue]=useState(initial);
+  useEffect(()=>{
+    if(!lookupScope)return;
+    let active=true;
+    try{
+      const key='z2.venue.'+lookupScope;
+      if(initial)localStorage.setItem(key,initial);
+      else{
+        const saved=localStorage.getItem(key);
+        if(saved==='cape-town'||saved==='johannesburg')queueMicrotask(()=>{if(active)changeVenue(saved);});
+      }
+    }catch{/* An explicit venue remains usable without local storage. */}
+    return ()=>{active=false;};
+  },[initial,lookupScope]);
+  const router=useRouter();
+  const [failed,setFailed]=useState(!lookupScope&&!!missing);
+  const [mode,select]=useState<'recent'|'email'|'mobile'>(lookupScope?'email':'recent');
+  const [error,setError]=useState('');
+  const [searching,busy]=useState(false);
+  const [reference,setReference]=useState(missing);
+  async function find(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(searching||mode==='recent')return;
+    const contact=new FormData(event.currentTarget).get('contact');
+    setError('');
+    busy(true);
+    try {
+      const result=await post<{ref:string}>({action:'find',bookingReference:reference,location:venue,
+        verificationType:mode,...(mode==='email'?{emailAddress:contact}:{mobileNumber:contact})});
+      router.push('/book?ref='+encodeURIComponent(result.ref)+(venue?'&venue='+venue:''));
+    }catch(error){
+      busy(false);
+      setError(error instanceof Error?error.message:'Booking lookup is temporarily unavailable.');
+    }
+  }
   const field=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     // A direct lookup may be corrected before the server markup hydrates.
     queueMicrotask(()=>{if(field.current && field.current.value!==missing) setFailed(false);});
   },[missing]);
   return <>
-    <Form className={s.search} action="/book" prefetch={false}>
+    {lookupScope&&venue&&<p>{venues[venue]}</p>}
+    <div className={s.tabs} role="group" aria-label="Find My Booking">
+      {(['recent','email','mobile'] as const).filter(option=>!lookupScope||option!=='recent').map(option=><button key={option} type="button" disabled={searching}
+        aria-pressed={mode===option} onClick={()=>{select(option);setFailed(false);setError('');}}>
+        {option==='email'?'Email Address':option==='mobile'?'Mobile Number':'Reference'}
+      </button>)}
+    </div>
+    {mode==='recent'?<Form className={s.search} action="/book" prefetch={false}>
       {venue && <input type="hidden" name="venue" value={venue}/>}
       <input className="field" name="ref" aria-label="Booking reference" placeholder="Booking reference" required
-        ref={field} defaultValue={missing} onInput={()=>setFailed(false)} maxLength={32}/>
+        ref={field} defaultValue={reference} onInput={e=>{setFailed(false);setReference(e.currentTarget.value);}} maxLength={32}/>
       <button className="primary">Find booking</button>
-    </Form>
+    </Form>:<form method="post" onSubmit={find} onInput={()=>setError('')} aria-label="Find My Booking">
+      <fieldset className={s.fields} disabled={searching}>
+        <legend>Both fields must match your booking record.</legend>
+        <label>Booking Reference<input className="field" required value={reference} maxLength={32} placeholder="ZNG-..."
+          onChange={e=>setReference(e.target.value)}/></label>
+        <label>{mode==='email'?'Email Address':'Mobile Number'}
+          <input className="field" name="contact" key={mode} required type={mode==='email'?'email':'tel'}
+            maxLength={mode==='email'?254:32} autoComplete={mode==='email'?'email':'tel'}/>
+        </label>
+        <button className="primary" type="submit">{searching?'Searching...':'Find Booking'}</button>
+      </fieldset>
+      {error&&<p role="alert">{error}</p>}
+      {lookupScope&&<p className={s.subtle}>Your booking reference and contact detail must both match before any booking information is shown.</p>}
+    </form>}
     {failed && <p role="alert">No matching booking found.</p>}
   </>;
 }
@@ -247,6 +302,37 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
   </article>;
 }
 
+// Anchor both venues to server time. Recheck availability once at the boundary,
+// including when the tab was asleep or the guest switched venues in between.
+function SalesClock({observed,opensAt}:{observed:number;opensAt:string|null}) {
+  const router=useRouter();
+  const started=useRef(0);
+  const [current,setCurrent]=useState({observed,now:observed});
+  useEffect(()=>{started.current=Date.now();},[observed]);
+  useEffect(()=>{
+    if(!opensAt)return;
+    const opening=Date.parse(opensAt);
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    let refreshed=false;
+    function tick(){
+      clearTimeout(timer);
+      if(document.hidden||refreshed)return;
+      const now=observed+Math.max(0,Date.now()-started.current);
+      setCurrent({observed,now});
+      if(now>=opening){
+        refreshed=true;
+        router.refresh();
+      }else timer=setTimeout(tick,Math.min(1000,opening-now));
+    }
+    timer=setTimeout(tick,0);
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',tick);};
+  },[observed,opensAt,router]);
+  return opensAt?<div className={s.opening} role="timer">
+    <PublicBookingCountdown now={current.observed===observed?current.now:observed} opensAt={opensAt}/>
+  </div>:null;
+}
+
 export function Journey({info,initial,scope,brands,agreement,maintenance}:{maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode}) {
   const router = useRouter();
   const [step,setStep] = useState(0);
@@ -277,7 +363,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
   function chooseVenue(venue:Venue) {
     try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
     window.history.replaceState(null,'','/book?venue='+venue);
-    update({venue,showId:0,kind:'booking',secret:false,zone:'',meals:{},promoCode:'',consent:false});
+    update({venue,showId:0,kind:'booking',secret:false,corporate:undefined,zone:'',meals:{},promoCode:'',consent:false});
   }
   const pending = 'z2.booking.'+scope;
   const [recovery,setRecovery] = useState<'ready'|'checking'|'blocked'|'resume'>('ready');
@@ -448,12 +534,14 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
           <span className="eyebrow">THE ROYAL COUNTESS</span>}
         <Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}><Ticket size={16}/> My bookings</Link>
       </div>
+      <SalesClock observed={info.observed} opensAt={step===0?data.opensAt:null}/>
       <h1 tabIndex={-1} ref={heading}>{step===0?'Book your evening':step===1?'Choose your seats':step===2 ?
         draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
         <div className={s.tabs}>{(Object.keys(venues) as Venue[]).map(venue =>
           <button aria-pressed={draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
-        {data.sales ? <p>{data.sales}</p> : <DatePicker secretGuestList={info.secretGuestList} key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
+        {data.sales && <p>{data.sales}</p>}
+        {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
           <CalendarDays size={15}/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another performance'}

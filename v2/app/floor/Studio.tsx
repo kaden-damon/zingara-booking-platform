@@ -7,6 +7,7 @@ import { money, showDate, venues, zones, type Show, type Zone } from '../../lib/
 import { mergeSource, assignmentEdit, assignmentProblem, canRelease, different, editOf, placementError, seatFits, type Command, type Edit, type LayoutPreview, type LayoutRef, type Party, type Plan, type Unit } from '../../lib/floor-model';
 import { Operations,type Panel } from './Operations';
 import { FloorMap } from './FloorMap';
+import { PartyDetail } from './PartyDetail';
 import { Layouts } from './Layouts';
 import style from './floor.module.css';
 
@@ -258,6 +259,8 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
               {table.kind==='temporary'?'Edit temporary table':table.kind==='merged'?'Manage merged table':'Merge tables'}
             </button>}
           {assigned && <Link className={style.card} prefetch={false} href={'/bookings?selected='+encodeURIComponent(assigned.ref)}><b>{assigned.name} ↗</b><p>{assigned.ref} · {assigned.guests} guests</p></Link>}
+          {plan.canSeat && assigned && <PartyDetail key={[plan.show,plan.revision,table.id,assigned.id,assigned.ref].join(':')}
+            show={plan.show} revision={plan.revision} party={assigned}/>}
           {canRelease(table,assigned) && <>
             {alternatives.length>0 && <label>Move booking<select disabled={locked} value="" onChange={e=>moveBooking(lookup(alternatives,+e.target.value))}>
               <option value="" disabled>Choose another table</option>
@@ -294,6 +297,8 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
           <button className={style.back} onClick={()=>setBooking(null)}><ArrowLeft size={16}/> Bookings</button>
           <div><div className="eyebrow">{party.ref}</div><h2>{party.name}</h2><p>{party.guests} guests · {zones[party.zone as Zone]}</p></div>
           <Link className="secondary" prefetch={false} href={'/bookings?selected='+encodeURIComponent(party.ref)}>Booking details ↗</Link>
+          {plan.canSeat && <PartyDetail key={[plan.show,plan.revision,party.id,party.ref].join(':')}
+            show={plan.show} revision={plan.revision} party={party}/>}
           {!waiting(party) ? <>
             <strong>{claims(party).length?'Tables · '+claims(party).join(', '):'Review booking before assignment'}</strong>
             {units.filter(t=>t.assignment===party.id || t.locked===party.id).map(t=>

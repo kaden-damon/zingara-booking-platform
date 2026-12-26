@@ -2,12 +2,15 @@
 
 import {useState} from 'react';
 import type {BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
+import type {ForecastFilters} from '../../../lib/forecast';
 import type {TicketSalesFilters} from '@/lib/ticketSalesReport';
 import s from '../../desk.module.css';
 
-type Props={filters:BoxOfficeReportFilters;kind?:'financial'}|{filters:TicketSalesFilters;kind:'tickets'};
+type Props={filters:BoxOfficeReportFilters;kind?:'financial'}|{filters:TicketSalesFilters;kind:'tickets'}
+  |{filters:ForecastFilters;kind:'forecast'};
 export function Download({filters,kind='financial'}:Props){
-  const ticketSales=kind==='tickets';
+  const fallback=kind==='forecast'?'Zingara_Management_Forecast.xlsx':
+    kind==='tickets'?'Zingara_Ticket_Sales.xlsx':'Successful_Payments.xlsx';
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function download(){
@@ -22,14 +25,14 @@ export function Download({filters,kind='financial'}:Props){
       }
       const link=document.createElement('a');
       link.href=URL.createObjectURL(await response.blob());
-      link.download=response.headers.get('content-disposition')?.split('"')[1]||(ticketSales?'Zingara_Ticket_Sales.xlsx':'Successful_Payments.xlsx');
+      link.download=response.headers.get('content-disposition')?.split('"')[1]||fallback;
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }catch{setError('Could not prepare the workbook. Try again.');}
     finally{setBusy(false);}
   }
   return <>
-    <button className="secondary" type="button" disabled={busy} onClick={download}>{busy?'Preparing…':ticketSales?'Download Excel':'Successful payments (XLSX)'}</button>
+    <button className="secondary" type="button" disabled={busy} onClick={download}>{busy?'Preparing…':kind==='financial'?'Successful payments (XLSX)':'Download Excel'}</button>
     {error==='reauth'?<a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again to download</a>:
       error&&<p className={s.error} role="alert">{error}</p>}
   </>;

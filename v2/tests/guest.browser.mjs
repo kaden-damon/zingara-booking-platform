@@ -78,6 +78,42 @@ export async function purchaseWithPromo(page,code,discountCents){
   return {ref:order.ref,show:quote.summary.showId};
 }
 
+async function lookupCheck(page,ref){
+  const main=page.getByRole('main');
+  const button=name=>main.getByRole('button',{name,exact:true});
+  const contact=mode=>main.getByRole('textbox',{name:mode,exact:true});
+  const failure=main.getByText("We couldn't locate a booking matching those details.",{exact:true});
+  await page.goto('/find-booking?reference='+ref.toLowerCase()+'&location=Cape+Town');
+  await main.getByRole('heading',{name:'Find My Booking'}).waitFor();
+  await main.getByText('Both fields must match your booking record.',{exact:true}).waitFor();
+  await main.getByText('Your booking reference and contact detail must both match before any booking information is shown.',{exact:true}).waitFor();
+  assert.equal(await contact('Booking Reference').inputValue(),ref);
+  assert.equal(await main.getByText(/Ticket 1 of 2/).count(),0);
+  assert.equal(await button('Reference').count(),0);
+  await contact('Email Address').fill('pat@example.invalid');
+  await button('Find Booking').click();
+  await main.getByText('Ticket 2 of 2 · Alex Guest').waitFor();
+  for(const [mode,contactValue,venue] of [
+    ['Email Address','pat@example.invalid','johannesburg'],
+    ['Email Address','PAT@example.invalid','cape-town'],
+    ['Mobile Number','0821234567','cape-town']
+  ]){
+    await page.goto('/book?mine=1&venue='+venue);
+    await button(mode).click();
+    await contact('Booking Reference').fill(ref.toLowerCase());
+    if(venue==='cape-town'){
+      await contact(mode).fill(mode==='Email Address'?'not-pat@example.invalid':'0820000000');
+      await button('Find Booking').click();
+      await failure.waitFor();
+    }
+    await contact(mode).fill(contactValue);
+    await button('Find Booking').click();
+    if(venue==='johannesburg')await failure.waitFor();
+    else await main.getByText('Ticket 2 of 2 · Alex Guest').waitFor();
+    assert.doesNotMatch(page.url(),/example|082123|%40|[?&]contact=/i);
+  }
+  console.log('Owned lookup passed. Contact and venue denials, email, mobile and original ticket readback.');
+}
 export async function guestCheck(page) {
   const {main,button,api,quote}=await prepareGuest(page);
   const order=await api(main.getByRole('button',{name:/^Pay /}));
@@ -117,6 +153,7 @@ export async function guestCheck(page) {
   await button('Find booking').click();
   await main.getByText('Ticket 1 of 2 · Pat Guest').waitFor();
   await main.getByText('Ticket 2 of 2 · Alex Guest').waitFor();
+  await lookupCheck(page,order.ref);
   return {ref:order.ref,show:quote.summary.showId,guests:2,total:order.total,paid:order.payment,fee:order.fee,balance:order.balance};
 }
 

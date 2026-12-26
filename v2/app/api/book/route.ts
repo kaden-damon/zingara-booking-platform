@@ -1,4 +1,7 @@
+import {after} from 'next/server';
+import {bookingAttempt,recordBookingOutcome} from '../../../lib/booking-failures';
 import {limitPromo} from '../../../lib/promotions';
+import {findBooking} from '../../../lib/management';
 import { RequestError } from '../../../lib/access';
 import { saveAttendance } from '../../../lib/attendance';
 import { AuthError, requestAccess } from '../../../lib/auth';
@@ -8,10 +11,25 @@ const reply = (payload: unknown, status = 200) => Response.json(payload, {
   status, headers: { 'Cache-Control': 'private, no-store' },
 });
 
+function completeAttempt(input:ReturnType<typeof bookingAttempt>,error?:unknown){
+  if(!input||error instanceof AuthError||error instanceof RequestError&&[401,403,429,503].includes(error.status))return;
+  const occurred=Date.now();
+  const failure=error===undefined?undefined:error instanceof GuestError?{reason:error.failureReason,status:error.status}:
+    error instanceof RequestError?{reason:'payment-initiation-failed' as const,status:error.status}:
+    {reason:'application-error' as const,status:503};
+  try{
+    after(()=>{
+      try{recordBookingOutcome(input,failure,occurred)}
+      catch{console.warn('Booking recovery evidence unavailable.')}
+    });
+  }catch{console.warn('Booking recovery capture unavailable.')}
+}
+
 export async function POST(request: Request) {
   const access = await requestAccess();
   if (!access) return reply({error:'Sign in again to continue.'},401);
   const {user,check} = access;
+  let attempt:ReturnType<typeof bookingAttempt>=null;
   if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({error:'Invalid request.'},415);
   try {
     const reader = request.body?.getReader();
@@ -35,10 +53,17 @@ export async function POST(request: Request) {
       return reply({error:'Your account changed. Reopen My bookings to continue.'},409);
     if((body?.action==='review'||body?.action==='place')&&body.draft?.promoCode)limitPromo(user.id);
     switch (body?.action) {
+      case 'find': return reply(findBooking(access,body));
       case 'review': return reply({...reviewGuest(body.draft),qa:process.env.Z2_QA==='1'});
       case 'recover': return reply(recoverGuest(user.id,body.key));
-      case 'resume': return reply(resumeGuest(user.id,body.key,check));
-      case 'place': return reply(placeGuest(user.id,body.draft,body.key,body.version,body.accepted,check));
+      case 'resume':
+      case 'place': {
+        attempt=bookingAttempt(user.id,body);
+        const result=body.action==='resume'?resumeGuest(user.id,body.key,check):
+          placeGuest(user.id,body.draft,body.key,body.version,body.accepted,check);
+        completeAttempt(attempt);
+        return reply(result);
+      }
       case 'attendance': return reply(saveAttendance(user.id,body,check));
       case 'download': {
         const {ticketDocument}=await import('../../../lib/guest-documents');
@@ -49,6 +74,7 @@ export async function POST(request: Request) {
       default: return reply({error:'Invalid request.'},400);
     }
   } catch (error) {
+    completeAttempt(attempt,error);
     if (error instanceof RequestError) return reply({error:error.message},error.status);
     if (error instanceof AuthError || error instanceof GuestError) return reply({error:error.message},error.status);
     if (error instanceof SyntaxError) return reply({error:'Invalid request.'},400);

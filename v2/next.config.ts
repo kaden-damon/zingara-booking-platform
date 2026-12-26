@@ -9,6 +9,7 @@ const config:NextConfig={
     '/api/book':['Geist-Regular.ttf','EBGaramond-Medium.ttf','cape-town-card.png','joburg-card.png','zingara-stamp.png'].map(asset=>'../public/brand/tickets/'+asset)},
   outputFileTracingExcludes:{'/*':['./.state/**','./.env*','../local-evidence/**','../.env*']},
   images:{unoptimized:true},
-  experimental:{cpus:2},
+  // One issue attachment per request. The proxy retains the lower limits for every other route.
+  experimental:{cpus:2,proxyClientMaxBodySize:25*1024*1024},
 };
 export default config;

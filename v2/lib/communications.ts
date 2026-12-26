@@ -1,4 +1,5 @@
 import {corporateInbox,fileNotice,prepareNotice} from './communications-staff';
+import {runReviewNotices} from './communications-review-notices';
 import {installDaily,runDaily} from './communications-daily';
 import {installPauses,pausedFor} from './communications-pauses';
 import type {OperationalCommunicationKind} from '@/lib/customerCommunicationPreferences';
@@ -11,7 +12,7 @@ import {reminderDue,renderGuestMessage,type GuestMessageKind} from './guest-copy
 import {installMessageRules} from './enquiry-secret';
 import {dailyWaitlist} from './enquiry-actions';
 import {staffVenues} from './staff';
-import {installReviews,inviteDue,reviewSchedule} from './communications-reviews';
+import {installReviews,inviteDue,reviewSchedule,reviewDisposition} from './communications-reviews';
 
 export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply';
 export const topics:Record<MessageKind,string>={
@@ -46,7 +47,11 @@ export function installCommunications(){
 }
 export function rules(){
   installCommunications();
-  const saved=db().prepare('SELECT * FROM message_rules').all();
+  return readRules();
+}
+function readRules(){
+  const saved=db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='message_rules'").get()
+    ? db().prepare('SELECT * FROM message_rules').all():[];
   return (Object.keys(topics) as MessageKind[]).filter(t=>t!=='review-reply').map(topic=>{
     const r=saved.find(v=>v.topic===topic);
     return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),revision:Number(r?.revision??0),activation:Number(r?.activation??0)};
@@ -75,22 +80,88 @@ function schedules(now:number,activation:number){
   const rows=db().prepare(`SELECT b.id,b.ref,b.show_id,s.date,s.venue FROM guest_orders o
     JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
     WHERE b.imported=0 AND b.archived=0 AND o.actor NOT LIKE 'internal-comp:%' AND b.status='confirmed'
-    AND b.payment IN ('deposit_paid','fully_paid','comp_vip')
+    AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND s.status NOT IN ('cancelled','archived','venue_closure')
     AND s.date BETWEEN date(?/1000,'unixepoch','+2 hours') AND date(?/1000,'unixepoch','+2 hours','+2 days')
     AND NOT EXISTS(SELECT 1 FROM message_deliveries d WHERE d.ref=b.ref AND d.topic='pre-show' AND d.show_id=s.id)
     ORDER BY s.date,b.id`).all(now,now);
   return rows.flatMap(row=>{
     const due=reminderDue(String(row.date),row.venue as Venue,config);
     return due>=activation&&now<due+windowMs?[{ref:String(row.ref),booking:Number(row.id),show:Number(row.show_id),due}]:[];
-  });
+  }).sort((a,b)=>a.due-b.due||a.booking-b.booking);
 }
 
 export function schedulePreview(user:Actor,now=Date.now()){
   owner(user);
-  const rule=rules().find(r=>r.topic==='pre-show')!;
+  const config=rules();
+  const rule=config.find(r=>r.topic==='pre-show')!;
   const next=schedules(now,rule.enabled?rule.activation:now);
-  const review=rules().find(r=>r.topic==='post-show-review')!;
+  const review=config.find(r=>r.topic==='post-show-review')!;
   return {reviews:review.enabled?reviewSchedule(now,review.activation).length:0,count:next.length,due:next.filter(r=>r.due<=now).length,next:next.length?Math.min(...next.map(r=>r.due)):null};
+}
+
+// Production's wall-clock boundaries. Delayed polls can continue a current
+// cohort, but eligibility and expiry are always checked at the actual run time.
+const minute=60_000,quarter=15*minute,batchSize=50;
+export function scheduleTicks(now:number){
+  expectInput(Number.isSafeInteger(now)&&now>0&&Number.isFinite(new Date(now).getTime()),'Invalid schedule time.');
+  const pre=Math.floor(now/quarter)*quarter;
+  const review=Math.floor((now-7*minute)/quarter)*quarter+7*minute;
+  return {pre,review};
+}
+
+type Rule=ReturnType<typeof readRules>[number];
+function scheduledBatch(now:number,config:Rule[],worker:boolean){
+  const tick=scheduleTicks(now);
+  const pre=config.find(r=>r.topic==='pre-show')!,review=config.find(r=>r.topic==='post-show-review')!;
+  const available=(rule:Rule)=>rule.enabled&&rule.activation>0&&rule.activation<=now;
+  const reminders=available(pre)?schedules(now,pre.activation).filter(row=>row.due<=(worker?tick.pre:now)):[];
+  const aftercare=available(review)?reviewSchedule(now,review.activation,worker?tick.review:now):[];
+  return {tick,pre,review,reminders,aftercare};
+}
+type Reminder={ref:string;booking:number|null;show:number;due:number;revision?:number};
+function reminderDecision(item:Reminder,now:number,rule:Rule){
+  const reject=(reason:string)=>({state:'suppressed' as const,body:null,reason});
+  if(!item.booking||!Number.isSafeInteger(item.show)||!Number.isFinite(item.due)||
+      !rule.enabled||rule.activation<=0||item.due<rule.activation||now<item.due||now>=item.due+windowMs)
+    return reject('Reminder is outside the eligible window.');
+  const current=db().prepare(`SELECT s.date,s.venue FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
+    JOIN shows s ON s.id=b.show_id WHERE b.id=? AND b.ref=? AND s.id=? AND b.imported=0 AND b.archived=0
+    AND b.status='confirmed' AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND o.actor NOT LIKE 'internal-comp:%'
+    AND s.status NOT IN ('cancelled','archived','venue_closure')`).get(item.booking,item.ref,item.show);
+  if(!current||(item.revision!==undefined&&item.revision!==rule.revision)||
+      reminderDue(String(current.date),current.venue as Venue)!==item.due)
+    return reject('The reminder schedule or booking has changed.');
+  if(pausedFor(item.booking,'show_reminder',now))return reject('Email operational updates are temporarily paused.');
+  try{
+    return {state:'delivered' as const,body:JSON.stringify(renderGuestMessage(item.ref,'pre-show')),reason:null};
+  }catch{
+    return {state:'failed' as const,body:null,reason:'Check the order, contact and template before retrying.'};
+  }
+}
+
+// Read the same candidate lists and dispositions as the worker. Do not claim a
+// delivery, issue an invitation, return personal data or update the schedule.
+export function dryRunSchedule(access:Access,now=Date.now()){
+  owner(access.user);
+  return atomic(()=>{
+    const config=readRules();
+    const {tick,pre,review,reminders,aftercare}=scheduledBatch(now,config,true);
+    const summary=(rule:Rule,total:number,slot:number)=>({topic:rule.topic,enabled:rule.enabled,revision:rule.revision,
+      slot,next:slot+quarter,total,pending:Math.max(0,total-batchSize),eligible:0,suppressed:0,failed:0,reasons:{} as Record<string,number>});
+    const before=summary(pre,reminders.length,tick.pre),after=summary(review,aftercare.length,tick.review);
+    for(const item of reminders.slice(0,batchSize)){
+      const {state,reason}=reminderDecision(item,now,pre);
+      if(state==='delivered')before.eligible++;
+      else before[state]++;
+      if(reason)before.reasons[reason]=(before.reasons[reason]??0)+1;
+    }
+    for(const row of aftercare.slice(0,batchSize)){
+      const {reason}=reviewDisposition(row,now);
+      if(reason){after.suppressed++;after.reasons[reason]=(after.reasons[reason]??0)+1;}
+      else after.eligible++;
+    }
+    return {asOf:now,workflows:[before,after]};
+  },access.checkFresh);
 }
 
 type QueueItem={id:number;topic:GuestMessageKind;ref:string;actor:string;show_id:number;booking_id:number|null;payload:string;created:string;status:string;archived:number;imported:number;payment:string};
@@ -110,7 +181,10 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
   let state:'delivered'|'suppressed'|'failed'='delivered',reason=null,body=null;
   let fileCorporate:ReturnType<typeof prepareNotice>;
   if(!rule?.enabled){state='suppressed';reason='Notification disabled.'}
-  else if(row.booking_id!==null&&pausedFor(row.booking_id,kindByTopic[topic]??'booking_update',now)){
+  else if(topic==='pre-show'){
+    const decision=reminderDecision({ref,booking:row.booking_id,show:payload.show,due:payload.due,revision:payload.revision},now,rule);
+    state=decision.state;reason=decision.reason;body=decision.body;
+  }else if(row.booking_id!==null&&pausedFor(row.booking_id,kindByTopic[topic]??'booking_update',now)){
     state='suppressed';reason='Email operational updates are temporarily paused.';
   }else if((topic.startsWith('secret-')||topic==='corporate-staff')&&payload.revision!==rule.revision){
     state='suppressed';reason='Notification settings changed.';
@@ -134,9 +208,6 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     !['deposit_paid','fully_paid','comp_vip'].includes(row.payment)||
     (row.status!=='confirmed'&&!(row.status==='checked_in'&&topic==='payment-received'))))){
     state='suppressed';reason='Booking is no longer eligible.';
-  }else if(topic==='pre-show'&&(payload.show!==show_id||!Number.isFinite(payload.due)||payload.due<rule.activation||
-    now<payload.due||now>=payload.due+windowMs)){
-    state='suppressed';reason='Reminder is outside the eligible window.';
   }else{
     if(topic==='corporate-staff'){
       const show=db().prepare('SELECT venue FROM shows WHERE id=?').get(show_id);
@@ -167,13 +238,19 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
 }
 
 // SQLite serialises writers. Multiple workers see the same durable result after a restart.
+export function dispatchScheduled(now=Date.now()){
+  return processBatch(now,true);
+}
 export function dispatch(now=Date.now(),access?:Access,retry?:number){
+  return processBatch(now,false,access,retry);
+}
+function processBatch(now:number,worker:boolean,access?:Access,retry?:number){
   if(access)owner(access.user);
   return atomic(()=>{
     const config=rules();
     const result={delivered:0,failed:0,suppressed:0};
     if(!ready())return result;
-    if(retry===undefined)result.delivered+=runDaily(now);
+    if(retry===undefined)result.delivered+=runDaily(now)+runReviewNotices(now);
     const store=db();
     if(retry!==undefined){
       expectInput(access&&Number.isSafeInteger(retry),'Select a failed message.');
@@ -183,17 +260,20 @@ export function dispatch(now=Date.now(),access?:Access,retry?:number){
       audit(access.user.id,'notification.retry',String(retry),result);
       return result;
     }
-    const rule=config.find(r=>r.topic==='pre-show')!;
-    if(rule.enabled){
+    const {tick,pre,review,reminders,aftercare}=scheduledBatch(now,config,worker);
+    if(reminders.length){
       const add=store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'pre-show',?)");
       const get=store.prepare(queued+' WHERE q.id=?');
-      for(const item of schedules(now,rule.activation).filter(r=>r.due<=now).slice(0,50)){
-        const id=add.run(item.booking,JSON.stringify(item)).lastInsertRowid;
+      for(const item of reminders.slice(0,batchSize)){
+        const id=add.run(item.booking,JSON.stringify({...item,revision:pre.revision})).lastInsertRowid;
         result[processMessage(get.get(id) as unknown as QueueItem,config,now)]++;
       }
     }
-    const review=config.find(r=>r.topic==='post-show-review')!;
-    if(review.enabled)inviteDue(now,review.activation,result);
+    inviteDue(now,aftercare.slice(0,batchSize),result);
+    if(worker&&(reminders.length||aftercare.length))audit('local-scheduler','notification.scheduled','workflows',{
+      at:now,tick,pre:pre.revision,review:review.revision,reminders:Math.min(batchSize,reminders.length),
+      aftercare:Math.min(batchSize,aftercare.length),carry:Math.max(0,reminders.length-batchSize)+Math.max(0,aftercare.length-batchSize)
+    });
     const daily=config.find(r=>r.topic==='daily-waitlist')!;
     if(daily.enabled)result.delivered+=dailyWaitlist(now,daily.activation);
     const batch=store.prepare(queued+` WHERE q.topic<>'pre-show' AND NOT EXISTS(

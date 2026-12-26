@@ -1,0 +1,63 @@
+'use client';
+
+import {useState,type ReactNode} from 'react';
+import type {ForecastFilters,forecast} from '../../../lib/forecast';
+import {venues,zones} from '../../../lib/common';
+import {weekdayNames} from '@/lib/managementAnalytics';
+import {Download} from '../financial/Download';
+import s from '../../desk.module.css';
+
+type Props=Omit<ReturnType<typeof forecast>,'rows'>&{children:ReactNode};
+export function Filters({selected,permitted,options,children}:Props){
+  const [draft,setDraft]=useState(selected);
+  const current=Object.entries(selected).every(([key,value])=>draft[key as keyof ForecastFilters]===value);
+  const choices=options.filter(o=>draft.venue==='all'||o.venue===draft.venue);
+  function update(name:keyof ForecastFilters,value:string){
+    setDraft(previous=>({...previous,[name]:value,...(name==='venue'?{performanceId:''}:{})}));
+  }
+  const days=draft.dayOfWeek?draft.dayOfWeek.split(',').map(Number):[];
+  function select(name:keyof ForecastFilters,label:string,values:Record<string,string>){
+    return <label>{label}<select name={name} className="field" value={draft[name]} onChange={e=>update(name,e.target.value)}>
+      {Object.entries(values).map(([key,value])=><option key={key} value={key}>{value}</option>)}
+    </select></label>;
+  }
+  return <>
+    <form className={s.form} action="/reports/forecast">
+      <div className={s.tools}>
+        <label>Venue<select name="venue" className="field" value={draft.venue} onChange={e=>update('venue',e.target.value)}>
+          {permitted.length>1&&<option value="all">All venues</option>}
+          {permitted.map(v=><option key={v} value={v}>{venues[v]}</option>)}
+        </select></label>
+        {select('scope','Show scope',{future:'Current & future',all:'All matching dates'})}
+        <label>Performance from<input type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
+          onChange={e=>update('performanceFrom',e.target.value)}/></label>
+        <label>Performance to<input type="date" className="field" name="performanceTo" value={draft.performanceTo}
+          onChange={e=>update('performanceTo',e.target.value)}/></label>
+        <label>Performance<select className="field" name="performanceId" value={draft.performanceId}
+          onChange={e=>update('performanceId',e.target.value)}>
+          <option value="">All performances</option>
+          {choices.map(o=><option value={o.id} key={o.id}>{o.date} · {o.time.slice(0,5)} · {venues[o.venue]}</option>)}
+        </select></label>
+      </div>
+      <div className={s.tools}>
+        {select('seatingZone','Seating zone',{all:'All',...Object.fromEntries(Object.values(zones).map(z=>[z,z]))})}
+        {select('bookingType','Booking type',{all:'All',standard:'Standard',corporate:'Corporate'})}
+        {select('bookingStatus','Booking status',{all:'Active bookings',confirmed:'Confirmed',checked_in:'Checked in',
+          pending_payment:'Pending payment',cancelled:'Cancelled'})}
+        {select('paymentStatus','Payment status',{all:'All',fully_paid:'Fully paid',deposit_paid:'Deposit paid',
+          pending_payment:'Pending payment',comp_vip:'Complimentary'})}
+        {select('source','Booking source',{all:'All',public:'Public online',staff:'Staff / Manual',corporate:'Corporate',imported:'Imported legacy'})}
+      </div>
+      <input type="hidden" name="dayOfWeek" value={draft.dayOfWeek}/>
+      <div className={s.actions} role="group" aria-label="Day of week">
+        {[1,2,3,4,5,6,0].map(day=><button type="button" key={day} className="secondary" aria-label={weekdayNames[day]}
+          aria-pressed={days.includes(day)} onClick={()=>update('dayOfWeek',(days.includes(day)?
+            days.filter(d=>d!==day):[...days,day]).sort().join(','))}>{weekdayNames[day].slice(0,3)}</button>)}
+        <button className="primary" type="submit">Generate Report</button>
+        <a className={s.link} href="/reports/forecast">Clear</a>
+      </div>
+    </form>
+    {current?<><div className={s.bar}><h2>Performance demand</h2><Download kind="forecast" filters={selected}/></div>
+      {children}</>:<p className={s.sub} role="status">Generate the report to apply these filters.</p>}
+  </>;
+}

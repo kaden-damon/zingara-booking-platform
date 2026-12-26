@@ -41,7 +41,8 @@ function submit(venue:Venue='cape-town',callback=false){
   const draft:GuestDraft={kind:'corporate',venue,showId:venue==='cape-town'?1:2,zone:'golden-circle',guests:22,
     first:'Dawn',last:'River',email:actor+'@example.invalid',phone:'0821234567',company:'Fictional Studio',
     callback,requests:'Step-free access',attending:'',meals:{},consent:true,ageVersion:ageRestrictionPolicy.version,
-    corporate:{location:venue,dietary:{Vegan:2,Other:1},other:'No onions',extras:['VIP Bar'],bar:'R500 pp'}};
+    corporate:{location:venue,alternativeDate:'2099-02-15',occasion:'Other',otherOccasion:'Autumn awards',
+      dietary:{Vegan:2,Other:1},other:'No onions',extras:['VIP Bar'],bar:'R500 pp'}};
   const {version}=reviewGuest(draft);
   const {ref}=placeGuest(actor,draft,request,version,true);
   assert.equal(placeGuest(actor,draft,request,version,true).ref,ref);
@@ -91,7 +92,8 @@ test('venue-bound copy includes actual quantities and source, separate from cust
   assert.match(local.message,/A new Corporate booking enquiry has been submitted\./);
   assert.match(local.message,/Dietary requirements: Vegan: 2, Other: 1, No onions/);
   assert.match(local.message,/Bar tab: R500 pp\nAdd-ons: VIP Bar\nNotes: Step-free access/);
-  assert.match(local.message,/Preferred: 2099-01-09/);
+  assert.match(local.message,/Preferred: 2099-01-09\nAlternative: 2099-02-15/);
+  assert.match(local.message,/Occasion: Autumn awards/);
   assert.doesNotMatch(local.message,/https?:|Your tickets|R550/);
   const joburg=JSON.parse(String(state(alt.ref).body));
   assert.equal(joburg.subject,'New Johannesburg Corporate enquiry · '+alt.ref);

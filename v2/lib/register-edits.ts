@@ -5,6 +5,7 @@ import { getBookingGuestName, normalizeAttendingGuestName } from '@/lib/bookingG
 import { atomic, audit, db } from './db';
 import type { Actor } from './common';
 import {canStaff} from './staff';
+import {assertBookingEditor,requiredHolder} from './booking-locks';
 import { changesBetween, contactKeys, type BookingContact, type ContactSnapshot } from './register-fields';
 
 export function installBookingEdits(store:DatabaseSync) {
@@ -115,16 +116,30 @@ function refreshTicketLabel(id:number,ref:string,before:BookingContact,after:Boo
         AND json_extract(e.data,'$.id')=n.id)`).run(name(after),id,name(before),ref);
 }
 
-export function saveBookingContact(actor:Actor,input:unknown,checkAccess:()=>void){
+// HTTP commands must always present the exact editor, even when the lease
+// expired and the original save result was lost on its way back to the tab.
+export function saveLockedBookingContact(actor:Actor,input:unknown,checkAccess:()=>void){
+  allowed(actor);
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new BookingEditError('Reopen this booking to make changes.');
+  const {editor,lockId,...body}=input as Record<string,unknown>;
+  return saveBookingContact(actor,body,checkAccess,requiredHolder(editor,lockId));
+}
+
+export function saveBookingContact(actor:Actor,input:unknown,checkAccess:()=>void,holder?:ReturnType<typeof requiredHolder>){
   allowed(actor);
   const {ref,request,revision,values}=parse(input);
-  const fingerprint=hash([actor.id,ref,revision,values]);
+  // The same editing tab can reclaim a new lease after losing a save reply.
+  // Bind the operation to its editor and revalidate the live lease separately.
+  const fingerprint=hash([actor.id,ref,revision,values,...(holder?[holder.editor]:[])]);
+  let verifyHolder:(()=>void)|undefined;
   return atomic(()=>{
     const store=db();
     if(!hasBookingEdits())installBookingEdits(store);
     const {row,details,snapshot}=current(ref);
     allowed(actor,String(row.venue));
     if(row.archived)throw new BookingEditError('Archived bookings must be restored before editing.',409);
+    verifyHolder=()=>assertBookingEditor(actor,ref,Number(row.id),holder);
+    verifyHolder();
     const existing=store.prepare('SELECT fingerprint,event_id FROM booking_edits WHERE request=?').get(request);
     if(existing){
       if(existing.fingerprint!==fingerprint)throw new BookingEditError('This request was used for another change.',409);
@@ -160,5 +175,5 @@ export function saveBookingContact(actor:Actor,input:unknown,checkAccess:()=>voi
     const saved=current(ref);
     allowed(actor,String(saved.row.venue));
     return saved.snapshot;
-  },checkAccess);
+  },()=>{checkAccess();verifyHolder?.()});
 }

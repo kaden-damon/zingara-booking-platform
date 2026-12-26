@@ -11,6 +11,49 @@ import {staffMaintenanceCheck} from './maintenance.browser.mjs';
 const root='/api/admin/scam-reports';
 const origin='http://localhost:4270';
 const post=(page,data,path=root)=>api(page.context(),path,{method:'POST',headers:{origin},data});
+async function lockHandoff(owner,staff,qa,foreign){
+  const path='/api/bookings/locks';
+  const editor=randomUUID();
+  const {ref}=qa.prepare(`SELECT b.ref FROM bookings b JOIN shows s ON s.id=b.show_id
+    WHERE b.archived=0 AND b.status='confirmed' AND s.venue='cape-town' ORDER BY b.imported,b.id DESC LIMIT 1`).get();
+  assert.equal((await post(staff,{ref:foreign,editor,action:'acquire'},path)).status(),403);
+  async function act(action,data={}){
+    const result=await post(staff,{ref,editor,action,...data},path);
+    assert.equal(result.status(),200);
+    const body=await result.json();
+    assert.equal(JSON.stringify(body).includes(editor),false);
+    return body;
+  }
+  const first=await act('acquire');
+  assert.equal(first.status,'acquired');
+  const lockId=first.lock.id;
+  await owner.goto('/bookings?selected='+ref+'&q='+ref);
+  const drawer=owner.getByRole('dialog',{name:'Booking details'});
+  const button=name=>drawer.getByRole('button',{name,exact:true});
+  await button('Edit details').click();
+  await button('Request Takeover').click();
+  await drawer.getByText('Takeover Pending').waitFor();
+  const field=drawer.getByRole('textbox',{name:'Operational notes'});
+  assert.equal(await field.isDisabled(),true);
+  let held=await act('heartbeat',{lockId});
+  assert.ok(held.lock.takeoverId);
+  assert.equal((await act('decline-takeover',{lockId,takeoverId:held.lock.takeoverId})).status,'declined');
+  await button('Check access').click();
+  await button('Request Takeover').click();
+  await drawer.getByText('Takeover Pending').waitFor();
+  held=await act('heartbeat',{lockId});
+  assert.equal((await act('accept-takeover',{lockId,takeoverId:held.lock.takeoverId})).status,'accepted');
+  await button('Check access').click();
+  await field.fill('Unsaved draft for access check');
+  assert.equal((await act('heartbeat',{lockId})).status,'blocked');
+  const released=owner.waitForResponse(r=>r.url()===origin+path&&r.request().postDataJSON()?.action==='release');
+  await drawer.getByRole('form',{name:'Edit booking details'}).getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal((await released).status(),200);
+  const reopened=await act('acquire');
+  assert.equal(reopened.status,'acquired');
+  assert.equal((await act('release',{lockId:reopened.lock.id})).status,'released');
+  console.log('Editor handoff passed. Foreign venue denied, decline, transfer, old holder blocked, release and reacquisition.');
+}
 async function attachment(page,name){
   const event=page.waitForEvent('download');
   await page.getByRole('button',{name,exact:true}).click();
@@ -149,6 +192,18 @@ async function reviewerAccess(owner,qa,id,evidence){
     assert.ok(session.ok());
     const open=()=>post(page,{action:'open',id});
     assert.equal((await open()).status(),403);
+    if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='quote_actions'").get()){
+      const {ref,version}=qa.prepare("SELECT ref,version FROM quote_actions WHERE action='accept' LIMIT 1").get();
+      for(const view of ['staff','guest']){
+        const response=await api(context,'/api/quotes?'+new URLSearchParams({ref,version:String(version),view}));
+        assert.equal(response.status(),view==='guest'?404:403);
+      }
+      assert.equal((await post(page,{action:'accept',request:randomUUID(),ref,version},'/api/quotes')).status(),404);
+      assert.equal((await post(page,{action:'request-invoice',request:randomUUID(),ref,version},'/api/quotes')).status(),403);
+      await page.goto('/book/quotation?ref='+ref+'&version='+version);
+      await page.getByRole('heading',{name:'Quotation unavailable'}).waitFor();
+      console.log('Second account denied quotation, both PDFs, acceptance and invoice request');
+    }
     await staffMaintenanceCheck(owner,page,'guest');
     await owner.goto('/settings#scam-access');
     const toggle=async()=>{
@@ -203,6 +258,7 @@ async function reviewerAccess(owner,qa,id,evidence){
     assert.equal((await post(page,{action:'inspect',show:foreign.show_id,entry:foreign.ref},'/api/arrivals')).status(),403);
     for(const path of ['/api/settings','/api/bookings/payment','/api/admin/scam-reports'])
       assert.equal((await post(page,{},path)).status(),403);
+    await lockHandoff(owner,page,qa,foreign.ref);
     await staffMaintenanceCheck(owner,page,'staff');
     await permissions('');
     assert.equal((await post(page,{},'/api/arrivals')).status(),401);

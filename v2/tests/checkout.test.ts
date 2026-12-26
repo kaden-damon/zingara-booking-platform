@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {defaultVenueSettings} from '@/lib/zingaraDemo';
+import ExcelJS from 'exceljs';
+import {calendar} from '../lib/calendar';
+import {forecast,forecastExport} from '../lib/forecast';
 import {db} from '../lib/db';
 import {performanceById} from '../lib/availability';
 import {expireHolds,decideLocalCheckout} from '../lib/checkout';
@@ -42,6 +45,10 @@ test('server-side deadline releases only the held seats and cannot be revived by
   const before=remaining(1);
   const {key,expires,id}=reserve(1);
   assert.equal(remaining(1),before-2);
+  const count=(time:number)=>performanceById(1,new Date(time))!.offers.find(o=>o.zone===draft.zone)!.remaining;
+  assert.equal(count(expires-1),before-2);
+  assert.equal(count(expires),before);
+  assert.equal(store.prepare('SELECT archived FROM bookings WHERE id=?').get(id)?.archived,0);
   assert.equal(expireHolds(expires-1),0);
   assert.equal(expireHolds(expires),1);
   assert.equal(expireHolds(expires),0);
@@ -61,6 +68,7 @@ test('an original timely approval protects capacity through expiry, lost access 
   decideLocalCheckout('guest',key,'approved');
   assert.equal(count(),1);
   assert.throws(()=>decideLocalCheckout('guest',key,'failed'),{status:409});
+  assert.equal(performanceById(2,new Date(expires+1))!.offers.find(o=>o.zone===draft.zone)!.remaining,before-2);
   assert.equal(expireHolds(expires+1),0);
   assert.equal(remaining(2),before-2);
   store.exec("CREATE TRIGGER fault BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT,'ticket fault'); END;");
@@ -131,4 +139,30 @@ test('maintenance stops new sales and decisions but never discards timely approv
   assert.throws(()=>reserveGuest('guest',d,randomUUID(),version,true),{status:503});
   set('off');
   assert.equal(reviewGuest(d).version,version);
+});
+
+test('forecast and workbook drop only expired releasable holds, including at the deadline, without expiring a booking',async t=>{
+  const admin={...access,user:{...access.user,id:'owner'}};
+  for(let i=13;i<=15;i++)store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30','active',0,'{}','{}','{}')")
+    .run(i,'2099-05-'+i);
+  const held=reserve(13),approved=reserve(14),ambiguous=reserve(15);
+  decideLocalCheckout('guest',approved.key,'approved');
+  store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')").run(ambiguous.id);
+  const filters={performanceFrom:'2099-05-13',performanceTo:'2099-05-15'};
+  const counts=()=>forecast(admin,filters).rows.map(r=>r.guests);
+  t.mock.timers.enable({apis:['Date'],now:held.expires-1});
+  assert.deepEqual(counts(),[2,2,2]);
+  assert.equal(calendar(admin.user,{show:'13'}).selected!.guests,2);
+  t.mock.timers.tick(1);
+  assert.deepEqual(counts(),[0,2,2]);
+  assert.equal(calendar(admin.user,{show:'13'}).selected!.guests,0);
+  assert.equal(calendar(admin.user,{show:'14'}).selected!.guests,2);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(counts(),[0,2,2]);
+  const exported=await forecastExport(admin,filters);
+  const workbook=new ExcelJS.Workbook();
+  await workbook.xlsx.load(exported.bytes.buffer);
+  assert.deepEqual(['C5','C6','C7'].map(key=>workbook.worksheets[0].getCell(key).value),[0,2,2]);
+  assert.equal(store.prepare('SELECT archived FROM bookings WHERE id=?').get(held.id)?.archived,0);
+  assert.equal(store.prepare('SELECT outcome FROM checkout_decisions WHERE booking_id=?').get(held.id),undefined);
 });

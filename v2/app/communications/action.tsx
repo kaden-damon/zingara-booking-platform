@@ -1,6 +1,7 @@
 'use client';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
+import type {dryRunSchedule} from '../../lib/communications';
 import s from '../desk.module.css';
 
 export function MessageAction({body,label}:{body:Record<string,unknown>,label:string}){
@@ -26,4 +27,44 @@ export function MessageAction({body,label}:{body:Record<string,unknown>,label:st
     {error==='reauth'?<a href="/login?reauth=1" className={s.link} target="_blank" rel="noopener">Sign in again before continuing ↗</a>:
       error&&<span role="alert" className={s.error}>{error}</span>}
   </div>
+}
+
+const clock=(value:number)=>new Date(value).toLocaleTimeString('en-ZA',{timeZone:'Africa/Johannesburg',hour:'2-digit',minute:'2-digit',hour12:false});
+export function ScheduleCheck(){
+  const [report,setReport]=useState<ReturnType<typeof dryRunSchedule>|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function check(){
+    if(busy)return;
+    setBusy(true);setError('');setReport(null);
+    try{
+      const response=await fetch('/api/communications',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'dry-run'})});
+      if([401,403].includes(response.status)){setError('reauth');return;}
+      const data=await response.json();
+      if(!response.ok)setError(data.error||'Could not check the schedule.');
+      else setReport(data);
+    }catch{setError('Could not check the schedule.');}
+    finally{setBusy(false);}
+  }
+  return <details className={s.list}>
+    <summary className={s.row}><b>Guest notification schedule</b><span className={s.link}>Preview ⌄</span></summary>
+    <div className={s.row}>
+      <p className={s.sub}>Check the current reminder and review batches without filing messages.</p>
+      <button className="secondary" disabled={busy} onClick={check}>{busy?'Checking…':'Preview batch'}</button>
+    </div>
+    {error==='reauth'?<a className={s.row} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again</a>:
+      error&&<p className={s.row} role="alert">{error}</p>}
+    {report&&<div role="status">
+      <p className={s.row}>Checked at {clock(report.asOf)} SAST</p>
+      {report.workflows.map(row=><div className={s.row} key={row.topic}>
+        <div>
+          <b>{row.topic==='pre-show'?'Pre-show reminders':'Review invitations'}</b>
+          <small>{row.enabled?'Next scheduled check at '+clock(row.next)+' SAST':'Off'}</small>
+          {Object.entries(row.reasons).map(([reason,count])=><small key={reason}>{reason} · {count}</small>)}
+        </div>
+        {row.enabled&&<p>{row.eligible} eligible · {row.suppressed} suppressed · {row.failed} failed · {row.pending} remaining</p>}
+      </div>)}
+    </div>}
+  </details>;
 }

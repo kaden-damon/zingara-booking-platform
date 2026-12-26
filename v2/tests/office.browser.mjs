@@ -118,7 +118,7 @@ export async function followupCheck(page,qa,ref){
     ORDER BY b.id DESC LIMIT 1`).get();
   assert.ok(other,'A second eligible booking is required.');
   await go('/communications');
-  await main.locator('summary').click();
+  await main.locator('summary').filter({hasText:'Notification settings'}).click();
   const activate=button('Turn on pre-show reminders');
   if(await activate.isVisible())await status(()=>activate.click(),'/api/communications');
   await button('Turn off pre-show reminders').waitFor();

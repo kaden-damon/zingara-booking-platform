@@ -1,3 +1,5 @@
+import {isStaffIssueMediaType,staffIssueMediaMaxFileSize} from '@/lib/staffIssueMedia';
+import {quoteByteLimit} from './lib/quote-size';
 import {returnTo} from './lib/destination';
 import {NextRequest,NextResponse} from 'next/server';
 
@@ -8,11 +10,14 @@ export function proxy(request:NextRequest) {
   if(!['GET','HEAD'].includes(request.method)){
     const bytes=Number(request.headers.get('content-length'));
     const issues=request.nextUrl.pathname==='/api/admin/issues';
-    const evidence=(request.nextUrl.pathname==='/api/admin/scam-reports/submit'||issues&&request.method==='POST') && request.nextUrl.searchParams.get('upload')==='true';
+    const upload=request.method==='POST'&&request.nextUrl.searchParams.get('upload')==='true';
+    const issueMedia=issues&&upload;
+    const evidence=request.nextUrl.pathname==='/api/admin/scam-reports/submit'&&upload;
     const mime=request.headers.get('content-type')?.split(';')[0].trim();
+    const limit=issueMedia?staffIssueMediaMaxFileSize:evidence?4194304:request.nextUrl.pathname==='/api/quotes'?quoteByteLimit:131072;
     if((request.method!=='POST'&&!(issues&&request.method==='PATCH')) || request.headers.get('origin')!=='http://'+host ||
-       (evidence?!['image/jpeg','image/png','image/webp'].includes(mime??''):mime!=='application/json') ||
-       !Number.isSafeInteger(bytes) || bytes<2 || bytes>(evidence?4194304:131072))
+       (issueMedia?!isStaffIssueMediaType(mime):evidence?!['image/jpeg','image/png','image/webp'].includes(mime??''):mime!=='application/json') ||
+       !Number.isSafeInteger(bytes) || bytes<2 || bytes>limit)
       return new NextResponse(null,{status:403});
   }
   const nonce=Buffer.from(crypto.randomUUID()).toString('base64');

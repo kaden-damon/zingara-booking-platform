@@ -1,10 +1,11 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {canManageStaffIssues,getStaffIssueResolutionTime,isStaffIssueCategory,isStaffIssuePriority,
   isStaffIssueStatus,isValidStaffIssueResolutionNotes,type StaffIssueCategory,type StaffIssuePriority,type StaffIssueStatus} from '@/lib/staffIssues';
-import {prepareScamEvidence} from '@/lib/scamEvidence';
-import {staffIssueMediaMaxFiles} from '@/lib/staffIssueMedia';
+import {isStaffIssueMediaType,staffIssueMediaMaxFiles,staffIssueMediaMaxFileSize,staffIssueMediaMaxTotalSize,
+  type StaffIssueMediaType} from '@/lib/staffIssueMedia';
+import {assertIssueRoom,issueMediaResponse,issueRange,mediaDigest,prepareIssueMedia,type IssueFile} from './issue-media';
 import {atomic,audit,db} from './db';
-import {expectInput,RequestError,type Access} from './access';
+import {expectInput,type Access} from './access';
 import {type Actor} from './common';
 import {staffAuthority} from './staff';
 import {installDaily} from './communications-daily';
@@ -30,9 +31,25 @@ function install(){
       FOREIGN KEY(issue,revision) REFERENCES issue_changes(id,revision));
     CREATE TABLE IF NOT EXISTS issue_evidence(
       id TEXT PRIMARY KEY, issue TEXT NOT NULL, revision INTEGER NOT NULL, actor TEXT NOT NULL, digest TEXT NOT NULL,
-      image BLOB NOT NULL, UNIQUE(issue,digest),FOREIGN KEY(issue,revision) REFERENCES issue_changes(id,revision));`);
-  for(const table of ['issue_changes','issue_notices','issue_evidence'])for(const verb of ['UPDATE','DELETE'])
+      image BLOB NOT NULL, UNIQUE(issue,digest),FOREIGN KEY(issue,revision) REFERENCES issue_changes(id,revision));
+    CREATE TABLE IF NOT EXISTS issue_media(
+      id TEXT PRIMARY KEY, issue TEXT NOT NULL, revision INTEGER NOT NULL, actor TEXT NOT NULL,
+      filename TEXT NOT NULL, mime TEXT NOT NULL, digest TEXT NOT NULL,
+      original BLOB NOT NULL CHECK(length(original) BETWEEN 1 AND ${staffIssueMediaMaxFileSize}),
+      preview_digest TEXT, preview BLOB, created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+      CHECK((mime IN ('image/jpeg','image/png','image/webp') AND preview IS NOT NULL AND preview_digest IS NOT NULL)
+        OR (mime IN ('video/mp4','video/quicktime') AND preview IS NULL AND preview_digest IS NULL)),
+      UNIQUE(issue,digest),FOREIGN KEY(issue,revision) REFERENCES issue_changes(id,revision));`);
+  for(const table of ['issue_changes','issue_notices','issue_evidence','issue_media'])for(const verb of ['UPDATE','DELETE'])
     store.exec('CREATE TRIGGER IF NOT EXISTS '+table+'_'+verb+' BEFORE '+verb+' ON '+table+" BEGIN SELECT RAISE(ABORT,'Immutable issue evidence'); END;");
+}
+function attachments(issue:string){
+  const legacy=db().prepare('SELECT id,length(image) size FROM issue_evidence WHERE issue=? ORDER BY rowid').all(issue);
+  const media=db().prepare('SELECT id,filename,mime,length(original) size FROM issue_media WHERE issue=? ORDER BY rowid').all(issue);
+  return [
+    ...legacy.map((r,i)=>({id:String(r.id),size:Number(r.size),type:'image/png' as const,filename:'Image '+(i+1),original:false})),
+    ...media.map(r=>({id:String(r.id),size:Number(r.size),type:r.mime as StaffIssueMediaType,filename:String(r.filename),original:true}))
+  ];
 }
 function scope(user:Actor){
   const authority=staffAuthority(user);
@@ -68,9 +85,11 @@ export function issueDesk(user:Actor,input:Record<string,string|undefined>){
     .all(selected.id).map(r=>({actor:String(r.actor),at:String(r.at),status:String(r.status)})):[];
   const notice=selected?db().prepare('SELECT outcome,at,recipient,cc,subject,message FROM issue_notices WHERE issue=? AND topic=?')
     .get(selected.id,topic):undefined;
-  const evidence=selected?db().prepare('SELECT id FROM issue_evidence WHERE issue=? ORDER BY rowid').all(selected.id).map(r=>String(r.id)):[];
+  const evidence=selected?attachments(selected.id):[];
+  const availableBytes=staffIssueMediaMaxTotalSize-evidence.reduce((n,file)=>n+file.size,0);
   const item=selected?{...selected,adminNotes:manager?selected.adminNotes:'',elapsed:getStaffIssueResolutionTime(selected.created,selected.completedAt||null),
-    allowUpload:selected.reporter===user.id&&selected.status==='logged'&&evidence.length<staffIssueMediaMaxFiles}:null;
+    availableBytes,availableFiles:staffIssueMediaMaxFiles-evidence.length,
+    allowUpload:selected.reporter===user.id&&selected.status==='logged'&&availableBytes>0&&evidence.length<staffIssueMediaMaxFiles}:null;
   return {page,manager,venues,status,venue,more:items.length>25,subscription:subscription(user.id),history,evidence,item,
     notice:notice?{...notice}:null,items:items.slice(0,25).map(r=>({...r}))};
 }
@@ -153,30 +172,76 @@ function uploadable(user:Actor,id:unknown){
   expectInput(item.reporter===user.id&&item.status==='logged','This report no longer accepts attachments.',409);
   return item;
 }
-export async function addIssueImage(access:Access,id:unknown,bytes:Uint8Array,type:string){
-  access.check();scope(access.user);install();
-  uploadable(access.user,id);
-  let image;
-  try{image=await prepareScamEvidence(bytes,'issue',type)}catch{throw new RequestError('Choose a single JPEG, PNG or WebP image up to 4 MB.')}
+export function issueUploadAccess(access:Access,id:unknown){
+  access.check();
+  scope(access.user);
+  expectInput(db().prepare("SELECT 1 FROM sqlite_schema WHERE name='issue_changes' AND type='table'").get(),'Issue unavailable.',404);
+  return uploadable(access.user,id);
+}
+export function addIssueImage(access:Access,id:unknown,bytes:Uint8Array,type:string){
+  return addIssueMedia(access,id,bytes,type,'issue');
+}
+export async function addIssueMedia(access:Access,id:unknown,bytes:Uint8Array,type:string,filename:string,revision?:number){
+  const initial=issueUploadAccess(access,id);
+  expectInput(revision===undefined||initial.revision===revision,stale,409);
+  const digest=mediaDigest(bytes);
+  const media=await prepareIssueMedia(bytes,type,filename);
   return atomic(()=>{
     const item=uploadable(access.user,id);
-    const digest=createHash('sha256').update(image.preview).digest('hex');
-    const existing=db().prepare('SELECT id FROM issue_evidence WHERE issue=? AND digest=?').get(item.id,digest);
+    expectInput(item.revision===initial.revision&&mediaDigest(bytes)===digest,stale,409);
+    install();
+    const existing=db().prepare('SELECT id FROM issue_media WHERE issue=? AND digest=?').get(item.id,digest);
     if(existing)return {id:String(existing.id)};
-    const count=db().prepare('SELECT count(*) n FROM issue_evidence WHERE issue=?').get(item.id)!;
-    expectInput(Number(count.n)<staffIssueMediaMaxFiles,'Up to five images per issue.',409);
+    assertIssueRoom(attachments(item.id),bytes.length);
     const key=randomUUID();
-    db().prepare('INSERT INTO issue_evidence VALUES(?,?,?,?,?,?)').run(key,item.id,item.revision,access.user.id,digest,image.preview);
-    audit(access.user.id,'issue.attached',item.id,{atVenue:item.venue,revision:item.revision});
+    db().prepare(`INSERT INTO issue_media(id,issue,revision,actor,filename,mime,digest,original,preview_digest,preview)
+      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(key,item.id,item.revision,access.user.id,media.filename,media.type,digest,bytes,media.previewDigest,media.preview);
+    audit(access.user.id,'issue.attached',item.id,{atVenue:item.venue,revision:item.revision,attachment:key,mime:media.type,size:bytes.length});
     return {id:key};
   },access.check);
 }
-export function issueImage(access:Access,id:string,image:string){
+type MediaMode='preview'|'attachment'|'image';
+function readMedia(access:Access,id:string,key:string,mode:MediaMode,range:string|null):IssueFile|Response{
+  const unavailable='Attachment unavailable.';
   access.checkFresh();
-  scope(access.user);install();
+  scope(access.user);
+  const tables=db().prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('issue_changes','issue_evidence','issue_media')").all().map(t=>t.name);
+  expectInput(uuid.test(key)&&tables.includes('issue_changes'),unavailable,404);
   const item=load(access.user,id);
-  const row=db().prepare('SELECT image,digest FROM issue_evidence WHERE issue=? AND id=?').get(item.id,image);
-  expectInput(row?.image instanceof Uint8Array&&createHash('sha256').update(row.image).digest('hex')===row.digest,'Image unavailable.',404);
+  // SQLite can read length(BLOB) from the record header. A malformed or
+  // unsatisfiable range never needs to allocate or hash the original file.
+  const original=mode==='attachment';
+  const current=tables.includes('issue_media')?db().prepare(`SELECT filename,mime,digest,preview_digest,
+    length(original) size,length(preview) preview_size FROM issue_media WHERE issue=? AND id=?`).get(item.id,key):undefined;
+  const legacy=!current&&!original&&tables.includes('issue_evidence')?
+    db().prepare('SELECT digest,length(image) size FROM issue_evidence WHERE issue=? AND id=?').get(item.id,key):undefined;
+  expectInput(legacy||current&&isStaffIssueMediaType(current.mime),unavailable,404);
+  const derived=!!current&&!original&&current.mime!=='video/mp4'&&current.mime!=='video/quicktime';
+  const size=Number(legacy?.size??(derived?current?.preview_size:current?.size));
+  const digest=legacy?.digest??(derived?current?.preview_digest:current?.digest);
+  const type=legacy||derived?'image/png':current?.mime;
+  expectInput(isStaffIssueMediaType(type)&&(mode!=='image'||type==='image/png')&&
+    Number.isSafeInteger(size)&&size>0&&size<=staffIssueMediaMaxFileSize,unavailable,404);
+  if(range!==null){
+    const bounds=issueRange(size,range);
+    if(bounds instanceof Response){access.checkFresh();return bounds}
+  }
+  const source=legacy?'image FROM issue_evidence':derived?'preview FROM issue_media':'original FROM issue_media';
+  const row=db().prepare('SELECT '+source+' WHERE issue=? AND id=?').get(item.id,key);
+  const bytes=row?.image??row?.preview??row?.original;
+  expectInput(bytes instanceof Uint8Array&&bytes.length===size&&mediaDigest(bytes)===digest,unavailable,404);
   access.checkFresh();
-  return new Uint8Array(row.image);
+  return {bytes:new Uint8Array(bytes),type,filename:legacy||derived?'issue.png':String(current?.filename)};
+}
+export function serveIssueMedia(access:Access,id:string,key:string,mode:MediaMode,range:string|null){
+  const file=readMedia(access,id,key,mode,range);
+  return file instanceof Response?file:issueMediaResponse(file,mode==='preview',range);
+}
+export function issueMedia(access:Access,id:string,key:string,mode:MediaMode){
+  const file=readMedia(access,id,key,mode,null);
+  expectInput(!(file instanceof Response),'Attachment unavailable.',404);
+  return file;
+}
+export function issueImage(access:Access,id:string,image:string){
+  return issueMedia(access,id,image,'image').bytes;
 }

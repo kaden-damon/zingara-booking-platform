@@ -34,6 +34,7 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
   return <div className={register.wrap}>
     <div className={register.heading}><h1>Enquiries</h1><span>{total} {total===1?'result':'results'}</span></div>
     <div className={register.actions}>
+      <Link href="/quotes" prefetch={false}>Quotations</Link>
       <Link href={toggle} prefetch={false}>{expanded?'Compact':'Expanded'} view</Link>
       {filters.kind==='waitlist'&&<a href={'/api/enquiries?'+new URLSearchParams(filters)} target="_blank" rel="noopener">Print filtered Waitlist</a>}
     </div>
@@ -102,6 +103,7 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
           <div><dt>Mobile</dt><dd>{item.phone}</dd></div>
           <div><dt>Received</dt><dd>{timestamp.format(new Date(item.created.replace(' ','T')+'Z'))} SAST</dd></div>
           {item.corporate&&showPreference(JSON.parse(item.corporate)).map(([title,value])=><div key={title} className={s.requests}><dt>{title}</dt><dd>{value}</dd></div>)}
+          {item.kind==='corporate'&&<div><dt>Quotation</dt><dd><Link href={'/quotes?ref='+item.ref} prefetch={false}>Open quotation</Link></dd></div>}
           {item.requests && <div className={s.requests}><dt>Requests</dt><dd>{item.requests}</dd></div>}
           {item.kind==='waitlist'&&<div><dt>Public seating</dt><dd>{item.availability}</dd></div>}
           {item.linked&&<div><dt>Linked booking</dt><dd><Link href={'/bookings?selected='+item.linked}>{item.linked}</Link></dd></div>}

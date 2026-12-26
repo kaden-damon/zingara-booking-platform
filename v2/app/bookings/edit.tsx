@@ -2,12 +2,14 @@
 
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
+import {useEditorAccess} from './editor-access';
 import {Pencil} from 'lucide-react';
 import {changesBetween,contactKeys,contactLabels,type BookingContact,type ContactKey,type ContactSnapshot} from '../../lib/register-fields';
 import s from './register.module.css';
 
 export function EditBooking({initial}:{initial:ContactSnapshot}){
   const router=useRouter();
+  const access=useEditorAccess(initial.ref);
   const [base,setBase]=useState(initial);
   const [draft,setDraft]=useState<BookingContact|null>(null);
   const [conflict,setConflict]=useState<ContactSnapshot>();
@@ -21,6 +23,7 @@ export function EditBooking({initial}:{initial:ContactSnapshot}){
   const heading=useRef<HTMLParagraphElement>(null);
 
   function begin(){
+    access.begin();
     setBase(initial);
     setDraft(initial.values);
     setSaved(false);
@@ -55,22 +58,25 @@ export function EditBooking({initial}:{initial:ContactSnapshot}){
 
   async function save(event:FormEvent){
     event.preventDefault();
-    if(busy.current||conflict)return;
+    const lock=access.identity();
+    if(busy.current||conflict||!access.enabled||!lock?.lockId)return;
     busy.current=true;
     setPending(true);
     setError('');
     request.current ||= crypto.randomUUID();
     try{
       const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({ref:base.ref,revision:base.revision,request:request.current,values})});
+        body:JSON.stringify({...lock,revision:base.revision,request:request.current,values})});
       const result=await res.json();
       if(!res.ok){
+        if(result.lockLost)access.lost();
         if(result.latest?.ref===base.ref)setConflict(result.latest);
         setError(result.error||'Save could not be confirmed. Retry to check this change.');
         requestAnimationFrame(()=>heading.current?.focus());
         return;
       }
       if(result.ref!==base.ref||!result.revision)throw new Error();
+      access.dispose();
       setDraft(null);
       setSaved(true);
       refresh(()=>router.refresh());
@@ -84,7 +90,8 @@ export function EditBooking({initial}:{initial:ContactSnapshot}){
 
   return <form ref={panel} className={s.editor} onSubmit={save} aria-label="Edit booking details" autoComplete="off">
     <h3>Edit details</h3>
-    <fieldset disabled={pending||!!conflict}>
+    {!pending&&access.controls}
+    <fieldset disabled={pending||!!conflict||!access.enabled}>
       {contactKeys.map(key=><label key={key}>{contactLabels[key]}
         {key==='requests'||key==='notes'?
           <textarea className="field" rows={3} maxLength={2000} value={draft[key]} onChange={e=>change(key,e.target.value)}/>:
@@ -103,10 +110,11 @@ export function EditBooking({initial}:{initial:ContactSnapshot}){
       <button type="button" className="secondary" onClick={()=>review(conflict)}>Review my changes</button>
     </section>}
     <div className={s.actions}>
-      {!conflict&&<button className="primary" disabled={pending||!changesBetween(base.values,values).length}>
+      {!conflict&&<button className="primary" disabled={pending||!access.enabled||!changesBetween(base.values,values).length}>
         {pending?'Saving…':'Save changes'}
       </button>}
       <button type="button" className="secondary" disabled={pending} onClick={()=>{
+        access.dispose();
         setDraft(null);if(conflict||base.revision!==initial.revision)refresh(()=>router.refresh());
       }}>{conflict?'Use saved details':'Cancel'}</button>
     </div>

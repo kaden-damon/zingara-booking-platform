@@ -1,3 +1,6 @@
+.opening > div > div {display:flex;gap:.5rem;color:var(--accent-ink)}
+.opening > div > div > div {display:contents}
+.opening > div > div > div > span > span + span {margin-left:.25rem}
 .frame,.document {
   color:var(--ink);
   font-size:14px;
@@ -189,7 +192,10 @@
   .calendar button {min-height:42px}
 }
 @media (max-width:420px) {
-  .frame,.document {padding-inline:16px}
+  .opening > div > div {display:flex;gap:.5rem;color:var(--accent-ink)}
+.opening > div > div > div {display:contents}
+.opening > div > div > div > span > span + span {margin-left:.25rem}
+.frame,.document {padding-inline:16px}
   .choice {padding:12px 10px;gap:6px}
   .choice b {font-size:13px}
   .choice>span:last-child {font-size:12px;gap:4px}

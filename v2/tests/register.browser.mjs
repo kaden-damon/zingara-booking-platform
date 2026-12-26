@@ -73,11 +73,19 @@ export async function registerEditCheck(page,qa){
   const mark='Aisle seat '+String(prior+1);
   try{
     await open(page);
-    await open(peer);
-    await field(peer,'Operational notes').fill(mark);
     await field(page,'Attending guest').fill('Rae Example');
     await field(page,'Dietary needs and other requests').fill('Vegetarian meal '+String(prior+1));
     await field(page,'Email address').fill('register-review@example.invalid');
+    await open(peer);
+    await button(peer,'Resume / Reclaim').waitFor();
+    assert.equal(await field(peer,'Operational notes').isDisabled(),true);
+    await button(peer,'Resume / Reclaim').click();
+    await field(peer,'Operational notes').fill(mark);
+    await save(page,409);
+    await button(page,'Check access').click();
+    await button(page,'Resume / Reclaim').click();
+    assert.equal(await field(page,'Attending guest').inputValue(),'Rae Example');
+    assert.equal(events(),prior);
     await page.route('**/api/bookings',async r=>{
       const result=await forward(r);
       assert.equal(result.status(),200);
@@ -87,8 +95,12 @@ export async function registerEditCheck(page,qa){
     await dialog(page).getByRole('alert').filter({hasText:'Save could not be confirmed'}).waitFor();
     assert.equal(await field(page,'Attending guest').inputValue(),'Rae Example');
     assert.equal(events(),prior+1);
+    const released=page.waitForResponse(r=>r.url()===base+'/api/bookings/locks'&&r.request().postDataJSON()?.action==='release');
     await save(page,200);
+    assert.equal((await released).status(),200);
     assert.equal(events(),prior+1);
+    await save(peer,409);
+    await button(peer,'Check access').click();
     await save(peer,409);
     await button(peer,'Review my changes').click();
     assert.equal(await field(peer,'Attending guest').inputValue(),'Rae Example');

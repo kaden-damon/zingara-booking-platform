@@ -4,7 +4,7 @@ import test from 'node:test';
 import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {db} from '../lib/db';
-import {calendar,changePublicZone} from '../lib/calendar';
+import {calendar,nextPerformance,changePublicZone} from '../lib/calendar';
 import {performanceById} from '../lib/availability';
 import {configurePerformance} from '../lib/calendar-configuration';
 import {readFloor} from '../lib/floor-store';
@@ -71,6 +71,28 @@ test('calendar separates shows by time, active guest entitlements, monthly and a
   assert.throws(()=>calendar(user,{month:'2099-13'}),{status:400});
 });
 
+test('Home limits the next performance by South African wall time and keeps calendar finance and provisional demand separate',()=>{
+  const before=new Date('2099-05-02T14:59:59.999Z'),start=new Date('2099-05-02T15:00:00Z');
+  const next=nextPerformance(user,venue,before)!;
+  assert.equal(next.show.id,1);
+  assert.equal(nextPerformance(user,venue,start)?.show.id,2);
+  assert.equal(nextPerformance(user,venue,new Date('2099-05-02T18:00:00Z'))?.show.id,6);
+  assert.equal(nextPerformance(user,venue,new Date('2099-07-02T18:00:00Z')),null);
+  assert.deepEqual(next.summary,{bookings:3,guests:12,value:100100,corporate:1,complimentary:1});
+  assert.deepEqual(next.provisional,{bookings:1,guests:2});
+  assert.deepEqual(next.financial,calendar(user,{month,venue}).selected?.financial);
+  const writes=store.prepare('SELECT total_changes() n').get()?.n;
+  store.exec('PRAGMA query_only=ON');
+  try{assert.deepEqual(nextPerformance(user,venue,before),next)}
+  finally{store.exec('PRAGMA query_only=OFF')}
+  assert.equal(store.prepare('SELECT total_changes() n').get()?.n,writes);
+  store.exec('ALTER TABLE receipts RENAME TO unavailable_receipts');
+  try{
+    const partial=nextPerformance(user,venue,before)!;
+    assert.equal(partial.financial,null);
+    assert.deepEqual(partial.summary,next.summary);
+  }finally{store.exec('ALTER TABLE unavailable_receipts RENAME TO receipts')}
+});
 const command={request:randomUUID(),show:1,zone,revision:0,open:false,reason:'Scheduled change'};
 test('venue scopes reach the page, totals and server mutation. Sales require fresh settings authority',()=>{
   installAuth(store);
@@ -79,6 +101,7 @@ test('venue scopes reach the page, totals and server mutation. Sales require fre
   assert.throws(()=>calendar(staff,{month}),{status:403});
   const grant=(role:string,revision:number)=>changeStaff(access,{target:'staff',venues:['cape-town'],role,revision,version:1});
   grant('finance',0);
+  assert.throws(()=>nextPerformance(staff,venue),{status:403});
   const view=calendar(staff,{month});
   assert.deepEqual(view.performances.map(t=>t.id),[3]);
   assert.equal(view.global.value,55000);

@@ -1,3 +1,4 @@
+import {activeClaim} from './checkout-holds';
 import {getPublicBookingCutoff} from '@/lib/bookingDeadlines';
 import {getPublicBookingSalesStatus} from '@/lib/publicBookingSales';
 import {isShowPubliclyBookable, isShowPubliclyVisible} from '@/lib/publicShowSales';
@@ -39,7 +40,8 @@ function load(filter:{venue?:Venue;id?:number},now:Date):Performance[]{
   const where=filter.id===undefined?'venue=?':'id=?';
   const value=filter.id??filter.venue!;
   const rows=store.prepare('SELECT '+summary+','+effectivePricingSql()+' AS pricing,'+publicControlsSql+' AS controls FROM shows WHERE '+where+' AND date>=? ORDER BY date,time,id').all(value,day) as unknown as Row[];
-  const claims=store.prepare("SELECT show_id,guests,zone,status,entitlements FROM bookings WHERE show_id IN (SELECT id FROM shows WHERE "+where+" AND date>=?) AND archived=0 AND status IN ('new','confirmed','pending_payment','checked_in')").all(value,day) as unknown as Claim[];
+  const active=activeClaim(now.getTime());
+  const claims=store.prepare("SELECT show_id,guests,zone,status,entitlements FROM bookings b WHERE show_id IN (SELECT id FROM shows WHERE "+where+" AND date>=?) AND archived=0 AND status IN ('new','confirmed','pending_payment','checked_in')"+active.sql).all(value,day,...active.args) as unknown as Claim[];
   const seats=new Map<number,CapacityBooking[]>();
   const pairs=new Map<number,number>();
   const unresolved=new Set<number>();

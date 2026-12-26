@@ -9,8 +9,14 @@ const definitions={
   'corporate-staff':['corporate-enquiry','New Corporate Enquiries'],
   'secret-staff':['secret-guest-list','The Secret Guest List'],
   'daily-waitlist':['daily-waitlist-reminder','Daily Waitlist Reminder'],
+  'review-alert':['new-review-alert','New Review Alerts'],
+  'daily-review':['daily-review-summary','Daily Review Summary'],
 } as const;
 type Key=keyof typeof definitions;
+export type ReviewTopic='review-alert'|'daily-review';
+type Scope='enquiries'|'reviews';
+const section=(topic:Key):Scope=>topic==='review-alert'||topic==='daily-review'?'reviews':'enquiries';
+const managed=(topic:Key)=>topic==='corporate-staff'||topic==='review-alert';
 type Recipient={id:string;version:number;copy:'to'|'cc'};
 type Rule={revision:number;recipients:Recipient[];after_id:number};
 function install(){
@@ -30,22 +36,23 @@ function install(){
   CREATE TRIGGER IF NOT EXISTS notice_copy_fixed BEFORE UPDATE ON staff_notice_copies BEGIN SELECT RAISE(ABORT,'Immutable notice'); END;
   CREATE TRIGGER IF NOT EXISTS notice_copy_keep BEFORE DELETE ON staff_notice_copies BEGIN SELECT RAISE(ABORT,'Retain notice'); END;`);
 }
-export function noticeScope(user:Actor){
+export function noticeScope(user:Actor,scope:Scope='enquiries'){
+  if(scope==='reviews')return staffVenues(user,'communications:manage') as Venue[];
   const bookings=staffVenues(user,'bookings:manage'),waitlist=staffVenues(user,'waitlist:manage');
   return staffVenues(user,'communications:manage').filter(v=>bookings.includes(v)&&waitlist.includes(v)) as Venue[];
 }
-function allowed(user:Actor){
-  const scope=noticeScope(user);
-  expectInput(scope.length,'Enquiry communications access required.',403);
+function allowed(user:Actor,area:Scope){
+  const scope=noticeScope(user,area);
+  expectInput(scope.length,'Communications access required.',403);
   return scope;
 }
 const exists=(table:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table);
-function recipients(){
+function recipients(area:Scope){
   if(!exists('auth_accounts'))return [];
   const accounts=db().prepare("SELECT id,name,role,version FROM auth_accounts WHERE enabled=1 AND factor IS NOT NULL ORDER BY name,id").all();
   return accounts.flatMap(account=>{
     const user:Actor={id:String(account.id),name:String(account.name),role:account.role as Actor['role']};
-    const venues=noticeScope(user);
+    const venues=noticeScope(user,area);
     return venues.length?[{...user,version:Number(account.version),venues}]:[];
   });
 }
@@ -63,13 +70,13 @@ function preference(user:Actor,topic:Key){
 export function saveNotice(access:Access,input:Record<string,unknown>){
   return atomic(()=>{
     const {user}=access,{topic,venue,action,revision,enabled}=input;
-    const scope=allowed(user);
     expectInput(typeof topic==='string'&&Object.hasOwn(definitions,topic),'Choose a notification.');
-    const key=topic as Key;
+    const key=topic as Key,area=section(key);
+    const scope=allowed(user,area);
     const changed='Settings changed. Refresh and review the recipients.';
     install();
     if(action==='subscription'){
-      expectInput(key!=='corporate-staff','Corporate enquiry routing is managed centrally.',403);
+      expectInput(!managed(key),'This notification is managed centrally.',403);
       const previous=preference(user,key);
       expectInput(previous.revision===revision,changed,409);
       expectInput(typeof enabled==='boolean','Choose a subscription.');
@@ -84,7 +91,7 @@ export function saveNotice(access:Access,input:Record<string,unknown>){
       'Choose a venue and recipients.');
     const before=route(venue,key);
     expectInput(before.revision===revision,changed,409);
-    const available=recipients().filter(row=>row.venues.includes(venue as Venue));
+    const available=recipients(area).filter(row=>row.venues.includes(venue as Venue));
     const audience:Recipient[]=[];
     for(const record of input.recipients){
       expectInput(record&&typeof record==='object'&&(record.copy==='to'||record.copy==='cc')&&
@@ -93,10 +100,28 @@ export function saveNotice(access:Access,input:Record<string,unknown>){
       audience.push({id:record.id,version:record.version,copy:record.copy});
     }
     expectInput(!audience.length||audience.some(row=>row.copy==='to'),'Choose a primary recipient or clear the route.');
-    const last=Number(db().prepare('SELECT coalesce(max(id),0) n FROM outbox').get()?.n);
+    const last=area==='reviews'?lastReviewSequence():Number(db().prepare('SELECT coalesce(max(id),0) n FROM outbox').get()?.n);
     db().prepare('INSERT INTO staff_notice_routes VALUES(?,?,?,?,?,?)').run(venue,key,revision+1,user.id,last,JSON.stringify(audience));
     audit(user.id,'notification.routed',definitions[key][0],{venue,revision:revision+1,recipients:audience});
   },access.checkFresh);
+}
+
+export function lastReviewSequence(){
+  // A committed event identity survives logical restore without rowid assumptions.
+  return Number(db().prepare('SELECT coalesce(max(id),0) n FROM events').get()?.n);
+}
+function eligibleMembers(venue:string,topic:Key,current:Rule){
+  const people=recipients(section(topic));
+  return current.recipients.filter(r=>{
+    const account=people.find(person=>person.id===r.id&&person.version===r.version&&person.venues.includes(venue as Venue));
+    return account&&(managed(topic)||preference(account,topic).enabled);
+  });
+}
+export function reviewRouting(venue:Venue,topic:ReviewTopic){
+  const current=exists('staff_notice_routes')?route(venue,topic):{revision:0,after_id:0,recipients:[]};
+  const members=current.recipients.length?eligibleMembers(venue,topic,current):[];
+  return {revision:current.revision,after:current.after_id,primary:members.filter(m=>m.copy==='to').length,
+    copies:members.filter(m=>m.copy==='cc').length};
 }
 
 // Central Box Office records and personal copies are distinct. Only new events may produce copies.
@@ -106,12 +131,7 @@ export function prepareNotice(venue:string,topic:Key,event:string,delivery:numbe
   const current=route(venue,topic);
   if(!current.recipients.length||(delivery!==null&&delivery<=current.after_id))return;
   if(db().prepare('SELECT 1 FROM staff_notice_copies WHERE venue=? AND topic=? AND event=? LIMIT 1').get(venue,topic,event))return;
-  const people=recipients();
-  const eligible=current.recipients.filter(r=>{
-    const account=people.find(person=>person.id===r.id&&person.version===r.version&&person.venues.includes(venue as Venue));
-    // corporate-enquiry is a management route in the release registry.
-    return account&&(topic==='corporate-staff'||preference(account,topic).enabled);
-  });
+  const eligible=eligibleMembers(venue,topic,current);
   if(!eligible.some(r=>r.copy==='to')){
     audit('local-scheduler','notification.no-primary',event,{topic,venue,revision:current.revision});
     return;
@@ -136,12 +156,12 @@ export function corporateInbox(){
   return `EXISTS(SELECT 1 FROM staff_notice_copies n JOIN shows s ON s.id=d.show_id AND s.venue=n.venue
     WHERE n.topic='corporate-staff' AND n.event=d.ref AND n.actor=? AND n.delivery=d.outbox_id AND ${sameAccount})`;
 }
-export function staffNotices(user:Actor){
-  const scope=allowed(user);
+export function staffNotices(user:Actor,area:Scope='enquiries'){
+  const scope=allowed(user,area);
   install();
-  const keys=Object.keys(definitions) as Key[];
-  const subscriptions=keys.filter(topic=>topic!=='corporate-staff').map(topic=>preference(user,topic));
-  const people=user.role==='owner'?recipients():[];
+  const keys=(Object.keys(definitions) as Key[]).filter(key=>section(key)===area);
+  const subscriptions=keys.filter(topic=>!managed(topic)).map(topic=>preference(user,topic));
+  const people=user.role==='owner'?recipients(area):[];
   const routes=user.role==='owner'?scope.flatMap(venue=>keys.map(topic=>{
     const rule=route(venue,topic);
     const members=people.filter(person=>person.venues.includes(venue)).map(person=>{
@@ -155,9 +175,10 @@ export function staffNotices(user:Actor){
   const rows=db().prepare(`SELECT n.venue,n.topic,n.event,n.copy,n.at,
     ${hasDeliveries?"json_extract(d.body,'$.subject') subject,json_extract(d.body,'$.replyTo') replyTo":"NULL subject,NULL replyTo"}
     FROM staff_notice_copies n ${hasDeliveries?'LEFT JOIN message_deliveries d ON d.outbox_id=n.delivery':''}
-    WHERE n.actor=? AND n.venue IN (SELECT value FROM json_each(?)) AND ${exists('auth_accounts')?sameAccount:'0'}
+    WHERE n.actor=? AND n.venue IN (SELECT value FROM json_each(?)) AND n.topic IN (SELECT value FROM json_each(?))
+    AND ${exists('auth_accounts')?sameAccount:'0'}
     ORDER BY n.at DESC,n.event DESC LIMIT 50`)
-    .all(user.id,JSON.stringify(scope));
+    .all(user.id,JSON.stringify(scope),JSON.stringify(keys));
   return {subscriptions,routes,history:rows.map(row=>({topic:row.topic as Key,venue:row.venue as Venue,event:String(row.event),copy:String(row.copy),
     replyTo:String(row.replyTo??''),at:Number(row.at),subject:String(row.subject??'Zingara Box Office — Your Daily Guest List')}))};
 }

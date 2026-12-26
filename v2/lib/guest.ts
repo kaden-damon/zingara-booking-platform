@@ -1,5 +1,6 @@
 import {corporateIntake,corporateExtras,limitCorporate} from './corporate-intake';
 import {barTerms,corporateTerms} from './corporate-request';
+import type {PublicBookingFailureReason} from '@/lib/bookingFailureTracking';
 import {performancePhrase} from './experience-phrase';
 import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
 import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
@@ -29,10 +30,10 @@ import { zones, type Venue } from './common';
 import { fits, isSoldOut, type GuestDraft, type GuestInfo, type GuestOrder, type Summary } from './guest-types';
 
 export class GuestError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
+  constructor(message: string, readonly status = 400,readonly failureReason:PublicBookingFailureReason='booking-validation') { super(message); }
 }
-function check(condition: unknown, message: string, status = 400): asserts condition {
-  if (!condition) throw new GuestError(message, status);
+function check(condition: unknown, message: string, status = 400,reason?:PublicBookingFailureReason): asserts condition {
+  if (!condition) throw new GuestError(message, status,reason);
 }
 const cents = (amount: number) => Math.round(amount * 100);
 const stale = 'Availability changed. Choose another date or seating area.';
@@ -43,25 +44,26 @@ function checkKey(key: string) {
     'Review your booking before continuing.');
 }
 
-export function guestInfo(): GuestInfo {
+export function guestInfo(now = new Date()): GuestInfo {
   const config = settings();
   function venueData(venue: Venue) {
-    const state = getPublicBookingSalesStatus(config, venue);
-    const shows = state.state === 'open' ? performances(venue).filter(show =>
-      Date.parse(show.date + 'T' + show.time + '+02:00') > Date.now() &&
-      !getPublicBookingCutoff({date:show.date,location:venue,settings:config}).closed) : [];
+    const state = getPublicBookingSalesStatus(config, venue, now);
+    const shows = state.state === 'open' ? performances(venue,now).filter(show =>
+      Date.parse(show.date + 'T' + show.time + '+02:00') > now.getTime() &&
+      !getPublicBookingCutoff({date:show.date,location:venue,settings:config,now}).closed) : [];
     const schedule = getCustomerExperienceTimes(config, venue);
     return {
       shows, schedule: schedule ? getCustomerExperienceScheduleRows(schedule) : [],
       inclusions: getGuestVenueInclusions(venue), seatingInclusion:getSeatingPreviewTicketInclusion(venue),
       meals: getPublicDietaryAddonCatalogue(venue).map(item => ({id:item.id, name:item.name, unit:cents(item.unitPrice ?? item.price)})),
-      mealShows: shows.filter(show => getDietaryAddonOrderingState(show).isOrderable).map(show => show.id),
+      mealShows: shows.filter(show => getDietaryAddonOrderingState({...show,now}).isOrderable).map(show => show.id),
+      opensAt: state.state === 'scheduled' ? state.opensAt : null,
       sales: state.state === 'open' ? '' : state.state === 'scheduled' ?
         'Bookings open ' + formatPublicBookingOpeningDateTime(state.opensAt) : 'Online bookings are closed.',
     };
   }
   return {
-    secretGuestList:secretEnabled(),corporateExtras,
+    observed:now.getTime(),secretGuestList:secretEnabled(),corporateExtras,
     venues: { 'cape-town': venueData('cape-town'), johannesburg: venueData('johannesburg') },
     maxGuests: getConfiguredVenueGuestCapacity(config), corporateThreshold: corporatePartySizeThreshold,
     policy: ageRestrictionPolicy, notices: standardPaymentAndGratuity,
@@ -89,8 +91,8 @@ function validateDraft(d: GuestDraft) {
   const show = performanceById(d.showId);
   check(show && show.venue === d.venue && !show.buyout &&
     Date.parse(show.date + 'T' + show.time + '+02:00') > Date.now() &&
-    getPublicBookingSalesStatus(config, show.venue).state === 'open' &&
-    !getPublicBookingCutoff({date:show.date, location:show.venue, settings:config}).closed, stale, 409);
+    getPublicBookingSalesStatus(config, show.venue).state === 'open',stale,409,'show-closed');
+  check(!getPublicBookingCutoff({date:show.date, location:show.venue, settings:config}).closed, stale, 409,'booking-cutoff');
   const { date, time, venue, fullOnly } = show;
   check(d.guests <= getConfiguredVenueGuestCapacity(config), 'This group exceeds the venue capacity.');
   check(d.meals && typeof d.meals === 'object' && !Array.isArray(d.meals), 'Check meal selections.');
@@ -118,12 +120,14 @@ function validateDraft(d: GuestDraft) {
   } else {
     check(d.zone && Object.hasOwn(zones,d.zone), 'Choose a seating area.');
     const offer = show.offers.find(item => item.zone === d.zone);
-    check(offer && show.bookable, stale, 409);
+    check(offer && show.bookable, stale, 409,!offer?'zone-unavailable':isSoldOut(show)?'show-sold-out':'show-closed');
     summary.section = zones[d.zone];
     if (d.kind === 'corporate') {
       check(d.guests >= corporatePartySizeThreshold && d.company.trim().length >= 2, 'Enter the company and group size.');
     } else {
-      check(d.guests < corporatePartySizeThreshold && fits(show,d.zone,d.guests), stale, 409);
+      check(d.guests < corporatePartySizeThreshold && fits(show,d.zone,d.guests), stale, 409,
+        d.guests===2&&show.twoLimit?'two-seater-limit':offer.remaining<d.guests?'zone-capacity-exhausted':
+          !offer.open?'zone-unavailable':'booking-validation');
       check(Number.isSafeInteger(offer.price) && offer.price > 0, 'Pricing is unavailable.', 409);
       const pricing={
         authoritativePricePerPerson:offer.price / 100, partySize:d.guests, zoneId:d.zone, settings:config,
@@ -264,7 +268,7 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     }
     const checked=validateDraft(draft);
     const {summary,customer,selected,promoRedemption,corporate}=checked;
-    check(version === reviewVersion(draft,checked), 'The price or details changed. Review your booking again.',409);
+    check(version === reviewVersion(draft,checked), 'The price or details changed. Review your booking again.',409,'concurrency-conflict');
     if(draft.kind==='booking'&&summary.total>0)assertPublicAvailable('payment');
     if(corporate)limitCorporate(actor,customer.email,customer.phone);
     const duplicate = draft.kind === 'waitlist' ? digest([actor,draft.showId,customer.email,customer.phone]) : null;
@@ -403,7 +407,13 @@ export function renameTicket(actor:string, ref:string, id:number, revision:numbe
     const after={email:email===undefined?before.email:normalized.email,mobile:mobile===undefined?before.mobile:normalized.phone};
     const contactChanged=before.email!==after.email || before.mobile!==after.mobile;
     const nameChanged=normalized.name!==ticket.name;
-    if (ticket.revision===revision+1 && !nameChanged && !contactChanged) return ownOrder(actor,ref);
+    if (!nameChanged && !contactChanged) {
+      check(ticket.revision===revision || ticket.revision===revision+1,unavailable,409);
+      // Saving the automatic purchaser label is not evidence of attendance.
+      // Keep the existing confirmation of an explicitly named lead guest.
+      const confirmsAttendee=ticket.lead===id && details.attendingGuestName===ticket.name;
+      if (ticket.revision!==revision || !confirmsAttendee) return ownOrder(actor,ref);
+    }
     const result=connection.prepare('UPDATE guest_ticket_names SET name=?,revision=revision+1 WHERE id=? AND revision=?')
       .run(normalized.name,id,revision);
     check(result.changes===1,unavailable,409);

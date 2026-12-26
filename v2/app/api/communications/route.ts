@@ -1,6 +1,6 @@
 import {staffRequestAccess} from '../../../lib/auth';
 import {expectInput,failure,owner} from '../../../lib/access';
-import {changeRule,dispatch} from '../../../lib/communications';
+import {changeRule,dispatch,dryRunSchedule} from '../../../lib/communications';
 
 export async function POST(request:Request){
   const access=await staffRequestAccess(request);
@@ -10,6 +10,10 @@ export async function POST(request:Request){
     owner(access.user);
     access.checkFresh();
     const body=await request.json().catch(()=>null);
+    if(body?.action==='dry-run'){
+      expectInput(Object.keys(body).length===1,'Use the current schedule.');
+      return Response.json(dryRunSchedule(access),{headers:{'Cache-Control':'private, no-store'}});
+    }
     if(body?.action==='configure'){
       changeRule(access,body);
       return Response.json({saved:true});

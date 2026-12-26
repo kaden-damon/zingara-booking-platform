@@ -45,7 +45,7 @@ try{
   await page.waitForURL(baseURL+'/book');
   assert.equal((await api(context,'/api/floor?show=196')).status(),403);
   assert.equal((await api(context,'/api/floor/layouts?show=196')).status(),403);
-  for(const path of ['/api/communications','/api/bookings/export','/api/bookings/payment','/api/bookings','/api/settings','/api/arrivals','/api/bookings/transfer','/api/admin/scam-reports','/api/admin/scam-reports/submit','/api/admin/verification-preview']){
+  for(const path of ['/api/communications','/api/bookings/export','/api/bookings/payment','/api/bookings','/api/bookings/locks','/api/settings','/api/arrivals','/api/bookings/transfer','/api/admin/scam-reports','/api/admin/scam-reports/submit','/api/admin/verification-preview']){
     assert.equal((await api(context,path,{method:'POST',data:{},headers:{Origin:baseURL}})).status(),403,path);
   }
   for(const url of ['/bookings','/floor','/enquiries','/operations','/reports','/payments','/communications','/arrivals','/settings','/arrivals/manifest?show=196','/report-a-scam','/scam-reports','/verification']){

@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
 import {resolveBookingCancellationPolicy,type BookingCancellationPolicy} from '@/lib/bookingManagementPolicy';
-import {expectInput,owner,type Access} from './access';
+import {normalizePhoneForComparison} from '@/lib/phone';
+import {expectInput,owner,RequestError,type Access} from './access';
+import {verifyTicketBooking} from './admission';
 import {atomic,audit,db} from './db';
 import {moveOwnPartyInTransaction} from './floor-store';
 import {managementSource,manageable,verifyCustomer,transferBooking,transferOptions} from './register-transfer';
@@ -10,8 +12,7 @@ const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(input))
 const changed='This booking changed after the preview. Refresh and review it again.';
 const key=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 function storage(){
-  db().exec(`CREATE TABLE IF NOT EXISTS management_limits(scope TEXT PRIMARY KEY,attempts INTEGER NOT NULL,until INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS cancellations(
+  db().exec(`CREATE TABLE IF NOT EXISTS cancellations(
       booking_id INTEGER PRIMARY KEY REFERENCES bookings,actor TEXT NOT NULL,origin TEXT NOT NULL,reason TEXT NOT NULL,
       request TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,policy TEXT NOT NULL CHECK(json_valid(policy)),
       created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -26,16 +27,66 @@ function storage(){
     CREATE TRIGGER IF NOT EXISTS review_keep BEFORE DELETE ON cancellation_reviews BEGIN SELECT RAISE(ABORT,'Review retained'); END;
     CREATE TRIGGER IF NOT EXISTS review_fixed BEFORE UPDATE ON cancellation_reviews BEGIN SELECT RAISE(ABORT,'Review immutable'); END;`);
 }
+function counters(){
+  const now=Date.now(),store=db();
+  store.exec('CREATE TABLE IF NOT EXISTS management_limits(scope TEXT PRIMARY KEY,attempts INTEGER NOT NULL,until INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS management_expiry ON management_limits(until)');
+  store.prepare('DELETE FROM management_limits WHERE until<=?').run(now);
+  const count=store.prepare(`INSERT INTO management_limits VALUES(?,1,?) ON CONFLICT(scope)
+    DO UPDATE SET attempts=attempts+1 RETURNING attempts`);
+  return (scope:string[],max:number)=>Number(count.get(digest(scope),now+300000)?.attempts)<=max;
+}
 function limit(access:Access,ref:string){
-  const now=Date.now();
-  const attempts=atomic(()=>{
-    storage();
-    db().prepare('DELETE FROM management_limits WHERE until<=?').run(now);
-    const row=db().prepare(`INSERT INTO management_limits VALUES(?,1,?) ON CONFLICT(scope)
-      DO UPDATE SET attempts=attempts+1 RETURNING attempts`).get(digest([access.user.id,ref]),now+300000);
-    return Number(row?.attempts);
+  const allowed=atomic(()=>counters()([access.user.id,ref],10),access.check);
+  expectInput(allowed,'Too many attempts. Try again in five minutes.',429);
+}
+
+const missing="We couldn't locate a booking matching those details.";
+export function findBooking(access:Access,body:Record<string,unknown>){
+  const raw=typeof body.bookingReference==='string'?body.bookingReference.trim():'';
+  const ref=raw.toUpperCase(),actor=access.user.id;
+  const {location,verificationType}=body;
+  // Keep successful and failed attempts in the same windows. The authenticated
+  // account replaces the release IP key. Verification method and venue never
+  // reset a counter, and no contact details enter the throttle or audit.
+  const result=atomic(()=>{
+    const allow=counters();
+    if(!allow(['find-account',actor],30)||!allow(['find-reference',actor,ref],8))return 'limited';
+    if(body.action!=='find'||!/^ZNG-[A-Z0-9]{6}$/i.test(raw)||
+      (location!=null&&location!=='cape-town'&&location!=='johannesburg')||
+      (verificationType!=='email'&&verificationType!=='mobile'))return 'missing';
+    const field=verificationType==='email'?'emailAddress':'mobileNumber';
+    const value=body[field];
+    if(typeof value!=='string'||value.length>320||!value.trim()||
+      Object.keys(body).some(k=>!['action','bookingReference','verificationType','location',field].includes(k)))return 'missing';
+    const store=db();
+    if(!store.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='guest_orders'").get())return 'missing';
+    const row=store.prepare(`SELECT b.show_id,b.details FROM guest_orders o
+      JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
+      WHERE o.actor=? AND o.ref=? AND o.enquiry IS NULL AND b.imported=0 AND b.archived=0 AND b.source='online'
+        AND b.status IN ('confirmed','checked_in') AND b.payment IN ('deposit_paid','fully_paid')
+        AND (? IS NULL OR s.venue=?) AND json_valid(b.details) AND json_valid(o.summary)
+        AND EXISTS(SELECT 1 FROM events e WHERE e.target=b.ref AND e.action='booking.created' AND e.actor=o.actor)`)
+      .get(actor,ref,location??null,location??null);
+    if(!row)return 'missing';
+    // Native staff edits update this booking's customer, independently of the
+    // original request, ticket holder aliases and any other booking.
+    const contact=JSON.parse(String(row.details))?.customer;
+    const saved=verificationType==='email'?contact?.email:contact?.phone;
+    if(typeof saved!=='string')return 'missing';
+    const normalize=verificationType==='email'?(v:string)=>v.trim().toLowerCase():normalizePhoneForComparison;
+    const entered=normalize(value);
+    if(!entered||entered!==normalize(saved))return 'missing';
+    try{verifyTicketBooking(ref,Number(row.show_id))}
+    catch(error){
+      if(error instanceof RequestError||error instanceof SyntaxError)return 'missing';
+      throw error;
+    }
+    return 'matched';
   },access.check);
-  expectInput(attempts<=10,'Too many attempts. Try again in five minutes.',429);
+  // Commit a failed attempt before returning its generic response.
+  expectInput(result!=='limited','Too many requests. Please wait a moment and try again.',429);
+  expectInput(result==='matched',missing,404);
+  return {ref};
 }
 function preview(ref:string,guest:boolean){
   const source=managementSource(ref);

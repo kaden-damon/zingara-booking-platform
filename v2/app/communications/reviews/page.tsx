@@ -57,6 +57,7 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Communications</p><h1>Guest reviews</h1></div>
       <div className={s.actions}><Link href="/communications" className="secondary">Messages</Link>
+        <Link href={path+'/notifications'} className="secondary">Review notifications</Link>
         {canStaff(user,'analytics:read')&&<Link href={path+'/report'} className="secondary">Monthly report</Link>}
         <Link href={path+'/published'} className={s.link}>Published reviews</Link>
       </div>
