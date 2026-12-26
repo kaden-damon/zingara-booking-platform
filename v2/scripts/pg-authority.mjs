@@ -9,6 +9,8 @@ import {asRole,call,branches} from './pg-dispatch.mjs';
 import {verifyLinks} from './pg-links.mjs';
 import {verifyReinstatement} from './pg-reinstatement.mjs';
 import {verifyRefundCandidate} from './pg-refund-candidate.mjs';
+import {creditSQL,sampleInvoice,verifyCreditCandidate} from './pg-credit-candidate.mjs';
+import {verifyPrivateAccounts} from './pg-private-accounts-check.mjs';
 import {verifyQuoteConversion} from './pg-quote-conversion.mjs';
 import {verifyCustomerReassignment} from './pg-reassign.mjs';
 import {verifyAddonChanges} from './pg-addons.mjs';
@@ -356,11 +358,13 @@ export async function verifyAuthority(pg) {
   await correction(pg,fixture);
   const links=await verifyLinks(pg,fixture);
   const restored=await verifyReinstatement(pg,fixture,{one,seed,assignment,rejects,snapshot});
-  const accounts=await verifyAccounts(pg,fixture);
+  const {verifyCorrection,...accounts}=await verifyAccounts(pg,fixture);
   const addons=await verifyAddonChanges(pg,fixture,{one,seed,rejects,metadata,balance,evidence,assertActor});
   const customers=await verifyCustomerReassignment(pg,fixture,{one,seed,assignment,snapshot,rejects});
   const races=pg.connect?await concurrentChanges(pg,fixture):{};
-  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,
+  // All comparisons, including native races, must run on the unmodified release.
+  const revised=await verifyCorrection();
+  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,...revised,
     serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};
@@ -766,17 +770,18 @@ async function verifyAccounts(pg,base){
       await assert.rejects(asRole(pg,role,tx=>tx.query(sql,args)),{code:'42501'});
   }
   const context={src,service,directDenied};
-  const {refundId,...refundProof}=await checkRefund(pg,fixture,staff.get(refundProfile),context);
   const accounts=allowed.filter(id=>id!==conversion.kadenPlatformOwner).map(id=>staff.get(id));
   assert.equal(accounts.length,2);
   const {invoice,row}=await checkBulk(pg,fixture,accounts[0],context);
-  const credits=await checkCredit(pg,fixture,context,{accounts,owner:staff.get(conversion.kadenPlatformOwner),refundId,invoice,row});
+  const original={accounts,owner:staff.get(conversion.kadenPlatformOwner),invoice,row};
+  const {refundId,...refundProof}=await checkRefund(pg,fixture,staff.get(refundProfile),context,original);
+  const credits=await checkCredit(pg,fixture,context,{...original,refundId});
   const quote=await verifyQuoteConversion(pg,fixture,allowed.map(id=>staff.get(id)),
     {...context,one,snapshot,rejects});
   return {refundProfiles:finance.length,...refundProof,bulkDrafts:1,...credits,...quote};
 }
 
-async function checkRefund(pg,fixture,actor,{src,service,directDenied}){
+async function checkRefund(pg,fixture,actor,{src,service,directDenied},original){
   const {buildRefundEligibilityRows}=src('refundReadiness');
   const booking=await seed(pg,fixture,'QA-ACCOUNT-REFUND');
   await assignment(pg,fixture,booking);
@@ -820,8 +825,11 @@ async function checkRefund(pg,fixture,actor,{src,service,directDenied}){
   assert.ok(before===await snapshot(pg),'Failed refund must roll back booking, ticket, ledger, table and audit changes');
   const locked=await one(pg,`select refund_status state,completed_at is null pending from payment_refunds where id=$1`,[id]);
   assert.deepEqual(locked,{state:'reconciliation_required',pending:true});
-  const candidate=await verifyRefundCandidate(pg,{sql,args,booking,other:fixture.staff[11],one,snapshot});
-  return {refundId:id,refundActorMismatch:'23503 rollback',...candidate};
+  const candidate=await verifyRefundCandidate(pg,{sql,args,booking,other:fixture.staff[11],one,snapshot,
+    checkCredits:tx=>verifyCreditCandidate(pg,tx,{...original,one,snapshot,booking,refund:id,other:fixture.staff[10]})});
+  const verifyCorrection=()=>verifyPrivateAccounts(pg,{...original,one,snapshot,booking,sql,args,service,
+    directDenied,rejects,other:fixture.staff[11],roleNone:fixture.roles.none});
+  return {refundId:id,refundActorMismatch:'23503 rollback',...candidate,verifyCorrection};
 }
 
 async function checkBulk(pg,fixture,actor,{src,service,directDenied}){
@@ -894,12 +902,6 @@ async function checkCredit(pg,fixture,{src,service,directDenied},{accounts,owner
   const {buildCreditNoteLines,remainingCreditCents}=src('xero/creditNotes');
   const source=await seed(pg,fixture,'QA-ACCOUNT-CREDIT','deposit');
   const invoiceLines=row.lines.map(line=>({...line,description:line.description.replace(row.source_booking_reference,source.ref)}));
-  const creditSQL=`select id,status,sync_status,subtotal_cents,tax_cents,total_cents,lines
-    from public.create_xero_credit_note_draft_atomic(
-      p_original_invoice_document_id=>$1,p_idempotency_key=>$2,p_refund_id=>$3,p_reason=>'Fictional account credit',
-      p_line_amount_type=>$4,p_lines=>$5,p_subtotal_cents=>$6,p_tax_cents=>$7,p_total_cents=>$8,
-      p_actor_auth_user_id=>$9,p_actor_staff_profile_id=>$10,p_actor_name=>'Fixture Accounts',
-      p_actor_role=>'Accounts',p_actor_location_scope=>'{cape-town}')`;
   const creditLines=quantity=>buildCreditNoteLines({amountType:row.line_amount_type,invoiceLines,
     selections:invoiceLines.map(({unitPrice},lineIndex)=>({lineIndex,quantity,unitPrice}))});
   const partial=creditLines('0.50');
@@ -923,13 +925,7 @@ async function checkCredit(pg,fixture,{src,service,directDenied},{accounts,owner
   }
   // A separate, fictional existing-invoice record is a prerequisite of the
   // isolated credit RPC. Never promote the real local-only draft or enqueue it.
-  const original=await one(pg,`insert into xero_documents(kind,local_reference,source_booking_id,source_booking_reference,
-    venue,status,line_amount_type,customer_name,document_date,lines,subtotal_cents,tax_cents,total_cents,
-    xero_document_id,xero_status,created_by_staff_profile_id,updated_by_staff_profile_id)
-    select kind,'QA-original',$2,$3,venue,'issued',line_amount_type,
-      customer_name,document_date,$4,subtotal_cents,tax_cents,total_cents,'QA-ONLY','AUTHORISED',
-      created_by_staff_profile_id,updated_by_staff_profile_id from xero_documents where id=$1 returning id`,
-    [invoice.id,source.id,source.ref,JSON.stringify(invoiceLines)]);
+  const original=await sampleInvoice(pg,one,invoice,source,invoiceLines,'QA-original');
   await rejects(pg,()=>service(creditSQL,credit(first,original.id,partial,refundId)),'XERO_REFUND_EVIDENCE_INVALID');
   const key=randomUUID();
   const firstDraft=credit(first,original.id,partial,null,key);

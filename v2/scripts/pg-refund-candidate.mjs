@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {require as load} from 'tsx/cjs/api';
 import {assertFixture} from './pg-release.mjs';
+import {mappedCreditPayment} from './pg-credit-candidate.mjs';
 
 const {approvedRefundStaffProfileIds}=load('../../src/lib/refundAuthorization.ts',import.meta.url);
 const {adminRoleLabels}=load('../../src/lib/zingaraAccess.ts',import.meta.url);
@@ -15,11 +16,11 @@ assert.equal(adminRoleLabels['super-admin'],'Super Admin');
 
 // Generate in memory from the same loaded routine. Refuse a changed anchor,
 // retain its signature, security attributes, access controls and other logic.
-function replaceOnce(source,oldText,newText){
+export function replaceOnce(source,oldText,newText){
   assert.equal(source.split(oldText).length,2,'Expected one release SQL anchor');
   return source.replace(oldText,()=>newText);
 }
-function candidate(source,fixFloor){
+export function candidate(source,fixFloor){
   let ddl=replaceOnce(source,'v_booking.id,\n    p_actor_staff_profile_id,\n    v_booking.booking_status,',
     'v_booking.id,\n    p_actor_auth_user_id,\n    v_booking.booking_status,');
   ddl=replaceOnce(ddl,'begin\n  select *\n    into v_refund',`begin
@@ -70,11 +71,9 @@ const routine=`select pg_get_functiondef(oid) body,proacl::text grants,prosecdef
 
 // Read-only projection at the old consumer boundary. Keep the real fields
 // distinct; a processing timestamp is never proof of settlement.
-const projection=`select id,amount,method as payment_method,payment_status,
-  provider_transaction_id as transaction_id,processed_at as paid_at,created_at
-  from public.payments where booking_id=$1`;
+const projection=`select ${mappedCreditPayment} from public.payments where booking_id=$1`;
 
-export async function verifyRefundCandidate(pg,{sql,args,booking,other,one,snapshot}){
+export async function verifyRefundCandidate(pg,{sql,args,booking,other,one,snapshot,checkCredits}){
   assertFixture(pg);
   const original=await one(pg,routine);
   const before=await snapshot(pg);
@@ -89,6 +88,7 @@ export async function verifyRefundCandidate(pg,{sql,args,booking,other,one,snaps
   assert.ok(mapped.id===source.id&&mapped.transaction_id===source.provider_transaction_id);
   assert.deepEqual([mapped.amount,mapped.payment_method,mapped.payment_status,mapped.paid_at,mapped.created_at],
     [source.amount,source.method,source.payment_status,source.processed_at,source.created_at]);
+  let credits;
   await pg.transaction(async tx=>{
     const actorDenied='REFUND_AUTHORITY_REQUIRED';
     async function invoke(role,params=args){
@@ -181,11 +181,13 @@ export async function verifyRefundCandidate(pg,{sql,args,booking,other,one,snaps
     assert.equal((await invoke('service_role')).status,'already_reconciled');
     assert.ok(committed===await snapshot(tx),'Duplicate refund changed retained evidence');
     await denied(actorDenied,[refund,profile,other.auth,request]);
+    credits=await checkCredits(tx);
+    assert.ok(committed===await snapshot(tx),'Credit comparison changed the accepted refund fixture');
     await tx.rollback();
   });
   assert.ok(before===await snapshot(pg),'Rollback-only test leaked accounting changes');
   assert.ok(originalRoles===await roles(),'Rollback-only test leaked authority changes');
   assert.ok(JSON.stringify(await one(pg,routine))===JSON.stringify(original),'Release routine was not restored');
   return {refundFloorMismatch:'stale-booking-pointer',candidateRefunds:1,candidateReplays:1,
-    candidateRolledBack:true,creditPaymentFieldsMapped:3};
+    candidateRolledBack:true,creditPaymentFieldsMapped:3,...credits};
 }
