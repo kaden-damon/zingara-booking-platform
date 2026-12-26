@@ -1,15 +1,15 @@
 # Zingara 2.0 redevelopment programme
 
-**26 December 2026 · Awaiting owner visual approval · Functional parity suspended · Isolated local review only**
+**27 December 2026 · Awaiting owner visual approval · Functional parity suspended · Isolated local review only**
 
-[Owner preview](http://localhost:4270/login) now serves application `1fbc51b2`. [Screen comparisons](../../local-evidence/design-review/comparison.html) and [targeted evidence](Z2_EVIDENCE_2026-12-26.md#design-verification) are ready. The design work does not advance functional milestones. No gallery, 3D seating, stakeholder workspace, hosted or Production action.
+[Owner preview](http://localhost:4270/) now serves application `373c93fa`. [Screen comparisons](../../local-evidence/design-review/precision.html) and [targeted evidence](Z2_EVIDENCE_2026-12-26.md#design-verification) are ready. The design work does not advance functional milestones. No gallery, 3D seating, stakeholder workspace, hosted or Production action.
 
 ## Product design acceptance
 
 The owner's restoration and enterprise design instructions supersede the earlier design pause. The functional pause, original phases, reference implementation, data safeguards and external gates still apply. Read [AGENTS](../../AGENTS.md#zingara-20--mandatory-product-design-acceptance) before planning every change.
 
-1. Trace the existing journey, permission boundary and entry points. Decide where the work belongs across the workspace, grouped navigation, contextual tabs, palette, inboxes and guest experience. Reuse the approved brand, layout, interaction and responsive patterns. Follow the product design benchmarks in AGENTS.
-2. Implement the smallest coherent journey, including return paths, keyboard access, progressive disclosure and recovery. Verify data, access, financial results and performance with focused checks.
+1. Trace the existing journey, permission boundary and entry points. Decide where the work belongs across the workspace, grouped navigation, contextual tabs, palette, inboxes and guest experience. Reuse the approved brand, layout, interaction and responsive patterns. Vercel Dashboard is the permanent primary benchmark for density, proportions, navigation, components and interactions. Preserve Zingara identity and the separate customer experience.
+2. Implement the smallest coherent journey, including return paths, keyboard access, progressive disclosure and recovery. Use the shared staff tokens and check the desktop sizing targets in AGENTS, touch targets, focus behaviour, category navigation, drawer tabs and collapsed filters where relevant. Verify data, access, financial results and performance with focused checks.
 3. Inspect real renders of the affected screens, nested controls and dependent states at representative sizes in both themes. Repair defects before acceptance. Record concise evidence in the existing verification record alongside the matching phase/index entry. Keep either outstanding gate visible as unfinished. Preserve the established phase order and stop at explicit owner gates.
 
 Functional work may resume only after the owner approves the design and directs continuation. Do not apply either paused snapshot wholesale over the restored interface. Reconcile overlapping changes with the new navigation and shared components before verification.

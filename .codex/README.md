@@ -10,6 +10,13 @@ and evidence entries with rendered outcomes, affected workflow checks, gaps and
 continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
 
+Vercel Dashboard is the primary design benchmark for every Z2 feature. Before
+closing work, compare rendered proportions against the operational targets in
+AGENTS.md. Exercise keyboard focus, touch controls and contextual navigation
+in affected nested views, drawers and disclosures at desktop and mobile sizes
+in both themes. Verify the distinct guest journey when shared styles change.
+Record any exception and why the content or accessibility requires it.
+
 ## Box Office Direct-Save Authority
 
 The 26 November approval and latest superseding follow-up in AGENTS.md govern

@@ -14,11 +14,21 @@ Functional correctness and visual quality have equal weight for every task.
 Before implementation, identify the user's goal, permitted roles, route home,
 entry and return paths, primary action, secondary tasks and existing components.
 Use the approved gallery, original implementation and Z2 programme for identity.
-Use Linear, Stripe Dashboard, Shopify Admin, Notion and Vercel Dashboard as
-benchmarks for hierarchy, precision, discoverability and operational speed.
+Use Vercel Dashboard as the permanent primary benchmark for proportions,
+density, navigation, components and interaction quality. Linear, Stripe
+Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
+supersedes the legacy pill-control guidance below.
 Preserve Zingara's Manrope, venue art, gold, restrained cerise, light and dark
 surfaces and the distinct guest journey.
 
+- Use the shared operational tokens and primitives, including nested, expanded
+  and modal states. Desktop targets in CSS pixels are 13–14 body/navigation,
+  20–24 page headings, 14–16 section headings, 12–13 labels and supporting
+  text, 14–16 icons, 32–36 controls, 40–48 typical rows, 6–8 corners and
+  12–20 panel padding. Keep multi-line content readable. No zoom or global
+  scaling. Use restrained borders, compact menus, labelled switches and
+  checkboxes, real contextual drawer tabs with keyboard focus, categorised
+  settings and collapsible mobile filters where useful. Preserve touch targets.
 - Integrate work into the relevant workspace. Extend permission-aware groups,
   contextual subnavigation, breadcrumbs, search and the ⌘K / Ctrl K palette
   where useful. Keep authorised actions reachable on touch and by keyboard.
