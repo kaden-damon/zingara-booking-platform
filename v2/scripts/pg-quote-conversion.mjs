@@ -17,7 +17,10 @@ export async function verifyQuoteConversion(pg,fixture,converters,{src,one,servi
     where s.id=$1 and s.user_id=$2 and 'cape-town'=any(s.venue_scope)
     group by s.id,r.name`,[actor.id,actor.auth]);
   const sales=await profile(fixture.staff[1]);
-  const accounts=await Promise.all(converters.map(profile));
+  // All three profiles use one PostgreSQL client. Only the lock tests use
+  // concurrent calls, with a separate client for each competing writer.
+  const accounts=[];
+  for(const converter of converters)accounts.push(await profile(converter));
   const mayConvert=actor=>canConvertRequestedQuote(actor,
     canCreateXeroInvoice({permissions:actor.permissions,roleName:actor.role}));
   assert.ok(sales.active&&canCreateXeroQuote(sales.permissions)&&!mayConvert(sales));

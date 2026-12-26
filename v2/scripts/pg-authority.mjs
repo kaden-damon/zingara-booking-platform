@@ -14,6 +14,7 @@ import {verifyPrivateAccounts} from './pg-private-accounts-check.mjs';
 import {verifyQuoteConversion} from './pg-quote-conversion.mjs';
 import {verifyCustomerReassignment} from './pg-reassign.mjs';
 import {verifyAddonChanges} from './pg-addons.mjs';
+import {verifyCorporateCount} from './pg-corporate-count.mjs';
 
 const {bookingOperationalStaffIds,canAmendBookingFinancials}=
   loadTypeScript('../../src/lib/bookingOperationalAuthority.ts',import.meta.url);
@@ -361,10 +362,12 @@ export async function verifyAuthority(pg) {
   const {verifyCorrection,...accounts}=await verifyAccounts(pg,fixture);
   const addons=await verifyAddonChanges(pg,fixture,{one,seed,rejects,metadata,balance,evidence,assertActor});
   const customers=await verifyCustomerReassignment(pg,fixture,{one,seed,assignment,snapshot,rejects});
-  const races=pg.connect?await concurrentChanges(pg,fixture):{};
+  const peer=pg.connect?await pg.connect():null;
+  const counts=await verifyCorporateCount(pg,fixture,{one,seed,metadata,balance,snapshot,rejects,assertActor},peer);
+  const races=peer?await concurrentChanges(pg,fixture,peer):{};
   // All comparisons, including native races, must run on the unmodified release.
   const revised=await verifyCorrection();
-  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,...revised,
+  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,...counts,...revised,
     serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};
@@ -683,8 +686,7 @@ async function correction(pg,base) {
 
 // Hold the original writer open until the other session really waits for it.
 // Then verify the post-wait revision check and rollback recovery in PostgreSQL.
-async function concurrentChanges(pg,fixture){
-  const peer=await pg.connect();
+async function concurrentChanges(pg,fixture,peer){
   const show=await one(pg,`insert into shows(name,venue,date,time)
     values ('Competing changes','Cape Town',current_date+135,'19:00') returning id`);
   fixture={...fixture,show:show.id};
