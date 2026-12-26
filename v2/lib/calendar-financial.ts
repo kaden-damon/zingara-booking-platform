@@ -1,7 +1,7 @@
 import {staffSaleTerms,verifyStaffSale} from './staff-sale-proof';
 import {readReductionAllocation} from '@/lib/guestReductionPolicy';
 import {verifyAmendment} from './amend-proof';
-import {hasOverrides,overrideDue} from './expired-order';
+import {overrideDue} from './expired-order';
 import {verifyCorporateSettlement} from './corporate-proof';
 import ExcelJS from 'exceljs';
 import {buildBoxOfficeFinancialReport,getBoxOfficeBookingType,type BoxOfficeBookingRow,
@@ -98,13 +98,14 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
 // The released public calculator discounts the entire subtotal. A discount
 // can exceed the seating component only with a verified original redemption.
 // Keep both gross components and the one discount intact for the report.
-function verifyPromoSales(originals:Map<number,{id:number;amount:number;fee:number}>){
+type CheckedStaffSale={id:number;terms:ReturnType<typeof staffSaleTerms>};
+function verifyPromoSales(originals:Map<number,{id:number;amount:number;fee:number}>,checked?:CheckedStaffSale){
   if(!originals.size)return;
   // Check the staff order's saved allocation and redemption without reading the
   // payment ledger recursively. Public redemptions retain their actor checks.
   for(const row of db().prepare("SELECT id FROM bookings WHERE source='admin' AND id IN (SELECT value FROM json_each(?))")
     .all(JSON.stringify([...originals.keys()]))){
-    const id=Number(row.id),proof=staffSaleTerms(id,true),r=originals.get(id);
+    const id=Number(row.id),proof=checked?.id===id?checked.terms:staffSaleTerms(id,true),r=originals.get(id);
     expectInput(r&&r.id===proof.receipt&&r.amount===proof.payment&&r.fee===proof.fee,stale,409);
     originals.delete(id);
   }
@@ -139,11 +140,28 @@ function verifyPromoSales(originals:Map<number,{id:number;amount:number;fee:numb
   expectInput(!originals.size,stale,409);
 }
 
-export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'>[]){
+// Reuse a checked agreement only within this synchronous read. Its original
+// receipt, identity and fee are still verified against the live ledger.
+export function staffSaleLedger(id:number,historyOnly:boolean){
+  const terms=staffSaleTerms(id,historyOnly);
+  const receipts=paymentRows([{id:String(id),amountPaid:terms.paid/100}],{id,terms});
+  return {terms,receipts};
+}
+
+type PaymentBooking=Pick<BoxOfficeBookingRow,'id'|'amountPaid'>;
+export function readPayments(bookings:PaymentBooking[]){
+  return paymentRows(bookings);
+}
+let receiptQuery:import('node:sqlite').StatementSync|undefined;
+function paymentRows(bookings:PaymentBooking[],checked?:CheckedStaffSale){
   const payments:BoxOfficePaymentRow[]=[];
   if(!bookings.length)return payments;
   const store=db();
-  const tables=new Set(store.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>String(r.name)));
+  const idsJson=JSON.stringify(bookings.map(b=>Number(b.id)));
+  const tables=new Set(store.prepare(`SELECT name FROM sqlite_schema WHERE type='table' AND name IN
+    ('eft_evidence','balance_actions','checkout_decisions','checkout_holds','balance_guest_deposits',
+    'balance_instalments','corporate_contracts','checkout_reinstatements','eft_corrections','guest_orders')`)
+    .all().map(r=>String(r.name)));
   const eft=tables.has('eft_evidence'),link=tables.has('balance_actions');
   const checkout=tables.has('checkout_decisions')&&tables.has('checkout_holds');
   const selected=tables.has('balance_guest_deposits');
@@ -151,23 +169,23 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
   const corporate=new Set<string>();
   if(tables.has('corporate_contracts')){
     const ids=store.prepare(`SELECT id FROM bookings WHERE source='corporate-direct' AND (json_extract(details,'$.corporateContract') IS NOT NULL OR id IN (SELECT booking FROM corporate_contracts))
-      AND id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
+      AND id IN (SELECT value FROM json_each(?))`).all(idsJson);
     for(const row of ids){
       verifyCorporateSettlement(Number(row.id));
       corporate.add(String(row.id));
     }
   }
   const restored=new Set<string>();
-  if(hasOverrides()){
+  if(tables.has('checkout_reinstatements')){
     const recovered=store.prepare('SELECT booking_id FROM checkout_reinstatements WHERE booking_id IN (SELECT value FROM json_each(?))')
-      .all(JSON.stringify(bookings.map(b=>Number(b.id))));
+      .all(idsJson);
     for(const row of recovered){
       expectInput(overrideDue(Number(row.booking_id))!==undefined,stale,409);
       restored.add(String(row.booking_id));
     }
   }
   expectInput(checkout||bookings.every(b=>corporate.has(b.id)),stale,409);
-  const rows=store.prepare(`WITH evidence AS (
+  const sql=`WITH evidence AS (
     SELECT target,action,json_extract(data,'$.receipt') AS receipt,json_extract(data,'$.paid') AS paid,
       json_extract(data,'$.fee') AS fee,json_extract(data,'$.received') AS received,
       json_extract(data,'$.discount') AS discount,strftime('%Y-%m-%dT%H:%M:%fZ',created) created
@@ -192,7 +210,9 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
   ${link&&instalments?'LEFT JOIN balance_instalments i ON i.link=l.id':''}
   ${eft?'LEFT JOIN eft_evidence m ON m.receipt=r.id':''}
   WHERE r.booking_id IN (SELECT value FROM json_each(?)) AND r.status IN ('deposit_paid','fully_paid')
-  ORDER BY r.id`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
+  ORDER BY r.id`;
+  if(receiptQuery?.sourceSQL!==sql)receiptQuery=store.prepare(sql);
+  const rows=receiptQuery.all(idsJson);
   const sums=new Map<string,number>();
   const original=new Set<string>();
   const promos=new Map<number,{id:number;amount:number;fee:number}>();
@@ -237,7 +257,7 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
       providerTransactionId:null,method:zero?'platform':manual?'eft':'isolated'});
   }
   for(const row of bookings)expectInput((original.has(row.id)||corporate.has(row.id)||restored.has(row.id))&&sums.get(row.id)===Math.round(row.amountPaid*100),stale,409);
-  verifyPromoSales(promos);
+  verifyPromoSales(promos,checked);
   return payments;
 }
 

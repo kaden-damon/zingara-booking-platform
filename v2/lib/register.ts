@@ -168,10 +168,20 @@ export function register(filter:Filters){
   return {total,rows,page,pages};
 }
 
+// Reuse the prepared read only. The SQL changes when optional local tables
+// appear, and every call still loads current values and authorises the actor.
+let detailQuery:import('node:sqlite').StatementSync|undefined;
 export function lookup(reference:string,actor?:Actor){
-  const row=db().prepare('SELECT '+columns()+','+promoAmounts+',b.entitlements,b.imported,(b.discount=0 AND b.gratuity=0 AND json_extract(b.details,\'$.paymentPolicy\')=\'standard\' AND json_extract(b.details,\'$.valueAllocation\') IS NULL) amendable,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & PromoEvidence & {entitlements:string;imported:number;amendable:number;attendance:'confirmed'|'declined'|null})|undefined;
+  const sql=`SELECT ${columns()},${promoAmounts},b.entitlements,b.imported,
+    (b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
+      AND json_extract(b.details,'$.valueAllocation') IS NULL) amendable,
+    ${attendanceSql} attendance,${allocationCandidate} allocationCandidate${join} WHERE b.ref=?`;
+  if(detailQuery?.sourceSQL!==sql)detailQuery=db().prepare(sql);
+  const row=detailQuery.get(reference) as unknown as (Result & PromoEvidence & {
+    entitlements:string;imported:number;amendable:number;attendance:'confirmed'|'declined'|null;allocationCandidate:number;
+  })|undefined;
   if(!row||actor&&!canStaff(actor,'bookings:manage',row.venue))return;
-  const {entitlements:stored,...booking}=row;
+  const {entitlements:stored,allocationCandidate:verifyAllocation,...booking}=row;
   if(booking.amendable&&hasOverrides()&&db().prepare('SELECT 1 FROM checkout_reinstatements WHERE booking_id=?').get(booking.id))
     booking.amendable=0;
   const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);
@@ -184,8 +194,7 @@ export function lookup(reference:string,actor?:Actor){
   const tables=db().prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code').all(booking.show_id,booking.id);
   let distribution:ReturnType<typeof bookingDistribution>|null=null;
   let needsAllocationReview=false;
-  if(!booking.imported&&['corporate-direct','admin'].includes(booking.source)&&
-    db().prepare('SELECT 1 FROM bookings b WHERE b.id=? AND '+allocationCandidate).get(booking.id)){
+  if(verifyAllocation){
     try{distribution=bookingDistribution(booking.id);}
     catch(error){if(!(error instanceof RequestError))throw error;needsAllocationReview=true;}
   }

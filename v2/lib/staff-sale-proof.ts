@@ -7,7 +7,7 @@ import {hasBookingEdits} from './register-edits';
 import {verifyStaffPromo} from './promotions';
 import {verifyStaffExtras} from './staff-sale-extras';
 import {activeReceiptSql} from './receipt-evidence';
-import {readPayments} from './calendar-financial';
+import {staffSaleLedger} from './calendar-financial';
 import type {Zone} from './common';
 import type {Summary} from './guest-types';
 import type {staffDistribution} from './guest-allocations';
@@ -100,8 +100,7 @@ export function staffSaleTerms(id:number,historyOnly=false){
 }
 
 export function verifyStaffSale(id:number,historyOnly=false){
-  const terms=staffSaleTerms(id,historyOnly);
-  const receipts=readPayments([{id:String(id),amountPaid:terms.paid/100}]);
+  const {terms,receipts}=staffSaleLedger(id,historyOnly);
   const live=db().prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(id);
   expectInput(receipts.length>0&&live?.n===receipts.length&&
     receipts[0].paymentStatus===(terms.balance?'deposit_paid':'fully_paid')&&
