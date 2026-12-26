@@ -122,3 +122,27 @@ export async function staffSaleCheck(page,qa){
   console.log('Staff Standard mixed sale, receipt replay, private passes, Floor, invoice, cancellation and withdrawal passed');
   return {ref,show:choice.id,paid:totals.payment,fee:totals.fee,guests:3,comp:1,replayed:true};
 }
+
+export async function staffSaleRestart(page,qa){
+  assert.equal(process.env.Z2_QA,'1');
+  const sale=qa.prepare(`SELECT b.ref,b.guests,b.paid,b.status,r.fee,r.amount,
+    (SELECT count(*) FROM tickets t WHERE t.booking_id=b.id AND t.status='cancelled') withdrawn,
+    (SELECT min(id) FROM tickets t WHERE t.booking_id=b.id) ticket,
+    (SELECT count(*) FROM tables t WHERE t.booking_id=b.id) claims
+    FROM bookings b JOIN receipts r ON r.booking_id=b.id
+      WHERE b.source='admin' AND b.imported=0 AND json_type(b.details,'$.staffSale')='object'
+      ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(sale);
+  assert.deepEqual([sale.status,sale.guests,sale.withdrawn,sale.fee,sale.amount,sale.claims],
+    ['cancelled',3,3,1000,sale.paid,0]);
+  const response=await api(page.context(),'/api/bookings/staff-sale?ref='+sale.ref+'&ticket='+sale.ticket);
+  assert.equal(response.status(),404);
+  await page.goto('/payments?ref='+sale.ref);
+  await page.getByRole('heading',{name:'Booking cancelled'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Cancel Booking'}).count(),0);
+  await page.getByRole('link',{name:'Back to booking'}).click();
+  const panel=page.getByRole('dialog',{name:'Booking details'});
+  await panel.getByText('Golden Circle: 2 Paid + 1 Media',{exact:true}).waitFor();
+  assert.equal(await panel.getByRole('link',{name:/^Ticket \d+ QR$/}).count(),0);
+  console.log('Restart retained staff sale, receipt, fee, COMP breakdown and ticket withdrawal.');
+}

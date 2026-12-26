@@ -151,6 +151,8 @@ try{
       await (await import('./cases.browser.mjs')).caseRestart(page,qa);
       if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='quote_actions'").get())await (await import('./quotes.browser.mjs')).quoteRestart(page,qa);
       await (await import('./imported.browser.mjs')).importedRestart(page,qa);
+      if(qa.prepare("SELECT 1 FROM events WHERE action='booking.created' AND json_type(data,'$.creatorVersion')='integer'").get())
+        await (await import('./staff-sale.browser.mjs')).staffSaleRestart(page,qa);
       if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='issue_media'").get()){
         const saved=qa.prepare("SELECT issue,id,digest FROM issue_media WHERE filename='clip.mp4' ORDER BY rowid DESC LIMIT 1").get();
         if(saved){
