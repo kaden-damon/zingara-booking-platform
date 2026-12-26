@@ -93,6 +93,7 @@ test('server failures and cancellations leave no tickets or receipts and cannot 
     assert.equal(store.prepare('SELECT count(*) n FROM tickets WHERE booking_id=?').get(id)?.n,0);
     assert.equal(store.prepare('SELECT count(*) n FROM receipts WHERE booking_id=?').get(id)?.n,0);
     assert.equal(store.prepare('SELECT outcome FROM checkout_decisions WHERE booking_id=?').get(id)?.outcome,result);
+    assert.equal(store.prepare('SELECT count(*) n FROM outbox WHERE booking_id=?').get(id)?.n,0);
   }
 });
 test('paid, issued, communicated or changed records cannot expire into available seats',()=>{
@@ -133,6 +134,8 @@ test('maintenance stops new sales and decisions but never discards timely approv
   assert.equal(resumeGuest('guest',allowed.key).ref,allowed.ref);
   assert.equal(resumeGuest('guest',allowed.key).ref,allowed.ref);
   assert.equal(store.prepare('SELECT count(*) n FROM receipts WHERE booking_id=?').get(allowed.id)!.n,1);
+  assert.deepEqual(store.prepare('SELECT topic FROM outbox WHERE booking_id=? ORDER BY id').all(allowed.id).map(r=>r.topic),
+    ['booking-confirmation','payment-received']);
   expireHolds(unpaid.expires+1);
   assert.equal(store.prepare('SELECT outcome FROM checkout_decisions WHERE booking_id=?').get(unpaid.id)!.outcome,'expired');
   set('bookings');

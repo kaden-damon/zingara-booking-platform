@@ -89,6 +89,8 @@ test('approved payment link and ITN amounts describe each evidenced payment, nev
   const {id}=actOnLink(owner,{action:'create',ref,request:randomUUID(),revision:linkPanel(owner.user,ref)!.revision});
   actOnLink(owner,{action:'send',id,ref,request:randomUUID()});
   dispatch();
+  const receipt=body(ref,'payment-received');
+  assert.equal(receipt.subject,'Payment received for '+ref);
   const link=body(ref,'balance-link'),url=origin+'/book/balance?link='+id;
   const content=['Dear Dawn Guest,','','Your secure Zingara payment link for booking '+ref+' is ready:',url,'',
     'Amount due: R1400.00.','','Payment is processed through the secure PayFast checkout.','',deposit,'',...age];
@@ -98,8 +100,16 @@ test('approved payment link and ITN amounts describe each evidenced payment, nev
   actOnLink(buyer,{ref,id,action:'pay',request:randomUUID()});
   dispatch();
   const first=Number(store.prepare('SELECT min(r.id) id FROM receipts r JOIN bookings b ON b.id=r.booking_id WHERE b.ref=?').get(ref)!.id);
-  const receipt=renderGuestMessage(ref,'payment-received',first);
+  const originals=store.prepare(`SELECT d.body FROM message_deliveries d JOIN outbox q ON d.outbox_id=q.id
+    WHERE d.ref=? AND d.topic='payment-received' AND json_extract(q.payload,'$.receipt')=?`).all(ref,first);
+  assert.deepEqual(originals.map(row=>JSON.parse(String(row.body))),[receipt]);
   const last=body(ref,'payment-received');
+  for(const [message,value,balance] of [[receipt,1100,1400],[last,1400,0]] as const){
+    const introduction='Thank you Dawn Guest. We have recorded payment of R'+value.toLocaleString()+' for '+ref+
+      '. Remaining balance: R'+balance.toLocaleString()+'.';
+    assert.equal(message.message.split('\n')[0],introduction);
+    assert.deepEqual(lines(message.html).slice(0,4),[...brand,'Payment received for '+ref,introduction]);
+  }
   function breakdown(htmlOrText:string){
     return htmlToPlainText(htmlOrText).split('\n').filter(s=>/^(Applied to booking|Transaction fee|Total paid):/.test(s));
   }
@@ -116,6 +126,22 @@ test('approved payment link and ITN amounts describe each evidenced payment, nev
   dispatch();
   const eft=body(manual,'payment-received');
   for(const version of [eft.message,eft.html])assert.deepEqual(breakdown(version),[]);
+});
+
+test('an inconsistent first receipt cannot fall back to EFT wording or reveal a guest amount; a verified retry is unique',()=>{
+  const ref=submit('2099-04-05');
+  const id=Number(store.prepare('SELECT r.id FROM receipts r JOIN bookings b ON b.id=r.booking_id WHERE b.ref=?').get(ref)!.id);
+  store.prepare('UPDATE receipts SET fee=0 WHERE id=?').run(id);
+  dispatch();
+  assert.equal(delivery(ref,'booking-confirmation').state,'delivered');
+  const failed=delivery(ref,'payment-received');
+  assert.deepEqual([failed.state,failed.body],['failed',null]);
+  const outbox=Number(store.prepare("SELECT outbox_id FROM message_deliveries WHERE ref=? AND topic='payment-received'").get(ref)!.outbox_id);
+  store.prepare('UPDATE receipts SET fee=1000 WHERE id=?').run(id);
+  assert.throws(()=>dispatch(Date.now(),buyer,outbox),{status:403});
+  assert.deepEqual(dispatch(Date.now(),owner,outbox),{delivered:1,suppressed:0,failed:0});
+  assert.throws(()=>dispatch(Date.now(),owner,outbox),{status:409});
+  assert.match(body(ref,'payment-received').message,/Applied to booking: R1100\.00\nTransaction fee: R10\.00\nTotal paid: R1110\.00/);
 });
 
 test('only a Corporate booking enquiry promises a quote, including previously queued callbacks',()=>{
