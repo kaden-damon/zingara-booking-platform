@@ -1,5 +1,6 @@
 'use client';
 
+import {StaffAgreement} from '../book/agreement';
 import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -74,8 +75,8 @@ export function PackageEditor({venue,item}:{venue:Venue;item:CorporateBuyoutPack
   </form>;
 }
 
-type SeatingProps={show:NewData['show'];seating:Split[];set:(value:Split[])=>void};
-function Seating({show,seating,set}:SeatingProps){
+type SeatingProps={show:Pick<NewData['show'],'sections'>;seating:Split[];set:(value:Split[])=>void;assigned?:string[]};
+function Seating({show,seating,set,assigned}:SeatingProps){
   function update(zoneId:Zone,pax:number){
     const kept=seating.filter(a=>a.zoneId!==zoneId);
     if(!pax)set(kept);
@@ -84,7 +85,7 @@ function Seating({show,seating,set}:SeatingProps){
   }
   return <><h3>Seating · {seating.reduce((n,a)=>n+a.pax,0)} allocated</h3>
     <div className={s.grid}>{show.sections.map(({zone,remaining})=><label key={zone}>{zones[zone]} · {remaining} available
-      <input className="field" type="number" min={0} max={remaining} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
+      <input className="field" type="number" min={0} max={remaining} readOnly={assigned?.includes(zone)} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
         onChange={e=>update(zone,Number(e.target.value))}/></label>)}</div>
     {seating.length>1&&<label>Primary seating<select className="field" value={seating[0].zoneId}
       onChange={e=>set([...seating].sort((a,b)=>Number(b.zoneId===e.target.value)-Number(a.zoneId===e.target.value)))}>
@@ -205,7 +206,7 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     {(!mixed||result)&&<h2>Agreed total · {money(total)}</h2>}
     {!record&&<>
       {show.restricted&&<label>Management approval reason<input name="approval" className="field" minLength={3} maxLength={500} required/></label>}
-      <label><span><input type="checkbox" name="consent" required/> {ageRestrictionPolicy.acknowledgement} I accept the <a href="/book?policy=booking-terms" target="_blank" rel="noreferrer">booking terms</a> and consent to Zingara processing these details for this booking. <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy policy</a></span></label>
+      <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
       <details><summary>Corporate payment terms</summary>{corporateTerms.map(line=><p key={line}>{line}</p>)}</details>
     </>}
     <button className="primary" disabled={busy||mixed&&!result}>{record?'Save agreement':source?'Convert enquiry':'Create Corporate booking'}</button>
@@ -328,9 +329,14 @@ function FunctionPlan({record,save,busy}:EditProps){
 
 function ZonePlan({record,save,busy}:EditProps){
   const [seating,set]=useState(record.state.seating);
-  return <form className={fields} onSubmit={e=>{e.preventDefault();save({action:'allocation',seating})}}>
-    <Seating show={record.show} seating={seating} set={set}/>
-    <button className="primary" disabled={busy}>Save seating allocation</button>
+  const direct=record.canReseat,remaining=record.state.guests-seating.reduce((sum,a)=>sum+a.pax,0);
+  const unchanged=JSON.stringify(seating)===JSON.stringify(record.state.seating);
+  const assigned=record.tables.map(t=>t.zone);
+  return <form className={fields} onSubmit={e=>{e.preventDefault();save({action:direct?'zone-entitlements-updated':'allocation',seating})}}>
+    <Seating show={direct?{sections:record.show.allocationSections}:record.show} seating={seating} set={set} assigned={assigned}/>
+    {direct&&<p className={s.sub} aria-live="polite">{record.state.guests} guests · {remaining<0?-remaining+' over':remaining+' remaining'}</p>}
+    {assigned.length>0&&<p className={s.sub}>Release assigned tables in Floor Studio before changing their zone counts.</p>}
+    <button className="primary" disabled={busy||unchanged||remaining<0||direct&&remaining!==0}>Save seating allocation</button>
   </form>;
 }
 
@@ -355,10 +361,10 @@ export function Editor({record}:{record:RecordData}){
   return <>
     {panel?<div className={s.actions}><button className="secondary" disabled={busy} onClick={()=>{lock.dispose();select('')}}>Cancel editing</button>{lock.controls}</div>:
       <div className={s.actions}>
-        <button className="secondary" onClick={()=>begin('function')}>Edit function details</button>
-        {!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
+        {record.active&&<button className="secondary" onClick={()=>begin('function')}>Edit function details</button>}
+        {record.active&&!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
         {record.canReconcile&&<button className="secondary" onClick={()=>begin('components')}>Reconcile Buyout</button>}
-        {state.buyout&&show.plan&&<button className="secondary" onClick={()=>begin('allocation')}>Allocate zones</button>}
+        {(record.canReseat||state.buyout&&show.plan)&&<button className="secondary" onClick={()=>begin('allocation')}>Allocate zones</button>}
         {state.buyout&&show.manage&&state.entitlement<state.guests&&<button className="secondary" onClick={()=>begin('entitlement')}>Ticket entitlement</button>}
         {state.buyout&&show.manage&&!record.paid&&!record.tables.length&&<button className="secondary" onClick={()=>begin('release')}>Release Buyout</button>}
       </div>}

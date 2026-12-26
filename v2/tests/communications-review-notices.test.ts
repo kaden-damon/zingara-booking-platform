@@ -107,8 +107,8 @@ test('temporary filing failure preserves the guest submission, then the next wor
   submit(begin+5,'cape-town',4);
   assert.equal(history(primary,immediate).length,1);
   assert.equal(store.prepare("SELECT count(*) n FROM events WHERE action='notification.review-pending'").get()?.n,1);
-  // A staff filing failure does not roll back a pending guest confirmation.
-  assert.equal(dispatchScheduled(begin+6).delivered,1);
+  // A staff filing failure does not roll back the guest confirmation or receipt.
+  assert.equal(dispatchScheduled(begin+6).delivered,2);
   assert.equal(dispatchScheduled(begin+7).delivered,0);
   assert.equal(store.prepare("SELECT count(*) n FROM events WHERE action='notification.review-batch-pending'").get()?.n,1);
   store.exec('DROP TRIGGER pause_copy');

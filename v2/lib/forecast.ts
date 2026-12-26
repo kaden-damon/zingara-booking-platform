@@ -21,7 +21,7 @@ const defaults={venue:'all',scope:'future',performanceId:'',performanceFrom:'',p
   source:'all',seatingZone:'all',bookingStatus:'all',paymentStatus:'all',bookingType:'all'};
 export type ForecastFilters=typeof defaults;
 
-function parse(user:Actor,input:unknown){
+export function parseForecast(user:Actor,input:unknown){
   assertStaff(user,'analytics:read');
   expectInput(input&&typeof input==='object'&&!Array.isArray(input)&&Object.entries(input).every(([key,value])=>
     Object.hasOwn(defaults,key)&&typeof value==='string'&&value.length<=40),invalid);
@@ -52,16 +52,19 @@ function parse(user:Actor,input:unknown){
   return {permitted,selected,filters,locations,scope} as const;
 }
 
-function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
+export function reportBookings(ids:string[],filters:ManagementAnalyticsFilters,at:number,
+  activity?:{payments:ManagementAnalyticsDataset['payments'];snapshot:Set<string>}){
+  // Forecast only needs live demand. Management activity also includes the
+  // original archived and cancelled sales, with separate receipt dates.
   if(!ids.length)return [];
   const active=activeClaim(at);
   const rows=db().prepare(`SELECT b.id,b.ref,b.show_id,b.customer_id,b.source,b.status,b.payment,b.guests,b.zone,
-    b.entitlements,b.total,b.paid,b.balance,b.imported,b.created,${allocationCandidate} distributed,
+    b.entitlements,b.total,b.paid,b.balance,b.imported,b.archived,b.created,${allocationCandidate} distributed,
     coalesce(json_extract(b.details,'$.bookingOrigin'),json_extract(b.details,'$.origin')) origin,
     coalesce(json_extract(b.details,'$.corporateRequestId'),json_extract(b.details,'$.corporate')) corporate
-    FROM bookings b WHERE b.archived=0 AND b.show_id IN (SELECT value FROM json_each(?))
-      AND b.status IN (SELECT value FROM json_each(?)) AND (?='all' OR b.payment=?) ${active.sql} ORDER BY b.show_id,b.id`)
-    .all(JSON.stringify(ids),JSON.stringify(filters.bookingStatus==='all'?[...managementForecastActiveBookingStatuses]:[filters.bookingStatus]),
+    FROM bookings b WHERE (?=1 OR b.archived=0) AND b.show_id IN (SELECT value FROM json_each(?))
+      AND (?=1 OR b.status IN (SELECT value FROM json_each(?))) AND (?='all' OR b.payment=?) ${active.sql} ORDER BY b.show_id,b.id`)
+    .all(Number(!!activity),JSON.stringify(ids),Number(!!activity&&filters.bookingStatus==='all'),JSON.stringify(filters.bookingStatus==='all'?[...managementForecastActiveBookingStatuses]:[filters.bookingStatus]),
       filters.paymentStatus,filters.paymentStatus,...active.args);
   const bookings:ManagementAnalyticsBooking[]=[],paid:ManagementAnalyticsBooking[]=[];
   for(const b of rows){
@@ -72,10 +75,11 @@ function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
     const booking:ManagementAnalyticsBooking={
       id:String(b.id),bookingReference:String(b.ref),showId:String(b.show_id),customerId:String(b.customer_id),
       bookingOrigin:b.origin?String(b.origin):null,corporateRequestId:b.corporate?String(b.corporate):null,
-      bookingSource:String(b.source),bookingStatus:String(b.status),archivedAt:null,paymentStatus:String(b.payment),
+      bookingSource:String(b.source),bookingStatus:String(b.status),archivedAt:b.archived?'archived':null,paymentStatus:String(b.payment),
       // An imported calendar day stays a day. Forecast has no sale time, receipt
       // type, contact, or acquisition metric. Only performance dates filter it.
-      createdAt:String(b.created),guestCount:Number(b.guests),section,
+      createdAt:!b.imported&&/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(String(b.created))?
+        String(b.created).replace(' ','T')+'Z':String(b.created),guestCount:Number(b.guests),section,
       amountPaid:Number(b.paid)/100,totalAmount:Number(b.total)/100,balanceOutstanding:Number(b.balance)/100,
     };
     const source=getBookingSource(booking);
@@ -90,11 +94,13 @@ function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
     booking.zoneEntitlements=allocations;
     // Historical demand is sourced from the stored booking, never repriced
     // or reconstructed from payment rows. Native sales have independent proof.
+    if(b.imported)activity?.snapshot.add(booking.id);
+    if(!b.imported&&b.distributed)bookingDistribution(Number(b.id));
+    if(activity&&!b.imported&&booking.bookingStatus==='cancelled'&&b.paid)paid.push(booking);
     if(!b.imported&&managementForecastActiveBookingStatuses.has(booking.bookingStatus)){
       if(b.payment==='comp_vip')verifyComplimentary(Number(b.id));
       else if(b.payment==='pending_payment'){
         expectInput(b.paid===0,stale,409);
-        if(b.distributed)bookingDistribution(Number(b.id));
       }
       else{
         expectInput(Math.max(0,Number(b.total)-Number(b.paid))===b.balance&&
@@ -104,11 +110,12 @@ function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
     }
     bookings.push(booking);
   }
-  readPayments(paid);
+  const payments=readPayments(paid);
+  if(activity)activity.payments=payments;
   return bookings;
 }
 
-function snapshot({selected,filters,permitted,scope,locations}:ReturnType<typeof parse>){
+function snapshot({selected,filters,permitted,scope,locations}:ReturnType<typeof parseForecast>){
   const options=db().prepare(`SELECT id,venue,date,time,status FROM shows
     WHERE venue IN (SELECT value FROM json_each(?)) AND status IN ('active','sold_out','sold-out','special_event')
     ORDER BY date,time,id`).all(JSON.stringify(permitted)).map(row=>({
@@ -127,7 +134,7 @@ function snapshot({selected,filters,permitted,scope,locations}:ReturnType<typeof
   const eligible=selectManagementForecastRows(calculateManagementAnalytics(dataset,filters).performanceDemand,dataset.asOf,scope);
   const ids=new Set(eligible.map(row=>row.id));
   dataset.shows=dataset.shows.filter(s=>ids.has(s.id));
-  dataset.bookings=demand([...ids],filters,Date.parse(dataset.asOf));
+  dataset.bookings=reportBookings([...ids],filters,Date.parse(dataset.asOf));
   return {dataset,options,selected,filters,scope,permitted};
 }
 
@@ -145,7 +152,7 @@ export function forecast(access:Access,input:unknown){
   store.exec('BEGIN');
   try{
     access.check();
-    const {dataset,filters,scope,selected,permitted,options}=snapshot(parse(access.user,input));
+    const {dataset,filters,scope,selected,permitted,options}=snapshot(parseForecast(access.user,input));
     store.exec('COMMIT');
     const rows=selectManagementForecastRows(calculateManagementAnalytics(dataset,filters).performanceDemand,
       dataset.asOf,scope).map(display);
@@ -158,9 +165,9 @@ export function forecast(access:Access,input:unknown){
 }
 
 export async function forecastExport(access:Access,input:unknown){
-  const {locations,selected}=parse(access.user,input);
+  const {locations,selected}=parseForecast(access.user,input);
   const result=await generateReport(access,'management-forecast',{venues:locations},
-    ()=>snapshot(parse(access.user,selected)),async({dataset,filters,scope})=>{
+    ()=>snapshot(parseForecast(access.user,selected)),async({dataset,filters,scope})=>{
       const {buildManagementForecastWorkbook}=await import('@/lib/exports/managementForecastWorkbook');
       const {buffer,filename,rows}=await buildManagementForecastWorkbook(dataset,filters,scope);
       const ExcelJS=(await import('exceljs')).default;

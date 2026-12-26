@@ -105,7 +105,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','floor-inventory','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','notices','promotions','maintenance','ticket-sales','forecast','operations','accounts','amend','corporate','reduction','reinstate'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','floor-inventory','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','notices','promotions','maintenance','ticket-sales','forecast','operations','accounts','amend','corporate','reduction','reinstate','staff-sale','analytics','daily'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -192,6 +192,9 @@ try{
     if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page));
     if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page,qa);
     if(task==='accounts')await (await import('./accounts.browser.mjs')).accountsCheck(page,qa);
+    if(task==='daily')await (await import('./daily-analytics.browser.mjs')).dailyCheck(page,qa);
+    if(task==='analytics')await (await import('./management-analytics.browser.mjs')).managementAnalyticsCheck(page,qa);
+    if(task==='staff-sale')await (await import('./staff-sale.browser.mjs')).staffSaleCheck(page,qa);
     if(task==='reinstate')await (await import('./management.browser.mjs')).reinstatementCheck(page,qa);
     if(task==='reduction')await (await import('./accounts.browser.mjs')).reductionCheck(page,qa);
     if(task==='amend'){await (await import('./amend.browser.mjs')).amendCheck(page,qa);console.log('Amendment and deposit checkout passed')}

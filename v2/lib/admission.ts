@@ -11,6 +11,7 @@ import {sealLocal,openLocal} from './auth-store';
 import {verifyZeroPromo} from './promotions';
 import {verifyComplimentary} from './comp-proof';
 import {verifyAmendment} from './amend-proof';
+import {verifyStaffSale} from './staff-sale-proof';
 import {verifyCorporateBooking} from './corporate-proof';
 import {activeReceiptSql} from './receipt-evidence';
 import {assertShow,assertStaff} from './staff';
@@ -93,15 +94,18 @@ export function requireTicketStorage(){issuanceKey();}
 export function issueAdmissionTicket(ticket:number,show:number){
   const store=db();
   expectInput(store.isTransaction,'Issue tickets with the booking transaction.',409);
-  const booking=store.prepare('SELECT b.id,b.source FROM tickets t JOIN bookings b ON b.id=t.booking_id WHERE t.id=? AND b.show_id=?').get(ticket,show);
+  const booking=store.prepare('SELECT b.id,b.source,b.payment FROM tickets t JOIN bookings b ON b.id=t.booking_id WHERE t.id=? AND b.show_id=?').get(ticket,show);
   expectInput(booking,missing,409);
-  if(booking.source==='admin')verifyComplimentary(Number(booking.id));
+  if(booking.source==='admin'){
+    if(booking.payment==='comp_vip')verifyComplimentary(Number(booking.id));
+    else expectInput(verifyStaffSale(Number(booking.id)).tickets.includes(ticket),missing,409);
+  }
   const key=issuanceKey();
   // Uppercase base32 survives the inherited ticket PDF's print casing unchanged.
   const pass='Z2-'+new Secret({size:20}).base32;
   const result=store.prepare(`INSERT INTO admission_tickets(ticket,show_id,digest,sealed)
     SELECT t.id,b.show_id,?,? FROM tickets t JOIN bookings b ON b.id=t.booking_id
-    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND (b.source='online' OR (b.source='admin' AND b.payment='comp_vip')
+    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND (b.source='online' OR (b.source='admin' AND b.payment IN ('comp_vip','deposit_paid','fully_paid'))
       OR (b.source='corporate-direct' AND b.payment='fully_paid' AND b.balance=0)) AND b.imported=0
       AND b.archived=0 AND b.status='confirmed'`).run(hash(pass),sealLocal(key,'ticket:'+ticket,pass),ticket,show);
   expectInput(result.changes===1,missing,409);
@@ -111,15 +115,18 @@ export function issueAdmissionTicket(ticket:number,show:number){
 // Never issue missing passes, change a ticket or count an arrival on a read.
 export function admissionCode(ticket:number,show:number):string|null {
   if(!has('admission_tickets'))return null;
-  const row=db().prepare(`SELECT t.id,b.id booking,b.source,a.sealed,a.digest FROM tickets t JOIN admission_tickets a ON a.ticket=t.id
+  const row=db().prepare(`SELECT t.id,b.id booking,b.source,b.payment,a.sealed,a.digest FROM tickets t JOIN admission_tickets a ON a.ticket=t.id
     JOIN bookings b ON b.id=t.booking_id AND b.show_id=a.show_id
     WHERE t.id=? AND a.show_id=? AND t.status='valid' AND b.status='confirmed'
       AND b.archived=0 AND b.imported=0 AND ((b.source='online' AND b.payment IN ('deposit_paid','fully_paid'))
-        OR (b.source='admin' AND b.payment='comp_vip') OR (b.source='corporate-direct' AND b.payment='fully_paid' AND b.balance=0))
+        OR (b.source='admin' AND b.payment IN ('comp_vip','deposit_paid','fully_paid')) OR (b.source='corporate-direct' AND b.payment='fully_paid' AND b.balance=0))
       AND NOT EXISTS (SELECT 1 FROM admissions WHERE ticket=t.id)`).get(ticket,show);
   if(!row)return null;
   try{
-    if(row.source==='admin')verifyComplimentary(Number(row.booking));
+    if(row.source==='admin'){
+      if(row.payment==='comp_vip')verifyComplimentary(Number(row.booking));
+      else verifyStaffSale(Number(row.booking));
+    }
     if(row.source==='corporate-direct')verifyCorporateBooking(Number(row.booking));
     if(row.source==='online'&&verifyAmendment(Number(row.booking))?.depositDue)return null;
     const key=displayKey(false);
@@ -161,7 +168,15 @@ type Inspection={ref:string;name:string;show:number;zone:string;tables:string[];
 export type AdmissionResult={record:Inspection;admitted:number;replay:boolean};
 
 function verifyPayment(b:Booking,receipts:Receipt[],amendment:ReturnType<typeof verifyAmendment>,allowPending:boolean){
-  if(b.source==='admin'){verifyComplimentary(b.id);return}
+  if(b.source==='admin'){
+    if(b.payment==='comp_vip')verifyComplimentary(b.id);
+    else{
+      verifyStaffSale(b.id);
+      expectInput(!b.balance||!requiresFullPayment(b.date,normalizeShowCustomPricing(JSON.parse(b.pricing))),
+        'Full payment is required before check-in.',409);
+    }
+    return;
+  }
   const detail=JSON.parse(b.details),summary=JSON.parse(b.summary);
   expectInput(!!detail?.guestAmendment===!!amendment,denied,409);
   const standard=detail?.paymentPolicy==='standard' && detail.publicPaymentPolicy===publicStandardPaymentPolicy;
@@ -231,7 +246,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
     LEFT JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.imported=0 AND b.archived=0
       AND b.status IN ('confirmed','checked_in') AND s.status IN ('active','sold_out','sold-out','inactive','blackout','special_event')
-      AND (b.source='corporate-direct' OR (b.source IN ('online','admin') AND o.ref IS NOT NULL AND s.buyout=0 AND b.entitlements='[]'))`)
+      AND (b.source='corporate-direct' OR (b.source IN ('online','admin') AND o.ref IS NOT NULL AND s.buyout=0 AND (b.entitlements='[]' OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))))`)
     .get(match?.booking_id??entry,show) as unknown as Booking|undefined;
   expectInput(booking,missing,404);
   const b=booking;

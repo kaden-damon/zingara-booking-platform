@@ -15,7 +15,7 @@ import {assertStaff,canStaff,staffVenues} from './staff';
 import {quoteDesk} from './quotes';
 import {packagesFor} from './buyout-packages';
 import type {CorporatePreference} from './corporate-request';
-import {changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking} from './corporate-proof';
+import {changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking,type Split} from './corporate-proof';
 import {recoveryPreview,recoveryUnits} from './corporate-recovery';
 import {eligibleAgreement} from './corporate-agreement';
 import {getCorporatePaymentHoldStatus} from '@/lib/bookingDeadlines';
@@ -43,7 +43,7 @@ function contacts(venue:Venue,search:string){
     ...normalizeBookingCustomer({name:String(row.name),email:String(row.email),phone:String(row.phone)})}));
 }
 
-export function corporateShow(user:Actor,id:number,exclude=0,restoring=false){
+export function corporateShow(user:Actor,id:number,exclude=0,operational=false,retained:Split[]=[]){
   const show=db().prepare(`SELECT id,venue,date,time,status,buyout,${calendarRevisionSql} revision FROM shows WHERE id=?`)
     .get(id) as unknown as Show;
   expectInput(show,changed,404);
@@ -57,24 +57,30 @@ export function corporateShow(user:Actor,id:number,exclude=0,restoring=false){
       zoneId:String(b.zone) as Zone,zoneEntitlements:JSON.parse(String(b.entitlements))}));
   const unknown=claims.some(c=>{
     const parts=c.zoneEntitlements;
-    if(restoring&&(!Number.isSafeInteger(c.partySize)||c.partySize<=0||!Array.isArray(parts)))return true;
+    if(operational&&(!Number.isSafeInteger(c.partySize)||c.partySize<=0||!Array.isArray(parts)))return true;
     if(!parts?.length)return !Object.hasOwn(zones,c.zoneId);
-    if(!restoring)return false;
+    if(!operational)return false;
     return parts.some((part:{pax:number})=>!Number.isSafeInteger(part?.pax))||!!validateCorporateZoneEntitlements(parts,c.partySize);
   });
-  const tables=restoring?recoveryUnits(id):[];
+  const tables=operational?recoveryUnits(id):[];
   const config=settings();
-  const sections=getEnabledSeatingZones(config).filter(z=>Object.hasOwn(zones,z.id)).map(z=>{
-    const zone=z.id as Zone,capacity=getConfiguredZoneMaxSeats(config,z);
+  function section(zone:Zone){
+    const capacity=getConfiguredZoneMaxSeats(config,{id:zone});
     const {baseSellableRemaining,operationalRemaining}=resolveZoneCapacityState({bookings:claims,showId:String(show.id),zoneId:zone,tables,baseCapacity:capacity});
     return {zone,capacity,remaining:unknown?0:baseSellableRemaining,operational:unknown?0:operationalRemaining};
-  });
+  }
+  const sections=getEnabledSeatingZones(config).filter(z=>Object.hasOwn(zones,z.id)).map(z=>section(z.id as Zone));
+  // The existing Corporate editor can keep or remove an already-held disabled
+  // zone. This must never advertise that zone or temporary stock for new sales.
+  const carried=retained.filter(a=>Object.hasOwn(zones,a.zoneId)&&!sections.some(s=>s.zone===a.zoneId));
+  const allocationSections=retained.length?[...sections,...carried.map(a=>section(a.zoneId))]
+    .map(s=>({...s,remaining:s.operational})):[];
   const prices=canStaff(user,'bookings:reconcile',show.venue),manage=canStaff(user,'settings:manage',show.venue);
-  return {...show,sections,prices,manage,plan:canStaff(user,'tables:manage',show.venue),future,
+  return {...show,sections,allocationSections,prices,manage,plan:canStaff(user,'tables:manage',show.venue),future,
     direct:future&&!show.buyout&&policy.allowed&&(!policy.requiresManagementApproval||prices),
     restricted:policy.requiresManagementApproval,
     buyoutAllowed:future&&!show.buyout&&manage&&isCorporateBuyoutShowEligible(show.status,user.role==='owner'),
-    review:claims.map(c=>({ref:c.ref,guests:c.partySize})),version:digest([show,sections,claims])};
+    review:claims.map(c=>({ref:c.ref,guests:c.partySize})),version:digest([show,sections,claims,...(retained.length?[allocationSections]:[])])};
 }
 
 function conversion(access:Access,ref:string){
@@ -138,7 +144,8 @@ export function readCorporate(access:Access,ref:string,desk=false){
 
 export function corporateRecord(access:Access,ref:string){
   const {b,origin,state,details,expiredAt}=readCorporate(access,ref,true);
-  const show=corporateShow(access.user,b.show_id,b.id,!!expiredAt);
+  const canReseat=!state.distribution&&!state.buyout&&!b.buyout&&['pending_payment','confirmed','checked_in'].includes(b.status);
+  const show=corporateShow(access.user,b.show_id,b.id,!!expiredAt||canReseat,canReseat?state.seating:[]);
   const tables=db().prepare('SELECT code,zone FROM tables WHERE booking_id=? ORDER BY code').all(b.id).map(t=>({code:String(t.code),zone:String(t.zone)}));
   const tickets=db().prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(b.id).map(t=>({id:Number(t.id),status:String(t.status)}));
   const recovery=expiredAt?recoveryPreview(b,state,show,expiredAt,tickets):null;
@@ -156,7 +163,7 @@ export function corporateRecord(access:Access,ref:string){
   }:null;
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
-  return {ref,show,version,recovery,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+  return {ref,show,version,recovery,canReseat,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};

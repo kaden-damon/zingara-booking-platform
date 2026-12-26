@@ -1,3 +1,4 @@
+import {verifyStaffSale} from './staff-sale-proof';
 import {assertStaff,staffVenues} from './staff';
 import {expectInput,type Access} from './access';
 import {db,audit,atomic} from './db';
@@ -47,7 +48,7 @@ function sources(venue:Venue,refs:string[]|null){
   const manual=exists('eft_evidence');
   const links=exists('balance_actions')&&exists('balance_transactions');
   const reference=refs?' AND b.ref IN (SELECT value FROM json_each(?))':'';
-  const rows=db().prepare(`SELECT b.ref,b.status state,b.archived,r.id,r.status,r.amount,r.fee,
+  const rows=db().prepare(`SELECT b.id booking,b.source,b.ref,b.status state,b.archived,r.id,r.status,r.amount,r.fee,
       ${decisions?'d.transaction_id,d.gross,d.outcome,d.decided':'NULL transaction_id,NULL gross,NULL outcome,NULL decided'},
       ${links?'x.id settlement,a.gross link_gross,a.at paid_at':'NULL settlement,NULL link_gross,NULL paid_at'},
       e.id original,json_extract(e.data,'$.paid') saved_amount,json_extract(e.data,'$.fee') saved_fee
@@ -57,10 +58,13 @@ function sources(venue:Venue,refs:string[]|null){
       ${manual?'AND NOT EXISTS(SELECT 1 FROM eft_evidence m WHERE m.receipt=r.id)':''}
     ${links?"LEFT JOIN balance_actions a ON a.receipt=r.id AND a.action='pay' LEFT JOIN balance_transactions x ON x.receipt=a.receipt":""}
     LEFT JOIN events e ON e.target=b.ref AND e.action=${links?"CASE WHEN a.link IS NULL THEN 'booking.created' ELSE 'booking.settled' END":"'booking.created'"} AND json_extract(e.data,'$.receipt')=r.id
-    WHERE s.venue=? AND b.imported=0 AND b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public'
+    WHERE s.venue=? AND b.imported=0 AND (
+      (b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public') OR
+      (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid') AND json_extract(b.details,'$.bookingOrigin')='admin_staff'))
     ${reference} ORDER BY b.id DESC,r.id ${refs?'':'LIMIT 50'}`)
     .all(venue,...(refs?[JSON.stringify(refs)]:[]));
   return rows.map(row=>{
+    if(row.source==='admin')verifyStaffSale(Number(row.booking),true);
     // Use the separate transaction identity. Never export a link or guest request key.
     const r=row.link_gross!==null?{...row,transaction_id:row.settlement,gross:row.link_gross,decided:row.paid_at,outcome:'approved'}:row;
     return ({

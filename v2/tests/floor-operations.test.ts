@@ -174,6 +174,7 @@ test('show-wide capacity plan binds the exact current demand and proposed chairs
   assert.deepEqual(capacities,[6,2]);
   const action={action:'capacity',confirm:true,zone,capacities,snapshot:review.snapshot} as const;
   assert.throws(()=>run(plan,{...action,capacities:[6,3]}),{status:409});
+  assert.throws(()=>run(plan,{...action,confirm:'yes'} as unknown as FloorAction),{status:409});
   const baseline=performanceById(6);
   const submitted=request(plan,action);
   const saved=manageFloor(owner,submitted);

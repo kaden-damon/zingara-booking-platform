@@ -7,9 +7,9 @@ import type {TicketSalesFilters} from '@/lib/ticketSalesReport';
 import s from '../../desk.module.css';
 
 type Props={filters:BoxOfficeReportFilters;kind?:'financial'}|{filters:TicketSalesFilters;kind:'tickets'}
-  |{filters:ForecastFilters;kind:'forecast'};
+  |{filters:ForecastFilters;kind:'forecast'}|{filters:{date:string;venue:string};kind:'daily'};
 export function Download({filters,kind='financial'}:Props){
-  const fallback=kind==='forecast'?'Zingara_Management_Forecast.xlsx':
+  const fallback=kind==='daily'?'Zingara_Daily_Analytics.xlsx':kind==='forecast'?'Zingara_Management_Forecast.xlsx':
     kind==='tickets'?'Zingara_Ticket_Sales.xlsx':'Successful_Payments.xlsx';
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');

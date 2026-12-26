@@ -81,7 +81,7 @@ test('automated review invitations preserve exact copy, timing, unique attendanc
   assert.equal(body.subject,subject);
   assert.deepEqual(body.from,{name:'Zingara',address:'bookings@zingara.co.za'});
   assert.equal(body.message,invitationText.replace('{{customerName}}','Lake Guest').replace('{{showName}}',config.showTitle)
-    .replace('{{reviewUrl}}','RATE YOUR EXPERIENCE: http://localhost:4270/communications/reviews/guest?invitation='+row.id));
+    .replace('{{reviewUrl}}','http://localhost:4270/communications/reviews/guest?invitation='+row.id));
   assert.equal(guestInvitations(other,row.id,later).length,0);
   assert.throws(()=>run(other,{...base,id:row.id}),{status:404});
   assert.throws(()=>run(guest,{...base,reviewText:'<b>invalid review text</b>',id:row.id}),{status:400});
@@ -187,12 +187,14 @@ test('pending EFT messages never disclose an obsolete receipt amount, while file
   const receipt=store.prepare('SELECT id FROM receipts WHERE booking_id=?').get(booking.id)!;
   const queue=()=>store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
     .run(booking.id,JSON.stringify({ref:order.ref,receipt:receipt.id,amount:booking.paid}));
-  queue();dispatch();
+  dispatch();
   const snapshot=messages(order.ref,'payment-received').body;
   assert.ok(snapshot);
+  queue();dispatch();
+  assert.equal(mailbox(owner,{q:order.ref,topic:'payment-received',state:'suppressed',search:'Receipt already filed.'},false).count,1);
   queue();store.prepare('UPDATE receipts SET amount=amount-1 WHERE id=?').run(receipt.id);dispatch();
   queue();store.prepare("UPDATE receipts SET amount=?,status='reversed' WHERE id=?").run(booking.paid,receipt.id);dispatch();
-  assert.equal(mailbox(owner,{q:order.ref,topic:'payment-received',state:'suppressed'},false).count,2);
+  assert.equal(mailbox(owner,{q:order.ref,topic:'payment-received',state:'suppressed',search:'Receipt changed'},false).count,2);
   assert.equal(messages(order.ref,'payment-received').count,1);
   assert.deepEqual(messages(order.ref,'payment-received').body,snapshot);
 });
@@ -230,9 +232,6 @@ test('Operational pause permissions, independent channels, revision and immutabl
   assert.ok(pausedFor(Number(booking.id),'booking_confirmation',now));
   for(const kind of ['cancellation_notice','payment_confirmation','payment_link','refund_confirmation','ticket_resend'] as const)
     assert.equal(pausedFor(Number(booking.id),kind,now),false);
-  const receipt=store.prepare('SELECT id FROM receipts WHERE booking_id=?').get(booking.id)!;
-  store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
-    .run(booking.id,JSON.stringify({ref,receipt:receipt.id,amount:booking.paid}));
   dispatch(now);dispatch(now);
   const filter={q:ref,show:String(showId)};
   const history=mailbox(staff,filter,false);
@@ -290,6 +289,7 @@ test('Custom guest notes require an exact preview and current recipient, preserv
   assert.throws(()=>compose(access(guest),draft,now),{status:403});
   assert.throws(()=>write({...draft,venue:'johannesburg'}),{status:404});
   assert.throws(()=>write({...draft,message:'{{ticketCode}}'}),{status:400});
+  assert.throws(()=>write({...draft,subject:'{{customer',message:'Name}}'}),{status:400});
   assert.throws(()=>write({...draft,subject:'Unwanted\nheaders'}),{status:400});
   write(template);
   write({...template,revision:1,message:'Example'});
@@ -302,7 +302,9 @@ test('Custom guest notes require an exact preview and current recipient, preserv
   const checked=write(draft);
   assert.ok('version' in checked);
   assert.equal(checked.subject,'Guest update · '+ref);
-  assert.equal(checked.message,'Hello Lake Guest\nDoors at 18:00. <b>Example</b>');
+  assert.equal(checked.message,['Hello Lake Guest\nDoors at 18:00. <b>Example</b>','','AGE RESTRICTION',
+    'No children under 13 will be admitted. Guests aged 13–18 require parental guidance.',
+    'The Royal Countess is an adult-oriented dinner show and may include strong language, sexual innuendo and mature themes.'].join('\n'));
   const command={...base,version:checked.version,action:'file',request:randomUUID()};
   assert.throws(()=>write({...command,message:'Changed'}),{status:409});
   let checks=0;

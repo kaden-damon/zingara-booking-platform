@@ -13,6 +13,7 @@ import { paymentBrandAssets, royalDecrees } from '@/lib/royalDecrees';
 import { defaultVenueSettings } from '@/lib/zingaraDemo';
 import { processAdmission } from '../lib/admission';
 import { attendanceFor, saveAttendance } from '../lib/attendance';
+import {paymentRecord,recordEft} from '../lib/payments';
 import { db } from '../lib/db';
 import { changeRule, dispatch } from '../lib/communications';
 import { guestInfo, ownOrder, placeGuest, renameTicket, reviewGuest, ticketPass } from '../lib/guest';
@@ -137,8 +138,9 @@ test('confirmed orders, payment messages and reminders use saved states in HTML 
       }
     }
     const id=store.prepare('SELECT id FROM bookings WHERE ref=?').get(order.ref)!.id;
-    const receipt=Number(store.prepare("INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,0,'fully_paid')").run(id,order.balance).lastInsertRowid);
-    store.prepare("UPDATE bookings SET payment='fully_paid',paid=total,balance=0 WHERE id=?").run(id);
+    const user={id:'owner',role:'owner',name:'Owner'} as const;
+    const {receipt}=recordEft({user,check(){},checkFresh(){}},{confirmed:true,note:'Test bank receipt',ref:order.ref,version:paymentRecord(user,order.ref).version,
+      amount:(order.balance/100).toFixed(2),received:'2026-01-05',bank:randomUUID(),request:randomUUID()});
     const reloaded = ownOrder('self',order.ref);
     assert.deepEqual([reloaded.notice,reloaded.payment,reloaded.fee,reloaded.balance],[approved.full,order.total,order.fee,0]);
     for(const method of methods) for(const output of outputs(renderGuestMessage(order.ref,method,receipt))) {
@@ -228,7 +230,9 @@ test('enquiry acknowledgements stay separate from financial bookings and escape 
     'This is a transactional acknowledgement sent because a Waitlist enquiry was submitted to Zingara.',
   ];
   assert.equal(acknowledgement.message,lines.join('\n'));
-  assert.ok(acknowledgement.html.includes(lines.map(line=>line.replaceAll("'","&#39;")).join('<br>')));
+  assert.ok(acknowledgement.html.includes("YOU&#39;RE ON THE WAITLIST!</h1>"));
+  const htmlLines=['A LITTLE ZINGARA MAGIC MIGHT STILL BE ON THE WAY…',...lines.slice(2)];
+  assert.ok(acknowledgement.html.includes(htmlLines.map(line=>line.replaceAll("'","&#39;")).join('<br>')));
   for (const output of outputs(acknowledgement)) {
     exact(output,["YOU'RE ON THE WAITLIST!",'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.']);
     assert.doesNotMatch(output,/R550|SECRET GUEST LIST|Table:|Your tickets/);

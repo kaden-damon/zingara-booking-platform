@@ -184,7 +184,7 @@ export function lookup(reference:string,actor?:Actor){
   const tables=db().prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code').all(booking.show_id,booking.id);
   let distribution:ReturnType<typeof bookingDistribution>|null=null;
   let needsAllocationReview=false;
-  if(!booking.imported&&booking.source==='corporate-direct'&&
+  if(!booking.imported&&['corporate-direct','admin'].includes(booking.source)&&
     db().prepare('SELECT 1 FROM bookings b WHERE b.id=? AND '+allocationCandidate).get(booking.id)){
     try{distribution=bookingDistribution(booking.id);}
     catch(error){if(!(error instanceof RequestError))throw error;needsAllocationReview=true;}

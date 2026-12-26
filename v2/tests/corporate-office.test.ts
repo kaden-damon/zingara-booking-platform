@@ -27,6 +27,8 @@ import {personFields,companyFields} from '../lib/customer-fields';
 import {activeBuyouts,corporateCreate,corporateRecord} from '../lib/corporate-desk';
 import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
 import {changeBookingLock} from '../lib/booking-locks';
+import {readFloor} from '../lib/floor-store';
+import {manageFloor} from '../lib/floor-operations';
 import {verifyCorporateBooking} from '../lib/corporate-proof';
 import {corporateBrief,briefFile,corporateCode} from '../lib/corporate-brief';
 import {historicalAgreement} from './corporate-history.mjs';
@@ -197,6 +199,8 @@ test('released package versions and blackout Buyout preserve custom price, actor
   assert.equal(row.state.total,draft.agreed);
   assert.deepEqual(row.review,[{ref:oldRef,guests:before.state.guests}]);
   assert.equal(performanceById(3)?.bookable,false);
+  assert.equal(corporateRecord(owner,oldRef).canReseat,false);
+  assert.equal(row.canReseat,false);
   assert.deepEqual(store.prepare('SELECT * FROM bookings WHERE ref=?').get(oldRef),snapshot);
   const packageChange={action:'package',request:randomUUID(),package:draft.package,venue:'cape-town',total:85000000,
     displayName:'Fictional package',description:'Private event'};
@@ -459,6 +463,10 @@ test('staff Paid + COMP allocation charges the paid seats alone and binds the re
   const saved=store.prepare('SELECT details FROM bookings WHERE ref=?').get(ref)!;
   assert.equal(JSON.parse(String(saved.details)).bookingOrigin,'admin_staff');
   assert.equal(first.followup,null);
+  assert.equal(first.canReseat,false);
+  const mixedEditor=lock(ref);
+  assert.throws(()=>changeCorporate(owner,mixedEditor.update('zone-entitlements-updated',{seating:[...seating].reverse()})),denied);
+  mixedEditor.release();
   assert.ok(store.prepare(`SELECT 1 FROM corporate_contracts c JOIN auth_accounts a
     ON a.id=json_extract(c.origin,'$.creator') AND a.version=json_extract(c.origin,'$.creatorVersion')
     WHERE c.booking=?`).get(first.id));
@@ -830,4 +838,153 @@ test('the Corporate agreement stays with its original company when a manager lin
   assert.equal(companyHas(second.id),false);
   assert.deepEqual(store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref),initial);
   assert.equal(corporateRecord(owner,ref).company,JSON.parse(String(initial.details)).companyName);
+});
+
+const splitAction='zone-entitlements-updated';
+const nextSplit=[{zoneId:'middle-ring',pax:4},{zoneId:'golden-circle',pax:1}];
+test('a scoped Box Office editor can reseat a confirmed Corporate party without changing the financial agreement or admission identities',()=>{
+  const show=2001,ref=historicalSeed(show);
+  receive(ref,total);
+  const record=()=>corporateRecord(staff,ref),current=record();
+  assert.ok(current.canReseat&&!current.show.plan&&!current.show.prices);
+  const {id}=current,ticketId=current.tickets[0].id;
+  const financials=()=>[
+    store.prepare(`SELECT total,paid,balance,subtotal,discount,gratuity,addons,guests,payment,details FROM bookings WHERE id=?`).get(id),
+    store.prepare('SELECT * FROM receipts WHERE booking_id=? ORDER BY id').all(id),
+    store.prepare(`SELECT t.id,t.status,a.digest,a.show_id,n.name FROM tickets t JOIN admission_tickets a ON a.ticket=t.id
+      JOIN guest_ticket_names n ON n.id=t.id WHERE t.booking_id=? ORDER BY t.id`).all(id),
+    store.prepare('SELECT * FROM admissions WHERE booking_id=? ORDER BY ticket').all(id),
+  ];
+  const entry=corporateCode(owner,ref,ticketId);
+  const inspect=()=>processAdmission(staff,{action:'inspect',show,entry}).record;
+  const old=inspect(),snapshot=financials(),edit=lock(ref,staff);
+  const save=edit.update(splitAction,{seating:nextSplit});
+  for(const patch of [{guests:5},{total:1},{lockId:undefined},{editor:randomUUID()},{action:'allocation'},
+    {seating:[]},{seating:seating.slice(0,1)},{seating:[{zoneId:'golden-circle',pax:6}]},
+    {seating:[{zoneId:'golden-circle',pax:2},{zoneId:'golden-circle',pax:3}]},
+    {seating:[{zoneId:'invalid',pax:5}]}])assert.throws(()=>changeCorporate(staff,{...save,...patch}));
+  assert.throws(()=>changeCorporate(other,save));
+  assert.throws(()=>changeCorporate(buyer,save),{status:403});
+  assert.throws(()=>changeCorporate({...staff,checkFresh(){throw Error('reauthenticate')}},save),/reauthenticate/);
+  const auditCount=()=>store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.corporate-zone-entitlements-updated'").get(ref)?.n;
+  changeCorporate(staff,edit.update(splitAction,{seating}));
+  assert.equal(auditCount(),0);
+  assert.equal(record().version,current.version);
+  store.exec("CREATE TRIGGER stop_split BEFORE INSERT ON events WHEN NEW.action='booking.corporate-zone-entitlements-updated' BEGIN SELECT RAISE(ABORT,'split interrupted'); END");
+  assert.throws(()=>changeCorporate(staff,save),/split interrupted/);
+  store.exec('DROP TRIGGER stop_split');
+  assert.deepEqual(record(),current);
+  assert.deepEqual(changeCorporate(staff,save),{ref,replay:false});
+  assert.equal(auditCount(),1);
+  assert.deepEqual(record().state.seating,nextSplit);
+  assert.equal(corporateBrief(staff,ref).snapshot.seating,'Middle Ring 4 / Golden Circle 1');
+  const logged=store.prepare("SELECT actor,data FROM events WHERE target=? AND action='booking.corporate-zone-entitlements-updated'").get(ref)!;
+  const data=JSON.parse(String(logged.data));
+  assert.equal(logged.actor,'staff');
+  assert.deepEqual(data.before.seating,seating);
+  assert.deepEqual(data.after.seating,nextSplit);
+  assert.equal(data.before.total,data.after.total);
+  assert.deepEqual(financials(),snapshot);
+  assert.equal(corporateCode(owner,ref,ticketId),entry);
+  assert.equal(inspect().zone,'Middle Ring');
+  assert.throws(()=>changeCorporate(staff,{...save,request:randomUUID()}),denied);
+  edit.release();
+  assert.deepEqual(changeCorporate(staff,save),{ref,replay:true});
+  assert.equal(auditCount(),1);
+  const admit={action:'admit',entry,show,version:old.version,selection:ticketId,request:randomUUID()};
+  assert.throws(()=>processAdmission(staff,admit),denied);
+  const version=processAdmission(staff,{action:'inspect',entry:ref,show}).record.version;
+  assert.equal(processAdmission(staff,{...admit,entry:ref,selection:'remaining',version}).admitted,5);
+  const checked=financials(),again=lock(ref,staff);
+  assert.ok(!record().active&&record().canReseat);
+  changeCorporate(staff,again.update(splitAction,{seating}));
+  assert.deepEqual(financials(),checked);
+  assert.equal(inspect().entered,5);
+  assert.throws(()=>processAdmission(staff,{...admit,version:inspect().version,request:randomUUID()}),denied);
+  again.release();
+});
+
+test('Corporate seating keeps an assigned zone intact, rejects an unproven claim and updates the remaining Floor plan',()=>{
+  const show=2002,ref=historicalSeed(show);
+  const table=Number(store.prepare(`INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override)
+    VALUES(?,'401','golden-circle',6,'available',1,1,0)`).run(show).lastInsertRowid);
+  const plan=()=>readFloor(manager.user,show);
+  const first=plan(),party=first.parties.find(p=>p.ref===ref)!;
+  manageFloor(manager.user,{key:randomUUID(),action:'zone-tables',show,revision:first.revision,party:party.id,
+    version:party.contract!.version,zone:'golden-circle',sources:[],tables:[table]});
+  const edit=lock(ref,staff);
+  const act=(target:typeof seating)=>changeCorporate(staff,edit.update(splitAction,{seating:target}));
+  const claims=()=>store.prepare('SELECT * FROM floor_contract_claims WHERE booking_id=?').all(party.id);
+  const original=claims();
+  assert.equal(original.length,1);
+  assert.throws(()=>act(nextSplit),/assigned zone/);
+  assert.throws(()=>act([{zoneId:'middle-ring',pax:5}]),/assigned zone/);
+  const retained=[seating[0],{zoneId:'middle-ring',pax:1},{zoneId:'royal-booths',pax:2}];
+  act(retained);
+  assert.deepEqual(claims(),original);
+  const result=plan().parties.find(p=>p.ref===ref)!;
+  assert.deepEqual(result.contract?.zones.map(s=>({zoneId:s.zone,pax:s.guests})),retained);
+  assert.equal(result.contract?.zones[0].tables[0],table);
+  store.prepare("UPDATE tables SET code='402' WHERE id=?").run(table);
+  assert.throws(()=>act(seating),denied);
+  assert.deepEqual(corporateRecord(staff,ref).state.seating,retained);
+  store.prepare("UPDATE tables SET code='401' WHERE id=?").run(table);
+  edit.release();
+});
+
+test('Direct seating rechecks other claims and temporary capacity without opening those places for sale',()=>{
+  const show=2003,ref=historicalSeed(show);
+  const original=corporateRecord(owner,ref);
+  const middle=original.show.sections.find(s=>s.zone==='middle-ring')!;
+  const edit=lock(ref);
+  const command=()=>edit.update(splitAction,{seating:nextSplit});
+  const before=command();
+  const count=middle.remaining-3;
+  assert.ok(count>0);
+  store.prepare(`INSERT INTO bookings
+    (ref,show_id,customer_id,source,guests,status,payment,zone,entitlements,total,paid,balance)
+    SELECT 'ZNG-CAP203',show_id,customer_id,source,?,'pending_payment',payment,'middle-ring',?,total,paid,balance FROM bookings WHERE ref=?`)
+    .run(count,JSON.stringify([{zoneId:'middle-ring',pax:count}]),ref);
+  assert.throws(()=>changeCorporate(owner,before),denied);
+  assert.throws(()=>changeCorporate(owner,command()),/capacity/);
+  const add=store.prepare(`INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override,scope)
+    VALUES(?,?,'middle-ring',1,?,0,1,1,'operational')`);
+  add.run(show,'A+B','available');
+  add.run(show,'DIS','disabled');
+  assert.throws(()=>changeCorporate(owner,command()),denied);
+  const id=Number(add.run(show,'TEMP','available').lastInsertRowid);
+  const planned=command();
+  store.prepare("UPDATE tables SET status='disabled' WHERE id=?").run(id);
+  assert.throws(()=>changeCorporate(owner,planned),denied);
+  store.prepare("UPDATE tables SET status='available' WHERE id=?").run(id);
+  const current=corporateRecord(owner,ref);
+  assert.equal(current.show.allocationSections.find(s=>s.zone==='middle-ring')?.remaining,4);
+  assert.equal(current.show.sections.find(s=>s.zone==='middle-ring')?.remaining,3);
+  changeCorporate(owner,command());
+  assert.equal(corporateCreate(owner,show).show.sections.find(s=>s.zone==='middle-ring')?.remaining,0);
+  assert.deepEqual(corporateRecord(owner,ref).state.seating,nextSplit);
+  assert.equal(store.prepare('SELECT booking_id FROM tables WHERE id=?').get(id)?.booking_id,null);
+  edit.release();
+});
+
+test('a disabled zone can be retained or released on Direct but cannot be added again',()=>{
+  const show=2004,ref=historicalSeed(show),edit=lock(ref,staff);
+  const before=store.prepare('SELECT settings FROM environment').get()!;
+  const config=JSON.parse(String(before.settings));
+  config.zonePricing['middle-ring'].enabled=false;
+  const apply=(target:typeof seating)=>changeCorporate(staff,edit.update(splitAction,{seating:target}));
+  try{
+    store.prepare('UPDATE environment SET settings=?').run(JSON.stringify(config));
+    const record=corporateRecord(staff,ref);
+    assert.ok(record.show.allocationSections.some(s=>s.zone==='middle-ring'));
+    assert.ok(!record.show.sections.some(s=>s.zone==='middle-ring'));
+    apply([...seating].reverse());
+    apply([{zoneId:'golden-circle',pax:5}]);
+    assert.ok(!corporateRecord(staff,ref).show.allocationSections.some(s=>s.zone==='middle-ring'));
+    assert.throws(()=>apply(seating),denied);
+    assert.deepEqual(corporateRecord(staff,ref).state.seating,[{zoneId:'golden-circle',pax:5}]);
+  }finally{
+    store.prepare('UPDATE environment SET settings=?').run(before.settings);
+    edit.release();
+  }
 });

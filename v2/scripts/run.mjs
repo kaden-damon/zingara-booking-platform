@@ -1,4 +1,4 @@
-import {existsSync, readdirSync} from 'node:fs';
+import {existsSync, readdirSync, lstatSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
@@ -11,6 +11,17 @@ if(Number(process.versions.node.split('.')[0])!==24 || !existsSync('lib/schema.s
   readdirSync('.').some(f=>/^\.env($|\.)/.test(f)) || existsSync('.vercel') || existsSync('../supabase/.temp/project-ref'))
   throw Error('Use the isolated v2 directory on Node 24 with no provider configuration.');
 process.umask(0o077);
+// The inherited Daily Analytics generator resolves this single asset from
+// the process root. Never copy source code or follow an output symlink.
+const template='src/templates/Zingara_Daily_Analytics_Master_Template.xlsx';
+const original=readFileSync('../'+template);
+for(const dir of ['src','src/templates']){
+  if(!existsSync(dir))mkdirSync(dir,{mode:0o700});
+  if(!lstatSync(dir).isDirectory())throw Error('Invalid template folder.');
+}
+if(!existsSync(template))writeFileSync(template,original,{flag:'wx'});
+if(!lstatSync(template).isFile()||!original.equals(readFileSync(template)))
+  throw Error('The Daily Analytics workbook template differs from the isolated source.');
 const env={PATH:process.env.PATH, HOME:resolve('.state'), TMPDIR:process.env.TMPDIR,
   Z2_SCHEDULER:action==='build'?'0':'1',NEXT_TELEMETRY_DISABLED:'1',Z2_LOCAL:'1', Z2_QA:process.env.Z2_QA==='1'?'1':'0',
   NODE_OPTIONS:'--require "' + resolve('scripts/loopback.cjs') + '"'};

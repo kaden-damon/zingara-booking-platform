@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {defaultVenueSettings} from '@/lib/zingaraDemo';
-import {db} from '../lib/db';
+import {db,atomic} from '../lib/db';
 import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
 import {changeCustomer} from '../lib/customers';
@@ -19,8 +19,12 @@ import {financialReport} from '../lib/calendar-financial';
 import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
 import {paymentRecord,recordEft} from '../lib/payments';
 import {performanceById} from '../lib/availability';
-import {readFloor} from '../lib/floor-store';
+import {readFloor,moveOwnPartyInTransaction} from '../lib/floor-store';
+import {manageBooking} from '../lib/management';
 import {floorReview} from '../lib/floor-planning';
+import {staffSaleClaims} from '../lib/floor-contract';
+import {changeStaffSale} from '../lib/staff-sale';
+import {processAdmission} from '../lib/admission';
 import {floorDetails} from '../lib/floor-details';
 import {manageFloor} from '../lib/floor-operations';
 import type {Plan} from '../lib/floor-model';
@@ -45,7 +49,7 @@ const config=structuredClone(defaultVenueSettings);
 Object.assign(config.operationalSettings.publicBookings['cape-town'],{enabled:true,opensAt:null});
 store.prepare("INSERT INTO environment VALUES('zingara-2-local','local',?)").run(JSON.stringify(config));
 const add=store.prepare("INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override) VALUES(?,?,?,?,'available',1,1,0)");
-for(let i=1;i<=4;i++){
+for(let i=1;i<=8;i++){
   store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30',?,0,'{}','{}','{}')")
     .run(i,'2099-06-0'+i,i===2?'blackout':'active');
   add.run(i,'401','golden-circle',6);add.run(i,'402','golden-circle',6);
@@ -102,7 +106,14 @@ test('native pending and settled Corporate tables require both scoped grants, fu
   const first=run(request);
   assert.deepEqual(run(request),first);
   assert.throws(()=>run(command(plan,mr,['200'])),{status:409});
-  const next=run(command(first,mr,['200']));
+  const remainingPlan=floorReview(manager.user,1);
+  assert.equal(remainingPlan.waiting,1);
+  assert.equal(remainingPlan.guests,3);
+  const remainingZone=remainingPlan.zones.find(z=>z.zone===mr)!;
+  assert.deepEqual(remainingZone.proposals[0].choices,[table(first,'200')]);
+  const reviewed={...command(first,mr,['200']),reviewedPlan:remainingPlan.snapshot};
+  assert.throws(()=>run({...reviewed,tables:[table(first,'201')]}),{status:409});
+  const next=run(reviewed);
   assert.deepEqual(next.parties[0].claims?.sort(),['200','401']);
   const page=dailyManifest(manager.user,1)!;
   assert.equal(page.rows[0].balance,100000);
@@ -179,6 +190,165 @@ test('unproven claims never become native zone reservations, verified exports or
   assert.throws(()=>dailyManifest(manager.user,3),{status:409});
   await assert.rejects(tablePlan(manager,3),{status:409});
   await assert.rejects(manifestWorkbook(manager,{kind:'floor',show:3}),{status:409});
+});
+
+test('paid Standard staff parties always use proved zone totals including complimentary guests, even for one zone',async()=>{
+  for(const show of [5,6]){
+    const allocations=[{zoneId:gc,paidPax:2,complimentaryPax:1,complimentaryCategory:'media'},
+      ...(show===5?[{zoneId:mr,paidPax:1,complimentaryPax:2,complimentaryCategory:'tradex'}]:[])];
+    const draft={show,allocations,guests:show===5?6:3,option:show===5?'deposit':'full',
+      first:'Cal',last:'Example',email:'cal@example.invalid',phone:'+27821234567',consent:true,ageVersion:ageRestrictionPolicy.version};
+    const quote=changeStaffSale(owner,{...draft,action:'review'});
+    const {ref}=changeStaffSale(owner,{...draft,action:'pay',request:randomUUID(),revision:quote.revision});
+    const plan=review(show),p=plan.parties[0],before=finance(p.id);
+    assert.equal(p.ref,ref);
+    assert.equal(p.eligible,false);
+    assert.equal(p.tableSet,undefined);
+    assert.equal(p.seating,undefined);
+    assert.equal(p.contract?.standard,true);
+    assert.equal(p.contract?.zones.length,allocations.length);
+    assert.ok(p.contract!.zones.every(z=>z.guests===3&&!z.tables.length));
+    const offers=floorReview(manager.user,show);
+    assert.equal(offers.waiting,1);
+    assert.equal(offers.guests,draft.guests);
+    assert.equal(offers.assignments.length,0);
+    assert.equal(offers.unresolved.length,0);
+    const lock=editor(p.ref);
+    const approved={...command(plan,gc,['402']),reviewedPlan:offers.snapshot};
+    assert.throws(()=>manageFloor(foreign.user,approved,foreign.check,lock.holder),{status:403});
+    assert.throws(()=>manageFloor(floor.user,approved,floor.check,lock.holder),{status:403});
+    const run=(data:ReturnType<typeof command>)=>manageFloor(manager.user,data,manager.check,lock.holder);
+    const first=run(approved);
+    assert.deepEqual(run(approved),first);
+    assert.deepEqual(staffSaleClaims(show,p.id).owned.map(t=>t.pax),[3]);
+    let current=first;
+    if(show===5){
+      assert.throws(()=>run(command(first,mr,['201'])),{status:409});
+      current=run(command(first,mr,['200']));
+      assert.deepEqual(staffSaleClaims(show,p.id).owned.map(t=>t.pax),[3,3]);
+    }
+    const partial=run(command(current,gc,[]));
+    assert.deepEqual(partial.parties[0].claims,show===5?['200']:[]);
+    assert.equal(floorReview(manager.user,show).guests,3);
+    const placed=run(command(partial,gc,['401']));
+    assert.deepEqual(finance(p.id),before);
+    const row=dailyManifest(manager.user,show)!.rows[0];
+    assert.equal(row.distribution?.allocatedPax,p.guests);
+    assert.equal(row.distribution?.complimentaryPax,show===5?3:1);
+    assert.equal(row.unassigned,0);
+    assert.equal(row.collect,show===5);
+    assert.equal(dailyManifest(floor.user,show,'floor')!.rows[0].distribution,null);
+    const remove=command(placed,gc,[]);
+    const saved=String(staffSaleClaims(show,p.id).owned[0].agreement);
+    store.prepare("UPDATE floor_contract_claims SET agreement='unproved' WHERE booking_id=?").run(p.id);
+    assert.equal(review(show).parties[0].contract,undefined);
+    assert.throws(()=>staffSaleClaims(show,p.id),{status:409});
+    assert.throws(()=>dailyManifest(manager.user,show),{status:409});
+    await assert.rejects(()=>tablePlan(manager,show),{status:409});
+    assert.throws(()=>run(remove),{status:409});
+    store.prepare("UPDATE floor_contract_claims SET agreement=? WHERE booking_id=?").run(saved,p.id);
+    assert.deepEqual(review(show),placed);
+    const {record}=processAdmission(owner,{show,action:'inspect',entry:p.ref});
+    assert.equal(record.balance,row.balance);
+    assert.equal(processAdmission(owner,{show,entry:p.ref,action:'admit',request:randomUUID(),
+      version:record.version,selection:record.tickets[0].id}).admitted,1);
+    assert.equal(review(show).parties[0].contract,undefined);
+    assert.throws(()=>run(remove),{status:409});
+    assert.equal(staffSaleClaims(show,p.id).owned.length,allocations.length);
+    assert.equal(dailyManifest(manager.user,show)!.rows[0].entered,1);
+    lock.release();
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(manager.user,p.ref,null,()=>assert.fail('admitted'),true)),{status:409});
+    assert.throws(()=>manageBooking(owner,{action:'cancellation-preview',ref:p.ref},true),{status:409});
+    assert.equal(staffSaleClaims(show,p.id).owned.length,allocations.length);
+  }
+});
+
+test('staff Standard cancellation releases only its proved zones and commits the whole decision once',()=>{
+  for(const show of [7,8]){
+    const allocations=[{zoneId:gc,paidPax:2,complimentaryPax:1,complimentaryCategory:'media'},
+      {zoneId:mr,paidPax:1,complimentaryPax:2,complimentaryCategory:'tradex'}];
+    const draft={show,allocations,guests:6,option:show===7?'deposit':'full',first:'Eva',last:'Sample',
+      email:'eva@example.invalid',phone:'+27821234567',consent:true,ageVersion:ageRestrictionPolicy.version};
+    const quote=changeStaffSale(owner,{...draft,action:'review'});
+    const sale=changeStaffSale(owner,{...draft,action:'pay',request:randomUUID(),revision:quote.revision});
+    const plan=review(show),{ref,id}=plan.parties[0];
+    assert.equal(ref,sale.ref);
+    const staff=show===7?owner:manager;
+    const preview=()=>{
+      const result=manageBooking(staff,{action:'cancellation-preview',ref},true);
+      assert.ok('revision' in result);
+      return {action:'cancel',ref,reason:'Fictional cancellation',request:randomUUID(),revision:result.revision};
+    };
+    const early=preview();
+    const first=manageFloor(manager.user,command(plan,gc,['401']));
+    const seated=show===7?manageFloor(manager.user,command(first,mr,['200'])):first;
+    assert.throws(()=>manageBooking(staff,early,true),{status:409});
+    const other={...draft,guests:3,allocations:allocations.slice(0,1),first:'Other',email:'other@example.invalid'};
+    const sale2=changeStaffSale(owner,{...other,action:'review'});
+    changeStaffSale(owner,{...other,action:'pay',request:randomUUID(),revision:sale2.revision});
+    const both=review(show),next=both.parties.find(p=>p.id!==id)!;
+    const placed=manageFloor(manager.user,command({...both,parties:[next]},gc,['402']));
+    const preserve=staffSaleClaims(show,next.id);
+    const owned=staffSaleClaims(show,id).owned;
+    assert.equal(owned.length,show===7?2:1);
+    const sources=owned.map(t=>t.table_id),original=finance(id),request=preview();
+    const unchanged=()=>{
+      assert.deepEqual(staffSaleClaims(show,id).owned,owned);
+      assert.deepEqual(finance(id),original);
+      assert.deepEqual(review(show),placed);
+    };
+    const fail=()=>assert.fail('Not an authorised cancellation');
+    assert.throws(()=>moveOwnPartyInTransaction(staff.user,ref,null,fail,true),{status:409});
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(owner.user,ref,null,fail)),{status:403});
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(manager.user,ref,1,fail,true)),{status:403});
+    for(const denied of [floor,foreign])
+      assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(denied.user,ref,null,fail,true)),{status:403});
+    const editorLease=editor(ref);
+    assert.throws(()=>manageBooking(staff,request,true),{status:409});
+    editorLease.release();
+    const revise=store.prepare('UPDATE floor_contract_claims SET revision=? WHERE table_id=?');
+    revise.run(placed.revision,sources[0]);
+    assert.throws(()=>manageBooking(staff,request,true),{status:409});
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(staff.user,ref,null,fail,true)),{status:409});
+    revise.run(owned[0].revision,sources[0]);
+    unchanged();
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(staff.user,ref,null,()=>{
+      assert.equal(store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(id),undefined);
+      assert.equal(store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(id),undefined);
+      throw Error('rollback');
+    },true)),/rollback/);
+    assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(staff.user,ref,null,()=>{
+      store.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(id);
+    },true)),{status:409});
+    unchanged();
+    const current=preview();
+    let calls=0;
+    assert.throws(()=>manageBooking({...staff,checkFresh(){if(++calls===3)throw Error('revoked')}},current,true),/revoked/);
+    unchanged();
+    manageBooking(staff,current,true);
+    manageBooking(staff,current,true);
+    assert.deepEqual(staffSaleClaims(show,next.id),preserve);
+    assert.equal(review(show).revision,placed.revision+1);
+    assert.equal(review(show).parties.length,1);
+    assert.equal(store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(id),undefined);
+    for(const source of sources){
+      const t=store.prepare('SELECT status,booking_id FROM tables WHERE id=?').get(source);
+      assert.equal(t?.status,'available');
+      assert.equal(t?.booking_id,null);
+    }
+    assert.equal(store.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='cancelled'").get(id)?.n,6);
+    assert.equal(store.prepare('SELECT status FROM bookings WHERE id=?').get(id)?.status,'cancelled');
+    assert.deepEqual(finance(id)[2],original[2]);
+    const events=store.prepare("SELECT actor,data FROM events WHERE action='floor.saved' AND target=? AND json_extract(data,'$.cancellation')=1").all(String(show));
+    assert.equal(events.length,1);
+    assert.equal(events[0].actor,staff.user.id);
+    const evidence=JSON.parse(String(events[0].data));
+    assert.equal(evidence.revision,placed.revision+1);
+    assert.deepEqual(evidence.bookings[0].sources,sources);
+    assert.deepEqual(evidence.bookings[0].zones,seated.parties[0].contract!.zones.filter(z=>z.tables.length));
+    assert.equal(evidence.bookings[0].released,true);
+    assert.deepEqual(evidence.bookings[0].targets,[]);
+  }
 });
 
 test('mixed reservations preserve all guests, separately disclose Paid and COMP and recognise only agreed money',async()=>{

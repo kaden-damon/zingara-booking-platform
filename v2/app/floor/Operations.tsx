@@ -8,12 +8,13 @@ import {Manual,MoveZone,ZoneTables,type ChairSelection} from './Manual';
 import type {Seat} from '../../lib/floor-model';
 import type {FloorReview} from '../../lib/floor-planning';
 import {Automatic} from './Automatic';
+import {Review} from './Review';
 import style from './floor.module.css';
 
 export type Panel={view:'temporary'|'merge'|'review'|'automatic'|'seats'|'configure'|'zone-tables'|'move-zone';unit?:Unit;party?:Party};
 
 type Props={plan:Plan;panel:Panel;busy:boolean;lock:(b:boolean)=>void;back:()=>void;saved:(next:Plan,id?:number)=>void;
-  selection:Ref<ChairSelection>;preview:(s:Seat[])=>void};
+  selection:Ref<ChairSelection>;preview:(s:Seat[])=>void;openTables:(zone:Zone)=>void};
 
 function Inventory({unit,busy,submit}:{unit:Unit;busy:boolean;submit:(action:FloorAction)=>Promise<void>}){
   const current=unit.configuration!,{template}=current;
@@ -58,7 +59,7 @@ function Inventory({unit,busy,submit}:{unit:Unit;busy:boolean;submit:(action:Flo
   </>;
 }
 
-export function Operations({plan,panel,busy,lock,back,saved,selection,preview}:Props){
+export function Operations({plan,panel,busy,lock,back,saved,selection,preview,openTables}:Props){
   const {view,unit}=panel;
   const [error,setError]=useState('');
   const [review,setReview]=useState<FloorReview|null>(null);
@@ -84,6 +85,18 @@ export function Operations({plan,panel,busy,lock,back,saved,selection,preview}:P
     void load();
     return ()=>controller.abort();
   },[plan.show,plan.revision,view]);
+
+  async function refresh(){
+    if(busy)return;
+    lock(true);setError('');
+    try{
+      const response=await fetch('/api/floor?show='+plan.show,{cache:'no-store'});
+      const current=await response.json();
+      if(response.ok&&current.show===plan.show)saved(current);
+      else setError(current.error||'The seating plan is unavailable. Try again.');
+    }catch{setError('The seating plan is unavailable. Try again.');}
+    finally{lock(false);}
+  }
 
   async function submit(action:FloorAction,identity?:{editor:string;lockId?:string}){
     if(busy)return;
@@ -156,29 +169,8 @@ export function Operations({plan,panel,busy,lock,back,saved,selection,preview}:P
         <button className="secondary" disabled={busy} onClick={()=>setConfirm(false)}>Cancel</button>
       </>:<button className="secondary" disabled={busy} onClick={()=>setConfirm(true)}>Unmerge tables</button>)}
     </>}
-    {view==='review' && (!review ? !error && <p role="status">Checking tables…</p> : <>
-      <div><h3>Single-table assignments</h3>
-        <p>{review.assignments.length} ready · {review.unresolved.length} without a fit</p>
-        {review.assignments.map(a=><p key={a.party}>{a.ref} · {a.pax} guests → {a.code}</p>)}
-        {review.unresolved.map(p=><p key={p.bookingReference}>{p.bookingReference} · {p.reason}</p>)}
-      </div>
-      {!!review.assignments.length && <button className="primary" disabled={busy}
-        onClick={()=>submit({action:'allocate',snapshot:review.snapshot})}>Approve assignments</button>}
-      <div><h3>Capacity by zone</h3><p>Includes all active demand. Adding tables leaves guests unassigned.</p></div>
-      {review.zones.map(a=>{
-        const capacities=a.proposals.flatMap(p=>p.extra);
-        return <div key={a.zone} className={style.card}><b>{zones[a.zone]}</b>
-          <p>{a.active} of {a.capacity} seats · {a.guests} guests waiting · {a.shortfall} without a fit</p>
-          {a.partial.map(p=><p key={p.ref}>{p.ref} · {p.remaining} still to seat on a partial hold</p>)}
-          {!!a.proposals.length && <details><summary>Review {a.waiting} bookings</summary>
-            {a.proposals.map(p=><p key={p.ref}>{p.ref} · {p.pax} guests · {p.reason||'Table '+p.existing.join(', ')}</p>)}
-            {a.insufficient?<p>Insufficient capacity for current commitments.</p>:!!capacities.length &&
-              <button className="secondary" disabled={busy} onClick={()=>submit({action:'capacity',confirm:true,zone:a.zone,snapshot:review.snapshot,capacities})}>
-                Create {capacities.length} temporary {capacities.length===1?'table':'tables'} · {capacities.join(' + ')} seats
-              </button>}
-          </details>}
-        </div>;
-      })}
-    </>)}
+    {view==='review'&&(review?<Review {...{plan,review,busy,submit,refresh,openTables}}/>:error?
+      <button className="secondary" disabled={busy} onClick={refresh}>Refresh seating plan</button>:
+      <p role="status">Checking tables…</p>)}
   </div>;
 }

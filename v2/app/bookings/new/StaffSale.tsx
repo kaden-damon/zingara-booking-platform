@@ -1,0 +1,166 @@
+'use client';
+
+import {StaffAgreement} from '../../book/agreement';
+import {useRef,useState,useTransition,type FormEvent} from 'react';
+import Link from 'next/link';
+import {useRouter} from 'next/navigation';
+import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {validateBookingGuestAllocations,type BookingGuestAllocationDraft} from '@/lib/bookingGuestAllocations';
+import {money,showDate,venues,zones,type Zone} from '../../../lib/common';
+import type {CompDesk} from '../../../lib/comp-desk';
+import s from '../../desk.module.css';
+
+type Seating=BookingGuestAllocationDraft&{zoneId:Zone};
+const initial=(zoneId:Zone):Seating=>({zoneId,paidPax:'1',complimentaryPax:'0',complimentaryCategory:'standard'});
+type Review={revision:string;guests:number;paidGuests:number;compGuests:number;total:number;
+  payment:number;balance:number;fee:number;fullOnly:boolean;duplicates:string[]};
+type Props={choices:CompDesk['choices'];show:NonNullable<CompDesk['selected']>;fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean};
+
+export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:Props){
+  const router=useRouter();
+  const available=show.sections.filter(a=>a.remaining>0);
+  const [rows,setRows]=useState<Seating[]>(()=>available.length?[initial(available[0].zone)]:[]);
+  const [review,setReview]=useState<Review>();
+  const [error,warn]=useState('');
+  const [reauth,requireLogin]=useState(!fresh);
+  const [waiting,setWaiting]=useState(false);
+  const [pending,navigate]=useTransition();
+  const [uncertain,setUncertain]=useState(false);
+  const sending=useRef(false);
+  const request=useRef('');
+  const checked=useRef('');
+  const busy=pending||waiting;
+  const next=available.find(a=>!rows.some(row=>row.zoneId===a.zone));
+  const allocations=rows.map(row=>({...row,paidPax:Number(row.paidPax),complimentaryPax:Number(row.complimentaryPax)}));
+  const paid=allocations.reduce((sum,r)=>sum+r.paidPax,0);
+  const guests=allocations.reduce((sum,r)=>sum+r.complimentaryPax,paid);
+  const login='/login?reauth=1&next='+encodeURIComponent('/bookings/new?show='+show.id);
+  function clear(){
+    setReview(undefined);warn('');request.current='';checked.current='';
+  }
+  function change(index:number,patch:Partial<Seating>){
+    clear();
+    setRows(rows.map((row,i)=>index===i?{...row,...patch}:row));
+  }
+  async function post(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(sending.current||busy||reauth)return;
+    const fields=new FormData(event.currentTarget);
+    const text=(name:string)=>String(fields.get(name)??'').trim();
+    const body={show:show.id,guests,allocations,first:text('first'),last:text('last'),email:text('email'),
+      ...(restricted?{restrictedShowApprovalReason:text('approval')}:{}),
+      ...(guests===2&&show.twoLimit?{twoSeaterOverrideReason:text('override')}:{}),
+      phone:text('phone'),option:text('option'),consent:fields.has('consent'),ageVersion:ageRestrictionPolicy.version};
+    const payload=JSON.stringify(body);
+    const issue=validateBookingGuestAllocations(rows,guests);
+    if(issue||guests>19||paid<1){
+      warn(issue||(guests>19?'Standard bookings allow up to 19 guests.':'Use Complimentary for an entirely COMP party.'));
+      return;
+    }
+    if(!body.first||!body.last){warn('Enter the guest’s first and last name.');return}
+    if(review&&checked.current!==payload){
+      clear();warn('Review the updated details before paying.');return;
+    }
+    if(review?.duplicates.length&&!uncertain&&!window.confirm(
+      'Potential duplicate booking found.\n\nA '+guests+'-guest booking already exists for this customer and performance ('+
+      review.duplicates.join(', ')+').\n\nReview the existing booking before continuing. Select OK only if this is a legitimate separate booking.'
+    )){warn('Booking creation stopped for duplicate review.');return}
+    sending.current=true;setWaiting(true);warn('');
+    if(review)request.current ||= crypto.randomUUID();
+    try{
+      const response=await fetch('/api/bookings/staff-sale',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(review?{...body,action:'pay',revision:review.revision,request:request.current,
+          ...(review.duplicates.length?{allowPotentialDuplicate:true}:{})}:{...body,action:'review'})});
+      const result=await response.json();
+      if(!response.ok){
+        if(response.status===401||response.status===403)requireLogin(true);
+        if(response.status>=500)throw Error();
+        clear();setUncertain(false);warn(result.error||'Review the current booking details.');return;
+      }
+      if(review){
+        if(typeof result.ref!=='string'||!result.ref)throw Error();
+        navigate(()=>router.replace('/bookings?selected='+encodeURIComponent(result.ref)));
+      }else{
+        if(!result.revision||!Array.isArray(result.duplicates)||result.guests!==guests||result.paidGuests!==paid||result.compGuests!==guests-paid||
+          ![result.total,result.payment,result.fee,result.balance].every(n=>Number.isSafeInteger(n)&&n>=0)||
+          result.payment<=0||result.total!==result.payment+result.balance||result.fullOnly&&result.balance)throw Error();
+        checked.current=payload;
+        setReview(result);
+      }
+    }catch{
+      setUncertain(!!review);
+      warn(review?'Payment could not be confirmed. Retry to check the same booking.':'Unable to review this booking. Try again.');
+    }finally{sending.current=false;setWaiting(false)}
+  }
+  return <>
+    <div className={s.tools}>
+      <select className="field" aria-label="Performance" value={show.id} disabled={busy||uncertain}
+        onChange={event=>{
+          const id=Number(event.target.value);
+          navigate(()=>router.replace('/bookings/new?show='+id));
+        }}>
+        {choices.map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
+      </select>
+      <Link href={'/complimentary?show='+show.id} className="secondary" prefetch={false}>Complimentary booking</Link>
+    </div>
+    {reauth?<Link className={s.link} href={login}>Sign in again to manage bookings</Link>:
+      !show.eligible||!available.length?<p>This performance is unavailable for new bookings.</p>:
+    <form className={s.grid} method="post" onSubmit={post} onChange={clear} aria-busy={busy}>
+      <section className={s.card} inert={busy||uncertain}>
+        <div className={s.bar}><h2>Seating</h2><span className={s.pill} aria-live="polite">{guests} {guests===1?'guest':'guests'}</span></div>
+        {rows.map((row,index)=>{
+          const area=available.find(a=>a.zone===row.zoneId)!;
+          return <div key={row.zoneId} className={s.form}>
+            <label>Section<select className="field" value={row.zoneId} onChange={e=>change(index,{zoneId:e.target.value as Zone})}>
+              {show.sections.map(a=><option key={a.zone} value={a.zone}
+                disabled={!a.remaining||rows.some((r,i)=>index!==i&&r.zoneId===a.zone)}>{zones[a.zone]} · {a.remaining} available</option>)}
+            </select></label>
+            <div className={s.tiles}>
+              <label>Paid<input type="number" className="field" required min="0" max={Math.min(19,area.remaining)}
+                value={row.paidPax} onChange={e=>change(index,{paidPax:e.target.value})}/></label>
+              <label>COMP<input type="number" className="field" required min="0" max={Math.min(19,area.remaining)}
+                value={row.complimentaryPax} onChange={e=>change(index,{complimentaryPax:e.target.value})}/></label>
+            </div>
+            {Number(row.complimentaryPax)>0&&<label>COMP category<select className="field" value={row.complimentaryCategory}
+              onChange={e=>change(index,{complimentaryCategory:e.target.value as Seating['complimentaryCategory']})}>
+              <option value="standard">Standard COMP</option><option value="media">Media</option><option value="tradex">Tradex</option>
+            </select></label>}
+            {rows.length>1&&<button className={s.link} type="button" onClick={()=>{clear();setRows(rows.filter(r=>r!==row))}}>Remove {zones[row.zoneId]}</button>}
+          </div>;
+        })}
+        {next&&guests<19&&<div><button className="secondary" type="button" onClick={()=>{clear();setRows([...rows,initial(next.zone)])}}>Add section</button></div>}
+      </section>
+      <section className={s.card}>
+        <div className={s.form} inert={busy||uncertain}>
+          <h2>Guest details</h2>
+          <div className={s.grid}>
+            <label>First name<input className="field" name="first" required maxLength={120}/></label>
+            <label>Last name<input className="field" name="last" required maxLength={120}/></label>
+          </div>
+          <label>Email (optional)<input className="field" type="email" name="email" maxLength={254}/></label>
+          <label>Mobile (optional)<input className="field" type="tel" name="phone" maxLength={40}/></label>
+          <label>Payment<select className="field" name="option" defaultValue={fullOnly?'full':'deposit'}>
+            {!fullOnly&&<option value="deposit">Deposit</option>}<option value="full">Full payment</option>
+          </select></label>
+          {restricted&&<label>Management approval reason<input className="field" name="approval" required minLength={3} maxLength={500}/></label>}
+          {guests===2&&show.twoLimit&&(canOverride?
+            <label>Two-guest override reason<input className="field" name="override" required minLength={3} maxLength={500}/></label>:
+            <p role="alert">This performance has reached its two-guest limit.</p>)}
+          <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
+        </div>
+        {review&&<div className={s.list} role="status">
+          {review.duplicates.length>0&&<div><b>Potential duplicate booking found.</b>{review.duplicates.map(ref=>
+            <a className={s.link} key={ref} href={'/bookings?selected='+encodeURIComponent(ref)} target="_blank" rel="noopener noreferrer"> {ref}</a>)}</div>}
+          <div className={s.row}><b>{review.paidGuests} Paid · {review.compGuests} COMP</b><strong>{money(review.total)}</strong></div>
+          <div className={s.row}><span>{review.balance?'Deposit':'Full payment'}</span><b>{money(review.payment)}</b></div>
+          <div className={s.row}><span>Transaction fee</span><b>{money(review.fee)}</b></div>
+          <div className={s.row}><strong>Due now</strong><strong>{money(review.payment+review.fee)}</strong></div>
+          <div className={s.row}><span>Balance</span><b>{money(review.balance)}</b></div>
+        </div>}
+        <p className={s.sub}>Local checkout only. No money will be collected.</p>
+        {error&&<p className={s.error} role="alert">{error}</p>}
+        <button className="primary" type="submit" disabled={busy||guests===2&&show.twoLimit&&!canOverride}>{busy?'Please wait…':uncertain?'Retry payment':review?'Pay now':'Review booking'}</button>
+      </section>
+    </form>}
+  </>;
+}

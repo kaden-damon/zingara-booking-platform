@@ -1,4 +1,5 @@
 import {verifyCorporateBooking} from './corporate-proof';
+import {verifyStaffSale} from './staff-sale-proof';
 import {db,audit,atomic} from './db';
 import {owner,expectInput,type Access} from './access';
 import {staffVenues} from './staff';
@@ -67,7 +68,17 @@ export function updateDaily(access:Access,input:Record<string,unknown>,now=Date.
     audit(user.id,'notification.changed',topic,{revision:revision+1,time,enabled});
   },access.checkFresh);
 }
-type Item={ref:string;venue:Venue;date:string;time:string;guest:string;guests:number;state:string;payment:string;tables:string;attention:string[]};
+type Item={ref:string;venue:Venue;date:string;time:string;guest:string;guests:number;state:string;payment:string;tables:string;attention:string[];staffSale?:true};
+// The immutable creation event identifies the original staff account and grant.
+// Restoring access later must not inherit that creator's saved daily reviews.
+const saleCreators=`FROM events e JOIN bookings b ON b.ref=e.target
+    JOIN auth_accounts a ON a.id=e.actor AND a.version=json_extract(e.data,'$.creatorVersion')
+    JOIN shows s ON s.id=b.show_id AND s.venue=json_extract(e.data,'$.atVenue')
+    WHERE e.action='booking.created' AND a.enabled=1 AND a.factor IS NOT NULL
+      AND b.source='admin' AND b.imported=0 AND b.archived=0 AND b.payment IN ('deposit_paid','fully_paid')
+      AND a.id=json_extract(b.details,'$.createdByStaffId') AND s.id=json_extract(e.data,'$.show')
+      AND NOT EXISTS(SELECT 1 FROM events later WHERE later.id>e.id AND later.target=e.actor
+        AND later.action IN ('staff.assigned','staff.revoked','auth.reset','auth.provision'))`;
 function creators(now:number,day:string){
   if(!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='auth_accounts'").get())return [];
   // A release creator is a staff account, never a customer's guest_orders actor, a name, or the last editor.
@@ -84,6 +95,18 @@ function creators(now:number,day:string){
        OR (b.status='cancelled' AND EXISTS(SELECT 1 FROM events x WHERE x.target=b.ref AND x.action='comp.cancelled'
          AND x.created>=datetime(?1/1000,'unixepoch','-7 days') AND x.created<=datetime(?1/1000,'unixepoch'))))
     ORDER BY s.date,s.time,b.ref`).all({'1':now,'2':day});
+  const sales=db().prepare(`SELECT a.id,a.role,a.name,b.ref,b.guests,b.status,b.payment,b.id sale,b.balance,
+    json_extract(b.details,'$.customer.name') guest,s.date,s.time,s.venue,
+    (SELECT json_group_array(t.code) FROM tables t WHERE t.booking_id=b.id AND t.show_id=b.show_id AND t.status IN ('booked','merged')) tables
+    ${saleCreators}
+      AND ((b.status IN ('confirmed','checked_in') AND s.date>=?2)
+        OR (b.status='cancelled' AND EXISTS(SELECT 1 FROM events x WHERE x.target=b.ref AND x.action='booking.cancel'
+          AND x.created BETWEEN datetime(?1/1000,'unixepoch','-7 days') AND datetime(?1/1000,'unixepoch'))))`)
+    .all({'1':now,'2':day});
+  for(const row of sales){
+    try{verifyStaffSale(Number(row.sale),true)}catch{continue}
+    rows.push(row);
+  }
   if(db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='corporate_contracts'").get()){
     const corporate=db().prepare(`SELECT a.id,a.role,a.name,b.ref,b.guests,b.status,b.payment,b.id corporate,b.balance,
       c.name guest,s.date,s.time,s.venue,json_extract(k.origin,'$.followup.deadline') deadline,
@@ -97,8 +120,8 @@ function creators(now:number,day:string){
       try{verifyCorporateBooking(Number(row.corporate))}catch{continue}
       rows.push(row);
     }
-    rows.sort((a,b)=>(String(a.date)+a.time+a.ref).localeCompare(String(b.date)+b.time+b.ref));
   }
+  rows.sort((a,b)=>(String(a.date)+a.time+a.ref).localeCompare(String(b.date)+b.time+b.ref));
   const reports=new Map<string,{user:Actor;scope:string[];items:Item[];enabled:boolean}>();
   for(const row of rows){
     const user={id:String(row.id),role:row.role as Actor['role'],name:String(row.name)};
@@ -112,9 +135,10 @@ function creators(now:number,day:string){
     const cancelled=row.status==='cancelled';
     const attention=[...(cancelled?['Cancelled record']:[]),...(row.moved?['Booking moved']:[]),
       ...(!cancelled&&!tables.length?['Table needed']:[]),
+      ...(!cancelled&&row.sale&&Number(row.balance)>0?['Payment outstanding']:[]),
       ...(row.corporate&&row.deadline&&Number(row.deadline)<=now&&Number(row.balance)>0?['Payment follow-up due']:[])];
     const payment=row.payment==='fully_paid'?'Paid':row.payment==='deposit_paid'?'Deposit paid':row.payment==='comp_vip'?'Complimentary':'Unpaid';
-    report.items.push({ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guest:String(row.guest),
+    report.items.push({...(row.sale?{staffSale:true as const}:{}),ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guest:String(row.guest),
       guests:Number(row.guests),state:cancelled?'Cancelled record':row.status==='checked_in'?'Checked in':row.status==='pending_payment'?'Awaiting payment':'Confirmed',
       payment,attention,tables:cancelled?'Not required':!tables.length?'Table needed':(tables.length===1?'Table ':'Tables ')+tables.join(' + ')});
   }
@@ -151,8 +175,18 @@ export function dailyReviews(user:Actor,now=Date.now()){
     AND d.day IN (SELECT day FROM booking_digests WHERE actor=? AND json_array_length(items)>0 ORDER BY day DESC LIMIT 30)`)
     .all(user.id,JSON.stringify(venues),user.id);
   const refs=new Set(visible.map(r=>r.ref));
+  const sales=new Set<string>();
+  if(rows.length&&db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='auth_accounts'").get()){
+    const owned=db().prepare(`SELECT b.id,b.ref ${saleCreators} AND a.id=? AND b.ref IN (SELECT value FROM json_each(?))`)
+      .all(user.id,JSON.stringify([...refs]));
+    for(const row of owned){
+      try{verifyStaffSale(Number(row.id),true)}catch{continue}
+      sales.add(String(row.ref));
+    }
+  }
   const history=rows.flatMap(row=>{
-    const items=(JSON.parse(String(row.items)) as Item[]).filter(item=>venues.includes(item.venue)&&refs.has(item.ref));
+    const items=(JSON.parse(String(row.items)) as Item[]).filter(item=>venues.includes(item.venue)&&refs.has(item.ref)&&
+      (!item.staffSale||sales.has(item.ref)));
     return items.length?[{day:String(row.day),subject:String(row.subject),items}]:[];
   });
   const preview=user.role==='owner'?creators(now,calendar.format(now)).map(r=>({id:r.user.id,name:r.user.name,enabled:r.enabled,

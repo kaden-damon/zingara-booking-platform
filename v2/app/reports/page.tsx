@@ -32,6 +32,8 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Booking report</h1></div>
       {analytics&&<Link className="secondary" href="/reports/failures" prefetch={false}>Booking Failures &amp; Recovery</Link>}
+      {analytics&&<Link className="secondary" href="/reports/management" prefetch={false}>Management Analytics</Link>}
+      {analytics&&<Link className="secondary" href="/reports/daily" prefetch={false}>Daily Analytics</Link>}
       {analytics&&<Link className="secondary" href="/reports/forecast" prefetch={false}>Management Forecast</Link>}
       {analytics&&<Link className="secondary" href="/reports/tickets" prefetch={false}>Ticket Sales</Link>}
       {analytics&&<Link className="secondary" href="/reports/financial" prefetch={false}>Box Office financials</Link>}

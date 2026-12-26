@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Check, ChevronRight, Redo2, RotateCcw, RotateCw, Search, Undo2 } from 'lucide-react';
 import { money, showDate, venues, zones, type Show, type Zone } from '../../lib/common';
-import { mergeSource, assignmentEdit, assignmentProblem, canRelease, different, editOf, placementError, seatFits, type Command, type Edit, type LayoutPreview, type LayoutRef, type Party, type Plan, type Unit } from '../../lib/floor-model';
+import { mergeSource, assignmentEdit, assignmentProblem, canRelease, different, editOf, missingSingleFit, placementError, seatFits, type Command, type Edit, type LayoutPreview, type LayoutRef, type Party, type Plan, type Unit } from '../../lib/floor-model';
 import { Operations,type Panel } from './Operations';
 import { FloorMap } from './FloorMap';
 import { PartyDetail } from './PartyDetail';
@@ -83,6 +83,8 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
   const choices = scope==='queue'?queue:plan.parties.filter(p=>{
     if(scope==='all')return true;
     if(scope==='claimed')return !!claims(p).length;
+    if(scope==='unassigned')return !claims(p).length&&(waiting(p)||!!unplanned(p));
+    if(scope==='no-fit')return !staged.has(p.id)&&missingSingleFit(units,p,zone);
     if(scope==='partial')return partial(p);
     if(scope==='released')return p.released&&!claims(p).length;
     if(scope==='seated')return !!claims(p).length&&!partial(p)&&!!(p.seating||p.tableSet||p.contract||staged.has(p.id));
@@ -98,14 +100,15 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
     {p.zoneReview&&<button className="secondary" disabled={!configured}
       onClick={()=>setPanel({view:'move-zone',party:p})}>Change zone</button>}
   </>;
+  const kind=(p:Party)=>p.contract?.standard?'Standard':p.contract?.buyout?'Full Show Buyout':p.contract?'Corporate Direct':zones[p.zone as Zone]??p.zone;
   const agreement=(p:Party)=>p.contract&&<>
     <div className={style.card}>
-      <b>{p.contract.buyout?'Full Show Buyout':'Corporate Direct'}</b>
+      <b>{kind(p)}</b>
       {p.contract.zones.map(a=><p key={a.zone}>{zones[a.zone]} · {a.guests} guests · {a.tables.length?
         a.tables.map(id=>lookup(units,id).code).join(', '):'Unassigned'}</p>)}
       {!!p.contract.remaining&&<p>{p.contract.remaining} guests still to allocate</p>}
     </div>
-    <Link className="secondary" prefetch={false} href={'/corporate?ref='+p.ref}>Corporate agreement ↗</Link>
+    {!p.contract.standard&&<Link className="secondary" prefetch={false} href={'/corporate?ref='+p.ref}>Corporate agreement ↗</Link>}
     {!!p.contract.zones.length&&<button className="secondary" disabled={locked||!!changes.length}
       onClick={()=>setPanel({view:'zone-tables',party:p})}>Assign zone tables</button>}
   </>;
@@ -270,9 +273,13 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
       <FloorMap units={units.filter(t=>!t.kind&&!t.hidden)} disabled={locked} selected={selected} fits={fits}
         select={choose} move={edit} choosing={choosing} seats={seated} pick={(id,n)=>selection.current?.pick(id,n)}/>
       <aside className={style.side}>
-        {panel ? <Operations panel={panel} plan={plan} busy={saving} lock={setSaving} back={()=>setPanel(null)}
+        {panel ? <Operations key={panel.view==='review'?key:panel.view} panel={panel} plan={plan} busy={saving} lock={setSaving} back={()=>setPanel(null)}
+          openTables={area=>{setTab('tables');setSelected(null);setBooking(null);setFilter(zones[area]);setPanel(null);}}
           selection={selection} preview={preview}
-          saved={(latest,id)=>{replace(latest);setSelected(id??null);setBooking(null);setPanel(null);setFilter('');}}/> : conflict ? <div className={style.detail}>
+          saved={(latest,id)=>{
+            replace(latest);setSelected(id??null);setBooking(null);setFilter('');
+            if(panel.view!=='review'||!latest.editable||!latest.canSeat)setPanel(null);
+          }}/> : conflict ? <div className={style.detail}>
           <h2>Review changes</h2>
           <p>The floor has changed since you started. Your draft is still here.</p>
           {conflict.draft.edits.map(t=>{
@@ -360,7 +367,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
             onBlur={()=>{lastNote.current=null;}} onChange={e=>edit({...table,note:e.target.value},true)}/></label>
         </div> : party ? <div className={style.detail}>
           <button className={style.back} onClick={()=>setBooking(null)}><ArrowLeft size={16}/> Bookings</button>
-          <div><div className="eyebrow">{party.ref}</div><h2>{party.name}</h2><p>{party.guests} guests · {zones[party.zone as Zone]}</p></div>
+          <div><div className="eyebrow">{party.ref}</div><h2>{party.name}</h2><p>{party.guests} guests · {kind(party)}</p></div>
           <Link className="secondary" prefetch={false} href={'/bookings?selected='+encodeURIComponent(party.ref)}>Booking details ↗</Link>
           {plan.canSeat && <PartyDetail key={[plan.show,plan.revision,party.id,party.ref].join(':')}
             show={plan.show} revision={plan.revision} party={party}/>}
@@ -371,9 +378,11 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
             {units.filter(t=>t.assignment===party.id || t.locked===party.id).map(t=>
               <button key={t.id} className="secondary" onClick={()=>choose(t)}>Open table {t.code}</button>)}
           </> : <strong>{fits.size?'Choose a table':'No single table fits this booking'}</strong>}
-          {units.filter(t=>fits.has(t.id)).sort((a,b)=>a.max-b.max).map(t=>
+          {waiting(party)&&!fits.size&&<button className="secondary" disabled={!configured}
+            onClick={()=>setPanel({view:'review'})}>Review seating plan</button>}
+          {units.filter(t=>fits.has(t.id)).sort((a,b)=>a.max-b.max).map((t,index)=>
             <button className="secondary" disabled={locked} key={t.id} onClick={()=>edit({...t,assignment:party.id})}>
-              Assign to {t.code} · Fits {t.min}–{t.max}
+              Assign to {t.code} · Fits {t.min}–{t.max}{!index&&fits.size>1?' · Best fit':''}
             </button>)}
         </div> : <>
           <div className={style.tabs}>{(['queue','tables','layouts'] as const).filter(t=>t!=='queue'||plan.canSeat).map(t=><button key={t}
@@ -386,6 +395,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
           {tab==='queue' && <div className={style.scope}>
             <select aria-label="Seating status" value={scope} onChange={e=>setScope(e.target.value)}>
               <option value="queue">Waiting for a table</option><option value="claimed">Has tables</option>
+              <option value="unassigned">Unassigned</option><option value="no-fit">No single table fits</option>
               <option value="partial">Partially seated</option>
               <option value="released">Released</option><option value="seated">Fully seated</option>
               <option value="review">Needs review</option><option value="all">All active bookings</option>
@@ -406,7 +416,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
             </>}
             {tab==='queue' ? buttons.length ? buttons.map(p=>
               <button className={style.row} key={p.id} onClick={()=>setBooking(p.id)}>
-                <span><b>{p.name}</b><small>{p.ref} · {p.contract?.buyout?'Full Show Buyout':p.contract?'Corporate Direct':zones[p.zone as Zone]??p.zone}</small>
+                <span><b>{p.name}</b><small>{p.ref} · {kind(p)}</small>
                   {partial(p)&&p.seating&&<small>Held · {p.seating.seats.length} of {p.guests} seated</small>}
                   {p.released&&!claims(p).length&&<small>Released</small>}
                   {p.contract&&<small>{p.contract.zones.reduce((n,z)=>n+(z.tables.length?z.guests:0),0)} of {p.guests} seated</small>}

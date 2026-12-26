@@ -12,7 +12,7 @@ type Props={plan:Plan;party:Party;busy:boolean;
   submit:(action:FloorAction,identity?:{editor:string;lockId?:string})=>Promise<void>};
 export type ChairSelection={pick:(table:number,slot:number)=>void};
 
-function useFloorEditor(reference:string){
+export function useFloorEditor(reference:string){
   const editor=useEditorAccess(reference);
   const acquire=useEffectEvent(editor.begin);
   useEffect(()=>{

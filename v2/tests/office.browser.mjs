@@ -111,9 +111,24 @@ export async function followupCheck(page,qa,ref){
   await go('/book?venue=cape-town');await main.getByRole('button',{name:'Next month'}).waitFor();
   await go('/communications?q='+ref+'&topic=payment-received');
   await status(()=>button('Process queue').click(),'/api/communications');
-  await main.getByRole('link',{name:'Open',exact:true}).click();await main.getByRole('article').waitFor();
-  await go('/communications?mine=1&q='+ref+'&topic=payment-received');
-  await main.getByRole('link',{name:'Open',exact:true}).click();await main.getByRole('article').waitFor();
+  const filed=qa.prepare(`SELECT r.amount,r.fee,d.state FROM message_deliveries d JOIN outbox q ON q.id=d.outbox_id
+    JOIN receipts r ON r.booking_id=q.booking_id AND r.id=json_extract(q.payload,'$.receipt')
+    WHERE d.ref=? AND d.topic='payment-received' ORDER BY d.processed DESC,d.outbox_id DESC`).all(ref);
+  assert.ok(filed.some(r=>r.fee===0)&&filed.some(r=>r.fee>0));
+  assert.ok(filed.every(r=>r.state==='delivered'));
+  const open=main.getByRole('link',{name:'Open',exact:true});
+  await open.first().click();await main.getByRole('article').waitFor();
+  for(const [index,receipt] of filed.entries()){
+    await go('/communications?mine=1&q='+ref+'&topic=payment-received');
+    assert.equal(await open.count(),filed.length);
+    await open.nth(index).click();
+    const article=main.getByRole('article');
+    await article.waitFor();
+    if(receipt.fee>0){
+      for(const [label,value] of [['Applied to booking',receipt.amount],['Transaction fee',receipt.fee],['Total paid',receipt.amount+receipt.fee]])
+        await article.getByText(label+': R'+(value/100).toFixed(2),{exact:true}).waitFor();
+    }else assert.doesNotMatch(await article.innerText(),/Transaction fee:|Total paid:|Applied to booking:/);
+  }
   const other=qa.prepare(`SELECT b.ref FROM bookings b JOIN guest_orders o ON o.booking_id=b.id
     WHERE b.imported=0 AND b.status='confirmed' AND b.archived=0 AND o.actor='owner'
     AND NOT EXISTS(SELECT 1 FROM message_deliveries d WHERE d.ref=b.ref AND d.topic='pre-show')

@@ -4,6 +4,7 @@ import type {Actor,Venue} from './common';
 import {atomic,audit,db} from './db';
 import {staffAuthority,staffVenues} from './staff';
 import {noticeScope} from './communications-staff';
+import {verifyStaffSale} from './staff-sale-proof';
 
 const labels={
   'attendance-declined':'Attendance Declines','new-booking':'New Bookings','new-corporate-request':'Corporate Enquiries',
@@ -47,14 +48,17 @@ type Audience=NonNullable<ReturnType<typeof recipients>>;
 function bookingEvents(who:Audience){
   if(!who.venues['new-booking'].length)return [];
   const allowAdmissions=who.venues['guest-checked-in'].length&&exists('admissions');
-  const rows=db().prepare(`SELECT e.id,e.action,e.target,s.venue,e.created,r.amount
+  const rows=db().prepare(`SELECT e.id,e.action,e.target,s.venue,e.created,r.amount,
+      CASE WHEN b.source='admin' AND b.payment<>'comp_vip' THEN b.id END sale
     FROM events e JOIN bookings b ON b.ref=e.target JOIN shows s ON s.id=b.show_id
     LEFT JOIN receipts r ON r.booking_id=b.id AND r.id=json_extract(e.data,'$.receipt')
     WHERE e.id>? AND e.action IN ('booking.created','booking.settled','booking.cancel','ticket.admitted')
       AND s.venue=json_extract(e.data,'$.atVenue') AND s.venue IN (SELECT value FROM json_each(?))
       AND (
         (e.action IN ('booking.created','booking.settled') AND b.imported=0
-          AND (e.action='booking.settled' OR (b.source='online' AND json_extract(e.data,'$.show')=s.id))
+          AND (e.action='booking.settled' OR (json_extract(e.data,'$.show')=s.id AND
+            (b.source='online' OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')
+              AND json_extract(b.details,'$.createdByStaffId')=e.actor AND json_type(e.data,'$.creatorVersion')='integer'))))
           AND r.amount=json_extract(e.data,'$.paid') AND r.status IN ('deposit_paid','fully_paid'))
         OR (e.action='booking.cancel' AND b.imported=0 AND json_extract(e.data,'$.origin')='staff'
           AND json_extract(e.data,'$.show')=s.id AND json_extract(e.data,'$.after')='cancelled')
@@ -62,7 +66,18 @@ function bookingEvents(who:Audience){
           AND a.actor=e.actor AND a.booking_id=b.id AND a.ticket=json_extract(e.data,'$.ticket') AND a.show_id=s.id
           AND NOT EXISTS(SELECT 1 FROM admissions first WHERE first.request=a.request AND first.event_id<a.event_id)))`:''}
       ) ORDER BY e.id DESC LIMIT 100`).all(who.boundary,JSON.stringify(who.venues['new-booking']));
+  // A single staff sale can have several receipts and check-ins. Verify the
+  // original allocation, receipts and any cancellation once for this read.
+  const verified=new Map<number,boolean>();
   return rows.flatMap((row):Item[]=>{
+    if(row.sale!==null){
+      const id=Number(row.sale);
+      if(!verified.has(id)){
+        try{verifyStaffSale(id,true);verified.set(id,true)}
+        catch{verified.set(id,false)}
+      }
+      if(!verified.get(id))return [];
+    }
     const at=Date.parse(String(row.created)+'Z'),ref=String(row.target);
     const base={venue:row.venue as Venue,at,link:'/bookings?selected='+encodeURIComponent(ref),read:false};
     const item=(topic:Topic,title:string,line:string):Item=>({...base,id:topic+':'+row.id,topic,title,message:line+': '+ref});

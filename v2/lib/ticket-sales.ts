@@ -96,7 +96,9 @@ function snapshot({filters,venues}:ReturnType<typeof parse>){
   for(const row of rows){
     // Neither a show flag nor a package guest count establishes a contract's
     // active state and ticket entitlement count.
-    if((row.native_contract||row.distributed)&&row.status!=='cancelled'){
+    if(row.source==='admin'&&row.distributed&&row.status!=='cancelled'){
+      distributions.set(String(row.ref),bookingDistribution(Number(row.id)));
+    }else if((row.native_contract||row.distributed)&&row.status!=='cancelled'){
       const evidence=verifyCorporateBooking(Number(row.id));
       if(row.distributed)distributions.set(String(row.ref),bookingDistribution(Number(row.id)));
       if(evidence.buyout)buyouts.push({bookingId:String(row.id),state:row.balance?'awaiting_payment':'fully_paid',

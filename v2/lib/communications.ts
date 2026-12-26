@@ -9,7 +9,7 @@ import {atomic,audit,db} from './db';
 import {expectInput,owner,type Access} from './access';
 import type {Actor,Venue} from './common';
 import {settings} from './availability';
-import {reminderDue,renderGuestMessage,type GuestMessageKind} from './guest-copy';
+import {guestInboxSql,reminderDue,renderGuestMessage,type GuestMessageKind} from './guest-copy';
 
 import {installMessageRules} from './enquiry-secret';
 import {dailyWaitlist} from './enquiry-actions';
@@ -81,7 +81,7 @@ function schedules(now:number,activation:number){
   // Search only the local orders that can enter the reminder window.
   const rows=db().prepare(`SELECT b.id,b.ref,b.show_id,s.date,s.venue FROM guest_orders o
     JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
-    WHERE b.imported=0 AND b.archived=0 AND o.actor NOT LIKE 'internal-comp:%' AND b.status='confirmed'
+    WHERE b.imported=0 AND b.archived=0 AND ${guestInboxSql} AND b.status='confirmed'
     AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND s.status NOT IN ('cancelled','archived','venue_closure')
     AND s.date BETWEEN date(?/1000,'unixepoch','+2 hours') AND date(?/1000,'unixepoch','+2 hours','+2 days')
     AND NOT EXISTS(SELECT 1 FROM message_deliveries d WHERE d.ref=b.ref AND d.topic='pre-show' AND d.show_id=s.id)
@@ -128,7 +128,7 @@ function reminderDecision(item:Reminder,now:number,rule:Rule){
     return reject('Reminder is outside the eligible window.');
   const current=db().prepare(`SELECT s.date,s.venue FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
     JOIN shows s ON s.id=b.show_id WHERE b.id=? AND b.ref=? AND s.id=? AND b.imported=0 AND b.archived=0
-    AND b.status='confirmed' AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND o.actor NOT LIKE 'internal-comp:%'
+    AND b.status='confirmed' AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND ${guestInboxSql}
     AND s.status NOT IN ('cancelled','archived','venue_closure')`).get(item.booking,item.ref,item.show);
   if(!current||(item.revision!==undefined&&item.revision!==rule.revision)||
       reminderDue(String(current.date),current.venue as Venue)!==item.due)
@@ -166,8 +166,9 @@ export function dryRunSchedule(access:Access,now=Date.now()){
   },access.checkFresh);
 }
 
-type QueueItem={id:number;topic:GuestMessageKind;ref:string;actor:string;show_id:number;booking_id:number|null;payload:string;created:string;status:string;archived:number;imported:number;payment:string};
+type QueueItem={inbox:number;callback:string|null;id:number;topic:GuestMessageKind;ref:string;actor:string;show_id:number;booking_id:number|null;payload:string;created:string;status:string;archived:number;imported:number;payment:string};
 const queued=`SELECT q.id,q.topic,q.booking_id,q.payload,q.created,b.status,b.archived,b.imported,b.payment,o.ref,o.actor,
+  ${guestInboxSql} inbox,CASE WHEN q.topic='corporate-acknowledgement' AND json_valid(o.enquiry) THEN json_type(o.enquiry,'$.callback') END callback,
   coalesce(b.show_id,json_extract(o.summary,'$.showId')) show_id
   FROM outbox q JOIN guest_orders o ON o.ref=json_extract(q.payload,'$.ref') AND o.booking_id IS q.booking_id
   LEFT JOIN bookings b ON b.id=o.booking_id`;
@@ -183,7 +184,12 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
   let state:'delivered'|'suppressed'|'failed'='delivered',reason=null,body=null;
   let fileCorporate:ReturnType<typeof prepareNotice>;
   if(!rule?.enabled){state='suppressed';reason='Notification disabled.'}
-  else if(topic==='pre-show'){
+  else if(!row.inbox){state='suppressed';reason='No linked guest inbox.'}
+  else if(topic==='corporate-acknowledgement'&&row.callback!=='false'){
+    // The release sends a request to the team for callbacks, never a quote
+    // acknowledgement to the guest. Recheck the saved intent on retries too.
+    state='suppressed';reason='No Corporate booking enquiry acknowledgement requested.';
+  }else if(topic==='pre-show'){
     const decision=reminderDecision({ref,booking:row.booking_id,show:payload.show,due:payload.due,revision:payload.revision},now,rule);
     state=decision.state;reason=decision.reason;body=decision.body;
   }else if(row.booking_id!==null&&pausedFor(row.booking_id,kindByTopic[topic]??'booking_update',now)){
@@ -196,6 +202,10 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     !db().prepare("SELECT 1 FROM receipts WHERE id=? AND booking_id=? AND amount=? AND amount>0 AND status IN ('deposit_paid','fully_paid')")
       .get(payload.receipt,row.booking_id,payload.amount))){
     state='suppressed';reason='Receipt changed or no longer eligible.';
+  }else if(topic==='payment-received'&&db().prepare(`SELECT 1 FROM message_deliveries d
+    JOIN outbox q ON q.id=d.outbox_id WHERE d.ref=? AND d.topic='payment-received' AND d.state='delivered'
+    AND q.booking_id=? AND json_extract(q.payload,'$.receipt')=? LIMIT 1`).get(ref,row.booking_id,payload.receipt)){
+    state='suppressed';reason='Receipt already filed.';
   }else if(topic==='waitlist-promotion'&&(payload.show!==show_id||row.booking_id!==null||
     !db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='enquiry_cases'").get()||
     !db().prepare(`SELECT 1 FROM enquiry_cases c JOIN shows s ON s.id=? WHERE c.ref=? AND c.status='promoted' AND c.archived=0

@@ -59,7 +59,7 @@ export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:strin
     (ownParty===undefined?staffShow(staff,'tables:manage',show)&&staffShow(staff,'bookings:manage',show):
       release&&!replay&&ownParty===id&&plan.parties.length===1),'Booking and table management access is required.',403);
   expectInput(p&&original,stale,409);
-  expectInput(Object.keys(data).every(k=>['show','key','revision','action','party','sources','version','tables'].includes(k))&&
+  expectInput(Object.keys(data).every(k=>['show','key','revision','action','party','sources','version','tables','reviewedPlan'].includes(k))&&
     Array.isArray(tables)&&tables.every(Number.isSafeInteger)&&Array.isArray(sources)&&sources.every(Number.isSafeInteger)&&
     (release?sources.length>1&&!tables.length:tables.length>0),stale);
   const guard=()=>{if(ownParty===undefined)assertBookingEditor(staff,p.ref,id,holder);};
@@ -99,7 +99,7 @@ export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:strin
     else claim.run(key,id,show,p.zone,t.code,revision+1);
   }
   const codes=(keys:number[])=>keys.map(key=>unit(key).code).join(', ');
-  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,
+  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,reviewedPlan:data.reviewedPlan,
     bookings:[{id,manualSet:true,table:targets[0]??sources[0],from:sources[0],released:release,guests:p.guests,
       sources,targets,code:codes(release?sources:targets),fromCode:codes(sources)}]});
   guard();

@@ -99,7 +99,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
               target="_blank" rel="noreferrer" className={s.link}>Ticket {i+1} · QR</a>:<span key={t.id}>Ticket {i+1} · {t.status.replaceAll('_',' ')}</span>)}
           </div></details>}
       </article>
-      {record.active&&<Editor record={record}/>}
+      {(record.active||record.canReseat)&&<Editor record={record}/>}
     </>}
   </>;
 }

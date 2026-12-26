@@ -63,6 +63,7 @@ test('A full promo has no checkout or fee. Receipt, order, source proof and tick
   assert.deepEqual([saved.total,saved.balance,saved.fee,saved.payment],[0,0,0,0]);
   assert.equal(placeGuest('a',d,key,quote.version,true).ref,saved.ref);
   const id=store.prepare('SELECT id FROM bookings WHERE ref=?').get(saved.ref)!.id;
+  assert.deepEqual(store.prepare('SELECT topic FROM outbox WHERE booking_id=?').all(id).map(r=>r.topic),['booking-confirmation']);
   for(const table of ['checkout_holds','checkout_decisions'])
     assert.equal(store.prepare('SELECT count(*) n FROM '+table+' WHERE booking_id=?').get(id)!.n,0);
   changePromotion(owner,{action:'disable',...active});

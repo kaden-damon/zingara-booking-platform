@@ -52,14 +52,17 @@ export async function reviewsCheck(page){
   await main.getByRole('combobox',{name:'Template version',exact:true}).selectOption('Example '+ref+'#1');
   await field('Booking reference').fill(ref);
   const checked=await compose('Preview message');
-  assert.equal(checked.message,'Hello Lake Guest, the performance starts at 18:00.');
+  const expected=['Hello Lake Guest, the performance starts at 18:00.','','AGE RESTRICTION',
+    'No children under 13 will be admitted. Guests aged 13–18 require parental guidance.',
+    'The Royal Countess is an adult-oriented dinner show and may include strong language, sexual innuendo and mature themes.'];
+  assert.equal(checked.message,expected.join('\n'));
   const filed=await compose('File in guest inbox');
   assert.equal(filed.reason,null);
   await go('/communications?mine=1&topic=custom-message&q='+ref);
   await field('Message search').fill('the performance starts');
   await press('Search');
   await main.getByRole('link',{name:'Open',exact:true}).click();
-  await main.getByText(checked.message,{exact:true}).waitFor();
+  for(const line of expected.filter(Boolean))await main.getByText(line,{exact:true}).waitFor();
   await go(path);
   await main.getByText('Invite a guest',{exact:true}).click();
   await main.getByLabel('Completed booking reference').fill(ref);

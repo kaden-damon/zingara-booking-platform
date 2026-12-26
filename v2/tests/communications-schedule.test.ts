@@ -70,7 +70,7 @@ test('quarter-hour polls start at the correct boundary and delayed workers finis
   const now=slot('2099-01-02');
   assert.equal(reminderDue(before.date,before.venue),now);
   store.exec("INSERT INTO review_preferences VALUES('declined',0,1)");
-  assert.equal(dispatchScheduled(now).delivered,3); // Immediate confirmations only.
+  assert.equal(dispatchScheduled(now).delivered,6); // Three booking confirmations and three receipts.
   assert.equal(dispatchScheduled(now+6*minute-1).delivered,0);
   const previous=changes();
   const report=dryRunSchedule(owner,now+6*minute);
@@ -103,7 +103,8 @@ test('a missed window cannot re-open on restart, and a cancelled show never rece
 test('a bounded cohort resumes after rollback and later polls without duplicate claims, historical replay or discarded overflow',()=>{
   const refs=Array.from({length:53},(_,i)=>buy('2099-01-08',i%2?'cape-town':'johannesburg').ref);
   const now=slot('2099-01-07')+14*minute;
-  dispatchScheduled(now-minute);dispatchScheduled(now-minute);
+  // Each of the 53 orders has one immediate confirmation and one receipt.
+  for(const amount of [50,50,6,0])assert.equal(dispatchScheduled(now-minute).delivered,amount);
   const previous=changes();
   const cohort=dryRunSchedule(owner,now).workflows[0];
   assert.deepEqual([cohort.total,cohort.eligible,cohort.pending],[53,50,3]);

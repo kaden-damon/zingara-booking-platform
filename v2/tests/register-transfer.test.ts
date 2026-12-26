@@ -233,9 +233,9 @@ function contact(ref:string,email:string){
   const snapshot=readBookingContact(owner,ref);
   saveBookingContact(owner,{...snapshot,values:{...snapshot.values,email},request:randomUUID()},access.check);
 }
-function delivery(ref:string,topic:string,show:number){
+function delivery(ref:string,topic:string,show:number,id?:number){
   const row=store.prepare(`SELECT outbox_id,state,attempts,body FROM message_deliveries
-    WHERE ref=? AND topic=? AND show_id=?`).get(ref,topic,show);
+    WHERE ref=? AND topic=? AND show_id=? AND (? IS NULL OR outbox_id=?)`).get(ref,topic,show,id??null,id??null);
   assert.ok(row);
   return row;
 }
@@ -248,17 +248,16 @@ test('failed confirmation and payment retries follow a transfer, even after anot
     bank:'Synthetic transfer test',received:'2026-01-01'});
   const receipts=lookup(ref)!.receipts;
   contact(ref,'');
-  assert.equal(dispatch().failed,2);
-  const topics=['booking-confirmation','payment-received'];
-  const ids=topics.map(topic=>{
-    const row=delivery(ref,topic,21);
-    assert.equal(row.state,'failed');
-    return Number(row.outbox_id);
-  });
+  assert.equal(dispatch().failed,3);
+  const rows=store.prepare('SELECT outbox_id,topic,state FROM message_deliveries WHERE ref=? AND show_id=21 ORDER BY outbox_id').all(ref);
+  const topics=rows.map(r=>String(r.topic));
+  assert.deepEqual(topics,['booking-confirmation','payment-received','payment-received']);
+  assert.ok(rows.every(row=>row.state==='failed'));
+  const ids=rows.map(row=>Number(row.outbox_id));
   transferBooking(access,command(ref,22));
   for(const [i,id] of ids.entries()){
     assert.equal(dispatch(Date.now(),access,id).failed,1);
-    const failed=delivery(ref,topics[i],22);
+    const failed=delivery(ref,topics[i],22,id);
     assert.equal(failed.state,'failed');
     assert.equal(failed.attempts,2);
     assert.equal(failed.body,null);
@@ -272,7 +271,7 @@ test('failed confirmation and payment retries follow a transfer, even after anot
   assert.equal(mailbox(booker,{q:ref},true).count,0);
   for(const [i,id] of ids.entries()){
     assert.equal(dispatch(Date.now(),access,id).delivered,1);
-    const sent=delivery(ref,topics[i],22);
+    const sent=delivery(ref,topics[i],22,id);
     assert.equal(sent.attempts,3);
     assert.equal(sent.outbox_id,id);
     const message=mailbox(booker,{q:ref,id:String(id)},true).body!;
@@ -280,7 +279,7 @@ test('failed confirmation and payment retries follow a transfer, even after anot
     assert.ok(message.message.includes('Johannesburg')&&message.message.includes('22 February 2099'));
     assert.throws(()=>dispatch(Date.now(),access,id),{status:409});
   }
-  assert.equal(mailbox(booker,{q:ref},true).count,2);
+  assert.equal(mailbox(booker,{q:ref},true).count,3);
   assert.deepEqual(lookup(ref)!.receipts,receipts);
 });
 

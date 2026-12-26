@@ -5,7 +5,7 @@ export type Seat = {guest:number;table:number;slot:number};
 export type TableSet = {sources:number[];version:string};
 export type Seating = TableSet & {seats:Seat[]};
 export type ContractZone={zone:Zone;guests:number;tables:number[]};
-export type ContractPlan={buyout:boolean;zones:ContractZone[];remaining:number;version:string};
+export type ContractPlan={buyout:boolean;standard?:true;zones:ContractZone[];remaining:number;version:string};
 export type Party = {
   id: number; ref: string; name: string; guests: number; zone: string; eligible: boolean;
   source?: number; claims?: string[]; seating?:Seating; tableSet?:TableSet; contract?:ContractPlan; zoneReview?:boolean;
@@ -51,9 +51,9 @@ export type Command = { show: number; revision: number; key: string; edits: Edit
 export type FloorAction =
   | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price';snapshot:string;confirm:true}
   | ({action:'seats'; party:number} & Seating)
-  | ({action:'table-set'|'release-set';party:number;tables:number[]} & TableSet)
+  | ({action:'table-set'|'release-set';party:number;tables:number[];reviewedPlan?:string} & TableSet)
   | ({action:'seat-note';party:number;version:string;note:string}&Seat)
-  | {action:'zone-tables'|'release-zone';party:number;zone:Zone;version:string;sources:number[];tables:number[]}
+  | {action:'zone-tables'|'release-zone';party:number;zone:Zone;version:string;sources:number[];tables:number[];reviewedPlan?:string}
   | ({action:'configure';id:number;publish:boolean;snapshot:string;confirm:true}&InventorySetting)
   | {action:'adopt';id:number;version:number;snapshot:string;confirm:true}
   | {action:'temporary'; id?:number; zone:Zone; code:string; capacity:number; price:number|null; disabled:boolean; note:string}
@@ -137,6 +137,14 @@ export function seatFits(unit: Unit, party: Party) {
     unit.locked === null && unit.assignment === null &&
     unit.status === 'available' && !unit.parent &&
     party.guests >= unit.min && party.guests <= unit.max;
+}
+
+// Unallocated Buyout guests have no zone to match yet. Individual holds
+// retain their remaining guests in the partial queue until staff resolve them.
+export function missingSingleFit(units:Unit[],party:Party,zone=''){
+  if(party.contract)return party.contract.zones.some(z=>!z.tables.length&&(!zone||z.zone===zone)&&
+    !units.some(t=>fitsContractZone(t,party,z)&&t.min<=z.guests&&t.max>=z.guests));
+  return (party.eligible||party.source!==undefined)&&(!zone||party.zone===zone)&&!units.some(t=>seatFits(t,party));
 }
 
 export function canRelease(unit:Unit,party:Party | undefined) {

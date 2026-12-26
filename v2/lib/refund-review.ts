@@ -6,6 +6,7 @@ import {readPayments} from './calendar-financial';
 import {owner,expectInput,type Access} from './access';
 import type {Actor} from './common';
 import {activeReceiptSql} from './receipt-evidence';
+import {verifyStaffSale} from './staff-sale-proof';
 import {db} from './db';
 
 const stale='Review the original receipts and saved allocation before continuing.';
@@ -32,8 +33,9 @@ export function refundEvidence(access:Access,ref:string){
   owner(access.user);
   access.checkFresh();
   const store=db();
-  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND source='online'`).get(ref);
+  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND (source='online' OR (source='admin' AND status='cancelled'))`).get(ref);
   expectInput(b&&Number(b.paid)>0&&Number(b.total)===Number(b.paid)+Number(b.balance),stale,409);
+  if(b.source==='admin')verifyStaffSale(Number(b.id),true);
   const id=String(b.id),paid=Number(b.paid);
   const payments=readPayments([{id,amountPaid:paid/100}]);
   const fees=payments.reduce((sum,p)=>sum+Math.round(Number(p.transactionFeeAmount)*100),0);

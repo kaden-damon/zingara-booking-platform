@@ -118,7 +118,7 @@ export function decideLocalCheckout(actor:string,key:string,outcome:'approved'|'
 }
 
 // Retry from the original timely decision. A failure rolls back the receipt,
-// passes, status, activity and message together, keeping the approval.
+// passes, status, activity and messages together, keeping the approval.
 export function fulfilCheckout(actor:string,key:string){
   const store=db();
   expectInput(store.isTransaction,unavailable,409);
@@ -167,6 +167,10 @@ function issueOrder(actor:string,row:{id:number;ref:string;details:string},summa
   captureDietaryConfirmation(row.id);
   store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
     .run(row.id,JSON.stringify({...summary,ref}));
+  // One separate payment envelope for the verified initial public payment.
+  // A fully discounted order has a zero ledger entry but no transaction.
+  if(summary.payment>0)store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
+    .run(row.id,JSON.stringify({ref,receipt:receipt.lastInsertRowid,amount:summary.payment}));
   placeConfirmedPartyInTransaction(Number(row.id));
 }
 export function issueGuestTickets(booking:number,guests:number,show:number,holder:string){

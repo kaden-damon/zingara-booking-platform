@@ -7,10 +7,12 @@ import {weekdayNames} from '@/lib/managementAnalytics';
 import {Download} from '../financial/Download';
 import s from '../../desk.module.css';
 
-type Props=Omit<ReturnType<typeof forecast>,'rows'>&{children:ReactNode};
-export function Filters({selected,permitted,options,children}:Props){
+type Props=Omit<ReturnType<typeof forecast>,'rows'>&{children:ReactNode;activity?:{bookingCreatedFrom:string;bookingCreatedTo:string}};
+export function Filters({selected,permitted,options,children,activity}:Props){
   const [draft,setDraft]=useState(selected);
-  const current=Object.entries(selected).every(([key,value])=>draft[key as keyof ForecastFilters]===value);
+  const path=activity?'/reports/management':'/reports/forecast';
+  const [range,setRange]=useState(activity);
+  const current=range?.bookingCreatedFrom===activity?.bookingCreatedFrom&&range?.bookingCreatedTo===activity?.bookingCreatedTo&&Object.entries(selected).every(([key,value])=>draft[key as keyof ForecastFilters]===value);
   const choices=options.filter(o=>draft.venue==='all'||o.venue===draft.venue);
   function update(name:keyof ForecastFilters,value:string){
     setDraft(previous=>({...previous,[name]:value,...(name==='venue'?{performanceId:''}:{})}));
@@ -22,13 +24,15 @@ export function Filters({selected,permitted,options,children}:Props){
     </select></label>;
   }
   return <>
-    <form className={s.form} action="/reports/forecast">
+    <form className={s.form} action={path}>
       <div className={s.tools}>
         <label>Venue<select name="venue" className="field" value={draft.venue} onChange={e=>update('venue',e.target.value)}>
           {permitted.length>1&&<option value="all">All venues</option>}
           {permitted.map(v=><option key={v} value={v}>{venues[v]}</option>)}
         </select></label>
-        {select('scope','Show scope',{future:'Current & future',all:'All matching dates'})}
+        {range?<>{(['bookingCreatedFrom','bookingCreatedTo'] as const).map(name=><label key={name}>{name==='bookingCreatedFrom'?'Booking from':'Booking to'}
+          <input type="date" className="field" name={name} value={range[name]} onChange={e=>setRange({...range,[name]:e.target.value})}/></label>)}</>:
+          select('scope','Show scope',{future:'Current & future',all:'All matching dates'})}
         <label>Performance from<input type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
           onChange={e=>update('performanceFrom',e.target.value)}/></label>
         <label>Performance to<input type="date" className="field" name="performanceTo" value={draft.performanceTo}
@@ -42,7 +46,7 @@ export function Filters({selected,permitted,options,children}:Props){
       <div className={s.tools}>
         {select('seatingZone','Seating zone',{all:'All',...Object.fromEntries(Object.values(zones).map(z=>[z,z]))})}
         {select('bookingType','Booking type',{all:'All',standard:'Standard',corporate:'Corporate'})}
-        {select('bookingStatus','Booking status',{all:'Active bookings',confirmed:'Confirmed',checked_in:'Checked in',
+        {select('bookingStatus','Booking status',{all:activity?'All':'Active bookings',confirmed:'Confirmed',checked_in:'Checked in',
           pending_payment:'Pending payment',cancelled:'Cancelled'})}
         {select('paymentStatus','Payment status',{all:'All',fully_paid:'Fully paid',deposit_paid:'Deposit paid',
           pending_payment:'Pending payment',comp_vip:'Complimentary'})}
@@ -54,10 +58,10 @@ export function Filters({selected,permitted,options,children}:Props){
           aria-pressed={days.includes(day)} onClick={()=>update('dayOfWeek',(days.includes(day)?
             days.filter(d=>d!==day):[...days,day]).sort().join(','))}>{weekdayNames[day].slice(0,3)}</button>)}
         <button className="primary" type="submit">Generate Report</button>
-        <a className={s.link} href="/reports/forecast">Clear</a>
+        <a className={s.link} href={path}>Clear</a>
       </div>
     </form>
-    {current?<><div className={s.bar}><h2>Performance demand</h2><Download kind="forecast" filters={selected}/></div>
+    {current?<>{!activity&&<div className={s.bar}><h2>Performance demand</h2><Download kind="forecast" filters={selected}/></div>}
       {children}</>:<p className={s.sub} role="status">Generate the report to apply these filters.</p>}
   </>;
 }

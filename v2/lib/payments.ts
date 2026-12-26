@@ -15,6 +15,8 @@ import {verifyAmendment} from './amend-proof';
 import {verifyTicketBooking} from './admission';
 import type {Actor} from './common';
 
+import {verifyStaffSale} from './staff-sale-proof';
+
 export function installReceipts(){
   db().exec(`CREATE TABLE IF NOT EXISTS eft_evidence (
     receipt INTEGER PRIMARY KEY REFERENCES receipts, request TEXT NOT NULL UNIQUE,
@@ -41,7 +43,7 @@ export function assertCollection(actor:Actor,ref:string){
   assertStaff(actor,'bookings:reconcile');
   if(actor.role==='owner')return;
   const row=db().prepare(`SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id
-    WHERE b.ref=? AND b.imported=0 AND b.source IN ('online','corporate-direct')`).get(ref);
+    WHERE b.ref=? AND b.imported=0 AND (b.source IN ('online','corporate-direct') OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))`).get(ref);
   const venue=String(row?.venue??'');
   assertStaff(actor,'bookings:manage',venue);
   assertStaff(actor,'bookings:reconcile',venue);
@@ -63,11 +65,13 @@ function receiptLedger(ref:string){
     json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') enquiry,
     json_extract(b.details,'$.gratuityAcceptance') acceptance,
     (SELECT max(id) FROM events WHERE target=b.ref AND action LIKE 'booking.%') revision
-    FROM bookings b WHERE ref=? AND imported=0 AND source IN ('online','corporate-direct')`).get(ref);
+    FROM bookings b WHERE ref=? AND imported=0 AND (source IN ('online','corporate-direct') OR (source='admin' AND payment IN ('deposit_paid','fully_paid')))`).get(ref);
   expectInput(b,'This payment record is unavailable.',404);
   const corporate=b.source==='corporate-direct';
   const lateEft=corporate&&b.status==='cancelled';
   if(corporate)verifyCorporateSettlement(Number(b.id));
+  if(b.source==='admin')verifyStaffSale(Number(b.id),true);
+  const displaced=b.source==='admin'&&!!db().prepare('SELECT buyout FROM shows WHERE id=?').get(b.show_id)?.buyout;
   const unpaidOverride=!corporate&&b.status==='confirmed'?overrideDue(Number(b.id)):undefined;
   const amendment=!corporate&&b.status==='confirmed'?verifyAmendment(Number(b.id)):null;
   const receipts=db().prepare(`SELECT r.id,r.amount,r.fee,r.status,e.received,e.bank,e.note,e.recorded,e.actor
@@ -78,14 +82,14 @@ function receiptLedger(ref:string){
   const sum=active.reduce((n,r)=>n+Number(r.amount),0);
   const payable=corporate?(lateEft||b.status==='pending_payment')&&['pending_payment','deposit_paid'].includes(String(b.payment)):
     (b.status==='confirmed'||b.status==='checked_in')&&(b.payment==='deposit_paid'||b.payment==='pending_payment'&&!!unpaidOverride);
-  const eligible=payable&&!b.archived&&
+  const eligible=payable&&!displaced&&!b.archived&&
     Number(b.balance)>0&&Number(b.total)-Number(b.paid)===b.balance&&sum===b.paid&&
     active.length===count;
   const manual=active.filter(r=>r.bank&&r.fee===0);
-  const correctable=!corporate&&!unpaidOverride&&(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
+  const correctable=!displaced&&!corporate&&!unpaidOverride&&(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
     active.length===count&&sum===b.paid&&Number(b.total)-Number(b.paid)===b.balance&&manual.length===1?
     {id:Number(manual[0].id),amount:Number(manual[0].amount),bank:String(manual[0].bank),status:String(manual[0].status)}:null;
-  const manageable=!corporate&&!amendment?.depositDue&&!amendment?.retired.length&&!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
+  const manageable=!displaced&&(b.source==='online'||b.source==='admin')&&!amendment?.depositDue&&!amendment?.retired.length&&!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
   const agreement=!corporate&&!b.archived&&b.origin==='customer_public'&&b.enquiry===null&&
     (b.status==='confirmed'||b.status==='checked_in')&&['deposit_paid','fully_paid'].includes(String(b.payment))&&
     !unpaidOverride&&Number(b.total)>0&&Number(b.paid)+Number(b.balance)===b.total&&sum===b.paid&&active.length===count&&
@@ -93,7 +97,7 @@ function receiptLedger(ref:string){
   const prior=b.acceptance?JSON.parse(String(b.acceptance)):null;
   const bound=agreement&&prior?.totalAmount===Number(b.total)/100&&prior?.showGratuityAmount===Number(b.gratuity)/100;
   const gratuity=agreement?{amount:Number(b.gratuity),accepted:bound&&typeof prior.accepted==='boolean'?prior.accepted as boolean:null}:null;
-  return {booking:b,receipts,gratuity,unpaidOverride,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
+  return {booking:b,receipts,gratuity,unpaidOverride,displaced,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
 }
 
 // An acknowledgement is evidence for the saved amounts only. It has no
@@ -200,6 +204,10 @@ export function recordEft(access:Access,input:Record<string,unknown>){
         captureDietaryConfirmation(Number(b.id));
       }else verifyCorporateSettlement(Number(b.id));
     }else{
+      if(b.source==='admin'){
+        verifyStaffSale(Number(b.id));
+        return {receipt,replay:false};
+      }
       if(unpaidOverride&&credit>=unpaidOverride)issueReinstatedTickets(access.user.id,ref,receipt);
       store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
         .run(b.id,JSON.stringify({ref,receipt,amount:credit}));

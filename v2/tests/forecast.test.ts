@@ -13,6 +13,7 @@ import {generateReport} from '../lib/calendar-report';
 import {saveComp} from '../lib/comp-booking';
 import {compShow} from '../lib/comp-desk';
 import {db} from '../lib/db';
+import {managementAnalytics} from '../lib/management-analytics';
 import {forecast,forecastExport} from '../lib/forecast';
 import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
@@ -83,6 +84,21 @@ test('SAST show scope, same-day performances, zero demand and saved split alloca
   assert.match(past.attention,/Capacity issue.*Zone unknown · 900/);
 });
 
+test('management acquisition separates legacy origin from snapshot provenance, archived sales, demand and receipt evidence',()=>{
+  const params={performanceId:'1',bookingCreatedFrom:'2024-03-14',bookingCreatedTo:'2024-03-14'};
+  const report=managementAnalytics(owner,params);
+  assert.deepEqual([report.core.bookings,report.core.guests,report.core.cancelled,report.payments.successfulPaymentCount],[4,50,1,0]);
+  assert.equal(report.snapshot,4);
+  assert.equal(report.unknown,4);
+  assert.equal(report.performanceDemand[0].guests,11);
+  assert.equal(report.sourceAnalysis.find(r=>r.source==='imported')?.guests,2);
+  assert.equal(managementAnalytics(owner,{...params,source:'imported'}).core.guests,2);
+  assert.equal(managementAnalytics(owner,{...params,bookingCreatedTo:'2024-03-13',bookingCreatedFrom:''}).core.guests,0);
+  assert.doesNotMatch(JSON.stringify(report),/ZNG-FIRST1|Private fictional/);
+  for(const input of [{scope:'all'},{bookingCreatedFrom:'2027-02-29'},{bookingCreatedFrom:['2026-02-28']},{...params,bookingCreatedTo:'2024-02-02'}])
+    assert.throws(()=>managementAnalytics(owner,input),{status:400});
+});
+
 test('primary section, activity source, payment, booking status and weekday use released forecast semantics',()=>{
   assert.deepEqual(query({seatingZone:'Middle Ring'})[0].zoneGuests,{gc:0,mr:2,pb:4,rb:0});
   assert.equal(query({seatingZone:'Private Booths'})[0].guests,0);
@@ -151,6 +167,7 @@ test('native settlement and complimentary evidence stay independent from later c
 
 test('venue scope before reads and exports, fresh session, shared lease, strict inputs and invalid allocations',async()=>{
   assert.throws(()=>forecast(finance,{}),{status:403});
+  assert.throws(()=>managementAnalytics(finance,{}),{status:403});
   await assert.rejects(forecastExport(finance,{}),{status:403});
   const {id:target,version,revision}=staffList(owner.user)[0];
   changeStaff(owner,{target,version,revision,role:'finance',venues:['cape-town']});
@@ -160,6 +177,7 @@ test('venue scope before reads and exports, fresh session, shared lease, strict 
   assert.equal(data.selected.venue,'cape-town');
   for(const filters of [{venue:'johannesburg'},{performanceId:'3'}]){
     assert.throws(()=>forecast(finance,filters),{status:403});
+    assert.throws(()=>managementAnalytics(finance,filters),{status:403});
     await assert.rejects(forecastExport(finance,filters),{status:403});
   }
   for(const filters of [{scope:'past'},{performanceFrom:'2025-02-30'},{...day,performanceTo:'2024-12-31'},

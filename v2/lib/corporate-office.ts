@@ -21,6 +21,7 @@ import {corporateCreate,corporateRecord,corporateShow} from './corporate-desk';
 import {changed,contract,digest,installCorporate,verifyCorporateBooking,type BookingOrigin,type Split,type Terms} from './corporate-proof';
 import {issueCorporateTickets} from './corporate-tickets';
 import {restoreExpired} from './corporate-recovery';
+import {contractClaims} from './floor-contract';
 import {reconcileAgreement} from './corporate-agreement';
 import {admissionCode,verifyTicketBooking} from './admission';
 import {amount,buyoutTerms,cents,revisePackage} from './buyout-packages';
@@ -37,7 +38,7 @@ function text(value:unknown,max:number){
   expectInput(typeof value==='string'&&value.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value),invalid);
   return value.trim();
 }
-function allocation(show:Show,value:unknown,guests:number,partial=false){
+function allocation(show:Pick<Show,'sections'>,value:unknown,guests:number,partial=false){
   expectInput(Array.isArray(value)&&value.length<=show.sections.length,'Check the seating allocation.');
   const seating:Split[]=value.map(a=>{
     expectInput(a&&typeof a==='object'&&Object.keys(a).every(k=>k==='zoneId'||k==='pax')&&positive(a.pax),invalid);
@@ -248,7 +249,7 @@ function operations(raw:unknown,prior:Terms['operations'],staff:string){
 
 const editFields={
   operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
-  allocation:['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
+  allocation:['seating'],'zone-entitlements-updated':['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
 };
 function change(access:Access,input:Input,command:Command){
   const {action,actor}=command;
@@ -271,7 +272,8 @@ function change(access:Access,input:Input,command:Command){
     assertBookingEditor(access.user,ref,id,holder);
     return {ref};
   }
-  expectInput(record.active,changed,409);
+  const split=action==='zone-entitlements-updated';
+  expectInput(split?record.canReseat:record.active,changed,409);
   const state=structuredClone(prior);
   let reason;
   if(action==='operations'){
@@ -298,12 +300,20 @@ function change(access:Access,input:Input,command:Command){
       WHERE id=?`).run(state.guests,state.seating[0].zoneId,JSON.stringify(state.seating),state.total,state.total-b.paid,state.ticket+addon,
         state.gratuity,state.discount,addon,JSON.stringify({...details,addons:state.extras}),id);
   }else{
-    expectInput(state.buyout&&show.buyout,changed,409);
-    if(action==='allocation'){
-      assertStaff(access.user,'tables:manage',show.venue);
-      const seating=allocation(show,input.seating,state.guests,true);
+    expectInput(split||state.buyout&&show.buyout,changed,409);
+    if(split||action==='allocation'){
+      // Direct is a booking entitlement change. It cannot change the party
+      // total or move tables. Partial allocations remain a Buyout operation.
+      if(!split)assertStaff(access.user,'tables:manage',show.venue);
+      const seating=allocation(split?{sections:show.allocationSections}:show,input.seating,state.guests,!split);
+      if(split){
+        contractClaims(show.id,id,false);
+        if(b.balance)expectInput(!tickets.length,changed,409);
+        else verifyTicketBooking(ref,show.id);
+      }
       expectInput(tables.every(t=>seating.find(s=>s.zoneId===t.zone)?.pax===state.seating.find(s=>s.zoneId===t.zone)?.pax),
         'Keep assigned zone counts or review the tables first.',409);
+      if(split&&digest(seating)===digest(state.seating))return {ref};
       state.seating=seating;
       db().prepare('UPDATE bookings SET zone=?,entitlements=? WHERE id=?')
         .run(seating[0]?.zoneId??null,JSON.stringify(seating),id);

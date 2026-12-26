@@ -5,7 +5,7 @@ import {expectInput} from './access';
 import type {Zone} from './common';
 import {changed,exists,type NativeBooking,type Terms} from './corporate-proof';
 
-// The release uses effective *operational* capacity for reinstatement only.
+// Reinstatement and existing Corporate seating use operational capacity.
 // Merged rows and their children must not become extra temporary seats.
 export function recoveryUnits(show:number):CapacityTable[]{
   const exclude=exists('floor_operational_units')?`AND NOT EXISTS (

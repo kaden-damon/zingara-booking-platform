@@ -113,10 +113,10 @@ test('Checkout approval, fulfilment, ticket records, local inbox, payable link a
   assert.equal(paid.milestones[0].receipts,1);
   assert.equal(paid.milestones[0].issued,3);
   assert.equal(paid.milestones[0].confirmation,null);
-  assert.equal(paid.queue.messages?.pending,1);
+  assert.equal(paid.queue.messages?.pending,2);
   dispatch();
   assert.equal(recent().milestones[0].confirmation,'delivered');
-  assert.equal(recent().queue.messages?.delivered,1);
+  assert.equal(recent().queue.messages?.delivered,2);
   const {id}=actOnLink(owner,{action:'create',ref,revision:linkPanel(owner.user,ref)!.revision,request:randomUUID()});
   assert.equal(recent().payment.activeLinks,1);
   assert.ok(!JSON.stringify(recent()).includes(id));

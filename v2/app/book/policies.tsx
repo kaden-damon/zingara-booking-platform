@@ -5,17 +5,7 @@ import { getRoyalDecree, royalDecrees } from '@/lib/royalDecrees';
 import PaymentBrandMarks from '@/app/components/PaymentBrandMarks';
 import s from './book.module.css';
 
-// The release catalogue stays on the server. Only the requested document
-// and the checkout's verified links are sent to the signed-in guest.
-function policyLink(slug:string) {
-  const policy=getRoyalDecree(slug);
-  if (!policy) notFound();
-  return <a href={'/book?policy='+policy.slug} target="_blank" rel="noreferrer">{policy.title}</a>;
-}
-
-export function BookingAgreement() {
-  return <span>I have read and agree to the {policyLink('terms-and-conditions')}, {policyLink('booking-terms')} and {policyLink('booking-and-cancellation-policy')}.</span>;
-}
+export {BookingAgreement} from './agreement';
 
 export function LegalCentre({slug}:{slug:string|string[]}) {
   const policy=typeof slug==='string' ? getRoyalDecree(slug) : null;

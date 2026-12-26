@@ -7,7 +7,7 @@ import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {atomic,db} from '../lib/db';
 import {installAuth} from '../lib/auth-store';
 import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
-import {editOf,type Plan,type Seat} from '../lib/floor-model';
+import {editOf,missingSingleFit,type Plan,type Seat} from '../lib/floor-model';
 import {chairEvidence,moveOwnPartyInTransaction,readFloor,resizePartyInTransaction,saveFloor} from '../lib/floor-store';
 import {floorReview} from '../lib/floor-planning';
 import {manageFloor} from '../lib/floor-operations';
@@ -67,6 +67,9 @@ test('partial holds keep original guest and chair indexes outside automatic allo
   assert.deepEqual(source(held).seating?.seats,seats);
   assert.equal(source(held).eligible,false);
   assert.equal(floorReview(owner,1).assignments.length,0);
+  assert.equal(floorReview(owner,1).guests,3);
+  assert.equal(floorReview(owner,1).waiting,1);
+  assert.equal(missingSingleFit(held.units,source(held)),false);
   assert.deepEqual(floorReview(owner,1).zones.find(z=>z.zone===zone)?.partial,[{ref:p.ref,remaining:3}]);
   assert.throws(()=>manageFloor(owner,command(plan,[chair(plan,'B',1)])),{status:409});
   assert.throws(()=>manageFloor(owner,{...command(held,[]),sources:[]}),{status:409});
@@ -204,6 +207,9 @@ test('an unclaimed imported row still contributes demand but cannot enter a nati
   assert.equal(source(changed).seating,undefined);
   assert.equal(source(changed).tableSet,undefined);
   assert.equal(floorReview(owner,6).assignments.length,0);
+  const proposal=floorReview(owner,6).zones.find(z=>z.zone===zone)!.proposals[0];
+  assert.equal(proposal.party,null);
+  assert.deepEqual(proposal.choices,[]);
   assert.equal(changed.areas.find(a=>a.zone===zone)?.active,4);
   assert.throws(()=>manageFloor(owner,command(plan,[chair(plan,'A',1)])),{status:409});
 });
@@ -349,4 +355,49 @@ test('a former approval cannot be replayed as current evidence after a complete 
   assert.throws(()=>manageFloor(owner,setRequest(next,'C','D')),{status:409});
   reset.run(next.revision,party.id);
   assert.deepEqual(read(14),next);
+});
+
+test('the shortage review offers whole-party alternatives under the exact editor and current demand, including after capacity creation',()=>{
+  const show=15,plan=fixture(show,8),party=source(plan),before=financial(party.id);
+  const area=()=>floorReview(owner,show).zones.find(z=>z.zone===zone)!;
+  const first=area();
+  assert.equal(missingSingleFit(plan.units,party),true);
+  assert.equal(missingSingleFit(plan.units,party,'middle-ring'),false);
+  assert.deepEqual(first.proposals[0].choices,[]);
+  assert.equal(first.extra,8);
+  assert.equal(first.unused,0);
+  assert.deepEqual(first.suggested,[{capacity:8,count:1}]);
+  const created=manageFloor(owner,{action:'capacity',zone,show,key:randomUUID(),revision:plan.revision,
+    confirm:true,capacities:[8],snapshot:floorReview(owner,show).snapshot});
+  assert.equal(area().shortfall,0);
+  assert.equal(area().available,first.available+8);
+  assert.equal(area().waiting,1);
+  assert.equal(missingSingleFit(created.units,source(created)),false);
+  const alternative=manageFloor(owner,{action:'temporary',code:'Terrace',zone,show,capacity:10,key:randomUUID(),
+    disabled:false,note:'',price:null,revision:created.revision});
+  const offer=area().proposals[0];
+  assert.equal(offer.choices.length,2);
+  assert.equal(offer.recommended,offer.choices[0]);
+  const selected=chair(alternative,'Terrace',1).table;
+  assert.equal(offer.choices[1],selected);
+  const ref=party.ref,editor=randomUUID();
+  const lock=changeBookingLock(access,{action:'acquire',ref,editor}).lock!;
+  const holder=requiredHolder(editor,lock.id);
+  const reviewed={...setRequest(alternative,'Terrace'),reviewedPlan:floorReview(owner,show).snapshot};
+  assert.throws(()=>manageFloor(owner,reviewed),{status:403});
+  assert.throws(()=>manageFloor(owner,{...reviewed,tables:offer.choices},access.check,holder),{status:409});
+  assert.throws(()=>manageFloor(owner,{...reviewed,reviewedPlan:'stale'},access.check,holder),{status:409});
+  // A new booking can change demand without changing the drawing revision.
+  const foreign=source(fixture(16));
+  store.prepare('UPDATE bookings SET show_id=? WHERE id=?').run(show,foreign.id);
+  assert.throws(()=>manageFloor(owner,reviewed,access.check,holder),{status:409});
+  store.prepare('UPDATE bookings SET show_id=16 WHERE id=?').run(foreign.id);
+  const saved=manageFloor(owner,reviewed,access.check,holder);
+  assert.deepEqual(manageFloor(owner,reviewed,access.check,holder),saved);
+  assert.equal(source(saved).source,selected);
+  assert.equal(area().waiting,0);
+  assert.equal(area().reserved,10);
+  assert.equal(store.prepare("SELECT json_extract(data,'$.reviewedPlan') plan FROM events WHERE action='floor.saved' AND target='15'").get()?.plan,reviewed.reviewedPlan);
+  assert.deepEqual(financial(party.id),before);
+  changeBookingLock(access,{action:'release',ref,editor,lockId:lock.id});
 });

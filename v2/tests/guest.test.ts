@@ -55,7 +55,8 @@ test('one confirmed booking, receipt and local capture per key, gross excludes f
   assert.equal(submit(d,key).ref,booking.ref);
   assert.throws(()=>submit({...d, guests:4},key),/already processed/);
   assert.equal(performanceById(1)!.offers.find(x=>x.zone===d.zone)?.remaining,before.remaining-3);
-  for(const table of ['bookings','receipts','outbox','events']) assert.equal(connection.prepare('SELECT count(*) n FROM '+table).get()?.n,1);
+  assert.deepEqual(connection.prepare('SELECT topic FROM outbox ORDER BY id').all().map(r=>r.topic),['booking-confirmation','payment-received']);
+  for(const table of ['bookings','receipts','events']) assert.equal(connection.prepare('SELECT count(*) n FROM '+table).get()?.n,1);
   assert.equal(connection.prepare('SELECT status FROM receipts').get()?.status,'deposit_paid');
   assert.equal(ownOrders('other').length,0);
   assert.throws(()=>ownOrder('other',booking.ref));
@@ -109,7 +110,7 @@ test('a late outbox failure rolls back fulfilment and recovers the same approval
   const tables=['customers','bookings','receipts','tickets','admission_tickets','guest_orders','events','outbox','checkout_decisions'];
   const before=tables.map(total);
   const change=()=>tables.map((t,i)=>total(t)-before[i]);
-  connection.exec("CREATE TRIGGER fail_capture BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT,'outbox fault'); END;");
+  connection.exec("CREATE TRIGGER fail_capture BEFORE INSERT ON outbox WHEN new.topic='payment-received' BEGIN SELECT RAISE(ABORT,'outbox fault'); END;");
   try{assert.throws(()=>submit(draft,key),/outbox fault/);}
   finally{connection.exec('DROP TRIGGER fail_capture');}
   assert.deepEqual(change(),[1,1,0,0,0,1,0,0,1]);
@@ -118,7 +119,7 @@ test('a late outbox failure rolls back fulfilment and recovers the same approval
   assert.ok(pending.checkout&&!pending.checkout.closed&&pending.checkout.approved);
   const booking=submit(draft,key);
   assert.equal(booking.tickets.length,3);
-  assert.deepEqual(change(),[1,1,1,3,3,1,1,1,1]);
+  assert.deepEqual(change(),[1,1,1,3,3,1,1,2,1]);
   assert.equal(recoverGuest('self',key).ref,booking.ref);
 });
 
@@ -192,7 +193,8 @@ test('lost confirmation survives closed sales and retry without a second capture
   assert.equal(connection.prepare('SELECT count(*) n FROM bookings WHERE show_id=12').get()?.n,1);
   assert.equal(count('tickets'),request.guests);
   assert.equal(connection.prepare('SELECT count(*) n FROM admission_tickets WHERE show_id=12').get()?.n,request.guests);
-  for (const table of ['guest_orders','receipts','outbox']) assert.equal(count(table),1);
+  for (const table of ['guest_orders','receipts']) assert.equal(count(table),1);
+  assert.equal(count('outbox'),2);
   assert.equal(connection.prepare('SELECT count(*) n FROM events WHERE target=?').get(placed.ref)?.n,1);
   connection.exec("UPDATE shows SET status='active' WHERE id=12");
   assert.notEqual(submit(request,randomUUID()).ref,placed.ref);

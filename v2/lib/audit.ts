@@ -6,7 +6,7 @@ import type {Actor,Venue} from './common';
 
 const alerts="('auth.rate-limit','auth.reset','auth.disabled','auth.recovery-started','auth.sessions-ended','auth.other-sessions-revoked')";
 const location="json_extract(e.data,'$.atVenue')";
-const outcome=`CASE WHEN e.action IN ('auth.rate-limit','report.blocked') THEN 'blocked'
+const outcome=`CASE WHEN e.action IN ('auth.rate-limit','report.blocked','booking.potential-duplicate-prevented') THEN 'blocked'
     WHEN e.action IN ('report.failed','checkout.failed') THEN 'failed' ELSE 'success' END`;
 const category="substr(e.action,1,instr(e.action||'.','.')-1)";
 export type EventFilters=Partial<Record<'action'|'actor'|'category'|'reference'|'venue'|'outcome'|'from'|'to'|'older'|'q',string>>;

@@ -13,7 +13,7 @@ import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import {attendee,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
 import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
-import {contractPlan} from './floor-contract';
+import {contractPlan,staffSaleClaims} from './floor-contract';
 import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
 
 export class FloorError extends Error {
@@ -188,6 +188,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   }
   const bookings = store.prepare(`
     SELECT b.id,b.ref,b.guests,b.zone,b.status,b.entitlements,b.imported,b.source,b.payment,b.total,b.paid,b.balance,b.details,
+      json_type(b.details,'$.staffSale') IS NOT NULL saleEvidence,
       ${bookingGuestSql()} AS name,CASE WHEN b.source='online' AND b.imported=0 AND b.status='confirmed' AND b.entitlements='[]'
         AND b.paid>0 AND b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
         AND json_extract(b.details,'$.guestAmendment') IS NULL AND json_extract(b.details,'$.valueAllocation') IS NULL
@@ -197,6 +198,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
     ORDER BY b.imported,b.created DESC,b.id
   `).all(show).map(row=>({id:Number(row.id),ref:String(row.ref),name:String(row.name),
     partySize:Number(row.guests),status:String(row.status),native:!row.imported,corporate:!row.imported&&row.source==='corporate-direct',
+    staffSale:!row.imported&&(!!row.saleEvidence||row.source==='admin'&&row.payment!=='comp_vip'),
     version:createHash('sha256').update(JSON.stringify(row)).digest('hex'),zoneReview:!!row.zoneReview,
     zoneId:String(row.zone??'') as Zone,zoneEntitlements:JSON.parse(String(row.entitlements))}));
   const inventory: Plan['inventory'] = [];
@@ -244,7 +246,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
     const allocations = row.zoneEntitlements;
     const oneZone = Array.isArray(allocations) && (!allocations.length ||
       (allocations.length===1 && allocations[0]?.zoneId===row.zoneId && allocations[0]?.pax===row.partySize));
-    const active=assignable && row.native && !row.corporate && row.status==='confirmed' && oneZone && allowed.has(row.zoneId);
+    const active=assignable && row.native && !row.corporate && !row.staffSale && row.status==='confirmed' && oneZone && allowed.has(row.zoneId);
     const party = {
       id:Number(row.id),ref:String(row.ref),name:String(row.name),guests:row.partySize,
       zone:row.zoneId,eligible:active && !claims.has(row.id),claims:claims.get(row.id)??[]
@@ -364,7 +366,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
       const booking=bookings[index], seats=stored.get(p.id)??[],set=manual.get(p.id);
       if(set&&(!set.valid||set.sources.length!==p.claims?.length||seats.length||p.source!==undefined))unsafe.add(p.id);
       if(unsafe.has(p.id)){p.eligible=false;delete p.source;continue;}
-      if(!booking.native||booking.corporate||booking.status!=='confirmed'||!allowed.has(booking.zoneId)||
+      if(!booking.native||booking.corporate||booking.staffSale||booking.status!=='confirmed'||!allowed.has(booking.zoneId)||
         !(p.eligible||p.source!==undefined||seats.length||set))continue;
       const entitlements=booking.zoneEntitlements;
       if(!Array.isArray(entitlements)||entitlements.length&&!(entitlements.length===1&&
@@ -386,8 +388,8 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   }
   if(canSeat&&ownParty===undefined&&(assignable||performance.buyout&&String(performance.date)>=today()&&
     !['archived','venue_closure'].includes(String(performance.status)))){
-    for(const [i,party] of parties.entries())if(bookings[i].corporate){
-      const contract=contractPlan(show,party,units,allowed,!!performance.buyout);
+    for(const [i,party] of parties.entries())if(bookings[i].corporate||bookings[i].staffSale){
+      const contract=contractPlan(show,party,units,allowed,!!performance.buyout,bookings[i].staffSale);
       if(contract)party.contract=contract;
     }
   }
@@ -670,24 +672,77 @@ export function resizePartyInTransaction(actor:Actor,ref:string,guests:number,mo
      after.guests!==guests || review()!==evidence)throw new FloorError('Review the changed booking and seating.',409);
 }
 
+// Staff sales own one agreement across all their zones. Cancellation is
+// one floor revision even if the staff member seated those zones separately.
+function releaseStaffSale(actor:Actor,show:number,id:number){
+  const store=db();
+  if(store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'valid'").get(id)||
+     store.prepare("SELECT 1 FROM events WHERE target=(SELECT ref FROM bookings WHERE id=?) AND action='ticket.admitted'").get(id))
+    throw new FloorError('Review this booking before cancellation.',409);
+  const {proof,owned}=staffSaleClaims(show,id);
+  if(!owned.length)return;
+  const {revision,parties}=snapshot(show,actor);
+  const party=parties.find(p=>p.id===id);
+  if(!party?.contract?.standard||party.contract.remaining!==0)throw new FloorError(seatingChanged,409);
+  const sources=owned.map(t=>Number(t.table_id)),code=owned.map(t=>String(t.code)).join(', ');
+  const released=store.prepare(`UPDATE tables SET booking_id=NULL,status='available'
+    WHERE booking_id=? AND show_id=? AND status='booked' AND parent_id IS NULL AND configured=1
+      AND NOT EXISTS(SELECT 1 FROM floor_seats WHERE table_id=tables.id)
+      AND NOT EXISTS(SELECT 1 FROM floor_table_claims WHERE table_id=tables.id)
+      AND NOT EXISTS(SELECT 1 FROM floor_positions WHERE table_id=tables.id AND assignment IS NOT NULL)
+      AND EXISTS(SELECT 1 FROM floor_contract_claims c WHERE c.table_id=tables.id AND c.booking_id=? AND c.show_id=?
+        AND c.zone=tables.zone AND c.code=tables.code AND c.agreement=?)`).run(id,show,id,show,'staff-sale:'+proof.version);
+  const removed=store.prepare('DELETE FROM floor_contract_claims WHERE booking_id=? AND show_id=? AND agreement=?')
+    .run(id,show,'staff-sale:'+proof.version);
+  if(removed.changes!==owned.length||released.changes!==owned.length)throw new FloorError(seatingChanged,409);
+  const key=randomUUID();
+  const digest=createHash('sha256').update(JSON.stringify([actor.id,key,show,revision,id,proof.version,owned])).digest('hex');
+  store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
+    .run(key,show,revision+1,actor.id,digest);
+  audit(actor.id,'floor.saved',String(show),{revision:revision+1,staffSale:true,cancellation:true,
+    bookings:[{id,table:sources[0],from:sources[0],released:true,guests:proof.guests,code,fromCode:code,
+      sources,targets:[],zones:party.contract.zones.filter(z=>z.tables.length)}]});
+}
+
 // Internal booking lifecycle only. Never return a floor snapshot or accept a
 // client-selected seat. The caller owns ticket, payment and session checks.
 export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:number|null,move:()=>void,staffOperation=false,restrictedReason?:string):{table:string|null}{
   const store=db();
   if(!store.isTransaction)throw new FloorError('Open the booking transaction before changing the floor.',409);
-  const read=store.prepare(`SELECT b.id,b.guests,b.zone,b.show_id,b.status,b.entitlements,b.source,o.actor
+  const read=store.prepare(`SELECT b.id,b.guests,b.zone,b.show_id,b.status,b.entitlements,b.source,b.payment,b.paid,b.balance,o.actor
     FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE b.ref=? AND b.imported=0 AND b.archived=0 AND (
-      (b.source='online' AND b.payment<>'comp_vip') OR
-      (b.source='admin' AND b.payment='comp_vip' AND json_extract(b.details,'$.bookingOrigin')='admin_staff')
+      (b.source='online' AND b.payment<>'comp_vip' AND json_type(b.details,'$.staffSale') IS NULL) OR
+      (b.source='admin' AND json_extract(b.details,'$.bookingOrigin')='admin_staff' AND (
+        (b.payment='comp_vip' AND json_type(b.details,'$.staffSale') IS NULL) OR
+        (b.payment IN ('deposit_paid','fully_paid') AND json_type(b.details,'$.staffSale')='object')
+      ))
     )`);
   const before=read.get(ref);
   if(!before)throw new FloorError('Booking unavailable.',404);
-  const id=Number(before.id),show=Number(before.show_id),comp=before.source==='admin';
+  const id=Number(before.id),show=Number(before.show_id),comp=before.payment==='comp_vip';
+  const staffSale=before.source==='admin'&&!comp;
   // This staff cancellation can only release the booking's existing claim.
   // The internal COMP order identity is never a self-service privilege.
   if(staffOperation&&(!staffShow(actor,'bookings:manage',show)||
     destination!==null&&!staffShow(actor,'bookings:manage',destination)))throw new FloorError('Booking unavailable.',403);
+  if(staffSale){
+    if(staffOperation!==true||destination!==null||restrictedReason!==undefined)throw new FloorError('Booking unavailable.',403);
+    if(before.status!=='confirmed')throw new FloorError('Review this booking before cancellation.',409);
+    installFloor();
+    releaseStaffSale(actor,show,id);
+    const result:unknown=move();
+    const after=read.get(ref);
+    if(result instanceof Promise||!after||after.id!==id||after.status!=='cancelled'||after.show_id!==show||
+       after.source!==before.source||after.actor!==before.actor||after.payment!==before.payment||
+       after.paid!==before.paid||after.balance!==before.balance||after.entitlements!==before.entitlements||
+       after.guests!==before.guests||after.zone!==before.zone||!staffShow(actor,'bookings:manage',show)||
+       store.prepare('SELECT 1 FROM tables WHERE booking_id=? UNION ALL SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(id,id)||
+       store.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='cancelled'").get(id)?.n!==before.guests||
+       store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'cancelled'").get(id))
+      throw new FloorError('The booking changed. Review this request again.',409);
+    return {table:null};
+  }
   if(comp?!staffShow(actor,'bookings:manage',show):!staffOperation&&before.actor!==actor.id&&actor.role!=='owner')
     throw new FloorError('Booking unavailable.',404);
   const special=restrictedReason!==undefined;

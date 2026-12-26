@@ -1,5 +1,6 @@
 import {PromoFilter} from './promo-filter';
 import {promoDiscountLabel,promoStateLabel} from '../../lib/register-promo';
+import {StaffTickets} from './StaffTickets';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Search} from 'lucide-react';
@@ -49,6 +50,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const contact=b?readBookingContact(actor,b.ref):undefined;
   return <div className={s.wrap}>
     <div className={s.heading}><h1>Bookings</h1><span>{total.toLocaleString('en-ZA')} {total===1?'result':'results'}</span>
+      <Link prefetch={false} className="secondary" href="/bookings/new">New booking</Link>
       <Link prefetch={false} className="secondary" href="/corporate">Corporate Direct</Link>
       {canStaff(actor,'settings:manage')&&<Link prefetch={false} className="secondary" href="/corporate?mode=buyout">Full Show Buyout</Link>}
       <Link prefetch={false} className="secondary" href={'/reports?'+scope}>Report <ArrowUpRight size={15}/></Link>
@@ -123,7 +125,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
         {detail.distribution&&<><dt>Guest allocation</dt><dd>{detail.distribution.summary}</dd>
           <dt>Paid / COMP</dt><dd>{detail.distribution.paidPax} / {detail.distribution.complimentaryPax}</dd></>}
-        {detail.needsAllocationReview&&<><dt>Guest allocation</dt><dd role="alert">Review the Corporate agreement.</dd></>}
+        {detail.needsAllocationReview&&<><dt>Guest allocation</dt><dd role="alert">{b.source==='admin'?'Review the staff booking and receipt.':'Review the Corporate agreement.'}</dd></>}
         {detail.entitlements.map(({zoneId,pax},index)=><div key={zoneId+index}>
           <dt>{getDisplayZoneTitle(zoneId) || label(zoneId)}</dt><dd>{pax} {pax===1?'guest':'guests'}</dd>
         </div>)}
@@ -140,7 +142,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <AmendGuests key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
       {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
       {canStaff(actor,'tables:manage',b.venue)&&<Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>}
-      {actor.role!=='owner'&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&b.total>0&&b.paid>0&&
+      {actor.role!=='owner'&&canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&(b.source==='online'||b.source==='admin')&&b.total>0&&b.paid>0&&
         detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)&&<ManageBooking key={b.ref} reference={b.ref} staff register/>}
       {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&b.total>0&&
         (b.paid>0&&detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)||
@@ -158,7 +160,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <h3>Payment</h3><p>{states[b.payment]??label(b.payment)}</p>
       <dl><dt>Booking total</dt><dd>{money(b.total)}</dd><dt>Recorded paid</dt><dd>{money(b.paid)}</dd>
         <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
-      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct')&&b.ref.startsWith('ZNG-')&&
+      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&b.total>0))&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
       {b.promoCode&&<dl>
         <dt>Promo Code</dt><dd>{b.promoCode}</dd>
@@ -171,6 +173,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd>{money(Number(r.amount))}</dd>
         {!!r.fee&&<><dt>Transaction fee</dt><dd>{money(Number(r.fee))}</dd></>}</div>)}</dl>:<p>No recorded entries</p>}
       <h3>Ticket records</h3>
+      {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.source==='admin'&&b.total>0&&
+        ['confirmed','checked_in'].includes(b.status)&&<StaffTickets reference={b.ref}/>}
       {detail.tickets.length?<dl>{detail.tickets.map(r=><div key={String(r.status)}><dt>{label(String(r.status))}</dt><dd>{String(r.n)}</dd></div>)}</dl>:<p>No ticket records</p>}
       <section aria-label="Booking activity" className={s.activity}>
         <h3>Activity timeline</h3>

@@ -8,7 +8,7 @@ import {audit,atomic,db} from './db';
 import {settings} from './availability';
 import {assertShow,assertStaff} from './staff';
 import {assertManifest,chairAnnotations,exclusiveBooking,type ManifestKind} from './manifest-scope';
-import {contractClaims} from './floor-contract';
+import {contractClaims,staffSaleClaims} from './floor-contract';
 import {expectInput,type Access} from './access';
 import {installFloor} from './floor-store';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
@@ -106,6 +106,8 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
   for(const record of records){
     if(exclusive&&record.id!==exclusive)continue;
     if(!record.imported&&record.source==='corporate-direct')contractClaims(show,Number(record.id),!!exclusive);
+    if(!record.imported&&record.source==='admin'&&['deposit_paid','fully_paid'].includes(String(record.payment)))
+      staffSaleClaims(show,Number(record.id));
     const details=JSON.parse(String(record.details));
     const edited=record.edited?JSON.parse(String(record.edited)):null;
     const id=String(record.id),held=claims.get(id)??[];

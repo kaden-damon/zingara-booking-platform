@@ -1,3 +1,4 @@
+import {privateMessageLink} from '../../lib/guest-copy';
 import {operationalAccess} from '../../lib/communications-operational';
 import {IssueInbox} from './issue-inbox';
 import {noticeScope} from '../../lib/communications-staff';
@@ -15,10 +16,9 @@ const labels={delivered:'Filed',failed:'Failed',suppressed:'Suppressed'};
 function Message({text,kind}:{text:string;kind:string}){
   const origin='http://localhost:4270';
   return <div className={s.copy}>{text.split('\n').map((line,i)=>{
-    if(kind==='balance-link'&&/^Payment link: http:\/\/localhost:4270\/book\/balance\?link=[a-f0-9-]{36}$/.test(line))
-      return <a className={s.link} key={i} href={line.slice('Payment link: '.length)}>Payment link</a>;
-    if(kind==='post-show-review'&&/^RATE YOUR EXPERIENCE: http:\/\/localhost:4270\/communications\/reviews\/guest\?invitation=[a-f0-9-]{36}$/.test(line))
-      return <Link key={i} className={s.link} prefetch={false} href={line.slice(line.indexOf(origin)+origin.length)}>RATE YOUR EXPERIENCE ↗</Link>;
+    const link=privateMessageLink(kind,line);
+    if(link)return kind==='balance-link'?<a className={s.link} key={i} href={link.href}>{link.label}</a>:
+      <Link key={i} className={s.link} prefetch={false} href={link.href}>{link.label} ↗</Link>;
     const action=kind!=='review-reply'&&kind!=='custom-message'&&line.match(/^(.*?): (http:\/\/localhost:4270\/book\?[A-Za-z0-9_=&%-]+)$/);
     return <div key={i}>{action?<Link className={s.link} prefetch={false} href={action[2].slice(origin.length)}>{action[1]} ↗</Link>:line||<br/>}</div>
   })}</div>

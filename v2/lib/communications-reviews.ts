@@ -11,7 +11,7 @@ import {assertStaffAvailable} from './maintenance';
 import {expectInput,type Access} from './access';
 import {settings} from './availability';
 import {atomic,audit,db} from './db';
-import {format} from './guest-copy';
+import {format,guestInboxSql} from './guest-copy';
 import {staffVenues} from './staff';
 import type {Actor,Venue} from './common';
 
@@ -91,7 +91,7 @@ const candidates=`SELECT o.ref,o.actor,b.id booking,b.status,b.payment,b.show_id
   EXISTS(SELECT 1 FROM tickets t WHERE t.booking_id=b.id AND t.status='checked_in') attended,
   json_extract(b.details,'$.customer.email') email,json_extract(b.details,'$.customer.name') name
   FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
-  WHERE b.imported=0 AND b.archived=0 AND o.actor NOT LIKE 'internal-comp:%' AND b.status IN ('confirmed','checked_in')
+  WHERE b.imported=0 AND b.archived=0 AND ${guestInboxSql} AND b.status IN ('confirmed','checked_in')
   AND b.payment IN ('deposit_paid','fully_paid','comp_vip') AND s.status NOT IN ('cancelled','archived')`;
 function eligible(row:Candidate,now:number){
   return getReviewEligibilityReason({archivedAt:null,bookingReference:row.ref,bookingStatus:row.status,paymentStatus:row.payment,
@@ -160,9 +160,12 @@ function issue(row:Candidate,kind:Invitation['kind'],issuer:string,now:number){
   }
   const id=randomUUID(),url='http://localhost:4270/communications/reviews/guest?invitation='+id;
   const verified=getReviewGuestType({checkedIn:!!row.attended,invitationType:kind})==='verified';
-  const lines=invitationText.split('\n').map(line=>line==='{{reviewUrl}}'?{label:'RATE YOUR EXPERIENCE',url}:
-    line.replace('{{customerName}}',()=>recipient.name).replace('{{showName}}',()=>settings().showTitle));
-  const delivery=kind==='manual_link'?null:file(row,'post-show-review',now,format(row.email,'Rate your Zingara experience',lines,true));
+  const show=settings().showTitle;
+  const lines=invitationText.split('\n').map(line=>line.replace(/\{\{(customerName|showName|reviewUrl)\}\}/g,
+    (_,name)=>name==='customerName'?recipient.name:name==='showName'?show:url));
+  const delivery=kind==='manual_link'?null:file(row,'post-show-review',now,format(row.email,'Rate your Zingara experience',lines,{
+    includeAgePolicy:false,htmlBody:lines.filter(line=>line!==url),cta:{label:'RATE YOUR EXPERIENCE',url},
+  }));
   db().prepare('INSERT INTO review_invitations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,row.booking,row.ref,row.show,row.venue,
     row.date,row.time,row.actor,row.email,row.name,recipient.publicDisplayName,kind,Number(verified),now,now+reviewInvitationLifetimeDays*day,issuer,delivery);
   audit(issuer,'review.invited',id,{kind,verified,delivery:delivery===null?null:Number(delivery)});
@@ -241,7 +244,7 @@ function moderate(user:Actor,input:Input,now:number,venues:string[]){
     expectInput(message&&message.length<=4000,'Enter a reply of up to 4000 characters.');
     const body=format(row.email,'A reply from Zingara about your review',[
       'Hi '+(row.name.trim().split(/\s+/)[0]||'there')+',','',message,'',user.name,'bookings@zingara.co.za',
-    ],true);
+    ],{includeAgePolicy:false,heading:'A reply from Zingara'});
     contacted=contacted??now;
     const delivery=file(row,'review-reply',now,body);
     db().prepare('INSERT INTO review_replies VALUES(?,?,?,?,?)').run(delivery,row.id,user.id,user.name,now);

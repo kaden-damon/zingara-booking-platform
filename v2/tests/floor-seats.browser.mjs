@@ -81,6 +81,34 @@ export async function floorSeatsCheck(page,show,ref){
   assert.deepEqual((await tables.evaluate(t=>Array.from(t.selectedOptions,o=>Number(o.value)))).sort((a,b)=>a-b),[first.id,second.id]);
   await save(true,true);
   assert.ok(party().eligible&&party().released);
+  await page.goto('/floor?show='+show);
+  await side.getByRole('combobox',{name:'Seating status',exact:true}).selectOption('unassigned');
+  await side.getByRole('searchbox').fill(ref);
+  await side.getByRole('button').filter({hasText:ref}).waitFor();
+  await button('Review seating plan').click();
+  await side.getByRole('heading',{name:'Capacity by zone',exact:true}).waitFor();
+  const refreshed=page.waitForResponse(r=>r.url().includes('/api/floor?')&&r.url().includes('review=1'));
+  await button('Refresh seating plan').click();
+  assert.equal((await refreshed).status(),200);
+  await side.locator('details').filter({hasText:ref}).locator('summary').click();
+  await side.getByRole('button',{name:new RegExp('^Review tables for '+ref+' ·')}).click();
+  const options=side.getByRole('combobox',{name:'Available table',exact:true});
+  await options.selectOption(String(first.id));
+  const releasedEditor=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
+  const assignment=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+  await button('Assign table').click();
+  assert.equal((await assignment).status(),200);
+  assert.equal((await releasedEditor).status(),200);
+  await side.getByRole('heading',{name:'Capacity by zone',exact:true}).waitFor();
+  plan=await read();
+  assert.equal(party().source,first.id);
+  await page.goto(url);
+  await button('Release table').click();
+  const clearing=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  assert.equal((await clearing).status(),200);
+  plan=await read();
+  assert.ok(party().eligible);
   await temporary(first.code,first.id);await temporary(second.code,second.id);
   await page.goto(url);
   await side.getByRole('button',{name:new RegExp('^Assign to '+originalCode+' ·')}).click();
@@ -90,7 +118,7 @@ export async function floorSeatsCheck(page,show,ref){
   plan=await read();
   assert.equal(party().source,original);
   await floorZoneCheck(page,show,ref);
-  return {partial:true,split:true,wholeTableSet:true,release:true,restored:true};
+  return {partial:true,split:true,wholeTableSet:true,reviewedChoice:true,release:true,restored:true};
 }
 
 export async function floorZoneCheck(page,show,ref){

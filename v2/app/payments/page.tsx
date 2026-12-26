@@ -3,6 +3,7 @@ import Link from 'next/link';
 import {requestAccess,requireActor} from '../../lib/auth';
 import {RequestError,todaySA} from '../../lib/access';
 import {money,showDate} from '../../lib/common';
+import {accountVenues} from '../../lib/accounts';
 import {canStaff} from '../../lib/staff';
 import {AuthError} from '../../lib/auth-store';
 import {collectionRecord} from '../../lib/payments';
@@ -26,7 +27,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   try{record=collectionRecord(access.user,ref)}catch(e){if(e instanceof RequestError||e instanceof AuthError)notFound();throw e}
   const {booking:b,receipts,eligible,version}=record;
   const corporate=b.source==='corporate-direct';
-  const links=corporate?null:linkPanel(access.user,ref);
+  const links=b.source!=='online'?null:linkPanel(access.user,ref);
   const reduction=corporate||!privateView?null:reductionReviews(access.user,ref)[0];
   const cancelled=!corporate&&privateView&&b.status==='cancelled'?cancellations(access.user,ref)[0]:undefined;
   let fresh=true;
@@ -61,7 +62,8 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
     {links&&<Links panel={links} fresh={fresh}/>}
     {b.status==='confirmed'&&fresh&&record.manageable&&<ManageBooking reference={ref} staff/>}
     {b.status==='confirmed'&&!fresh&&record.manageable&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+ref)}>Sign in again to manage cancellation</Link>}
-    {b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
+    {record.displaced&&<p role="status">This show has a Full Show Buyout. Review the existing agreement before collecting payment.</p>}
+    {!record.displaced&&accountVenues(access.user).length>0&&b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
     {reduction&&<section className={s.card}><h2>Guest reduction</h2><strong>Refund review · {money(reduction.amount)}</strong>
       {reduction.notes.map((n,i)=><p key={i}>{String(n.note)} · {String(n.actor)} · {String(n.created)} UTC</p>)}
       {fresh?<><RefundCheck reference={ref}/><ReviewNote reference={ref} version={reduction.version} reduction/></>:

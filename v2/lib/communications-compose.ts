@@ -7,7 +7,7 @@ import {staffVenues} from './staff';
 import {venues,showDate,type Actor,type Venue} from './common';
 import {pausedFor} from './communications-pauses';
 import {rules} from './communications';
-import {format} from './guest-copy';
+import {format,guestInboxSql} from './guest-copy';
 
 type Input=Record<string,unknown>;
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -37,7 +37,7 @@ function validate(input:Input){
   expectInput(typeof input.subject==='string'&&input.subject.length<=180&&!/[\x00-\x1f\x7f]/.test(input.subject),'Check the subject.');
   const subject=input.subject.trim()||'Zingara guest message';
   const message=input.message.trim();
-  expectInput(!/[{}]/.test((subject+message).replace(/\{\{\s*(customerName|bookingRef|partySize|showDate|showTime)\s*\}\}/g,'')),
+  expectInput([subject,message].every(text=>!/[{}]/.test(text.replace(/\{\{\s*(customerName|bookingRef|partySize|showDate|showTime)\s*\}\}/g,''))),
     'Choose a supported guest field.');
   return {subject,message};
 }
@@ -90,7 +90,7 @@ function recipient(user:Actor,ref:unknown,venue:unknown){
     json_extract(b.details,'$.customer.name') name,json_extract(b.details,'$.customer.email') email
     FROM bookings b JOIN guest_orders o ON o.ref=b.ref AND o.booking_id=b.id JOIN shows s ON s.id=b.show_id
     WHERE b.ref=? AND b.source='online' AND b.imported=0 AND b.archived=0 AND b.status IN('confirmed','checked_in')
-      AND b.payment IN('fully_paid','deposit_paid') AND o.actor NOT LIKE 'internal-comp:%'`)
+      AND b.payment IN('fully_paid','deposit_paid') AND ${guestInboxSql}`)
     .get(ref.trim().toUpperCase()) as unknown as Target|undefined;
   expectInput(row&&row.venue===venue&&destinations.includes(row.venue),missing,404);
   expectInput(row.name&&row.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)&&!/[\x00-\x1f\x7f]/.test(row.name),
@@ -110,8 +110,11 @@ export function compose(access:Access,input:Input,now=Date.now()){
       showDate:showDate(row.date),showTime:row.time};
     const render=(line:string)=>line.replace(/\{\{\s*(\w+)\s*\}\}/g,(_,field)=>fields[field]);
     const draft=validate(input);
-    const subject=render(draft.subject),message=render(draft.message);
-    const version=hash([user.id,row,draft]);
+    // A custom note is filed through the standard branded wrapper. Include
+    // the same age policy in the preview and bind that copy to the approval.
+    const envelope=format(row.email,render(draft.subject),[render(draft.message)]);
+    const {subject,message}=envelope;
+    const version=hash([user.id,row,draft,subject,message]);
     const request=input.request;
     const rule=rules().find(item=>item.topic===topic)!;
     const paused=pausedFor(row.id,'custom_message',now);
@@ -134,7 +137,7 @@ export function compose(access:Access,input:Input,now=Date.now()){
     if(recent)return {id:Number(recent.id),replay:true,reason:null};
     const id=Number(db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'custom-message',?)")
       .run(row.id,JSON.stringify({ref:row.ref,request,version,content})).lastInsertRowid);
-    const body=reason?null:JSON.stringify(format(row.email,subject,[message],true));
+    const body=reason?null:JSON.stringify(envelope);
     db().prepare('INSERT INTO message_deliveries VALUES(?,?,?,?,?,?,?,?,1,?)')
       .run(id,row.ref,topic,row.show,row.actor,reason?'suppressed':'delivered',body,now,reason);
     audit(user.id,'communication.custom-message',row.ref,{id,show:row.show,suppressed:!!reason});

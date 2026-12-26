@@ -74,7 +74,10 @@ test('EFT entry is evidence-bound, single use, fee-free and visible to the guest
   assert.equal(report(owner,{q:saved.ref},'performance').sum.balance,saved.balance);
   assert.equal(saved.tickets.length,2);
   assert.equal(store.prepare("SELECT count(*) n FROM events WHERE action='booking.settled'").get()?.n,1);
-  assert.equal(store.prepare("SELECT count(*) n FROM outbox WHERE topic='payment-received'").get()?.n,1);
+  const notices=store.prepare("SELECT json_extract(payload,'$.receipt') id FROM outbox WHERE topic='payment-received' ORDER BY id").all();
+  assert.equal(notices.length,2);
+  assert.notEqual(notices[0].id,notices[1].id);
+  assert.equal(notices[1].id,applied.receipt);
   assert.throws(()=>store.exec('DELETE FROM eft_evidence'),/Immutable/);
 });
 test('new admission rule preserves the outstanding money until a separate balance receipt',()=>{
@@ -100,7 +103,7 @@ test('new admission rule preserves the outstanding money until a separate balanc
   const delivery=dispatch();
   assert.equal(delivery.failed,0);
   assert.equal(delivery.suppressed,1);
-  assert.equal(mailbox(guest,{q:order.ref,topic:'payment-received'},true).count,1);
+  assert.equal(mailbox(guest,{q:order.ref,topic:'payment-received'},true).count,2);
 });
 test('the workbook, filtered ledger and CSV preserve all saved amounts and protect spreadsheet cells',async()=>{
   const order=purchase();
@@ -158,19 +161,24 @@ test('render failure does not credit delivery and only an authorised retry can f
   const order=purchase();
   const row=store.prepare('SELECT details FROM bookings WHERE ref=?').get(order.ref)!;
   store.prepare("UPDATE bookings SET details=json_remove(details,'$.customer.email') WHERE ref=?").run(order.ref);
-  assert.equal(dispatch().failed,1);
-  const failure=mailbox(owner,{q:order.ref},false).rows[0];
-  assert.equal(failure.state,'failed');
+  assert.equal(dispatch().failed,2);
+  const failures=mailbox(owner,{q:order.ref},false).rows;
+  assert.deepEqual(failures.map(f=>f.topic).sort(),['booking-confirmation','payment-received']);
   store.prepare('UPDATE bookings SET details=? WHERE ref=?').run(row.details,order.ref);
-  assert.throws(()=>dispatch(Date.now(),limited,Number(failure.id)),{status:403});
-  assert.equal(dispatch().delivered,0);
-  assert.equal(dispatch(Date.now(),access,Number(failure.id)).delivered,1);
-  assert.equal(mailbox(owner,{q:order.ref},false).rows[0].attempts,2);
+  for(const failure of failures){
+    assert.equal(failure.state,'failed');
+    assert.throws(()=>dispatch(Date.now(),limited,Number(failure.id)),{status:403});
+    assert.equal(dispatch().delivered,0);
+    assert.equal(dispatch(Date.now(),access,Number(failure.id)).delivered,1);
+    assert.throws(()=>dispatch(Date.now(),access,Number(failure.id)),{status:409});
+  }
+  assert.deepEqual(mailbox(owner,{q:order.ref},false).rows.map(f=>f.attempts),[2,2]);
   const rule=rules().find(r=>r.topic==='booking-confirmation')!;
   changeRule(access,{...rule,enabled:false});
   const blocked=purchase();
   assert.equal(dispatch().suppressed,1);
-  assert.equal(mailbox(guest,{q:blocked.ref},true).count,0);
+  assert.equal(mailbox(guest,{q:blocked.ref,topic:'booking-confirmation'},true).count,0);
+  assert.equal(mailbox(guest,{q:blocked.ref,topic:'payment-received'},true).count,1);
 });
 test('venue-specific sales configuration rejects stale state and privilege loss, preserves all other settings',()=>{
   const before=venueSales(owner,'cape-town'),other=venueSales(owner,'johannesburg');

@@ -1,3 +1,4 @@
+import {verifyStaffSale} from './staff-sale-proof';
 import {readReductionAllocation} from '@/lib/guestReductionPolicy';
 import {verifyAmendment} from './amend-proof';
 import {hasOverrides,overrideDue} from './expired-order';
@@ -20,7 +21,7 @@ const fields=['from','to','bookingType','location','showId','paymentStatus','sea
 const paymentStatuses=['all','deposit_paid','fully_paid'] as const;
 export const coverage='Isolated checkouts, zero-value promotions and verified EFTs only. Imported receipts without dated payment evidence are excluded.';
 const stale='The payment evidence does not reconcile. Review the ledger before generating this report.';
-const nativeSales=`b.imported=0 AND b.source IN ('online','corporate-direct') AND (b.paid>0 OR
+const nativeSales=`b.imported=0 AND b.source IN ('online','corporate-direct','admin') AND (b.paid>0 OR
   (b.paid=0 AND b.total=0 AND b.archived=0 AND b.status IN ('confirmed','checked_in') AND b.payment='fully_paid'))`;
 const parse=(actor:Actor,input:unknown)=>{
   assertStaff(actor,'analytics:read');
@@ -72,6 +73,7 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
       .every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&row.booking_fee===0&&
       Number(row.paid)+Number(row.balance)===row.total&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
       Number(row.subtotal)>=Number(row.addons)&&Number(row.subtotal)>=Number(row.discount),stale,409);
+    if(row.source==='admin')verifyStaffSale(Number(row.id),true);
     const allocation=row.allocation?readReductionAllocation('__zingara_booking_meta__:'+row.allocation):null;
     if(row.allocation){
       const evidence=verifyAmendment(Number(row.id));

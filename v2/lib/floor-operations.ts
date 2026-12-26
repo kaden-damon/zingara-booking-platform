@@ -109,7 +109,8 @@ function capacity(plan:Plan,data:Extract<FloorAction,{action:'capacity'}>){
   const review=planReview(plan);
   const selected=review.zones.find(a=>a.zone===data.zone);
   const proposed=selected?.proposals.flatMap(b=>b.extra)??[];
-  if(!selected || review.snapshot!==data.snapshot || !data.confirm || selected.insufficient || !proposed.length ||
+  if(!selected || review.snapshot!==data.snapshot || data.confirm!==true || selected.insufficient || !proposed.length ||
+     Object.keys(data).some(k=>!['action','key','show','revision','zone','capacities','snapshot','confirm'].includes(k))||
      JSON.stringify(proposed)!==JSON.stringify(data.capacities))throw new FloorError('Review the latest capacity proposal first.',409);
   const rows=db().prepare('SELECT code,zone FROM tables WHERE show_id=?').all(plan.show);
   const reserved=new Set([...physicalTableDefinitions.map(t=>t.code),...rows.map(r=>String(r.code).trim())]);
@@ -219,6 +220,7 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
     const store=db();
     const plan=readFloorInTransaction(staff,show);
     const zoneChange=action==='zone-tables'||action==='release-zone';
+    if('reviewedPlan' in data&&(!holder||!plan.canSeat))throw new FloorError('Open this booking to review seating.',403);
     if(!plan.editable&&!zoneChange)throw new FloorError('Review the performance before changing operational tables.',409);
     if((action==='allocate'||action==='capacity')&&!plan.canSeat)throw new FloorError('Booking and table management access is required.',403);
     const digest=createHash('sha256').update(JSON.stringify([staff.id,data])).digest('hex');
@@ -231,6 +233,16 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
       return action==='seats'?commitSeatsInTransaction(staff,plan,data,digest,true,holder):plan;
     }
     if(replay||plan.revision!==revision)throw new FloorError('The floor changed. Refresh and review before saving.',409);
+    if('reviewedPlan' in data){
+      // The shortage report is a list of choices, never a reservation. Re-run
+      // it under the write lock before committing one reviewed guest group.
+      const review=planReview(plan);
+      const zone=action==='zone-tables'?data.zone:plan.parties.find(p=>p.id===data.party)?.zone;
+      const offer=review.zones.find(z=>z.zone===zone)?.proposals.find(p=>p.party===data.party);
+      if((action!=='zone-tables'&&action!=='table-set')||review.snapshot!==data.reviewedPlan||
+        !Array.isArray(data.sources)||data.sources.length||!Array.isArray(data.tables)||data.tables.length!==1||
+        !offer?.choices.includes(data.tables[0]))throw new FloorError('Review the latest available tables before assigning.',409);
+    }
     let ids:number[];
     switch(action){
       case 'table-set':

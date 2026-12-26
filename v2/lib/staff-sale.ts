@@ -1,0 +1,183 @@
+import {randomUUID} from 'node:crypto';
+import {getGuestAllocationTotals} from '@/lib/bookingGuestAllocations';
+import {ageRestrictionPolicy,createAgePolicyAcknowledgement} from '@/lib/ageRestrictionPolicy';
+import {normalizeBookingCustomer,validateBookingCreate,getFirstBookingCreateError} from '@/lib/bookingCreateValidation';
+import {getConfiguredVenueGuestCapacity,corporatePartySizeThreshold} from '@/lib/bookingClassification';
+import {createShortBookingReference} from '@/lib/zingaraDemo';
+import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
+import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
+import {isInternalShowApprovalReasonValid,normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
+import {canOverrideTwoSeaterLimit,normalizeTwoSeaterOverrideReason} from '@/lib/twoSeaterOverrideServer';
+import {activeClaim} from './checkout-holds';
+import {readBookingContact} from './register-edits';
+import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
+import {db,atomic,audit} from './db';
+import {expectInput,type Access} from './access';
+import {verifyTicketBooking,issueAdmissionTicket,requireTicketStorage,admissionCode} from './admission';
+import {holdOrder} from './checkout';
+import {ledger} from './guest';
+import type {Summary} from './guest-types';
+import {effectivePricingSql} from './calendar-public';
+import {settings,requiresFullPayment} from './availability';
+import {zones,type Zone} from './common';
+import {corporateShow} from './corporate-desk';
+import {staffDistribution} from './guest-allocations';
+import {assertPublicAvailable,assertStaffAvailable} from './maintenance';
+import {assertShow,assertStaff,staffAuthority} from './staff';
+import {saleActor,saleDigest,verifyStaffSale} from './staff-sale-proof';
+
+const stale='The booking or performance changed. Review it again.';
+const check='Check the guest details, seating and payment choice.';
+function duplicateReferences(user:Access['user'],show:number,guests:number,zone:Zone,total:number,
+  customer:ReturnType<typeof normalizeBookingCustomer>){
+  const email=customer.email?.trim().toLowerCase();
+  const mobile=customer.phone?.replace(/\D/g,'').slice(-9);
+  if(!email&&!mobile)return [];
+  const active=activeClaim(Date.now());
+  const candidates=db().prepare(`SELECT b.ref FROM bookings b WHERE b.show_id=? AND b.guests=? AND b.zone=?
+    AND b.total=? AND b.archived=0 AND b.status IN ('new','confirmed','pending_payment','checked_in')${active.sql}
+    ORDER BY b.created DESC,b.id DESC`).all(show,guests,zone,total,...active.args);
+  const refs:string[]=[];
+  for(const candidate of candidates){
+    const ref=String(candidate.ref);
+    const current=readBookingContact(user,ref).values;
+    if(email?current.email.trim().toLowerCase()===email:current.phone.replace(/\D/g,'').endsWith(mobile!))refs.push(ref);
+    if(refs.length===10)break;
+  }
+  return refs;
+}
+
+export function changeStaffSale(access:Access,value:unknown){
+  expectInput(value&&typeof value==='object'&&!Array.isArray(value),check);
+  const {user}=access;
+  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate}=value as Record<string,unknown>;
+  const pay=action==='pay';
+  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason',...(pay?['request','revision','allowPotentialDuplicate']:[])];
+  expectInput((action==='review'||pay)&&Object.keys(value).every(k=>keys.includes(k))&&typeof show==='number'&&
+    Number.isSafeInteger(show)&&show>0&&typeof guests==='number'&&Number.isSafeInteger(guests)&&guests>=1&&guests<corporatePartySizeThreshold&&
+    typeof first==='string'&&typeof last==='string'&&typeof email==='string'&&typeof phone==='string'&&
+    [first,last,email,phone].every(v=>v.length<=254&&!/\p{Cc}/u.test(v))&&first.trim()&&last.trim()&&
+    (option==='full'||option==='deposit')&&consent===true&&ageVersion===ageRestrictionPolicy.version,check);
+  const approval=normalizeInternalShowApprovalReason(restrictedShowApprovalReason);
+  const override=normalizeTwoSeaterOverrideReason(twoSeaterOverrideReason);
+  expectInput((allowPotentialDuplicate===undefined||allowPotentialDuplicate===true)&&
+    (restrictedShowApprovalReason===undefined||typeof restrictedShowApprovalReason==='string'&&
+      approval===restrictedShowApprovalReason.trim()&&isInternalShowApprovalReasonValid(approval))&&
+    (twoSeaterOverrideReason===undefined||typeof twoSeaterOverrideReason==='string'&&
+      override===twoSeaterOverrideReason.trim()&&override.length>=3)&&!/[\p{Cc}]/u.test(approval+override),check);
+  const customer=normalizeBookingCustomer({name:first.trim()+' '+last.trim(),email,phone});
+  const issue=getFirstBookingCreateError(validateBookingCreate({customer,bookingSource:'admin',isTrustedStaff:true,isCreate:true,partySize:guests}));
+  expectInput(!issue,issue||check);
+  const guard=()=>{
+    if(pay)access.checkFresh();else access.check();
+    assertStaffAvailable(user);
+    assertShow(user,'bookings:manage',show);
+  };
+  return atomic(()=>{
+    const store=db();
+    const account=store.prepare('SELECT version FROM auth_accounts WHERE id=? AND enabled=1 AND factor IS NOT NULL').get(user.id);
+    expectInput(account&&Number.isSafeInteger(account.version),'Sign in again to create this booking.',403);
+    const creatorVersion=Number(account.version);
+    const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override];
+    const fingerprint=saleDigest([input,revision,!!allowPotentialDuplicate]);
+    if(pay){
+      expectInput(process.env.Z2_LOCAL==='1'||process.env.Z2_QA==='1'||process.env.Z2_MEMORY==='1','Local checkout only.',403);
+      expectInput(typeof request==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request)&&
+        typeof revision==='string'&&/^[a-f0-9]{64}$/.test(revision),stale,409);
+      ledger();
+      const existing=store.prepare(`SELECT booking_id,fingerprint,ref FROM guest_orders
+        WHERE request=? AND actor='internal-staff:'||ref`).get(request);
+      if(existing){
+        expectInput(existing.fingerprint===fingerprint,stale,409);
+        const sale=verifyStaffSale(Number(existing.booking_id));
+        expectInput(sale.show===show,stale,409);
+        return {ref:sale.ref,replay:true};
+      }
+    }
+    const performance=corporateShow(user,show);
+    expectInput(performance.direct,'Select an eligible future performance.',409);
+    expectInput(performance.restricted===!!approval,'Check the management approval reason for this performance.',409);
+    expectInput(performance.review.reduce((n,r)=>n+r.guests,0)+guests<=getConfiguredVenueGuestCapacity(settings()),'Not enough seats remain.',409);
+    const limited=guests===2&&performance.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;
+    if(limited)expectInput(canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),
+      'You are not authorised to override the two-guest booking limit.',403);
+    expectInput(limited===!!override,'Review the two-guest limit and override reason.',409);
+    const distribution=staffDistribution(performance,allocations,guests,0,'standard');
+    const {pricing}=distribution;
+    const counts=getGuestAllocationTotals(distribution.allocations);
+    const source=store.prepare(`SELECT ${effectivePricingSql()} pricing FROM shows WHERE id=?`).get(show);
+    const fullOnly=requiresFullPayment(performance.date,normalizeShowCustomPricing(JSON.parse(String(source?.pricing))));
+    const payment=Math.round((option==='full'||fullOnly?pricing.total:pricing.depositAmount)*100);
+    const total=Math.round(pricing.total*100);
+    const fee=Math.round(calculatePayFastTransactionAmounts(payment/100).transactionFeeAmount*100);
+    expectInput([total,payment,fee].every(Number.isSafeInteger)&&payment>0&&payment<=total&&pricing.serviceFeeAmount===0,check,409);
+    const balance=total-payment;
+    const zone=distribution.allocations[0].zoneId as Zone;
+    const duplicates=duplicateReferences(user,show,guests,zone,total,customer);
+    const version=saleDigest([input,performance.version,distribution,total,payment,fee,fullOnly,duplicates]);
+    if(!pay&&duplicates.length)audit(user.id,'booking.potential-duplicate-prevented',duplicates[0],{show,guests,zone,duplicates});
+    if(!pay)return {revision:version,duplicates,guests,paidGuests:counts.paidPax,compGuests:counts.complimentaryPax,total,payment,balance,fee,fullOnly};
+    expectInput(version===revision&&typeof request==='string',stale,409);
+    expectInput(!!duplicates.length===!!allowPotentialDuplicate,'Review the existing booking before continuing.',409);
+    assertPublicAvailable('payment');
+    requireTicketStorage();
+    // Staff Pay Now is an immediate local settlement. It never opens or
+    // expires a public checkout, nor schedules an outbound provider call.
+    const ref=createShortBookingReference(),now=Date.now(),at=new Date(now).toISOString();
+    const paymentState=balance?'deposit_paid':'fully_paid';
+    const provenance={agreedPricePerPerson:pricing.effectivePaidPricePerPerson,authorizedByStaffId:user.id,bookingFeeAmount:0,
+      depositPerPerson:pricing.depositAmount/guests,feePolicyVersion:'payment-method-v2',paymentModel:balance?'deposit':'full',
+      source:'standard-zone'};
+    const policy=fullOnly?'full-payment-only':'standard';
+    const details={bookingOrigin:'admin_staff',createdByStaffId:user.id,customer,addons:[],pricingProvenance:provenance,
+      staffSale:distribution,guestAllocations:distribution.allocations,paymentPolicy:policy,
+      agePolicyAcknowledgement:createAgePolicyAcknowledgement(at),termsAcceptedAt:at};
+    const summary:Summary={kind:'booking',showId:show,venue:performance.venue,date:performance.date,time:performance.time,
+      guests,section:zones[zone],fullOnly,price:Math.round(pricing.effectivePaidPricePerPerson*100),addons:0,total,payment,fee,balance};
+    const idCustomer=Number(store.prepare('INSERT INTO customers(name) VALUES(?)').run(customer.name).lastInsertRowid);
+    const parts=JSON.stringify(distribution.seating),order=JSON.stringify(summary);
+    const id=Number(store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,entitlements,
+      total,paid,balance,subtotal,gratuity,discount,addons,details) VALUES(?,?,?,'admin',?,'confirmed',?,?,?,?,?,?,?,0,0,0,?)`)
+      .run(ref,show,idCustomer,guests,paymentState,zone,parts,total,payment,balance,total,JSON.stringify(details)).lastInsertRowid);
+    store.prepare('INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary) VALUES(?,?,?,?,?,?)')
+      .run(saleActor(ref),request,fingerprint,ref,id,order);
+    holdOrder(id,summary,now);
+    store.prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)").run(id,randomUUID(),payment+fee,now);
+    const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
+      .run(id,payment,fee,paymentState).lastInsertRowid);
+    const tickets:number[]=[];
+    for(let i=0;i<guests;i++){
+      const ticket=Number(store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')").run(id).lastInsertRowid);
+      store.prepare('INSERT INTO guest_ticket_names(id,name) VALUES(?,?)').run(ticket,i?'':customer.name);
+      tickets.push(ticket);
+    }
+    const proof=saleDigest([id,ref,idCustomer,show,request,fingerprint,order,distribution,provenance,policy,distribution.allocations,parts,tickets,receipt]);
+    audit(user.id,'booking.created',ref,{show,guests,paid:payment,fee,receipt,proof,creatorVersion,completedAt:now});
+    if(duplicates.length)audit(user.id,'booking.duplicate-warning-overridden',ref,{show,guests,zone,duplicates});
+    if(approval)audit(user.id,'booking.restricted-show-creation-approved',ref,{show,reason:approval});
+    if(override)audit(user.id,'booking.two-seater-limit-override',ref,{show,reason:override});
+    for(const ticket of tickets)issueAdmissionTicket(ticket,show);
+    verifyTicketBooking(ref,show);
+    return {ref,replay:false};
+  },guard);
+}
+
+export function staffTickets(access:Access,ref:string){
+  access.check();
+  assertStaff(access.user,'bookings:manage');
+  const b=db().prepare(`SELECT id,show_id FROM bookings WHERE ref=? AND source='admin' AND payment IN ('fully_paid','deposit_paid')
+    AND imported=0 AND archived=0 AND status IN ('confirmed','checked_in')`).get(ref);
+  expectInput(b,'Staff booking unavailable.',404);
+  assertShow(access.user,'bookings:manage',Number(b.show_id));
+  const sale=verifyStaffSale(Number(b.id));
+  verifyTicketBooking(ref,sale.show);
+  return {show:sale.show,tickets:db().prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(b.id)
+    .map(t=>({id:Number(t.id),valid:t.status==='valid'}))};
+}
+export function staffTicketCode(access:Access,ref:string,ticket:number){
+  const {show,tickets}=staffTickets(access,ref);
+  expectInput(tickets.some(t=>t.id===ticket&&t.valid),'Ticket unavailable.',409);
+  const code=admissionCode(ticket,show);
+  expectInput(code,'Ticket unavailable.',409);
+  return code;
+}

@@ -4,7 +4,7 @@ import {db} from './db';
 import {verifyComplimentary} from './comp-proof';
 import {canManifest,chairAnnotations,exclusiveBooking,type ManifestKind} from './manifest-scope';
 import {exists} from './corporate-proof';
-import {contractClaims} from './floor-contract';
+import {contractClaims,staffSaleClaims} from './floor-contract';
 import {distributionSummary} from './booking-distribution';
 import {verifyAmendment} from './amend-proof';
 import {zones,type Actor,type Show,type Zone} from './common';
@@ -88,6 +88,12 @@ export function dailyManifest(actor:Actor,id:number,kind:ManifestKind='daily'){
       entitled.set(b.id,proof.ticketCount);
       if(bookingNotes&&proof.state.distribution)breakdowns.set(b.id,distributionSummary(proof.state));
     }
+    for(const b of bookings)if(!b.imported&&b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)&&
+      ['confirmed','checked_in'].includes(b.status)){
+      const {proof}=staffSaleClaims(show.id,b.id);
+      entitled.set(b.id,proof.ticketCount);
+      if(bookingNotes)breakdowns.set(b.id,distributionSummary(proof));
+    }
     const replies=new Map<string,string>();
     for(const e of store.prepare(`SELECT e.target,e.action FROM events e JOIN bookings b ON b.ref=e.target
       WHERE b.show_id=? AND b.archived=0 AND b.imported=0 AND e.action IN ('attendance.confirmed','attendance.declined')
@@ -150,7 +156,7 @@ export function dailyManifest(actor:Actor,id:number,kind:ManifestKind='daily'){
       const seated=manual.get(b.id)??allocations.reduce((n,p)=>n+(claimedZones.get(b.id)?.has(p.zoneId)?p.pax:0),0);
       return {ref:b.ref,name:b.name,purchaser:kind==='daily'?b.purchaser:b.name,guests:b.guests,area,sections,
         unassigned:Math.max(0,b.guests-seated),collect:open&&!shortDeposit.has(b.id)&&b.balance>0&&
-          (!!imported||!!accounted&&b.source==='online'),
+          (!!imported||!!accounted&&(b.source==='online'||b.source==='admin'&&b.payment==='deposit_paid')),
         tickets,allocations,distribution:breakdowns.get(b.id)??null,company:b.company??'',notes:bookingNotes?b.notes??'':'',
         paid:b.paid,barCredit:credit.get(b.id)??null,
         active:isOccupyingBookingStatus(b.status.replaceAll('_','-') as BookingStatus),

@@ -97,6 +97,24 @@ export async function corporateOfficeCheck(page,qa){
   assert.equal(qr.status(),200);
   assert.equal(qr.headers()['content-type'],'image/png');
   assert.ok((await qr.body()).length>100);
+  await click('Allocate zones');
+  const submitZone=main.getByRole('button',{name:'Save seating allocation',exact:true});
+  await get('Golden Circle').fill('1');
+  await main.getByText('4 guests · 1 remaining',{exact:true}).waitFor();
+  assert.equal(await submitZone.isDisabled(),true);
+  await get('Golden Circle').fill('2');
+  await main.getByRole('combobox',{name:/Primary seating/}).selectOption('middle-ring');
+  await save('Save seating allocation');
+  await main.getByRole('button',{name:'Allocate zones'}).waitFor();
+  await go(detail);
+  await main.getByText('Middle Ring × 2',{exact:true}).waitFor();
+  assert.deepEqual(JSON.parse(saved().entitlements),[{zoneId:'middle-ring',pax:2},{zoneId:'golden-circle',pax:2}]);
+  assert.equal(saved().paid,357678);
+  assert.equal(saved().balance,0);
+  assert.equal(qa.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(saved().id).n,4);
+  const retained=await api(context,'/api/corporate/brief?ref='+ref+'&ticket='+id);
+  assert.equal(retained.status(),200);
+  assert.ok((await retained.body()).equals(await qr.body()));
   await choose(shows[1].id,true);
   await get('Expected guests').fill('22');
   await get('Agreed package total (R)').fill('735421.03');
@@ -162,6 +180,7 @@ export async function corporateOfficeCheck(page,qa){
   await page.reload();
   await main.getByText('Golden Circle: 1 Paid + 1 Media / Middle Ring: 2 Paid + 1 Tradex',{exact:true}).first().waitFor();
   assert.equal(qa.prepare('SELECT count(*) n FROM tables WHERE booking_id=(SELECT id FROM bookings WHERE ref=?)').get(mixed.ref).n,0);
+  assert.equal(await main.getByRole('button',{name:'Allocate zones',exact:true}).count(),0);
   console.log('Split Paid and COMP persisted with Media and Tradex, no automatic assignment.');
   const original=page.viewportSize();
   try{
@@ -169,5 +188,5 @@ export async function corporateOfficeCheck(page,qa){
     await go(detail);
     await go('/corporate?mode=packages&venue=cape-town');
   }finally{if(original)await page.setViewportSize(original)}
-  console.log('Corporate Direct, protected edit, briefs, EFT and QR, Buyout price and allocation, release and mobile re-open verified.');
+  console.log('Corporate Direct, protected edit, briefs, EFT, paid zone update and retained QR, Buyout price and allocation, release and mobile re-open verified.');
 }

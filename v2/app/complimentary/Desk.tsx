@@ -1,5 +1,6 @@
 'use client';
 
+import {StaffAgreement} from '../book/agreement';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
@@ -100,7 +101,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             </div>
             <label>Email<input type="email" className="field" name="email" maxLength={254}/></label>
             <label>Mobile<input type="tel" className="field" name="phone" maxLength={40}/></label>
-            <label><span><input name="consent" type="checkbox" required/> {ageRestrictionPolicy.acknowledgement} I accept the <a href="/book?policy=booking-terms" target="_blank" rel="noreferrer">booking terms</a> and consent to Zingara processing these details for this booking. <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy policy</a></span></label>
+            <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
             <button className="primary" disabled={busy||!show.sections.some(a=>a.remaining>=a.min)}>Create complimentary booking</button>
           </form>}
         </section>

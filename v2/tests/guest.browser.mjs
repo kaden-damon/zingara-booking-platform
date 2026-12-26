@@ -180,10 +180,10 @@ export async function issuanceRecoveryCheck(page,qa){
   await button('Finish booking').click();
   await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
   await main.getByText('Ticket 1 of 2 · Pat Guest').waitFor();
-  assert.deepEqual(change(),[1,1,1,2,1]);
+  assert.deepEqual(change(),[1,1,1,2,2]);
   await page.reload();
   await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
-  assert.deepEqual(change(),[1,1,1,2,1]);
+  assert.deepEqual(change(),[1,1,1,2,2]);
 }
 
 export async function guestRecoveryCheck(page,qa) {
@@ -230,11 +230,13 @@ export async function guestRecoveryCheck(page,qa) {
   assert.deepEqual(await pending(),[]);
   const booking=qa.prepare('SELECT id,paid FROM bookings WHERE ref=?').get(placed.ref);
   assert.equal(booking.paid,quote.summary.payment);
+  assert.deepEqual(qa.prepare('SELECT topic FROM outbox WHERE booking_id=? ORDER BY id').all(booking.id).map(r=>r.topic),
+    ['booking-confirmation','payment-received']);
   assert.equal(qa.prepare('SELECT count(*) n FROM receipts WHERE booking_id=? AND amount=? AND fee=?').get(booking.id,booking.paid,quote.summary.fee).n,1);
   assert.equal(qa.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.created'").get(placed.ref).n,1);
   await main.getByRole('link',{name:'Book another evening'}).click();
   await main.getByRole('heading',{name:'Book your evening'}).waitFor();
-  assert.deepEqual(counts(),before.map((n,i)=>n+[1,1,2,1][i]));
+  assert.deepEqual(counts(),before.map((n,i)=>n+[1,1,2,2][i]));
 }
 
 // Requires a fresh, isolated two-ticket booking owned by this authenticated actor.

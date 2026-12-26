@@ -6,6 +6,7 @@ import {bulkInvoiceEligibleBookingStatuses,paymentPosition} from '@/lib/xero/bul
 import {calculateXeroDocumentTotals} from '@/lib/xero/documentMath';
 import {getPersistedBookingFeeAmount} from '@/lib/bookingFees';
 import {documentDraft} from './quotes';
+import {verifyStaffSale} from './staff-sale-proof';
 import {verifyCorporateBooking} from './corporate-proof';
 import {verifyAmendment} from './amend-proof';
 import {readPayments} from './calendar-financial';
@@ -98,13 +99,14 @@ export function saveInvoice(access:Access,input:Record<string,unknown>){
 // Accounts staff. A local login is never a hosted staff-profile binding.
 function bookingEvidence(ref:string,allowed:Venue[]){
   const b=db().prepare(`SELECT b.*,s.venue FROM bookings b JOIN shows s ON s.id=b.show_id
-    WHERE ref=? AND imported=0 AND archived=0 AND b.source IN ('online','corporate-direct')
+    WHERE ref=? AND imported=0 AND archived=0 AND (b.source IN ('online','corporate-direct') OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))
     AND s.venue IN (SELECT value FROM json_each(?))`).get(ref,JSON.stringify(allowed));
   expectInput(b&&bulkInvoiceEligibleBookingStatuses.some(s=>s===b.status),'This booking is unavailable.',404);
   const d=JSON.parse(String(b.details));
   const notes='__zingara_booking_meta__:'+b.details;
   const paid=Number(b.paid),total=Number(b.total),outstanding=Number(b.balance),id=Number(b.id);
   if(b.source==='corporate-direct')verifyCorporateBooking(id);
+  else if(b.source==='admin')verifyStaffSale(id);
   else{
     const amendment=verifyAmendment(id);
     expectInput(paid>0&&!d.valueAllocation&&!amendment?.retired.length&&!!d.guestAmendment===!!amendment,
