@@ -191,12 +191,15 @@ try{
     if(task==='financial')await (await import('./calendar-financial.browser.mjs')).financialCheck(page);
     if(task==='automatic')console.log('Automatic placement',await (await import('./floor-automatic.browser.mjs')).floorAutomaticCheck(page));
     if(task==='reconciliation')console.log('Reconciliation',await (await import('./reconciliation.browser.mjs')).reconciliationCheck(page));
-    if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page));
+    if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page,qa));
     if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page,qa);
     if(task==='accounts')await (await import('./accounts.browser.mjs')).accountsCheck(page,qa);
     if(task==='daily')await (await import('./daily-analytics.browser.mjs')).dailyCheck(page,qa);
     if(task==='analytics')await (await import('./management-analytics.browser.mjs')).managementAnalyticsCheck(page,qa);
-    if(task==='staff-sale')await (await import('./staff-sale.browser.mjs')).staffSaleCheck(page,qa);
+    if(task==='staff-sale'){
+      await (await import('./staff-sale.browser.mjs')).staffSaleCheck(page,qa);
+      await (await import('./staff-sale-customer.browser.mjs')).staffSaleCustomerCheck(page,qa);
+    }
     if(task==='reinstate')await (await import('./management.browser.mjs')).reinstatementCheck(page,qa);
     if(task==='reduction')await (await import('./accounts.browser.mjs')).reductionCheck(page,qa);
     if(task==='amend'){await (await import('./amend.browser.mjs')).amendCheck(page,qa);console.log('Amendment and deposit checkout passed')}

@@ -6,17 +6,63 @@ import {useRouter} from 'next/navigation';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {getComplimentaryInternalValue} from '@/lib/internalComplimentaryBooking';
+import {formatGuestAllocationSummary} from '@/lib/bookingGuestAllocations';
+import type {CompAllocation} from '../../lib/comp-proof';
 import type {CompDesk} from '../../lib/comp-desk';
 import {money,showDate,venues,zones} from '../../lib/common';
 import s from '../desk.module.css';
 
 const categories={standard:'Standard',media:'Media',tradex:'Tradex'} as const;
+type Performance=NonNullable<CompDesk['selected']>;
+const count=(rows:CompAllocation[])=>rows.reduce((sum,row)=>sum+row.complimentaryPax,0);
+function allocation(zoneId:CompAllocation['zoneId']):CompAllocation{
+  return {zoneId,paidPax:0,complimentaryPax:1,complimentaryCategory:'standard'};
+}
+function AllocationFields({show,rows,change,busy}:{show:Performance;rows:CompAllocation[];change:(value:CompAllocation[])=>void;busy:boolean}){
+  const next=show.sections.find(s=>s.remaining>0&&!rows.some(r=>r.zoneId===s.zone));
+  function update(i:number,patch:Partial<CompAllocation>){
+    change(rows.map((row,index)=>i===index?{...row,...patch}:row));
+  }
+  return <>
+    {rows.map((row,i)=><div className={s.form} key={i}>
+      <label>Section {i+1}<select className="field" value={row.zoneId} disabled={busy}
+        onChange={e=>update(i,{zoneId:e.target.value as CompAllocation['zoneId']})}>
+        {show.sections.map(area=><option key={area.zone} value={area.zone}
+          disabled={rows.some((r,k)=>k!==i&&r.zoneId===area.zone)}>{zones[area.zone]}</option>)}
+      </select></label>
+      <div className={s.grid}>
+        <label>Guests {i+1}<input type="number" min={1} max={19} className="field" required disabled={busy}
+          value={row.complimentaryPax||''} onChange={e=>update(i,{complimentaryPax:Number(e.target.value)})}/></label>
+        <label>Category {i+1}<select className="field" value={row.complimentaryCategory} disabled={busy}
+          onChange={e=>update(i,{complimentaryCategory:e.target.value as CompAllocation['complimentaryCategory']})}>
+          {Object.entries(categories).map(([key,value])=><option key={key} value={key}>{value}</option>)}
+        </select></label>
+      </div>
+      {rows.length>1&&<button type="button" className="secondary" disabled={busy} onClick={()=>change(rows.filter((_,k)=>i!==k))}>Remove section {i+1}</button>}
+    </div>)}
+    {next&&<button className="secondary" type="button" disabled={busy||count(rows)>=19}
+      onClick={()=>change([...rows,allocation(next.zone)])}>Add section</button>}
+    <p className={s.sub}>{count(rows)} guests · Assign tables in Floor Studio</p>
+  </>;
+}
+
+function EditAllocation({initial,show,busy,save}:{initial:CompAllocation[];show:Performance;busy:boolean;save:(rows:CompAllocation[])=>void}){
+  const [rows,change]=useState(initial);
+  return <details><summary>Edit allocation</summary>
+    <form className={s.form} onSubmit={e=>{e.preventDefault();save(rows)}}>
+      <AllocationFields show={show} rows={rows} change={change} busy={busy}/>
+      <button className="secondary" disabled={busy||count(rows)>19||JSON.stringify(rows)===JSON.stringify(initial)}>Update allocation</button>
+    </form>
+  </details>;
+}
+
 export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
   const router=useRouter();
   const [pending,transition]=useTransition();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
+  const [rows,change]=useState<CompAllocation[]>([]);
   const [cancel,setCancel]=useState('');
   const retry=useRef({payload:'',request:''});
   const form=useRef<HTMLFormElement>(null);
@@ -49,7 +95,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
       setMessage(ref+(action==='create'?' confirmed.':action==='cancel'?' cancelled.':' updated.'));
       retry.current={payload:'',request:''};
       setCancel('');
-      if(action==='create')form.current?.reset();
+      if(action==='create'){form.current?.reset();change([])}
       transition(()=>router.refresh());
     }catch{setError('The request could not be confirmed. Retry to check the saved result.')}
     finally{setSaving(false)}
@@ -58,6 +104,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
     event.preventDefault();
     const fields=new FormData(event.currentTarget);
     void run('create',{...Object.fromEntries(fields),guests:Number(fields.get('guests')),
+      ...(rows.length?{allocations:rows,guests:count(rows),category:rows[0].complimentaryCategory,zone:rows[0].zoneId}:{}),
       consent:fields.has('consent'),ageVersion:ageRestrictionPolicy.version});
   }
   return <div className={s.wrap}>
@@ -82,8 +129,11 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
       {!fresh&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/complimentary?show='+show.id)}>Sign in again to manage bookings</Link>}
       <div className={s.grid}>
         <section className={s.card}><div className={s.bar}><h2>New booking</h2><span className={s.pill}>Guest payable {money(0)}</span></div>
-          {!show.eligible?<p>This performance is unavailable for new bookings.</p>:fresh&&
+          {!show.eligible||show.fullOnly?<p>This performance is unavailable for new bookings.</p>:fresh&&
           <form className={s.form} onSubmit={create} ref={form}>
+            {rows.length?<><AllocationFields show={show} rows={rows} change={change} busy={busy}/>
+              <button type="button" className="secondary" disabled={busy} onClick={()=>change([])}>Use one section</button>
+            </>:<>
             <div className={s.grid}>
               <label>Category<select name="category" className="field" required defaultValue="">
                 <option value="" disabled>Choose category</option>
@@ -95,6 +145,16 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
               {show.sections.map(area=><option key={area.zone} value={area.zone} disabled={area.remaining<area.min}>
                 {zones[area.zone]} · {area.remaining} available</option>)}
             </select></label>
+            {show.sections.filter(a=>a.remaining>0).length>1&&<button type="button" className="secondary" disabled={busy}
+              onClick={()=>{
+                const values=new FormData(form.current!);
+                const category=String(values.get('category')||'standard') as CompAllocation['complimentaryCategory'];
+                const area=show.sections.find(a=>a.zone===values.get('zone'))??show.sections.find(a=>a.remaining>0)!;
+                const next=show.sections.find(a=>a.zone!==area.zone&&a.remaining>0)!;
+                change([{...allocation(area.zone),complimentaryCategory:category,
+                  complimentaryPax:Math.max(1,Number(values.get('guests'))-1)},allocation(next.zone)]);
+              }}>Split by section</button>}
+            </>}
             <div className={s.grid}>
               <label>First name<input className="field" name="first" required maxLength={120}/></label>
               <label>Last name<input className="field" name="last" required maxLength={120}/></label>
@@ -102,7 +162,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             <label>Email<input type="email" className="field" name="email" maxLength={254}/></label>
             <label>Mobile<input type="tel" className="field" name="phone" maxLength={40}/></label>
             <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
-            <button className="primary" disabled={busy||!show.sections.some(a=>a.remaining>=a.min)}>Create complimentary booking</button>
+            <button className="primary" disabled={busy||(rows.length?count(rows)>19:!show.sections.some(a=>a.remaining>=a.min))}>Create complimentary booking</button>
           </form>}
         </section>
         <section className={s.card}><h2>Reservations</h2>
@@ -112,9 +172,12 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             return <article key={b.ref+'-'+b.revision} className={s.card}>
               <div className={s.bar}><Link href={'/bookings?selected='+b.ref} className={s.link}>{b.ref}</Link>
                 <span className={s.pill}>{b.status.replace('_',' ')}</span></div>
-              <div><b>{b.name}</b><p className={s.sub}>{categories[b.category]} · {zones[b.zone]} · {b.guests} guests</p></div>
+              <div><b>{b.name}</b><p className={s.sub}>{b.allocations?formatGuestAllocationSummary(b.allocations):categories[b.category]+' · '+zones[b.zone]+' · '+b.guests+' guests'}</p></div>
               {fresh&&b.editable&&<>
-                {!b.assigned?<form className={s.tools} onSubmit={e=>{
+                {show.fullOnly?null:!b.assigned?b.allocations?
+                  <EditAllocation initial={b.allocations} busy={busy} show={show}
+                    save={allocations=>run('amend',{...identity,guests:count(allocations),allocations})}/>:
+                  <form className={s.tools} onSubmit={e=>{
                   e.preventDefault();
                   void run('amend',{...identity,guests:Number(new FormData(e.currentTarget).get('guests'))});
                 }}>

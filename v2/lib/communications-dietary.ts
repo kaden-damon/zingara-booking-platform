@@ -2,7 +2,8 @@ import {amendmentDigest as hash,hasAmendments} from './amend-proof';
 import {getDietaryAddonSummary} from '@/lib/bookingAddons';
 import {getRestrictedDietaryQuantities} from '@/lib/dietaryAddonOrdering';
 import type {BookingAddon} from '@/lib/zingaraDemo';
-import {expectInput} from './access';
+import {expectInput,RequestError} from './access';
+import {verifyStaffSale} from './staff-sale-proof';
 import type {Actor,Venue} from './common';
 import {installOperationalNotices} from './communications-notice-storage';
 import {audit,db} from './db';
@@ -48,14 +49,26 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
   const row=db().prepare(`SELECT b.ref,b.show_id,b.customer_id,b.details,b.source,c.name,s.venue,s.date,s.time
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
     WHERE b.id=? AND b.imported=0 AND b.archived=0 AND b.status IN ('confirmed','checked_in')
-      AND b.payment IN ('deposit_paid','fully_paid') AND b.source IN ('online','corporate-direct')
+      AND b.payment IN ('deposit_paid','fully_paid') AND b.source IN ('online','corporate-direct','admin')
       AND s.status NOT IN ('archived','cancelled','venue_closure')
       AND json_array_length(b.details,'$.addons')>0`).get(booking);
   if(!row)return;
   const details=JSON.parse(String(row.details));
+  if(row.source!=='admin'&&Object.hasOwn(details,'staffSale'))return;
+  if(row.source==='admin'){
+    if(change!==undefined||!details.staffSale||details.bookingOrigin!=='admin_staff')return;
+    try{
+      const sale=verifyStaffSale(booking);
+      if(sale.show!==row.show_id||sale.venue!==row.venue||sale.ref!==row.ref)return;
+    }catch(error){
+      if(error instanceof RequestError)return;
+      throw error;
+    }
+  }
   const order:Order={ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),
-    addons:details.addons,name:String(details.customer?.name||row.name||''),company:String(details.companyName||''),
-    dietary:typeof details.dietaryRequirements==='string'?details.dietaryRequirements:''};
+    addons:details.addons,name:String(details.customer?.name||row.name||''),
+    company:row.source==='admin'?'':String(details.companyName||''),
+    dietary:row.source!=='admin'&&typeof details.dietaryRequirements==='string'?details.dietaryRequirements:''};
   const latest=row.source==='online'?latestChange(booking):undefined;
   if(change===undefined&&latest)return;
   let before:BookingAddon[]=[];
@@ -75,9 +88,10 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
     FROM events e JOIN receipts r ON r.id=json_extract(e.data,'$.receipt') AND r.booking_id=?
     WHERE e.target=? AND r.status IN ('deposit_paid','fully_paid')
       AND ((?='online' AND e.action IN ('booking.created','booking.tickets-restored'))
+        OR (?='admin' AND e.action='booking.created')
         OR (?='corporate-direct' AND e.action='booking.settled' AND json_extract(e.data,'$.after.status')='confirmed'
           AND json_extract(e.data,'$.after.balance')=0 AND r.status='fully_paid'))
-      ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source);
+      ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source,row.source);
   if(!evidence)return;
   let {show,venue}=evidence;
   if(change!==undefined){
@@ -94,7 +108,7 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
       venue=data.after.venue;
     }
   }
-  if(venue!==order.venue||(row.source==='online'&&show!==row.show_id))return;
+  if(venue!==order.venue||(row.source!=='corporate-direct'&&show!==row.show_id))return;
   const event=change===undefined?booking+':booking-confirmed':booking+':addons-'+change;
   return {venue:order.venue,event,change,booking,ref:order.ref,body,
     proof:hash([staffProfile,booking,row.show_id,row.customer_id,evidence.id,order,body,...(latest?[latest.event,latest.request]:[])])};

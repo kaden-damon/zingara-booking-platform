@@ -49,13 +49,16 @@ export function validatedPromo(code:string,show:number,zone:string,subtotal:numb
   return validate(code,show,zone,subtotal,false);
 }
 
-function booking(bookingId:number){
+type Source='guest'|'staff'|'corporate';
+function booking(bookingId:number,source:Source='guest'){
   const store=db();
   const b=store.prepare(`SELECT b.id,b.ref,b.customer_id,b.show_id,b.zone,b.status,b.payment,b.archived,
     b.total,b.paid,b.balance,b.subtotal,b.discount,b.gratuity,s.venue,
     json_extract(b.details,'$.promoRedemption') evidence
-    FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.id=? AND b.source='online' AND b.imported=0
-      AND json_extract(b.details,'$.bookingOrigin')='customer_public'`).get(bookingId);
+    FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.id=? AND b.imported=0 AND ${source==='corporate'?
+      "b.source='corporate-direct' AND json_extract(b.details,'$.bookingOrigin')='admin_staff' AND json_type(b.details,'$.guestAllocations')='array'":source==='staff'?
+      "b.source='admin' AND json_extract(b.details,'$.bookingOrigin')='admin_staff' AND json_type(b.details,'$.staffSale')='object'":
+      "b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public'"} `).get(bookingId);
   expectInput(b,unavailable,409);
   return b;
 }
@@ -89,6 +92,10 @@ export function reservePromo(bookingId:number,code:string,revision:number){
       WHERE h.booking_id=? AND h.expires>? AND d.booking_id IS NULL`).get(bookingId,Date.now())),unavailable,409);
   const promo=currentTerms(b,false);
   expectInput(normalizePromoCode(code)===promo.code&&revision===promo.revision,unavailable,409);
+  insertRedemption(bookingId,b,promo,revision);
+}
+
+function insertRedemption(bookingId:number,b:Booking,promo:Extract<ValidatedPromotion,{status:'valid'}>,revision:number){
   const result=db().prepare(`INSERT INTO promo_redemptions
     (booking_id,promo_code_id,code,revision,subtotal,discount,booking_reference,customer_id,show_id,location,zone)
     VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(booking_id) DO NOTHING`)
@@ -110,9 +117,9 @@ function sameCustomer(b:Booking,original:number,confirmed:boolean){
   return b.customer_id===current;
 }
 
-function redemption(bookingId:number,state:'reserved'|'confirmed'='reserved'){
+function redemption(bookingId:number,state:'reserved'|'confirmed'='reserved',source:Source='guest'){
   expectInput(state==='confirmed'||db().isTransaction,unavailable,409);
-  const b=booking(bookingId);
+  const b=booking(bookingId,source);
   const row=promotionsInstalled()?db().prepare('SELECT * FROM promo_redemptions WHERE booking_id=?').get(bookingId):null;
   if(!row&&!b.evidence&&!b.discount)return;
   const terms=savedTerms(b);
@@ -130,8 +137,8 @@ export function authorisePromo(bookingId:number){
   expectInput(!b.archived&&b.status==='pending_payment'&&b.payment==='pending_payment'&&b.paid===0&&b.balance===b.total,unavailable,409);
   currentTerms(b,true);
 }
-function finish(bookingId:number,state:'confirmed'|'expired'){
-  const b=redemption(bookingId);
+function finish(bookingId:number,state:'confirmed'|'expired',source:'guest'|'staff'='guest'){
+  const b=redemption(bookingId,'reserved',source);
   if(!b)return;
   if(zero(b)){
     expectInput(state==='confirmed'&&!b.archived&&b.status==='confirmed'&&b.payment==='fully_paid'&&noCheckout(bookingId),unavailable,409);
@@ -148,6 +155,76 @@ function finish(bookingId:number,state:'confirmed'|'expired'){
 }
 export function confirmPromo(bookingId:number){finish(bookingId,'confirmed')}
 export function expirePromo(bookingId:number){finish(bookingId,'expired')}
+
+// A staff sale is settled atomically. It competes with public holds under
+// the same capacity trigger, and never exposes a pending redemption.
+export function confirmStaffPromo(id:number){
+  expectInput(db().isTransaction,unavailable,409);
+  const b=booking(id,'staff');
+  expectInput(b.status==='confirmed'&&!b.archived&&db().prepare(
+    "SELECT 1 FROM guest_orders WHERE booking_id=? AND actor='internal-staff:'||ref").get(id),unavailable,409);
+  const promo=currentTerms(b,false);
+  insertRedemption(id,b,promo,promo.revision);
+  finish(id,'confirmed','staff');
+}
+export function verifyStaffPromo(id:number){
+  const b=redemption(id,'confirmed','staff');
+  expectInput(b&&(!zero(b)||noCheckout(id)),unavailable,409);
+}
+
+// Corporate staff allocation consumes the code when the commercial agreement
+// is recorded. This confirms the redemption only. The invoice remains unpaid.
+function redemptionGuard(extra=''){
+  return `CREATE TRIGGER redemption_final BEFORE UPDATE OF state ON promo_redemptions
+    WHEN OLD.state<>'reserved' OR NEW.state='reserved' OR NOT EXISTS(
+      SELECT 1 FROM bookings WHERE id=OLD.booking_id
+      AND ((NEW.state='confirmed' AND status='confirmed' AND archived=0)${extra}
+        OR (NEW.state='expired' AND status='cancelled' AND archived=1 AND paid=0)))
+    BEGIN SELECT RAISE(ABORT,'Invalid redemption transition'); END`;
+}
+export const originalRedemptionGuard=redemptionGuard();
+const agreementGuard=redemptionGuard(`
+        OR (NEW.state='confirmed' AND source='corporate-direct' AND imported=0 AND archived=0
+          AND status='pending_payment' AND payment='pending_payment' AND total>0 AND paid=0 AND balance=total
+          AND subtotal=OLD.subtotal AND discount=OLD.discount AND ref=OLD.booking_reference
+          AND customer_id=OLD.customer_id AND show_id=OLD.show_id AND zone=OLD.zone
+          AND json_extract(details,'$.bookingOrigin')='admin_staff'
+          AND json_type(details,'$.guestAllocations')='array'
+          AND EXISTS (SELECT 1 FROM corporate_actions a JOIN corporate_contracts c ON c.booking=a.booking
+            JOIN events e ON e.target=bookings.ref AND e.actor=a.actor AND e.action='booking.corporate-create'
+              AND json_extract(e.data,'$.proof')=a.proof
+            WHERE a.booking=OLD.booking_id AND a.revision=1 AND a.action='create' AND c.enquiry IS NULL
+              AND c.id=json_extract(bookings.details,'$.corporateContract')
+              AND json_extract(a.state,'$.promotion')=json_extract(bookings.details,'$.promoRedemption')
+              AND json_extract(a.state,'$.promotion.promoCodeId')=OLD.promo_code_id
+              AND json_extract(a.state,'$.promotion.revision')=OLD.revision
+              AND json_extract(a.state,'$.promotion.code')=OLD.code
+              AND json_extract(a.state,'$.total')=bookings.total))`);
+
+export function confirmCorporatePromo(id:number){
+  const store=db();
+  expectInput(store.isTransaction&&promotionsInstalled(),unavailable,409);
+  const b=booking(id,'corporate');
+  expectInput(!b.archived&&b.status==='pending_payment'&&b.payment==='pending_payment'&&b.paid===0&&
+    Number(b.total)>0&&b.balance===b.total&&noCheckout(id)&&
+    !store.prepare("SELECT 1 FROM receipts WHERE booking_id=?").get(id),unavailable,409);
+  const promo=currentTerms(b,false);
+  // The original guard predates locally linked Corporate contracts. Upgrade
+  // just that known definition, once and in the same transaction as the order.
+  const guard=store.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='redemption_final'").get()?.sql;
+  if(guard===originalRedemptionGuard){
+    store.exec('DROP TRIGGER redemption_final; '+agreementGuard);
+  }else expectInput(guard===agreementGuard,unavailable,409);
+  insertRedemption(id,b,promo,promo.revision);
+  expectInput(store.prepare("UPDATE promo_redemptions SET state='confirmed' WHERE booking_id=? AND state='reserved'")
+    .run(id).changes===1,unavailable,409);
+  verifyCorporatePromo(id);
+}
+
+export function verifyCorporatePromo(id:number){
+  const saved=redemption(id,'confirmed','corporate');
+  expectInput(saved&&Number(saved.total)>0&&!saved.archived&&noCheckout(id),unavailable,409);
+}
 
 export function verifyZeroPromo(bookingId:number){
   const b=redemption(bookingId,'confirmed');

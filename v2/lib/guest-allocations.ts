@@ -11,7 +11,7 @@ import type {corporateShow} from './corporate-desk';
 
 type Show=ReturnType<typeof corporateShow>;
 const invalid='Check the Paid and COMP quantities and categories.';
-export function staffDistribution(show:Show,input:unknown,guests:number,addons:number,kind:'corporate'|'standard'='corporate'){
+export function staffDistribution(show:Show,input:unknown,guests:number,addons:number,kind:'corporate'|'standard'='corporate',discountAmount=0){
   expectInput(Array.isArray(input)&&input.length>0&&input.length<=show.sections.length,invalid);
   const drafts:BookingGuestAllocationDraft[]=input.map(row=>{
     expectInput(row&&typeof row==='object'&&!Array.isArray(row)&&
@@ -40,7 +40,7 @@ export function staffDistribution(show:Show,input:unknown,guests:number,addons:n
     expectInput(Number.isFinite(pricePerPerson)&&pricePerPerson>0,'Review the current show pricing.',409);
     return {zoneId:a.zoneId,pricePerPerson};
   });
-  const pricing=calculateGuestAllocationFinancials({allocations,addonsTotal:addons/100,includeGratuity:kind==='corporate',
+  const pricing=calculateGuestAllocationFinancials({allocations,addonsTotal:addons/100,discountAmount,includeGratuity:kind==='corporate',
     serviceFeeGuestThreshold,serviceFeeRate,totalPax:guests,zonePrice:id=>rates.find(r=>r.zoneId===id)!.pricePerPerson,
     depositForZone:(id,total,count)=>calculateConfiguredDeposit(config,seatingZones.find(z=>z.id===id)!,total,count)});
   return {allocations,rates,pricing,seating:deriveZoneEntitlements(allocations)};

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
+import {staffPromotion} from './staff-sale.browser.mjs';
 import {floorContractCheck} from './floor-contract.browser.mjs';
 import {api} from './qa-browser.mjs';
 
@@ -115,6 +116,25 @@ export async function corporateOfficeCheck(page,qa){
   const retained=await api(context,'/api/corporate/brief?ref='+ref+'&ticket='+id);
   assert.equal(retained.status(),200);
   assert.ok((await retained.body()).equals(await qr.body()));
+  assert.equal(await main.getByRole('button',{name:'Add guests',exact:true}).count(),0);
+  await click('Allocate zones');
+  await get('Golden Circle').fill('0');
+  await get('Middle Ring').fill('4');
+  await save('Save seating allocation');
+  await main.getByRole('button',{name:'Add guests',exact:true}).waitFor();
+  const passes=()=>qa.prepare("SELECT id FROM tickets WHERE booking_id=? AND status='valid' ORDER BY id").all(saved().id).map(t=>t.id);
+  const initial=passes();
+  await click('Add guests');
+  await get('New guest count').fill('5');
+  await get('Reason for change').fill('Fictional fixed total attendance increase');
+  await save('Save guest count');
+  await main.getByText('Middle Ring × 5',{exact:true}).waitFor();
+  await go(detail);
+  assert.deepEqual([saved().guests,saved().paid,saved().balance,passes().length],[5,357678,0,5]);
+  assert.deepEqual(passes().slice(0,4),initial);
+  assert.ok((await (await api(context,'/api/corporate/brief?ref='+ref+'&ticket='+id)).body()).equals(await qr.body()));
+  assert.equal((await api(context,'/api/corporate/brief?ref='+ref+'&ticket='+passes()[4])).status(),200);
+  console.log('Fixed-total Corporate increase passed with preserved QR and one new pass.');
   await choose(shows[1].id,true);
   await get('Expected guests').fill('22');
   await get('Agreed package total (R)').fill('735421.03');
@@ -163,6 +183,7 @@ export async function corporateOfficeCheck(page,qa){
   assert.equal(flag(),0);
   await go('/corporate?mode=active');
   assert.equal(await main.getByRole('link').filter({hasText:exclusive.ref}).count(),0);
+  const promoCode=await staffPromotion(page,10);
   await choose(shows[1].id);
   await get('Guests').fill('5');
   await get('Golden Circle').fill('2');
@@ -173,7 +194,10 @@ export async function corporateOfficeCheck(page,qa){
   await get('Middle Ring · COMP').fill('1');
   await main.getByRole('combobox',{name:/Middle Ring · Category/}).selectOption('tradex');
   await main.locator('input[name=consent]').check();
+  await main.locator('select[name=basis]').selectOption('invoice-outstanding');
+  await get('Promo code').fill(promoCode.toLowerCase());
   await click('Review allocation');
+  await main.getByText(new RegExp('Discount · '+promoCode)).waitFor();
   await main.getByRole('heading',{name:/Agreed total/}).waitFor();
   const mixed=await save('Create Corporate booking');
   await page.waitForURL('**/corporate?ref='+mixed.ref);
@@ -181,7 +205,12 @@ export async function corporateOfficeCheck(page,qa){
   await main.getByText('Golden Circle: 1 Paid + 1 Media / Middle Ring: 2 Paid + 1 Tradex',{exact:true}).first().waitFor();
   assert.equal(qa.prepare('SELECT count(*) n FROM tables WHERE booking_id=(SELECT id FROM bookings WHERE ref=?)').get(mixed.ref).n,0);
   assert.equal(await main.getByRole('button',{name:'Allocate zones',exact:true}).count(),0);
-  console.log('Split Paid and COMP persisted with Media and Tradex, no automatic assignment.');
+  const claim=qa.prepare(`SELECT b.subtotal,b.total,b.balance,b.paid,b.gratuity,b.discount,r.state,r.code,
+    (SELECT count(*) FROM receipts WHERE booking_id=b.id) receipts FROM bookings b
+    JOIN promo_redemptions r ON r.booking_id=b.id WHERE b.ref=?`).get(mixed.ref);
+  assert.deepEqual([claim.receipts,claim.state,claim.paid,claim.balance,claim.code],[0,'confirmed',0,claim.total,promoCode]);
+  assert.ok(claim.total>0&&claim.discount===Math.round(claim.subtotal/10)&&claim.total===claim.subtotal-claim.discount+claim.gratuity);
+  console.log('Split Paid and COMP persisted with Media, Tradex and agreed promotion, no automatic assignment or payment.');
   const original=page.viewportSize();
   try{
     await page.setViewportSize({width:390,height:844});

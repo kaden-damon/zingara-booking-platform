@@ -3,6 +3,7 @@ import {AuthError,staffRequestAccess,requestAccess} from '../../../../lib/auth';
 import {assertStaff} from '../../../../lib/staff';
 import {expectInput,RequestError} from '../../../../lib/access';
 import {changeStaffSale,staffTicketCode} from '../../../../lib/staff-sale';
+import {limitPromo} from '../../../../lib/promotions';
 import {boundedBytes} from '../../../../lib/request-size';
 
 export async function GET(request:Request){
@@ -35,6 +36,7 @@ export async function POST(request:Request){
     const bytes=await boundedBytes(request,8192);
     let input;
     try{input=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes))}catch{return reply({error:'Invalid request.'},400)}
+    if(input?.promoCode&&input?.action==='review')limitPromo(access.user.id);
     return reply(changeStaffSale(access,input));
   }catch(error){
     if(error instanceof AuthError||error instanceof RequestError)

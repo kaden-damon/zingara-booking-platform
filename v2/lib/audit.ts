@@ -3,8 +3,8 @@ import {requireGrantOwner} from './scam-access';
 import {expectInput,validDate,type Access} from './access';
 import {audit,atomic,db} from './db';
 import type {Actor,Venue} from './common';
+import {securityAlertSql as alerts} from './security-alerts';
 
-const alerts="('auth.rate-limit','auth.reset','auth.disabled','auth.recovery-started','auth.sessions-ended','auth.other-sessions-revoked')";
 const location="json_extract(e.data,'$.atVenue')";
 const outcome=`CASE WHEN e.action IN ('auth.rate-limit','report.blocked','booking.potential-duplicate-prevented') THEN 'blocked'
     WHEN e.action IN ('report.failed','checkout.failed') THEN 'failed' ELSE 'success' END`;
@@ -25,7 +25,8 @@ export function auditLog(actor:Actor,filters:EventFilters){
   if(who)add('e.actor=?',who);
   if(reference)add('e.target=? COLLATE NOCASE',reference);
   if(action)add('e.action=?',action);
-  if(area)add(category+'=?',area);
+  if(area==='security-alerts')where.push('e.action IN '+alerts);
+  else if(area)add(category+'=?',area);
   if(filters.outcome)add(outcome+'=?',filters.outcome);
   if(q)add("instr(lower(e.actor||' '||e.target||' '||e.action),lower(?))>0",q);
   if(from)add("e.created>=datetime(?,'-2 hours')",validDate(from)?from:'invalid');

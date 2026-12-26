@@ -7,6 +7,8 @@ import {resolveZoneCapacityState} from '@/lib/capacityModel';
 import {getConfiguredZoneMaxSeats,getEnabledSeatingZones} from '@/lib/zingaraDemo';
 import type {CorporateRequest} from '@/lib/zingaraDemo';
 import {db} from './db';
+import {directTableFit} from './floor-store';
+import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {expectInput,todaySA,type Access} from './access';
 import {settings} from './availability';
 import {activeClaim} from './checkout-holds';
@@ -149,7 +151,15 @@ export function corporateRecord(access:Access,ref:string){
   const tables=db().prepare('SELECT code,zone FROM tables WHERE booking_id=? ORDER BY code').all(b.id).map(t=>({code:String(t.code),zone:String(t.zone)}));
   const tickets=db().prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(b.id).map(t=>({id:Number(t.id),status:String(t.status)}));
   const recovery=expiredAt?recoveryPreview(b,state,show,expiredAt,tickets):null;
-  const version=digest([b,show.version,tables,tickets,recovery]);
+  const zone=state.seating[0]?.zoneId;
+  const limit=show.allocationSections.find(s=>s.zone===zone)?.remaining??0;
+  const pairLimit=b.guests===1&&show.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;
+  const increase=canReseat&&state.seating.length===1&&show.prices&&show.direct&&
+    ['pending_payment','confirmed'].includes(b.status)&&!origin.quote&&!origin.corporatePaymentExpiredAt&&
+    !details.valueAllocation&&tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
+    limit>Math.max(b.guests,pairLimit?2:0)&&show.sections.some(s=>s.zone===zone)?
+    {limit,minimum:Math.max(b.guests+1,pairLimit?3:2),fit:tables.length?directTableFit(access.user,show.id,b.id):null}:null;
+  const version=digest([b,show.version,tables,tickets,recovery,increase]);
   const active=!state.released&&!recovery&&b.status!=='checked_in';
   const paymentStatus=origin.followup?getCorporatePaymentHoldStatus({amountPaid:b.paid/100,
     deadline:new Date(origin.followup.deadline).toISOString()}):null;
@@ -163,7 +173,7 @@ export function corporateRecord(access:Access,ref:string){
   }:null;
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
-  return {ref,show,version,recovery,canReseat,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+  return {ref,show,version,recovery,canReseat,increase,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};

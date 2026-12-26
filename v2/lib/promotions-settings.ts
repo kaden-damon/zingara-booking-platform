@@ -6,7 +6,7 @@ import {expectInput,type Access} from './access';
 import {venues,type Venue,type Actor} from './common';
 import {atomic,audit,db} from './db';
 import {requireGrantOwner} from './scam-access';
-import {promoQuery,promotionsInstalled,type PromoRow} from './promotions';
+import {originalRedemptionGuard,promoQuery,promotionsInstalled,type PromoRow} from './promotions';
 
 const stale='This promotion changed. Refresh and review the current settings.';
 
@@ -59,12 +59,7 @@ function install(){
   CREATE TRIGGER IF NOT EXISTS redemption_fixed BEFORE UPDATE OF booking_id,promo_code_id,code,revision,subtotal,discount,
     booking_reference,customer_id,show_id,location,zone,created ON promo_redemptions
     BEGIN SELECT RAISE(ABORT,'Redemption immutable'); END;
-  CREATE TRIGGER IF NOT EXISTS redemption_final BEFORE UPDATE OF state ON promo_redemptions
-    WHEN OLD.state<>'reserved' OR NEW.state='reserved' OR NOT EXISTS(
-      SELECT 1 FROM bookings WHERE id=OLD.booking_id
-      AND ((NEW.state='confirmed' AND status='confirmed' AND archived=0)
-        OR (NEW.state='expired' AND status='cancelled' AND archived=1 AND paid=0)))
-    BEGIN SELECT RAISE(ABORT,'Invalid redemption transition'); END;`);
+  ${originalRedemptionGuard.replace('CREATE TRIGGER','CREATE TRIGGER IF NOT EXISTS')};`);
 }
 
 function describe(row:PromoRow){

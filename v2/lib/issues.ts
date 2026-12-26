@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {canManageStaffIssues,getStaffIssueResolutionTime,isStaffIssueCategory,isStaffIssuePriority,
+import {getStaffIssueResolutionTime,isStaffIssueCategory,isStaffIssuePriority,
   isStaffIssueStatus,isValidStaffIssueResolutionNotes,type StaffIssueCategory,type StaffIssuePriority,type StaffIssueStatus} from '@/lib/staffIssues';
 import {isStaffIssueMediaType,staffIssueMediaMaxFiles,staffIssueMediaMaxFileSize,staffIssueMediaMaxTotalSize,
   type StaffIssueMediaType} from '@/lib/staffIssueMedia';
@@ -7,7 +7,7 @@ import {assertIssueRoom,issueMediaResponse,issueRange,mediaDigest,prepareIssueMe
 import {atomic,audit,db} from './db';
 import {expectInput,type Access} from './access';
 import {type Actor} from './common';
-import {staffAuthority} from './staff';
+import {issueIdentity,issueScope as scope} from './issue-identity';
 import {installDaily} from './communications-daily';
 
 const topic='staff-issue-resolution';
@@ -51,36 +51,37 @@ function attachments(issue:string){
     ...media.map(r=>({id:String(r.id),size:Number(r.size),type:r.mime as StaffIssueMediaType,filename:String(r.filename),original:true}))
   ];
 }
-function scope(user:Actor){
-  const authority=staffAuthority(user);
-  expectInput(authority?.venues.length,'Staff access required.',403);
-  return {venues:authority.venues,manager:canManageStaffIssues(authority.role)};
-}
 function subscription(actor:string){
   const row=db().prepare('SELECT enabled,revision FROM staff_subscriptions WHERE actor=? AND topic=?').get(actor,topic);
   return {enabled:!row||!!row.enabled,revision:Number(row?.revision??0)};
 }
 function load(user:Actor,id:unknown){
-  const {venues,manager}=scope(user);
+  const {venues,manager,generation}=scope(user);
   expectInput(typeof id==='string'&&uuid.test(id),'Select a staff issue.',404);
-  const row=db().prepare('SELECT data FROM issue_changes WHERE id=? ORDER BY revision DESC LIMIT 1').get(id);
+  // Old issues without a verified reporter binding remain available to venue
+  // managers. Never infer personal ownership or expose identity digests to clients.
+  const row=db().prepare(`SELECT json_remove(data,'$.reporterGeneration','$.ccGeneration') data,
+    json_extract(data,'$.reporterGeneration') binding FROM issue_changes WHERE id=? ORDER BY revision DESC LIMIT 1`).get(id);
   const item:Change=row&&JSON.parse(String(row.data));
-  expectInput(item&&venues.includes(item.venue)&&(manager||item.reporter===user.id),'Issue unavailable.',404);
-  return item;
+  const own=item?.reporter===user.id&&row?.binding===generation;
+  expectInput(item&&venues.includes(item.venue)&&(manager||own),'Issue unavailable.',404);
+  return {item,own,reporterGeneration:typeof row?.binding==='string'?row.binding:undefined};
 }
 export function issueDesk(user:Actor,input:Record<string,string|undefined>){
-  const {manager,venues}=scope(user);
+  const {manager,venues,generation}=scope(user);
   install();
   const status=isStaffIssueStatus(input.status)?input.status:'';
   const venue=venues.find(v=>v===input.venue)??'';
   const page=/^[1-9]\d{0,5}$/.test(input.page??'')?Number(input.page):1;
   const items=db().prepare(`SELECT id,venue,json_extract(data,'$.title') title,json_extract(data,'$.status') status,
     json_extract(data,'$.reference') reference, json_extract(data,'$.priority') priority
-    FROM issue_changes c WHERE venue IN (SELECT value FROM json_each(?)) AND (?=1 OR reporter=?)
+    FROM issue_changes c WHERE venue IN (SELECT value FROM json_each(?))
+      AND (?=1 OR (reporter=? AND json_extract(data,'$.reporterGeneration')=?))
       AND revision=(SELECT max(revision) FROM issue_changes WHERE id=c.id)
       AND (?='' OR json_extract(data,'$.status')=?)
-    ORDER BY rowid DESC LIMIT 26 OFFSET ?`).all(JSON.stringify(venue?[venue]:venues),Number(manager&&input.mine!=='1'),user.id,status,status,(page-1)*25);
-  const selected=input.id?load(user,input.id):null;
+    ORDER BY rowid DESC LIMIT 26 OFFSET ?`).all(JSON.stringify(venue?[venue]:venues),Number(manager&&input.mine!=='1'),user.id,generation,status,status,(page-1)*25);
+  const visible=input.id?load(user,input.id):null;
+  const selected=visible?.item;
   const history=selected?db().prepare("SELECT actor,json_extract(data,'$.updated') at,json_extract(data,'$.status') status FROM issue_changes WHERE id=? ORDER BY revision DESC")
     .all(selected.id).map(r=>({actor:String(r.actor),at:String(r.at),status:String(r.status)})):[];
   const notice=selected?db().prepare('SELECT outcome,at,recipient,cc,subject,message FROM issue_notices WHERE issue=? AND topic=?')
@@ -89,7 +90,7 @@ export function issueDesk(user:Actor,input:Record<string,string|undefined>){
   const availableBytes=staffIssueMediaMaxTotalSize-evidence.reduce((n,file)=>n+file.size,0);
   const item=selected?{...selected,adminNotes:manager?selected.adminNotes:'',elapsed:getStaffIssueResolutionTime(selected.created,selected.completedAt||null),
     availableBytes,availableFiles:staffIssueMediaMaxFiles-evidence.length,
-    allowUpload:selected.reporter===user.id&&selected.status==='logged'&&availableBytes>0&&evidence.length<staffIssueMediaMaxFiles}:null;
+    allowUpload:!!visible?.own&&selected.status==='logged'&&availableBytes>0&&evidence.length<staffIssueMediaMaxFiles}:null;
   return {page,manager,venues,status,venue,more:items.length>25,subscription:subscription(user.id),history,evidence,item,
     notice:notice?{...notice}:null,items:items.slice(0,25).map(r=>({...r}))};
 }
@@ -97,12 +98,13 @@ function line(text:unknown,max:number,required=false){
   expectInput(typeof text==='string'&&(!required||text.trim())&&text.length<=max&&!text.includes('\0'),'Check the issue details.');
   return text.trim();
 }
-function notify(item:Change,user:Actor){
+function notify(item:Change,user:Actor,reporterGeneration?:string,ccGeneration?:string){
   const store=db();
   if(store.prepare('SELECT 1 FROM issue_notices WHERE issue=? AND topic=?').get(item.id,topic))return;
-  const reporter=store.prepare('SELECT name FROM auth_accounts WHERE id=? AND enabled=1 AND factor IS NOT NULL').get(item.reporter);
-  const cc=item.reporter==='owner'?null:'owner';
-  const outcome=!reporter?'recipient unavailable':subscription(item.reporter).enabled?'local inbox':'suppressed';
+  const reporter=issueIdentity(item.reporter);
+  const cc=ccGeneration?'owner':null;
+  const available=reporter&&reporter.generation===reporterGeneration&&reporter.venues.includes(item.venue);
+  const outcome=!available?'recipient unavailable':subscription(item.reporter).enabled?'local inbox':'suppressed';
   // Frozen isolated copy. Never call the SMTP-bound release dispatcher.
   const subject=item.reference+' resolved';
   const message=outcome==='local inbox'?'Hello '+reporter!.name+',\n\n'+item.resolutionNotes:'';
@@ -113,7 +115,7 @@ function notify(item:Change,user:Actor){
 export function updateIssue(access:Access,input:Input,patch=false){
   const {user}=access;
   return atomic(()=>{
-    const {manager,venues}=scope(user);
+    const {manager,venues,generation}=scope(user);
     install();
     if(!patch&&input.action==='preference'){
       expectInput(typeof input.enabled==='boolean'&&input.revision===subscription(user.id).revision,'Refresh your preference.',409);
@@ -128,14 +130,15 @@ export function updateIssue(access:Access,input:Input,patch=false){
     const fields=patch?['id','revision','priority','status','adminNotes','resolutionNotes','resolutionVerified','scheduledAt','request']:
       ['venue','category','title','description','priority','request'];
     expectInput(Object.keys(input).every(k=>fields.includes(k)),'Unexpected fields.');
-    const fingerprint=createHash('sha256').update(JSON.stringify([patch,user.id,...fields.map(k=>input[k])])).digest('hex');
+    const fingerprint=createHash('sha256').update(JSON.stringify([patch,user.id,generation,...fields.map(k=>input[k])])).digest('hex');
     const prior=db().prepare('SELECT fingerprint,id FROM issue_changes WHERE request=?').get(request);
     if(prior){
       expectInput(prior.fingerprint===fingerprint,stale,409);
-      return {id:load(user,prior.id).id,replay:true};
+      return {id:load(user,prior.id).item.id,replay:true};
     }
     const now=new Date().toISOString();
     let item:Change,complete=false;
+    let reporterGeneration:string|undefined=generation;
     if(!patch){
       const {category,venue}=input;
       expectInput(typeof venue==='string'&&venues.includes(venue),'Venue access required.',403);
@@ -145,7 +148,9 @@ export function updateIssue(access:Access,input:Input,patch=false){
         title:line(input.title,180,true),description:line(input.description,5000,true),category,priority,
         status:'logged',scheduledAt:'',startedAt:'',completedAt:'',revision:1,resolutionNotes:'',adminNotes:'',verifiedBy:''};
     }else{
-      const before=load(user,input.id);
+      const previous=load(user,input.id);
+      const before=previous.item;
+      reporterGeneration=previous.reporterGeneration;
       expectInput(input.revision===before.revision,stale,409);
       const status=input.status;
       expectInput(isStaffIssueStatus(status),'Choose a valid status.');
@@ -160,16 +165,18 @@ export function updateIssue(access:Access,input:Input,patch=false){
         completedAt:complete?now:status==='completed'?before.completedAt:'',
         verifiedBy:complete?user.id:status==='completed'?before.verifiedBy:''};
     }
+    const copy=complete&&item.reporter!=='owner'?issueIdentity('owner'):null;
+    const ccGeneration=copy?.role==='owner'&&copy.venues.includes(item.venue)?copy.generation:undefined;
     db().prepare('INSERT INTO issue_changes VALUES(?,?,?,?,?,?,?,?)').run(item.id,item.revision,item.venue,user.id,item.reporter,
-      request,fingerprint,JSON.stringify(item));
+      request,fingerprint,JSON.stringify({...item,reporterGeneration,ccGeneration}));
     audit(user.id,patch?'issue.updated':'issue.logged',item.id,{atVenue:item.venue,revision:item.revision,status:item.status,priority});
-    if(complete)notify(item,user);
+    if(complete)notify(item,user,reporterGeneration,ccGeneration);
     return {id:item.id,replay:false};
   },patch?access.checkFresh:access.check);
 }
 function uploadable(user:Actor,id:unknown){
-  const item=load(user,id);
-  expectInput(item.reporter===user.id&&item.status==='logged','This report no longer accepts attachments.',409);
+  const {item,own}=load(user,id);
+  expectInput(own&&item.status==='logged','This report no longer accepts attachments.',409);
   return item;
 }
 export function issueUploadAccess(access:Access,id:unknown){
@@ -207,7 +214,7 @@ function readMedia(access:Access,id:string,key:string,mode:MediaMode,range:strin
   scope(access.user);
   const tables=db().prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('issue_changes','issue_evidence','issue_media')").all().map(t=>t.name);
   expectInput(uuid.test(key)&&tables.includes('issue_changes'),unavailable,404);
-  const item=load(access.user,id);
+  const {item}=load(access.user,id);
   // SQLite can read length(BLOB) from the record header. A malformed or
   // unsatisfiable range never needs to allocate or hash the original file.
   const original=mode==='attachment';

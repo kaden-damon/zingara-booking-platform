@@ -60,7 +60,7 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
         {!state.released&&<div className={s.tile}><span>Outstanding</span><strong>{money(balance)}</strong></div>}
       </div>
       <p>{state.basis==='invoice-outstanding'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
-        {' · '}Tickets {money(state.ticket)} · Discount {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
+        {' · '}Tickets {money(state.ticket)} · Discount {state.promotion?.code} {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
       {!state.released&&!record.recovery&&record.followup&&<details>
         <summary>{record.paymentStatus==='payment-received'?'Payment received':
           record.paymentStatus==='payment-follow-up-due'?'Payment follow-up due':'Awaiting payment follow-up'}</summary>

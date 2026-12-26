@@ -246,7 +246,8 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
     LEFT JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.imported=0 AND b.archived=0
       AND b.status IN ('confirmed','checked_in') AND s.status IN ('active','sold_out','sold-out','inactive','blackout','special_event')
-      AND (b.source='corporate-direct' OR (b.source IN ('online','admin') AND o.ref IS NOT NULL AND s.buyout=0 AND (b.entitlements='[]' OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))))`)
+      AND (b.source='corporate-direct' OR (b.source IN ('online','admin') AND o.ref IS NOT NULL AND s.buyout=0 AND (b.entitlements='[]' OR (b.source='admin' AND (b.payment IN ('deposit_paid','fully_paid') OR
+        (b.payment='comp_vip' AND json_type(b.details,'$.guestAllocations')='array'))))))`)
     .get(match?.booking_id??entry,show) as unknown as Booking|undefined;
   expectInput(booking,missing,404);
   const b=booking;

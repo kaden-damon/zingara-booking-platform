@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {promoRegisterCheck} from './register-promo.browser.mjs';
 import {api,forward} from './qa-browser.mjs';
 import {floorContractCheck} from './floor-contract.browser.mjs';
 
@@ -37,11 +39,15 @@ export async function staffSaleCheck(page,qa){
   await field('Last name').fill('Party');
   await field('Email (optional)').fill('staff-sale@example.invalid');
   await field('Mobile (optional)').fill('+27 82 123 4567');
-  const agreement=main.locator('label').filter({has:page.getByRole('checkbox')});
+  await main.getByText('Add-Ons',{exact:true}).click();
+  await main.getByRole('checkbox',{name:'Face Painting · Eye',exact:true}).check();
+  await main.getByRole('spinbutton',{name:'Face Painting · Eye quantity'}).fill('2');
+  const consent=main.locator('input[name=consent]');
+  const agreement=main.locator('label').filter({has:page.locator('input[name=consent]')});
   assert.equal(await agreement.locator('span > span').textContent(),'I have read and agree to the Terms & Conditions, Booking Terms and Booking & Cancellation Policy.');
   assert.deepEqual(await agreement.locator('a').evaluateAll(a=>a.map(l=>l.getAttribute('href'))),
     ['terms-and-conditions','booking-terms','booking-and-cancellation-policy','privacy-policy'].map(slug=>'/book?policy='+slug));
-  await main.getByRole('checkbox').check();
+  await consent.check();
   async function review(){
     const response=result('review');
     await button('Review booking').click();
@@ -54,6 +60,7 @@ export async function staffSaleCheck(page,qa){
     return values;
   }
   const first=await review();
+  assert.equal(first.addons,20000);
   await main.getByRole('combobox',{name:'COMP category',exact:true}).selectOption('media');
   await button('Review booking').waitFor();
   assert.equal(await button('Pay now').count(),0);
@@ -120,7 +127,74 @@ export async function staffSaleCheck(page,qa){
   assert.equal(qa.prepare("SELECT count(*) n FROM tickets t JOIN bookings b ON b.id=t.booking_id WHERE b.ref=? AND t.status='cancelled'").get(ref).n,3);
   assert.equal(qa.prepare('SELECT sum(r.amount+r.fee) gross FROM receipts r JOIN bookings b ON b.id=r.booking_id WHERE b.ref=?').get(ref).gross,totals.payment+totals.fee);
   console.log('Staff Standard mixed sale, receipt replay, private passes, Floor, invoice, cancellation and withdrawal passed');
+  await staffZeroCheck(page,qa,choice.id);
   return {ref,show:choice.id,paid:totals.payment,fee:totals.fee,guests:3,comp:1,replayed:true};
+}
+
+export async function staffPromotion(page,percentage){
+  assert.equal(process.env.Z2_QA,'1');
+  const code='STAFF'+randomUUID().slice(0,8).toUpperCase();
+  const main=page.getByRole('main');
+  const button=name=>main.getByRole('button',{name,exact:true});
+  await page.goto('/settings/promotions',{waitUntil:'networkidle'});
+  await button('New promo code').click();
+  const form=main.getByRole('form',{name:'Promotion'});
+  await form.getByLabel('Promo code',{exact:true}).fill(code);
+  await form.getByLabel('Internal name').fill('Fictional staff promotion');
+  await form.getByLabel('Discount value').fill(String(percentage));
+  await form.getByLabel('Usage limit').fill('1');
+  await button('Save promo code').click();
+  const card=main.getByRole('article').filter({hasText:code});
+  await card.getByRole('button',{name:'Activate',exact:true}).click();
+  await card.getByText('Active',{exact:true}).waitFor();
+  return code;
+}
+
+async function staffZeroCheck(page,qa,show){
+  const code=await staffPromotion(page,100);
+  const main=page.getByRole('main');
+  const button=name=>main.getByRole('button',{name,exact:true});
+  const field=name=>main.getByLabel(name,{exact:true});
+  await page.goto('/bookings/new?show='+show);
+  await field('Paid').fill('1');
+  await field('First name').fill('Fictional');
+  await field('Last name').fill('Discount');
+  await field('Email (optional)').fill('staff-zero-'+code+'@example.invalid');
+  await field('Promo code').fill(code.toLowerCase());
+  await main.locator('input[name=consent]').check();
+  await button('Review booking').click();
+  await main.getByText('No payment required',{exact:true}).waitFor();
+  await main.getByText('Discount · '+code,{exact:true}).waitFor();
+  assert.equal(await button('Pay now').count(),0);
+  await button('Confirm booking').click();
+  await page.waitForURL(url=>url.pathname==='/bookings'&&!!url.searchParams.get('selected'));
+  const ref=new URL(page.url()).searchParams.get('selected');
+  const panel=page.getByRole('dialog',{name:'Booking details'});
+  await panel.getByRole('heading',{name:'Fictional Discount'}).waitFor();
+  const qr=await panel.getByRole('link',{name:'Ticket 1 QR',exact:true}).getAttribute('href');
+  assert.equal((await api(page.context(),qr)).status(),200);
+  const read=()=>qa.prepare(`SELECT b.total,b.discount,b.subtotal,b.balance,b.paid,b.payment,b.status,r.amount,r.fee,
+    p.state,(SELECT count(*) FROM checkout_holds h WHERE h.booking_id=b.id) holds,
+    (SELECT count(*) FROM checkout_decisions d WHERE d.booking_id=b.id) decisions,
+    (SELECT count(*) FROM receipts r WHERE r.booking_id=b.id) entries
+    FROM bookings b JOIN receipts r ON r.booking_id=b.id JOIN promo_redemptions p ON p.booking_id=b.id
+    WHERE b.ref=? AND p.code=?`).get(ref,code);
+  const saved=read();
+  assert.ok(saved.subtotal>0&&saved.discount===saved.subtotal);
+  assert.deepEqual({...saved},{total:0,discount:saved.subtotal,subtotal:saved.subtotal,balance:0,paid:0,payment:'fully_paid',
+    status:'confirmed',amount:0,fee:0,state:'confirmed',holds:0,decisions:0,entries:1});
+  await promoRegisterCheck(page,ref,code);
+  await page.goto('/bookings?selected='+ref);
+  await panel.getByRole('link',{name:'Payments',exact:true}).click();
+  await main.getByText('No payment required',{exact:true}).waitFor();
+  assert.equal(await main.getByRole('link',{name:'Review invoice lines'}).count(),0);
+  await button('Cancel Booking').click();
+  await main.getByLabel('Cancellation reason').fill('Fictional zero value cancellation');
+  await button('Confirm Cancellation').click();
+  await main.getByRole('heading',{name:'Booking cancelled'}).waitFor();
+  assert.deepEqual({...read()},{...saved,status:'cancelled'});
+  assert.equal((await api(page.context(),qr)).status(),404);
+  console.log('R0 staff promotion, private pass, redemption reports, no payment or invoice and cancellation passed.');
 }
 
 export async function staffSaleRestart(page,qa){
@@ -130,7 +204,7 @@ export async function staffSaleRestart(page,qa){
     (SELECT min(id) FROM tickets t WHERE t.booking_id=b.id) ticket,
     (SELECT count(*) FROM tables t WHERE t.booking_id=b.id) claims
     FROM bookings b JOIN receipts r ON r.booking_id=b.id
-      WHERE b.source='admin' AND b.imported=0 AND json_type(b.details,'$.staffSale')='object'
+      WHERE b.source='admin' AND b.imported=0 AND b.total>0 AND json_type(b.details,'$.staffSale')='object'
       ORDER BY b.id DESC LIMIT 1`).get();
   assert.ok(sale);
   assert.deepEqual([sale.status,sale.guests,sale.withdrawn,sale.fee,sale.amount,sale.claims],

@@ -1,5 +1,8 @@
 'use client';
 
+import {Extras} from './Extras';
+import {Customer} from './Customer';
+import type {StaffExtraChoice} from '../../../lib/staff-sale-extras';
 import {StaffAgreement} from '../../book/agreement';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import Link from 'next/link';
@@ -12,14 +15,15 @@ import s from '../../desk.module.css';
 
 type Seating=BookingGuestAllocationDraft&{zoneId:Zone};
 const initial=(zoneId:Zone):Seating=>({zoneId,paidPax:'1',complimentaryPax:'0',complimentaryCategory:'standard'});
-type Review={revision:string;guests:number;paidGuests:number;compGuests:number;total:number;
-  payment:number;balance:number;fee:number;fullOnly:boolean;duplicates:string[]};
-type Props={choices:CompDesk['choices'];show:NonNullable<CompDesk['selected']>;fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean};
+type Review={revision:string;guests:number;paidGuests:number;compGuests:number;total:number;subtotal:number;discount:number;promoCode?:string;
+  payment:number;balance:number;fee:number;addons:number;fullOnly:boolean;duplicates:string[]};
+type Props={choices:CompDesk['choices'];show:NonNullable<CompDesk['selected']>;fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean;choicesOfExtras:StaffExtraChoice[]};
 
-export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:Props){
+export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,choicesOfExtras}:Props){
   const router=useRouter();
   const available=show.sections.filter(a=>a.remaining>0);
   const [rows,setRows]=useState<Seating[]>(()=>available.length?[initial(available[0].zone)]:[]);
+  const [extras,setExtras]=useState<Record<string,number>>({});
   const [review,setReview]=useState<Review>();
   const [error,warn]=useState('');
   const [reauth,requireLogin]=useState(!fresh);
@@ -48,6 +52,9 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:P
     const fields=new FormData(event.currentTarget);
     const text=(name:string)=>String(fields.get(name)??'').trim();
     const body={show:show.id,guests,allocations,first:text('first'),last:text('last'),email:text('email'),
+      ...(text('customerId')?{customerId:Number(text('customerId')),customerStamp:text('customerStamp')}:{}),
+      ...(text('promoCode')?{promoCode:text('promoCode')}:{}),
+      ...(Object.keys(extras).length?{extras}:{}),
       ...(restricted?{restrictedShowApprovalReason:text('approval')}:{}),
       ...(guests===2&&show.twoLimit?{twoSeaterOverrideReason:text('override')}:{}),
       phone:text('phone'),option:text('option'),consent:fields.has('consent'),ageVersion:ageRestrictionPolicy.version};
@@ -82,8 +89,9 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:P
         navigate(()=>router.replace('/bookings?selected='+encodeURIComponent(result.ref)));
       }else{
         if(!result.revision||!Array.isArray(result.duplicates)||result.guests!==guests||result.paidGuests!==paid||result.compGuests!==guests-paid||
-          ![result.total,result.payment,result.fee,result.balance].every(n=>Number.isSafeInteger(n)&&n>=0)||
-          result.payment<=0||result.total!==result.payment+result.balance||result.fullOnly&&result.balance)throw Error();
+          ![result.total,result.subtotal,result.discount,result.payment,result.fee,result.balance,result.addons].every(n=>Number.isSafeInteger(n)&&n>=0)||
+          result.subtotal-result.discount!==result.total||!result.payment&&(!result.discount||result.total||result.fee)||
+          result.total!==result.payment+result.balance||result.fullOnly&&result.balance)throw Error();
         checked.current=payload;
         setReview(result);
       }
@@ -133,12 +141,9 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:P
       <section className={s.card}>
         <div className={s.form} inert={busy||uncertain}>
           <h2>Guest details</h2>
-          <div className={s.grid}>
-            <label>First name<input className="field" name="first" required maxLength={120}/></label>
-            <label>Last name<input className="field" name="last" required maxLength={120}/></label>
-          </div>
-          <label>Email (optional)<input className="field" type="email" name="email" maxLength={254}/></label>
-          <label>Mobile (optional)<input className="field" type="tel" name="phone" maxLength={40}/></label>
+          <Customer show={show.id} clear={clear}/>
+          <Extras choices={choicesOfExtras} value={extras} onChange={value=>{clear();setExtras(value)}} disabled={busy||uncertain}/>
+          <label>Promo code<input className="field" name="promoCode" maxLength={80} autoComplete="off"/></label>
           <label>Payment<select className="field" name="option" defaultValue={fullOnly?'full':'deposit'}>
             {!fullOnly&&<option value="deposit">Deposit</option>}<option value="full">Full payment</option>
           </select></label>
@@ -152,14 +157,16 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride}:P
           {review.duplicates.length>0&&<div><b>Potential duplicate booking found.</b>{review.duplicates.map(ref=>
             <a className={s.link} key={ref} href={'/bookings?selected='+encodeURIComponent(ref)} target="_blank" rel="noopener noreferrer"> {ref}</a>)}</div>}
           <div className={s.row}><b>{review.paidGuests} Paid · {review.compGuests} COMP</b><strong>{money(review.total)}</strong></div>
-          <div className={s.row}><span>{review.balance?'Deposit':'Full payment'}</span><b>{money(review.payment)}</b></div>
+          {review.addons>0&&<div className={s.row}><span>Add-ons included</span><b>{money(review.addons)}</b></div>}
+          {review.discount>0&&<div className={s.row}><span>Discount · {review.promoCode}</span><b>−{money(review.discount)}</b></div>}
+          <div className={s.row}><span>{!review.total?'No payment required':review.balance?'Deposit':'Full payment'}</span><b>{money(review.payment)}</b></div>
           <div className={s.row}><span>Transaction fee</span><b>{money(review.fee)}</b></div>
           <div className={s.row}><strong>Due now</strong><strong>{money(review.payment+review.fee)}</strong></div>
           <div className={s.row}><span>Balance</span><b>{money(review.balance)}</b></div>
         </div>}
         <p className={s.sub}>Local checkout only. No money will be collected.</p>
         {error&&<p className={s.error} role="alert">{error}</p>}
-        <button className="primary" type="submit" disabled={busy||guests===2&&show.twoLimit&&!canOverride}>{busy?'Please wait…':uncertain?'Retry payment':review?'Pay now':'Review booking'}</button>
+        <button className="primary" type="submit" disabled={busy||guests===2&&show.twoLimit&&!canOverride}>{busy?'Please wait…':uncertain?review?.total?'Retry payment':'Retry confirmation':review?review.total?'Pay now':'Confirm booking':'Review booking'}</button>
       </section>
     </form>}
   </>;

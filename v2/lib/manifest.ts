@@ -5,7 +5,7 @@ import {verifyComplimentary} from './comp-proof';
 import {canManifest,chairAnnotations,exclusiveBooking,type ManifestKind} from './manifest-scope';
 import {exists} from './corporate-proof';
 import {contractClaims,staffSaleClaims} from './floor-contract';
-import {distributionSummary} from './booking-distribution';
+import {bookingDistribution,distributionSummary} from './booking-distribution';
 import {verifyAmendment} from './amend-proof';
 import {zones,type Actor,type Show,type Zone} from './common';
 import {bookingGuestSql,bookingNameSql,hasBookingEdits} from './register-edits';
@@ -88,11 +88,12 @@ export function dailyManifest(actor:Actor,id:number,kind:ManifestKind='daily'){
       entitled.set(b.id,proof.ticketCount);
       if(bookingNotes&&proof.state.distribution)breakdowns.set(b.id,distributionSummary(proof.state));
     }
-    for(const b of bookings)if(!b.imported&&b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)&&
+    for(const b of bookings)if(!b.imported&&b.source==='admin'&&(['deposit_paid','fully_paid'].includes(b.payment)||
+      b.payment==='comp_vip'&&b.entitlements!=='[]')&&
       ['confirmed','checked_in'].includes(b.status)){
       const {proof}=staffSaleClaims(show.id,b.id);
       entitled.set(b.id,proof.ticketCount);
-      if(bookingNotes)breakdowns.set(b.id,distributionSummary(proof));
+      if(bookingNotes)breakdowns.set(b.id,bookingDistribution(b.id));
     }
     const replies=new Map<string,string>();
     for(const e of store.prepare(`SELECT e.target,e.action FROM events e JOIN bookings b ON b.ref=e.target

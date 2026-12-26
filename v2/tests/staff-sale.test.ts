@@ -148,8 +148,9 @@ test('staff cancellation preserves cash, entitlement history and manual refund a
   assert.ok('revision' in preview);
   const cmd={ref,action:'cancel',reason:'Fictional request',request:randomUUID(),revision:preview.revision};
   assert.throws(()=>manageBooking(owner,{...cmd,revision:'stale'},true),{status:409});
-  assert.ok(!manageBooking(owner,cmd,true).replay);
-  assert.ok(manageBooking(owner,cmd,true).replay);
+  const initial=manageBooking(owner,cmd,true),retry=manageBooking(owner,cmd,true);
+  assert.ok('replay' in initial&&!initial.replay);
+  assert.ok('replay' in retry&&retry.replay);
   assert.equal(cancellations(owner.user,ref).length,1);
   store.exec('UPDATE shows SET buyout=1 WHERE id=4');
   const sales=managementAnalytics(owner,{performanceId:'4'});

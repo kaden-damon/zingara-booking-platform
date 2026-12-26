@@ -142,7 +142,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <AmendGuests key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
       {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
       {canStaff(actor,'tables:manage',b.venue)&&<Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>}
-      {actor.role!=='owner'&&canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&(b.source==='online'||b.source==='admin')&&b.total>0&&b.paid>0&&
+      {actor.role!=='owner'&&canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&((b.source==='online'||b.source==='admin')&&b.total>0&&b.paid>0||
+        b.source==='admin'&&b.total===0&&b.payment==='fully_paid'&&b.promoState==='confirmed')&&
         detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)&&<ManageBooking key={b.ref} reference={b.ref} staff register/>}
       {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&b.total>0&&
         (b.paid>0&&detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)||
@@ -160,7 +161,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <h3>Payment</h3><p>{states[b.payment]??label(b.payment)}</p>
       <dl><dt>Booking total</dt><dd>{money(b.total)}</dd><dt>Recorded paid</dt><dd>{money(b.paid)}</dd>
         <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
-      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&b.total>0))&&b.ref.startsWith('ZNG-')&&
+      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)))&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
       {b.promoCode&&<dl>
         <dt>Promo Code</dt><dd>{b.promoCode}</dd>
@@ -173,7 +174,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd>{money(Number(r.amount))}</dd>
         {!!r.fee&&<><dt>Transaction fee</dt><dd>{money(Number(r.fee))}</dd></>}</div>)}</dl>:<p>No recorded entries</p>}
       <h3>Ticket records</h3>
-      {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.source==='admin'&&b.total>0&&
+      {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)&&
         ['confirmed','checked_in'].includes(b.status)&&<StaffTickets reference={b.ref}/>}
       {detail.tickets.length?<dl>{detail.tickets.map(r=><div key={String(r.status)}><dt>{label(String(r.status))}</dt><dd>{String(r.n)}</dd></div>)}</dl>:<p>No ticket records</p>}
       <section aria-label="Booking activity" className={s.activity}>

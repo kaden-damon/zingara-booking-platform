@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timi
 import type { DatabaseSync } from 'node:sqlite';
 import { TOTP, Secret } from 'otpauth';
 import type { Actor } from './common';
+import {throttleCategory} from './security-alerts';
 
 const minute = 60_000;
 const challengeTtl = 5 * minute;
@@ -135,7 +136,7 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
       db().prepare('DELETE FROM auth_limits WHERE until<=?').run(now);
       const row=db().prepare(`INSERT INTO auth_limits(scope,attempts,until) VALUES (?,1,?)
         ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1 RETURNING attempts`).get(scope,now+minute);
-      if (Number(row?.attempts)===maximum+1) audit('access-control','auth.rate-limit','sign-in');
+      if (Number(row?.attempts)===maximum+1) audit('access-control','auth.rate-limit',throttleCategory(scope));
       return Number(row?.attempts)<=maximum;
     });
     if (!allowed) throw new AuthError(429,'Too many attempts. Try again in a minute.');

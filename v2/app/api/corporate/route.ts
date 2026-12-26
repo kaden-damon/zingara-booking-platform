@@ -1,5 +1,6 @@
 import {staffRequestAccess} from '../../../lib/auth';
 import {failure,expectInput} from '../../../lib/access';
+import {limitPromo} from '../../../lib/promotions';
 import {assertStaff} from '../../../lib/staff';
 import {boundedBytes} from '../../../lib/request-size';
 import {changeCorporate,reviewAllocation} from '../../../lib/corporate-office';
@@ -17,6 +18,7 @@ export async function POST(request:Request){
     let input;
     try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}
     catch{expectInput(false,'Check the Corporate record.')}
+    if(input?.action==='review-allocation'&&input?.promoCode)limitPromo(access.user.id);
     return Response.json(input?.action==='review-allocation'?reviewAllocation(access,input):changeCorporate(access,input),{headers});
   }catch(error){
     if(error instanceof BookingLockError)return Response.json({error:error.message,lockLost:true},{headers,status:409});

@@ -18,7 +18,8 @@ function profiles(bookings:Dataset['bookings'],locations:Venue[]){
   const id=crm?'l.customer_id':'b.customer_id';
   const rows=store.prepare(`SELECT b.id booking_id,${id} customer,
     ${crm?"strftime('%Y-%m-%dT%H:%M:%fZ',p.created) profile,":'NULL profile,'}
-    ${id}=b.customer_id AND b.imported=0 AND b.source IN ('admin','online') native,
+    ${id}=b.customer_id AND b.imported=0 AND b.source IN ('admin','online')
+      AND coalesce(json_extract(b.details,'$.customerMatch'),'new')='new' native,
     ${crm?`CASE WHEN p.data IS NOT NULL THEN
       length(trim(json_extract(p.data,'$.email')))>0 AND length(trim(json_extract(p.data,'$.mobile')))>0
         AND instr(trim(json_extract(p.data,'$.name')),' ')>0 ELSE`:''}

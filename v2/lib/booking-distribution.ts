@@ -1,5 +1,6 @@
 import {deriveZoneEntitlements,formatGuestAllocationSummary,getComplimentaryGuestCounts,
   getGuestAllocationTotals} from '@/lib/bookingGuestAllocations';
+import {compAllocationHistory} from './comp-proof';
 import {verifyStaffSale} from './staff-sale-proof';
 import {db} from './db';
 import {expectInput} from './access';
@@ -9,7 +10,8 @@ import {changed,contract,digest,type Terms} from './corporate-proof';
 // agreement. A mutable booking note cannot issue a COMP or revise a price.
 export const allocationCandidate=`(b.imported=0 AND ((b.source='corporate-direct' AND
   (json_extract(b.details,'$.bookingOrigin')='admin_staff' OR json_type(b.details,'$.guestAllocations')='array'))
-  OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid'))))`;
+  OR (b.source='admin' AND (b.payment IN ('deposit_paid','fully_paid') OR
+    (b.payment='comp_vip' AND (b.entitlements<>'[]' OR json_type(b.details,'$.guestAllocations')='array'))))))`;
 
 export function distributionSummary(state:Pick<Terms,'guests'|'distribution'|'buyout'|'seating'>){
   const {distribution}=state;
@@ -25,7 +27,14 @@ export function distributionSummary(state:Pick<Terms,'guests'|'distribution'|'bu
 }
 
 export function bookingDistribution(id:number){
-  const staff=db().prepare("SELECT 1 FROM bookings WHERE id=? AND source='admin'").get(id);
+  const staff=db().prepare("SELECT payment FROM bookings WHERE id=? AND source='admin'").get(id);
+  if(staff?.payment==='comp_vip'){
+    const allocations=compAllocationHistory(id);
+    expectInput(allocations?.length,changed,409);
+    return {...getGuestAllocationTotals(allocations),counts:getComplimentaryGuestCounts(allocations),
+      summary:formatGuestAllocationSummary(allocations),
+      byZone:allocations.map(a=>({zone:a.zoneId,summary:formatGuestAllocationSummary([a])}))};
+  }
   const summary=distributionSummary(staff?verifyStaffSale(id,true):contract(id).state);
   expectInput(summary,changed,409);
   return summary;

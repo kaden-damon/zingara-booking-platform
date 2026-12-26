@@ -4,7 +4,9 @@ import {reportGenerationLockTimeoutSeconds} from '@/lib/reportGenerationLock';
 import {getConfiguredZonePrice,getZoneById} from '@/lib/zingaraDemo';
 import {buildTablePlanWorkbook,type TablePlanExportInput,type TablePlanBooking,type TablePlanCustomer,
   type TablePlanTable,type TablePlanPayment} from '@/lib/exports/tablePlan';
+import type {TablePlanValueAllocation} from '@/lib/exports/tablePlanFinance';
 import {audit,atomic,db} from './db';
+import {readPayments} from './calendar-financial';
 import {settings} from './availability';
 import {assertShow,assertStaff} from './staff';
 import {assertManifest,chairAnnotations,exclusiveBooking,type ManifestKind} from './manifest-scope';
@@ -103,19 +105,34 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
     FROM bookings b JOIN customers c ON c.id=b.customer_id WHERE b.show_id=? AND b.archived=0
     AND b.status IN ('confirmed','checked_in','pending_payment','new') ORDER BY b.id`).all(show);
   const customers:TablePlanCustomer[]=[],bookings:TablePlanBooking[]=[];
+  const publicZeros:{id:string;amountPaid:number}[]=[];
+  // The released workbook falls back to list price when a stored obligation
+  // is zero. Supply an explicit zero allocation only in the export snapshot
+  // for proven promotions. Never mark this as a reduction or a COMP.
+  const settled:TablePlanValueAllocation={paymentMethod:'unknown',ticketAmount:0,ticketGratuityAmount:0,barTabAmount:0};
   for(const record of records){
     if(exclusive&&record.id!==exclusive)continue;
     if(!record.imported&&record.source==='corporate-direct')contractClaims(show,Number(record.id),!!exclusive);
-    if(!record.imported&&record.source==='admin'&&['deposit_paid','fully_paid'].includes(String(record.payment)))
-      staffSaleClaims(show,Number(record.id));
+    const staffSale=!record.imported&&record.source==='admin'&&['deposit_paid','fully_paid'].includes(String(record.payment));
     const details=JSON.parse(String(record.details));
+    if(staffSale||!record.imported&&record.source==='admin'&&record.payment==='comp_vip'&&
+      (record.entitlements!=='[]'||details.guestAllocations))staffSaleClaims(show,Number(record.id));
     const edited=record.edited?JSON.parse(String(record.edited)):null;
     const id=String(record.id),held=claims.get(id)??[];
+    const publicSale=!record.imported&&record.source==='online'&&
+      (details.bookingOrigin==='customer_public'||!!details.promoRedemption||Number(record.discount)>0);
+    const zero=(staffSale||publicSale)&&record.total===0;
+    if(zero){
+      expectInput(record.payment==='fully_paid'&&record.paid===0&&record.balance===0&&
+        Number(record.discount)>0&&record.discount===record.subtotal&&details.complimentaryCategory==null&&
+        details.valueAllocation==null&&details.operationalFinancialAgreement==null,'Review the zero-value promotion before export.',409);
+      if(publicSale)publicZeros.push({id,amountPaid:0});
+    }
     const name=String(edited?.name??details.customer?.name??record.name);
     const customer='booking-'+id;
     customers.push({id:customer,first_name:name,surname:null,dietary_requirements:null,email:null,
       mobile:edited?.phone??details.customer?.phone??null,relationship_notes:null});
-    const notes={...details,customer:{name},attendingGuestName:edited?.attending??details.attendingGuestName,
+    const notes={...details,...(zero?{valueAllocation:settled}:{}),customer:{name},attendingGuestName:edited?.attending??details.attendingGuestName,
       operationalNotes:edited?.notes??details.operationalNotes,guestNotes:edited?.requests??details.requests,
       paymentOption:details.paymentOption??(details.paymentPolicy==='standard'?'deposit':
         details.paymentPolicy==='full-payment-only'?'full':undefined)};
@@ -134,6 +151,13 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
       dietary_requirements:details.dietaryRequirements??null,notes:'__zingara_booking_meta__:'+JSON.stringify(notes),
       supplemental_operational_notes:held.flatMap(t=>[t.override_notes,...annotations.get(Number(t.id))??[]]
         .filter(Boolean).map(note=>'Table '+t.table_code+' · '+note))});
+  }
+  // staffSaleClaims already checks each staff receipt. Verify public orders
+  // against issuance, redemption and receipt history in the same transaction.
+  if(publicZeros.length){
+    const evidence=readPayments(publicZeros);
+    expectInput(evidence.length===publicZeros.length&&evidence.every(p=>p.method==='platform'&&p.amount===0),
+      'Review the zero-value promotion before export.',409);
   }
   const eft=store.prepare("SELECT 1 FROM sqlite_schema WHERE name='eft_evidence' AND type='table'").get()?
     'EXISTS(SELECT 1 FROM eft_evidence e WHERE e.receipt=r.id)':'0';

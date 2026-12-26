@@ -36,7 +36,9 @@ function latestEdit(column:string,fallback:string) {
   return hasBookingEdits() ? `coalesce((SELECT ${column} FROM booking_edits x
     WHERE x.booking_id=b.id ORDER BY event_id DESC LIMIT 1),${fallback})` : fallback;
 }
-export const bookingNameSql=()=>latestEdit("json_extract(x.current,'$.name')",'c.name');
+export const bookingNameSql=()=>latestEdit("json_extract(x.current,'$.name')",`CASE
+  WHEN b.source='admin' AND b.imported=0 AND json_type(b.details,'$.staffSale')='object'
+  THEN coalesce(json_extract(b.details,'$.customer.name'),c.name) ELSE c.name END`);
 export const bookingGuestSql=()=>`CASE WHEN b.imported=0 THEN
   coalesce(nullif(json_extract(b.details,'$.attendingGuestName'),''),json_extract(b.details,'$.customer.name'),c.name)
   ELSE ${latestEdit(

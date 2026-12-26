@@ -1,4 +1,4 @@
-import {verifyStaffSale} from './staff-sale-proof';
+import {staffSaleTerms,verifyStaffSale} from './staff-sale-proof';
 import {readReductionAllocation} from '@/lib/guestReductionPolicy';
 import {verifyAmendment} from './amend-proof';
 import {hasOverrides,overrideDue} from './expired-order';
@@ -99,6 +99,15 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
 // can exceed the seating component only with a verified original redemption.
 // Keep both gross components and the one discount intact for the report.
 function verifyPromoSales(originals:Map<number,{id:number;amount:number;fee:number}>){
+  if(!originals.size)return;
+  // Check the staff order's saved allocation and redemption without reading the
+  // payment ledger recursively. Public redemptions retain their actor checks.
+  for(const row of db().prepare("SELECT id FROM bookings WHERE source='admin' AND id IN (SELECT value FROM json_each(?))")
+    .all(JSON.stringify([...originals.keys()]))){
+    const id=Number(row.id),proof=staffSaleTerms(id,true),r=originals.get(id);
+    expectInput(r&&r.id===proof.receipt&&r.amount===proof.payment&&r.fee===proof.fee,stale,409);
+    originals.delete(id);
+  }
   if(!originals.size)return;
   const rows=db().prepare(`SELECT b.id,b.guests,b.subtotal,b.addons,b.discount,b.gratuity,b.total,b.show_id,
       ${promoStateSql()} promo_state,json_extract(b.details,'$.promoRedemption.code') code,

@@ -8,13 +8,17 @@ import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
 import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {isInternalShowApprovalReasonValid,normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
 import {canOverrideTwoSeaterLimit,normalizeTwoSeaterOverrideReason} from '@/lib/twoSeaterOverrideServer';
+import {captureDietaryConfirmation} from './communications-dietary';
+import {validatedPromo,confirmStaffPromo} from './promotions';
+import {staffExtraInput,staffSaleExtras} from './staff-sale-extras';
+import {resolveSaleCustomer,freezeSaleCustomer} from './staff-sale-customer';
 import {activeClaim} from './checkout-holds';
 import {readBookingContact} from './register-edits';
 import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {db,atomic,audit} from './db';
 import {expectInput,type Access} from './access';
 import {verifyTicketBooking,issueAdmissionTicket,requireTicketStorage,admissionCode} from './admission';
-import {holdOrder} from './checkout';
+import {holdOrder,installCheckout} from './checkout';
 import {ledger} from './guest';
 import type {Summary} from './guest-types';
 import {effectivePricingSql} from './calendar-public';
@@ -50,14 +54,17 @@ function duplicateReferences(user:Access['user'],show:number,guests:number,zone:
 export function changeStaffSale(access:Access,value:unknown){
   expectInput(value&&typeof value==='object'&&!Array.isArray(value),check);
   const {user}=access;
-  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate}=value as Record<string,unknown>;
+  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate,customerId,customerStamp,extras,promoCode}=value as Record<string,unknown>;
   const pay=action==='pay';
-  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason',...(pay?['request','revision','allowPotentialDuplicate']:[])];
+  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason','customerId','customerStamp','extras','promoCode',...(pay?['request','revision','allowPotentialDuplicate']:[])];
   expectInput((action==='review'||pay)&&Object.keys(value).every(k=>keys.includes(k))&&typeof show==='number'&&
     Number.isSafeInteger(show)&&show>0&&typeof guests==='number'&&Number.isSafeInteger(guests)&&guests>=1&&guests<corporatePartySizeThreshold&&
     typeof first==='string'&&typeof last==='string'&&typeof email==='string'&&typeof phone==='string'&&
     [first,last,email,phone].every(v=>v.length<=254&&!/\p{Cc}/u.test(v))&&first.trim()&&last.trim()&&
     (option==='full'||option==='deposit')&&consent===true&&ageVersion===ageRestrictionPolicy.version,check);
+  expectInput(promoCode===undefined||typeof promoCode==='string'&&promoCode.length<=80&&!/\p{Cc}/u.test(promoCode),check);
+  const code=promoCode?.trim();
+  const extraInput=staffExtraInput(extras);
   const approval=normalizeInternalShowApprovalReason(restrictedShowApprovalReason);
   const override=normalizeTwoSeaterOverrideReason(twoSeaterOverrideReason);
   expectInput((allowPotentialDuplicate===undefined||allowPotentialDuplicate===true)&&
@@ -78,7 +85,9 @@ export function changeStaffSale(access:Access,value:unknown){
     const account=store.prepare('SELECT version FROM auth_accounts WHERE id=? AND enabled=1 AND factor IS NOT NULL').get(user.id);
     expectInput(account&&Number.isSafeInteger(account.version),'Sign in again to create this booking.',403);
     const creatorVersion=Number(account.version);
-    const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override];
+    const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override,
+      ...(customerId!==undefined||customerStamp!==undefined?[{customerId,customerStamp}]:[]),
+      ...(Object.keys(extraInput).length?[{extras:extraInput}]:[]),...(code?[{code}]:[])];
     const fingerprint=saleDigest([input,revision,!!allowPotentialDuplicate]);
     if(pay){
       expectInput(process.env.Z2_LOCAL==='1'||process.env.Z2_QA==='1'||process.env.Z2_MEMORY==='1','Local checkout only.',403);
@@ -94,6 +103,7 @@ export function changeStaffSale(access:Access,value:unknown){
         return {ref:sale.ref,replay:true};
       }
     }
+    const linked=resolveSaleCustomer(user,show,customer,customerId,customerStamp);
     const performance=corporateShow(user,show);
     expectInput(performance.direct,'Select an eligible future performance.',409);
     expectInput(performance.restricted===!!approval,'Check the management approval reason for this performance.',409);
@@ -102,24 +112,35 @@ export function changeStaffSale(access:Access,value:unknown){
     if(limited)expectInput(canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),
       'You are not authorised to override the two-guest booking limit.',403);
     expectInput(limited===!!override,'Review the two-guest limit and override reason.',409);
-    const distribution=staffDistribution(performance,allocations,guests,0,'standard');
+    const {items,amount:addons}=staffSaleExtras(performance,extraInput);
+    let distribution=staffDistribution(performance,allocations,guests,addons,'standard');
+    const zone=distribution.allocations[0].zoneId as Zone;
+    let promoRedemption;
+    if(code){
+      const promo=validatedPromo(code,show,zone,distribution.pricing.subtotal);
+      expectInput(promo.status==='valid'&&promo.discountAmount>0,'Promo code is not valid for this booking.',409);
+      distribution=staffDistribution(performance,allocations,guests,addons,'standard',promo.discountAmount);
+      promoRedemption={promoCodeId:promo.promoCodeId,code:promo.code,revision:promo.revision,
+        subtotalAmount:distribution.pricing.subtotal,discountAmount:distribution.pricing.discountAmount};
+    }
     const {pricing}=distribution;
     const counts=getGuestAllocationTotals(distribution.allocations);
     const source=store.prepare(`SELECT ${effectivePricingSql()} pricing FROM shows WHERE id=?`).get(show);
     const fullOnly=requiresFullPayment(performance.date,normalizeShowCustomPricing(JSON.parse(String(source?.pricing))));
     const payment=Math.round((option==='full'||fullOnly?pricing.total:pricing.depositAmount)*100);
     const total=Math.round(pricing.total*100);
-    const fee=Math.round(calculatePayFastTransactionAmounts(payment/100).transactionFeeAmount*100);
-    expectInput([total,payment,fee].every(Number.isSafeInteger)&&payment>0&&payment<=total&&pricing.serviceFeeAmount===0,check,409);
+    const subtotal=Math.round(pricing.subtotal*100),discount=Math.round(pricing.discountAmount*100);
+    const fee=payment?Math.round(calculatePayFastTransactionAmounts(payment/100).transactionFeeAmount*100):0;
+    expectInput([total,payment,fee,subtotal,discount].every(Number.isSafeInteger)&&total===subtotal-discount&&
+      (payment>0||total===0&&!!promoRedemption&&payment===0)&&payment<=total&&pricing.serviceFeeAmount===0,check,409);
     const balance=total-payment;
-    const zone=distribution.allocations[0].zoneId as Zone;
     const duplicates=duplicateReferences(user,show,guests,zone,total,customer);
-    const version=saleDigest([input,performance.version,distribution,total,payment,fee,fullOnly,duplicates]);
+    const version=saleDigest([input,performance.version,distribution,total,payment,fee,fullOnly,duplicates,linked,items,promoRedemption]);
     if(!pay&&duplicates.length)audit(user.id,'booking.potential-duplicate-prevented',duplicates[0],{show,guests,zone,duplicates});
-    if(!pay)return {revision:version,duplicates,guests,paidGuests:counts.paidPax,compGuests:counts.complimentaryPax,total,payment,balance,fee,fullOnly};
+    if(!pay)return {revision:version,duplicates,guests,addons,subtotal,discount,promoCode:promoRedemption?.code,paidGuests:counts.paidPax,compGuests:counts.complimentaryPax,total,payment,balance,fee,fullOnly};
     expectInput(version===revision&&typeof request==='string',stale,409);
     expectInput(!!duplicates.length===!!allowPotentialDuplicate,'Review the existing booking before continuing.',409);
-    assertPublicAvailable('payment');
+    if(payment)assertPublicAvailable('payment');
     requireTicketStorage();
     // Staff Pay Now is an immediate local settlement. It never opens or
     // expires a public checkout, nor schedules an outbound provider call.
@@ -129,35 +150,41 @@ export function changeStaffSale(access:Access,value:unknown){
       depositPerPerson:pricing.depositAmount/guests,feePolicyVersion:'payment-method-v2',paymentModel:balance?'deposit':'full',
       source:'standard-zone'};
     const policy=fullOnly?'full-payment-only':'standard';
-    const details={bookingOrigin:'admin_staff',createdByStaffId:user.id,customer,addons:[],pricingProvenance:provenance,
+    const customerMatch=linked?.match??'new';
+    const details={bookingOrigin:'admin_staff',createdByStaffId:user.id,customer,customerMatch,promoRedemption,addons:items,pricingProvenance:provenance,
       staffSale:distribution,guestAllocations:distribution.allocations,paymentPolicy:policy,
       agePolicyAcknowledgement:createAgePolicyAcknowledgement(at),termsAcceptedAt:at};
     const summary:Summary={kind:'booking',showId:show,venue:performance.venue,date:performance.date,time:performance.time,
-      guests,section:zones[zone],fullOnly,price:Math.round(pricing.effectivePaidPricePerPerson*100),addons:0,total,payment,fee,balance};
-    const idCustomer=Number(store.prepare('INSERT INTO customers(name) VALUES(?)').run(customer.name).lastInsertRowid);
+      guests,section:zones[zone],fullOnly,...(promoRedemption?{discount,promoCode:promoRedemption.code}:{}),price:Math.round(pricing.effectivePaidPricePerPerson*100),addons,total,payment,fee,balance};
+    const idCustomer=linked?.id??Number(store.prepare('INSERT INTO customers(name) VALUES(?)').run(customer.name).lastInsertRowid);
     const parts=JSON.stringify(distribution.seating),order=JSON.stringify(summary);
     const id=Number(store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,entitlements,
-      total,paid,balance,subtotal,gratuity,discount,addons,details) VALUES(?,?,?,'admin',?,'confirmed',?,?,?,?,?,?,?,0,0,0,?)`)
-      .run(ref,show,idCustomer,guests,paymentState,zone,parts,total,payment,balance,total,JSON.stringify(details)).lastInsertRowid);
+      total,paid,balance,subtotal,gratuity,discount,addons,details) VALUES(?,?,?,'admin',?,'confirmed',?,?,?,?,?,?,?,0,?,?,?)`)
+      .run(ref,show,idCustomer,guests,paymentState,zone,parts,total,payment,balance,subtotal,discount,addons,JSON.stringify(details)).lastInsertRowid);
+    freezeSaleCustomer(user,show,idCustomer);
     store.prepare('INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary) VALUES(?,?,?,?,?,?)')
       .run(saleActor(ref),request,fingerprint,ref,id,order);
-    holdOrder(id,summary,now);
-    store.prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)").run(id,randomUUID(),payment+fee,now);
+    if(payment){
+      holdOrder(id,summary,now);
+      store.prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)").run(id,randomUUID(),payment+fee,now);
+    }else installCheckout();
     const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
       .run(id,payment,fee,paymentState).lastInsertRowid);
+    if(promoRedemption)confirmStaffPromo(id);
     const tickets:number[]=[];
     for(let i=0;i<guests;i++){
       const ticket=Number(store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')").run(id).lastInsertRowid);
       store.prepare('INSERT INTO guest_ticket_names(id,name) VALUES(?,?)').run(ticket,i?'':customer.name);
       tickets.push(ticket);
     }
-    const proof=saleDigest([id,ref,idCustomer,show,request,fingerprint,order,distribution,provenance,policy,distribution.allocations,parts,tickets,receipt]);
-    audit(user.id,'booking.created',ref,{show,guests,paid:payment,fee,receipt,proof,creatorVersion,completedAt:now});
+    const proof=saleDigest([id,ref,idCustomer,show,request,fingerprint,order,distribution,provenance,policy,distribution.allocations,parts,tickets,receipt,{customerMatch,items,promoRedemption,customer}]);
+    audit(user.id,'booking.created',ref,{show,guests,paid:payment,fee,...(discount?{discount}:{}),receipt,proof,creatorVersion,customerMatch,completedAt:now});
     if(duplicates.length)audit(user.id,'booking.duplicate-warning-overridden',ref,{show,guests,zone,duplicates});
     if(approval)audit(user.id,'booking.restricted-show-creation-approved',ref,{show,reason:approval});
     if(override)audit(user.id,'booking.two-seater-limit-override',ref,{show,reason:override});
     for(const ticket of tickets)issueAdmissionTicket(ticket,show);
     verifyTicketBooking(ref,show);
+    captureDietaryConfirmation(id);
     return {ref,replay:false};
   },guard);
 }

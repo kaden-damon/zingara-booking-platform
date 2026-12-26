@@ -141,14 +141,16 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
   const [extras,change]=useState<BookingAddon[]>(state?.extras??source?.meals??[]);
   const addonTotal=extras.reduce((sum,a)=>sum+Math.round((a.unitPrice??0)*100)*(a.quantity??1),0);
   const [mixed,enable]=useState(false),[count,setCount]=useState(String(state?.guests??source?.guests??''));
+  const [promoCode,setPromoCode]=useState('');
+  const promo=promoCode.trim()?{promoCode:promoCode.trim()}:{};
   const [counts,assign]=useState<Record<string,{comp:number;category:string}>>({});
   const [checking,wait]=useState(false),[message,warn]=useState('');
-  const [checked,review]=useState<{selection:string;ticket:number;gratuity:number;total:number;proof:string}>();
+  const [checked,review]=useState<{selection:string;ticket:number;gratuity:number;total:number;discount:number;promoCode?:string;proof:string}>();
   const allocations=seating.map(({zoneId,pax})=>{
     const {comp=0,category='standard'}=counts[zoneId]??{};
     return {zoneId,paidPax:pax-comp,complimentaryPax:comp,complimentaryCategory:category};
   });
-  const selection=JSON.stringify({action:'review-allocation',show:show.id,version:data?.version,guests:Number(count),allocations,extras});
+  const selection=JSON.stringify({action:'review-allocation',show:show.id,version:data?.version,guests:Number(count),allocations,extras,...promo});
   const result=mixed&&selection===checked?.selection?checked:undefined;
   async function check(){
     if(checking)return;
@@ -165,8 +167,8 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
   function submit(e:Form){
     const v=form(e);
     if(mixed&&!result)return;
-    save({guests:Number(v.guests),ticket:result?.ticket??toCents(ticket),discount:mixed?0:toCents(discount),
-      gratuity:result?.gratuity??toCents(gratuity),extras,total,seating,...mixed?{allocations,allocationProof:result?.proof}:{},
+    save({guests:Number(v.guests),ticket:result?.ticket??toCents(ticket),discount:result?.discount??toCents(discount),
+      gratuity:result?.gratuity??toCents(gratuity),extras,total,seating,...mixed?{allocations,allocationProof:result?.proof,...promo}:{},
       ...record?{action:'amend'}:{action:'create',attending:v.attending,requests:v.requests,contact:v.contact,basis:v.basis,
         approval:v.approval,ageVersion:ageRestrictionPolicy.version,consent:!!v.consent}});
   }
@@ -199,9 +201,12 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     </div>
     <Extras show={show} items={extras} change={change} fromEnquiry={!!source}/>
     <p>Meals and add-ons · {money(addonTotal)}</p>
+    {mixed&&<label>Promo code<input className="field" maxLength={80} autoComplete="off"
+      value={promoCode} onChange={e=>{setPromoCode(e.target.value);warn('')}}/></label>}
     {mixed&&!result&&<button type="button" className="secondary" disabled={busy||checking} onClick={check}>
       {checking?'Checking…':'Review allocation'}</button>}
     {mixed&&message&&<p role="alert">{message}</p>}
+    {result?.promoCode&&<p>Discount · {result.promoCode} · {money(result.discount)}</p>}
     {result&&<p>Tickets {money(result.ticket)} · Gratuity {money(result.gratuity)}</p>}
     {(!mixed||result)&&<h2>Agreed total · {money(total)}</h2>}
     {!record&&<>
@@ -342,6 +347,7 @@ function ZonePlan({record,save,busy}:EditProps){
 
 export function Editor({record}:{record:RecordData}){
   const [panel,select]=useState('');
+  const [count,setCount]=useState('');
   const lock=useEditorAccess(record.ref);
   const {busy,message,save}=useSave(lock);
   const {show,state}=record;
@@ -363,6 +369,7 @@ export function Editor({record}:{record:RecordData}){
       <div className={s.actions}>
         {record.active&&<button className="secondary" onClick={()=>begin('function')}>Edit function details</button>}
         {record.active&&!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
+        {record.increase&&<button className="secondary" onClick={()=>{setCount('');begin('increase')}}>Add guests</button>}
         {record.canReconcile&&<button className="secondary" onClick={()=>begin('components')}>Reconcile Buyout</button>}
         {(record.canReseat||state.buyout&&show.plan)&&<button className="secondary" onClick={()=>begin('allocation')}>Allocate zones</button>}
         {state.buyout&&show.manage&&state.entitlement<state.guests&&<button className="secondary" onClick={()=>begin('entitlement')}>Ticket entitlement</button>}
@@ -370,6 +377,15 @@ export function Editor({record}:{record:RecordData}){
       </div>}
     {panel==='components'&&<Agreement {...props}/>}
     {panel==='function'&&<FunctionPlan {...props}/>}
+    {panel==='increase'&&record.increase&&<form className={fields} onSubmit={e=>props.save({action:'increase',count:Number(count),reason:form(e).reason})}>
+      <label>New guest count<input className="field" required type="number" min={record.increase.minimum}
+        max={record.increase.limit} value={count} onChange={e=>setCount(e.target.value)}/></label>
+      <p className={s.sub}>Current guests · {state.guests} · Agreed total stays {money(state.total)}</p>
+      {record.increase.fit&&Number(count)>record.increase.fit.maximum&&
+        <p role="status">The assigned tables will be released. Assign new tables in Floor Studio.</p>}
+      <label>{show.restricted?'Management approval reason':'Reason for change'}<input className="field" name="reason" maxLength={500} minLength={show.restricted?3:1} required/></label>
+      <button className="primary" disabled={props.busy}>Save guest count</button>
+    </form>}
     {panel==='amend'&&<DirectTerms {...props} show={show}/>}
     {panel==='allocation'&&<ZonePlan {...props}/>}
     {panel==='entitlement'&&<form className={fields} onSubmit={e=>props.save({action:'entitlement',count:Number(form(e).count)})}>

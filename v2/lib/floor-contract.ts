@@ -4,6 +4,7 @@ import {contract,digest,exists,verifyCorporateBooking} from './corporate-proof';
 import {db,audit} from './db';
 import {staffShow} from './staff';
 import type {Actor,Zone} from './common';
+import {verifyComplimentary} from './comp-proof';
 import {verifyStaffSale} from './staff-sale-proof';
 import {contractSetProblem,type ContractPlan,type Unit,type Party,type Plan,type FloorOperation} from './floor-model';
 
@@ -40,8 +41,9 @@ export function contractClaims(show:number,id:number,buyout:boolean){
 // Never fabricate a Corporate agreement or infer a zone from the first guest.
 export function staffSaleClaims(show:number,id:number){
   expectInput(exists('guest_orders'),stale,409);
-  const proof=verifyStaffSale(id);
-  expectInput(proof.show===show&&proof.ticketCount===proof.guests,stale,409);
+  const splitComp=db().prepare("SELECT 1 FROM bookings WHERE id=? AND source='admin' AND payment='comp_vip' AND entitlements<>'[]'").get(id);
+  const proof=splitComp?verifyComplimentary(id):verifyStaffSale(id);
+  expectInput(proof.show===show&&proof.ticketCount===proof.guests&&proof.seating.length>0,stale,409);
   const owned=ownedClaims(show,id,'staff-sale:'+proof.version,proof.seating);
   // A zone is replaced independently of the others. The last immutable
   // decision for each zone must still account for its entire table set.

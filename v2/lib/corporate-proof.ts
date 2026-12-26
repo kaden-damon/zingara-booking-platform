@@ -6,6 +6,7 @@ import type {CorporateBuyoutPackage} from '@/lib/corporateBuyouts';
 import type {CorporatePreference} from './corporate-request';
 import type {Venue,Zone} from './common';
 import {db} from './db';
+import {verifyCorporatePromo} from './promotions';
 import {expectInput} from './access';
 
 export const changed='The Corporate record changed. Reopen it before continuing.';
@@ -13,6 +14,7 @@ export const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(
 export const exists=(name:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
 export type Split={zoneId:Zone;pax:number};
 export type Terms={
+  promotion?:{promoCodeId:string;code:string;revision:number;subtotalAmount:number;discountAmount:number};
   distribution?:ReturnType<typeof import('./guest-allocations').staffDistribution>;
   guests:number;seating:Split[];ticket:number;gratuity:number;discount:number;extras:BookingAddon[];total:number;
   basis:'invoice-outstanding'|'unpaid';entitlement:number;operations:CorporateBookingOperations;
@@ -104,8 +106,11 @@ export function contract(id:number){
       details.pricingProvenance?.authorizedByStaffId===origin.creator&&details.pricingProvenance.bookingFeeAmount===0&&
       digest(seating.map(({zoneId,pax})=>({zoneId,pax})))===digest(state.seating)&&
       Math.round(pricing.seatingSubtotal*100)===state.ticket&&Math.round(pricing.total*100)===b.total&&
-      Math.round(pricing.serviceFeeAmount*100)===state.gratuity&&pricing.discountAmount===0,changed,409);
-  }else expectInput(!details.guestAllocations,changed,409);
+      Math.round(pricing.serviceFeeAmount*100)===state.gratuity&&Math.round(pricing.discountAmount*100)===state.discount&&
+      Math.round(pricing.subtotal*100)===b.subtotal&&!!state.discount===!!state.promotion&&
+      JSON.stringify(details.promoRedemption)===JSON.stringify(state.promotion),changed,409);
+    if(state.promotion)verifyCorporatePromo(id);
+  }else expectInput(!details.guestAllocations&&!state.promotion&&!details.promoRedemption,changed,409);
   if(origin.enquiry){
     const linked=db().prepare(`SELECT 1 FROM enquiry_cases c JOIN guest_orders o ON o.ref=c.ref
       WHERE c.ref=? AND c.booking=? AND c.status='converted' AND o.actor=? AND o.booking_id IS NULL

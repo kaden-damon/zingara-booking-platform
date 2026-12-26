@@ -14,9 +14,6 @@ import {securityActivity,venueSales} from '../../lib/settings';
 import {VenueForm,EndSessions} from './settings';
 import s from '../desk.module.css';
 
-const messages:Record<string,string>={'auth.rate-limit':'Sign-in attempts limited','auth.reset':'Account reset',
-  'auth.disabled':'Account disabled','auth.recovery-started':'Authenticator recovery started',
-  'auth.sessions-ended':'Sessions ended','auth.other-sessions-revoked':'Other sessions ended'};
 export default async function Settings(){
   const user=await requireActor();
   if(user.role!=='owner')redirect('/');
@@ -60,9 +57,9 @@ export default async function Settings(){
       <details><summary>Platform terms register</summary>
       {termsRegister(user).map((item,i)=><p key={i}>{item.actor} · {item.version} · {item.accepted} UTC</p>)}</details>
     </section>}
-    <div className={s.top}><h2>Security activity</h2><Link href="/audit?category=auth" className={s.link}>Audit Trail</Link></div>
+    <div className={s.top}><h2>Security activity</h2><Link href="/audit?category=security-alerts" className={s.link}>Audit Trail</Link></div>
     <div className={s.list}>{alerts.length===0&&<p className={s.row}>No security alerts.</p>}
-    {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{messages[String(a.action)]}</b>
+    {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{a.label}</b>
       <small>{String(a.actor)} · {String(a.created)} UTC</small></div>)}</div>
   </div>
 }

@@ -10,10 +10,11 @@ import {zones, type Actor, type Zone} from './common';
 import {db, atomic, audit} from './db';
 import {bookingGuestSql} from './register-edits';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
-import {attendee,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
+import {expectInput} from './access';
+import {attendee,contractSetProblem,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
 import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
-import {contractPlan,staffSaleClaims} from './floor-contract';
+import {contractPlan,staffSaleClaims,contractClaims} from './floor-contract';
 import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
 
 export class FloorError extends Error {
@@ -198,7 +199,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
     ORDER BY b.imported,b.created DESC,b.id
   `).all(show).map(row=>({id:Number(row.id),ref:String(row.ref),name:String(row.name),
     partySize:Number(row.guests),status:String(row.status),native:!row.imported,corporate:!row.imported&&row.source==='corporate-direct',
-    staffSale:!row.imported&&(!!row.saleEvidence||row.source==='admin'&&row.payment!=='comp_vip'),
+    staffSale:!row.imported&&(!!row.saleEvidence||row.source==='admin'&&(row.payment!=='comp_vip'||row.entitlements!=='[]')),
     version:createHash('sha256').update(JSON.stringify(row)).digest('hex'),zoneReview:!!row.zoneReview,
     zoneId:String(row.zone??'') as Zone,zoneEntitlements:JSON.parse(String(row.entitlements))}));
   const inventory: Plan['inventory'] = [];
@@ -672,11 +673,63 @@ export function resizePartyInTransaction(actor:Actor,ref:string,guests:number,mo
      after.guests!==guests || review()!==evidence)throw new FloorError('Review the changed booking and seating.',409);
 }
 
+// A fixed-total increase changes the number covered by the same contract.
+// Return only occupancy and a revision. The editor cannot supply a new table.
+export function directTableFit(actor:Actor,show:number,id:number){
+  const {owned,state,b}=contractClaims(show,id,false);
+  expectInput(staffShow(actor,'bookings:manage',show)&&staffShow(actor,'bookings:reconcile',show)&&
+    state.seating.length===1&&state.seating[0].pax===b.guests&&!state.distribution, seatingChanged,409);
+  if(!owned.length)return null;
+  const {revision,units,parties}=snapshot(show,actor,id);
+  const sources=owned.map(r=>Number(r.table_id));
+  const zone=state.seating[0].zoneId;
+  const allocation={zone,guests:b.guests,tables:sources};
+  const held=units.filter(t=>sources.includes(t.id));
+  expectInput(parties[0]&&held.length===sources.length&&!contractSetProblem(units,parties[0],allocation,sources)&&
+    held.every(t=>t.status==='booked'&&t.locked===id),seatingChanged,409);
+  return {revision,maximum:held.reduce((sum,t)=>sum+t.max,0),
+    proof:createHash('sha256').update(JSON.stringify([revision,owned,held.map(t=>[t.id,t.min,t.max,t.capacity])])).digest('hex')};
+}
+
+export function increaseDirectTables(actor:Actor,show:number,id:number,count:number,review:ReturnType<typeof directTableFit>){
+  const store=db();
+  expectInput(store.isTransaction&&Number.isSafeInteger(count),seatingChanged,409);
+  const fit=directTableFit(actor,show,id);
+  expectInput(fit?.proof===review?.proof,seatingChanged,409);
+  if(!fit)return;
+  const {owned,b}=contractClaims(show,id,false);
+  expectInput(count>b.guests,seatingChanged,409);
+  const release=count>fit.maximum;
+  const sources=owned.map(r=>Number(r.table_id)),code=owned.map(r=>String(r.code)).join(', ');
+  const next=fit.revision+1,key=randomUUID();
+  for(const table of owned){
+    const tableId=Number(table.table_id);
+    const row=store.prepare(`SELECT configured FROM tables t WHERE id=? AND show_id=? AND booking_id=?
+      AND status='booked' AND parent_id IS NULL AND NOT EXISTS (SELECT 1 FROM floor_seats WHERE table_id=t.id)
+      AND NOT EXISTS (SELECT 1 FROM floor_table_claims WHERE table_id=t.id)
+      AND NOT EXISTS (SELECT 1 FROM floor_positions WHERE table_id=t.id AND assignment IS NOT NULL)`).get(tableId,show,id);
+    expectInput(row?.configured===1,seatingChanged,409);
+    if(release){
+      expectInput(store.prepare('DELETE FROM floor_contract_claims WHERE table_id=? AND booking_id=?').run(tableId,id).changes===1&&
+        store.prepare("UPDATE tables SET booking_id=NULL,status='available' WHERE id=? AND booking_id=?")
+          .run(tableId,id).changes===1,seatingChanged,409);
+    }else{
+      expectInput(store.prepare('UPDATE floor_contract_claims SET pax=?,revision=? WHERE table_id=? AND booking_id=? AND pax=?')
+        .run(count,next,tableId,id,b.guests).changes===1,seatingChanged,409);
+    }
+  }
+  const digest=createHash('sha256').update(JSON.stringify([actor.id,key,show,id,fit,count,release])).digest('hex');
+  store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)').run(key,show,next,actor.id,digest);
+  audit(actor.id,'floor.saved',String(show),{revision:next,contractRevision:b.revision,zone:b.zone,
+    bookings:[{id,table:sources[0],from:sources[0],released:release,guests:count,code,fromCode:code,
+      sources,targets:release?[]:sources}]});
+}
+
 // Staff sales own one agreement across all their zones. Cancellation is
 // one floor revision even if the staff member seated those zones separately.
-function releaseStaffSale(actor:Actor,show:number,id:number){
+function releaseStaffSale(actor:Actor,show:number,id:number,comp:boolean){
   const store=db();
-  if(store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'valid'").get(id)||
+  if(store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'valid' AND (?=0 OR status<>'cancelled')").get(id,Number(comp))||
      store.prepare("SELECT 1 FROM events WHERE target=(SELECT ref FROM bookings WHERE id=?) AND action='ticket.admitted'").get(id))
     throw new FloorError('Review this booking before cancellation.',409);
   const {proof,owned}=staffSaleClaims(show,id);
@@ -721,7 +774,7 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
   const before=read.get(ref);
   if(!before)throw new FloorError('Booking unavailable.',404);
   const id=Number(before.id),show=Number(before.show_id),comp=before.payment==='comp_vip';
-  const staffSale=before.source==='admin'&&!comp;
+  const staffSale=before.source==='admin'&&(!comp||before.entitlements!=='[]');
   // This staff cancellation can only release the booking's existing claim.
   // The internal COMP order identity is never a self-service privilege.
   if(staffOperation&&(!staffShow(actor,'bookings:manage',show)||
@@ -730,7 +783,8 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
     if(staffOperation!==true||destination!==null||restrictedReason!==undefined)throw new FloorError('Booking unavailable.',403);
     if(before.status!=='confirmed')throw new FloorError('Review this booking before cancellation.',409);
     installFloor();
-    releaseStaffSale(actor,show,id);
+    const issued=store.prepare("SELECT id FROM tickets WHERE booking_id=? ORDER BY id").all(id);
+    releaseStaffSale(actor,show,id,comp);
     const result:unknown=move();
     const after=read.get(ref);
     if(result instanceof Promise||!after||after.id!==id||after.status!=='cancelled'||after.show_id!==show||
@@ -738,7 +792,7 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
        after.paid!==before.paid||after.balance!==before.balance||after.entitlements!==before.entitlements||
        after.guests!==before.guests||after.zone!==before.zone||!staffShow(actor,'bookings:manage',show)||
        store.prepare('SELECT 1 FROM tables WHERE booking_id=? UNION ALL SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(id,id)||
-       store.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='cancelled'").get(id)?.n!==before.guests||
+       JSON.stringify(store.prepare("SELECT id FROM tickets WHERE booking_id=? AND status='cancelled' ORDER BY id").all(id))!==JSON.stringify(issued)||
        store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status<>'cancelled'").get(id))
       throw new FloorError('The booking changed. Review this request again.',409);
     return {table:null};

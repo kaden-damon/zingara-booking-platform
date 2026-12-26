@@ -3,6 +3,9 @@ import {getGuestAllocationTotals,deriveZoneEntitlements} from '@/lib/bookingGues
 import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
 import {db} from './db';
 import {expectInput} from './access';
+import {hasBookingEdits} from './register-edits';
+import {verifyStaffPromo} from './promotions';
+import {verifyStaffExtras} from './staff-sale-extras';
 import {activeReceiptSql} from './receipt-evidence';
 import {readPayments} from './calendar-financial';
 import type {Zone} from './common';
@@ -13,15 +16,36 @@ const stale='Review this staff booking and its receipt evidence.';
 export const saleDigest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const saleActor=(ref:string)=>'internal-staff:'+ref;
 
+// Contact corrections are mutable. Bind the purchaser as sold to the receipt
+// and require the saved details to agree with each immutable correction.
+function originalCustomer(id:number,ref:string,customer:unknown){
+  function contact(value:unknown){
+    const c=value as Record<string,unknown>;
+    expectInput(c&&typeof c.email==='string'&&typeof c.name==='string'&&typeof c.phone==='string',stale,409);
+    return {email:c.email,name:c.name,phone:c.phone};
+  }
+  let saved=contact(customer);
+  if(hasBookingEdits()){
+    const edits=db().prepare(`SELECT x.previous,x.current,e.target,e.action FROM booking_edits x
+      JOIN events e ON e.id=x.event_id WHERE x.booking_id=? ORDER BY x.event_id DESC`).all(id);
+    for(const edit of edits){
+      expectInput(edit.action==='booking.metadata-edit'&&edit.target===ref&&
+        JSON.stringify(saved)===JSON.stringify(contact(JSON.parse(String(edit.current)))),stale,409);
+      saved=contact(JSON.parse(String(edit.previous)));
+    }
+  }
+  return saved;
+}
+
 // Admission, allocation and payment writes require a current sale. Financial
 // history can also read a cancelled sale with the complete reversal evidence.
-export function verifyStaffSale(id:number,historyOnly=false){
+export function staffSaleTerms(id:number,historyOnly=false){
   const store=db();
   const b=store.prepare(`SELECT b.*,o.actor,o.request,o.fingerprint,o.summary,s.venue,s.date,s.time,s.buyout
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE b.id=? AND b.source='admin' AND b.imported=0 AND b.archived=0 AND b.status IN ('confirmed','checked_in','cancelled')
       AND b.payment IN ('deposit_paid','fully_paid')`).get(id);
-  expectInput(b&&(historyOnly||!b.buyout)&&b.actor===saleActor(String(b.ref))&&b.gratuity===0&&b.addons===0&&b.discount===0&&b.total===b.subtotal,stale,409);
+  expectInput(b&&(historyOnly||!b.buyout)&&b.actor===saleActor(String(b.ref))&&b.gratuity===0&&Number.isSafeInteger(b.discount)&&Number(b.discount)>=0&&b.total===Number(b.subtotal)-Number(b.discount),stale,409);
   const cancelled=b.status==='cancelled';
   if(cancelled){
     expectInput(historyOnly&&store.prepare("SELECT 1 FROM sqlite_schema WHERE name='cancellations' AND type='table'").get(),stale,409);
@@ -39,11 +63,20 @@ export function verifyStaffSale(id:number,historyOnly=false){
   expectInput(history.length===1,stale,409);
   const event=history[0],e=JSON.parse(String(event.data)),d=JSON.parse(String(b.details));
   const summary=JSON.parse(String(b.summary)) as Summary;
+  const items=verifyStaffExtras(d.addons,b.addons,summary.addons,d.staffSale?.pricing?.addonsTotal);
+  if(b.discount)verifyStaffPromo(id);
+  expectInput((e.discount??0)===b.discount&&(summary.discount??0)===b.discount&&
+    (b.discount?d.promoRedemption&&summary.promoCode===d.promoRedemption.code:
+      d.promoRedemption===undefined&&summary.promoCode===undefined),stale,409);
+  const current=d.customerMatch!==undefined;
+  expectInput(current?['new','selected','email','mobile'].includes(d.customerMatch)&&d.customerMatch===e.customerMatch:
+    !items.length&&!e.customerMatch&&!b.discount,stale,409);
   const ids=store.prepare("SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id").all(id);
   const tickets=ids.map(t=>Number(t.id));
   expectInput(d.createdByStaffId===event.actor&&d.bookingOrigin==='admin_staff'&&d.staffSale&&
     e.proof===saleDigest([id,b.ref,b.customer_id,b.show_id,b.request,b.fingerprint,b.summary,d.staffSale,d.pricingProvenance,
-      d.paymentPolicy,d.guestAllocations,b.entitlements,tickets,e.receipt])&&e.atVenue===b.venue&&e.show===b.show_id&&
+      d.paymentPolicy,d.guestAllocations,b.entitlements,tickets,e.receipt,...(current?[{customerMatch:d.customerMatch,items,
+        promoRedemption:d.promoRedemption,customer:originalCustomer(id,String(b.ref),d.customer)}]:[])])&&e.atVenue===b.venue&&e.show===b.show_id&&
     e.guests===b.guests&&e.paid===summary.payment&&e.fee===summary.fee&&summary.guests===b.guests&&summary.showId===b.show_id&&
     b.date===summary.date&&b.time===summary.time&&summary.venue===b.venue&&summary.total===b.total&&
     ids.length===b.guests&&ids.every(t=>cancelled?t.status==='cancelled':t.status==='valid'||t.status==='checked_in'),stale,409);
@@ -54,18 +87,25 @@ export function verifyStaffSale(id:number,historyOnly=false){
   const fee=calculatePayFastTransactionAmounts(summary.payment/100);
   expectInput(totals.paidPax>0&&totals.allocatedPax===b.guests&&JSON.stringify(seating)===b.entitlements&&
     JSON.stringify(allocations)===JSON.stringify(d.guestAllocations)&&seating[0].zoneId===b.zone&&
+    Math.round(pricing.subtotal*100)===b.subtotal&&Math.round(pricing.discountAmount*100)===b.discount&&
     Math.round(pricing.total*100)===b.total&&pricing.serviceFeeAmount===0&&pricing.bookingFeeAmount===0&&
-    summary.total===summary.payment+summary.balance&&summary.payment>0&&summary.balance>=0&&
-    Math.round(fee.transactionFeeAmount*100)===summary.fee&&
+    summary.total===summary.payment+summary.balance&&(summary.payment>0||summary.payment===0&&summary.total===0&&!!b.discount)&&summary.balance>=0&&
+    (summary.payment?Math.round(fee.transactionFeeAmount*100):0)===summary.fee&&
     (summary.balance===0||!summary.fullOnly&&d.paymentPolicy==='standard'&&summary.payment===Math.round(pricing.depositAmount*100))&&
     b.total===Number(b.paid)+Number(b.balance)&&Number(b.balance)>=0&&Number(b.paid)>=summary.payment&&
     b.payment===(b.balance?'deposit_paid':'fully_paid'),stale,409);
-  const receipts=readPayments([{id:String(id),amountPaid:Number(b.paid)/100}]);
-  const live=store.prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(id);
-  expectInput(receipts.length>0&&live?.n===receipts.length&&
-    receipts[0].paymentStatus===(summary.balance?'deposit_paid':'fully_paid')&&
-    Number(receipts[0].id)===e.receipt&&Math.round(receipts[0].amount*100)===summary.payment&&
-    receipts[0].method==='isolated'&&receipts.slice(1).every(r=>r.method==='eft'),stale,409);
-  return {guests:summary.guests,seating:seating.map(({zoneId,pax})=>({zoneId,pax})),distribution,buyout:null,version:e.proof as string,ticketCount:tickets.length,
+  return {receipt:Number(e.receipt),paid:Number(b.paid),payment:summary.payment,fee:summary.fee,balance:summary.balance,
+    guests:summary.guests,seating:seating.map(({zoneId,pax})=>({zoneId,pax})),distribution,buyout:null,version:e.proof as string,ticketCount:tickets.length,
     tickets,show:summary.showId,venue:summary.venue,ref:String(b.ref)};
+}
+
+export function verifyStaffSale(id:number,historyOnly=false){
+  const terms=staffSaleTerms(id,historyOnly);
+  const receipts=readPayments([{id:String(id),amountPaid:terms.paid/100}]);
+  const live=db().prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(id);
+  expectInput(receipts.length>0&&live?.n===receipts.length&&
+    receipts[0].paymentStatus===(terms.balance?'deposit_paid':'fully_paid')&&
+    Number(receipts[0].id)===terms.receipt&&Math.round(receipts[0].amount*100)===terms.payment&&
+    receipts[0].method===(terms.payment?'isolated':'platform')&&receipts.slice(1).every(r=>r.method==='eft'),stale,409);
+  return terms;
 }

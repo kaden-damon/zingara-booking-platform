@@ -4,14 +4,17 @@ import {createShortBookingReference} from '@/lib/zingaraDemo';
 import {applyAuthoritativeComplimentaryBooking,normalizeComplimentaryBookingCategory} from '@/lib/internalComplimentaryBooking';
 import {getComplimentarySubmissionEligibility} from '@/lib/complimentarySubmission';
 import {assertShow} from './staff';
+import {assertBookingEditor} from './booking-locks';
+import {assertStaffAvailable} from './maintenance';
 import {expectInput,type Access} from './access';
 import {atomic,audit,db} from './db';
 import {zones,type Zone} from './common';
 import {ledger} from './guest';
 import {issueAdmissionTicket,requireTicketStorage,verifyTicketBooking} from './admission';
 import {moveOwnPartyInTransaction} from './floor-store';
+import {staffSaleClaims} from './floor-contract';
 import {placeConfirmedPartyInTransaction} from './floor-automatic';
-import {compActor,verifyComplimentary} from './comp-proof';
+import {compActor,compAllocationHistory,compAllocations,compSeating,verifyComplimentary,type CompAllocation} from './comp-proof';
 import {compShow,digest} from './comp-desk';
 import type {Summary} from './guest-types';
 
@@ -21,10 +24,14 @@ const commands=['create','amend','cancel'];
 const key=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 type Performance=ReturnType<typeof compShow>;
 
-function capacity(show:Performance,zone:Zone,guests:number){
+function capacity(show:Performance,zone:Zone,guests:number,allocations?:CompAllocation[]){
+  if(!show.eligible||show.fullOnly||guests===2&&show.twoLimit)return false;
+  // The release applies group-size limits only to the ordinary single-section
+  // path. In allocation mode every section still needs real remaining seats.
+  if(allocations)return guests<=show.remaining&&allocations.every(a=>show.sections.some(s=>
+    s.zone===a.zoneId&&a.complimentaryPax<=s.remaining));
   const area=show.sections.find(s=>s.zone===zone);
-  return !!(area&&show.eligible&&guests>=area.min&&guests<=area.max&&guests<=area.remaining&&
-    !(guests===2&&show.twoLimit));
+  return !!(area&&guests>=area.min&&guests<=area.max&&guests<=area.remaining);
 }
 
 function liveTickets(id:number,existing:number[],guests:number,name:string){
@@ -43,7 +50,7 @@ function liveTickets(id:number,existing:number[],guests:number,name:string){
   return {tickets:retained.concat(fresh),fresh};
 }
 
-function create(access:Access,body:Record<string,unknown>,show:Performance,fingerprint:string){
+function create(access:Access,body:Record<string,unknown>,show:Performance,fingerprint:string,allocations?:CompAllocation[]){
   const {category,zone,guests,first,last,email,phone,request}=body;
   expectInput(typeof first==='string'&&typeof last==='string'&&typeof email==='string'&&typeof phone==='string'&&
     [first,last,email,phone].every(v=>v.length<=254&&!/\p{Cc}/u.test(v))&&typeof guests==='number'&&
@@ -56,7 +63,7 @@ function create(access:Access,body:Record<string,unknown>,show:Performance,finge
   const eligible=getComplimentarySubmissionEligibility({
     customerDetailsComplete:!!first.trim()&&!!last.trim(),
     hasAcceptedTerms:body.consent===true&&body.ageVersion===ageRestrictionPolicy.version,
-    hasAvailableCapacity:capacity(show,section,guests),hasSelectedCategory:!!selected,hasSelectedShow:true,
+    hasAvailableCapacity:capacity(show,section,guests,allocations),hasSelectedCategory:!!selected,hasSelectedShow:true,
     hasSelectedZone:true,isBookingSubmitting:false,isShowLockReady:db().isTransaction,
     isTrustedStaff:true,requiresCategory:true,
   });
@@ -74,7 +81,7 @@ function create(access:Access,body:Record<string,unknown>,show:Performance,finge
   }});
   // Save actual terms only. The release helper's sent-history example is not
   // delivery evidence in this isolated environment.
-  const details={bookingOrigin:'admin_staff',createdByStaffId:creator,customer,addons:[],
+  const details={bookingOrigin:'admin_staff',createdByStaffId:creator,customer,addons:[],guestAllocations:allocations,
     agreedPriceSource:authorised.agreedPriceSource,complimentaryCategory:authorised.complimentaryCategory,
     pricingProvenance:authorised.pricingProvenance,agePolicyAcknowledgement:createAgePolicyAcknowledgement(createdAt),
     termsAcceptedAt:createdAt,ticketIssuedAt:authorised.ticketIssuedAt};
@@ -82,20 +89,20 @@ function create(access:Access,body:Record<string,unknown>,show:Performance,finge
     guests,section:zones[section],fullOnly:false,price:0,addons:0,total:0,payment:0,fee:0,balance:0};
   const customerId=store.prepare('INSERT INTO customers(name) VALUES(?)').run(customer.name).lastInsertRowid;
   const id=Number(store.prepare(`INSERT INTO bookings
-    (ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,subtotal,gratuity,discount,addons,details)
-    VALUES(?,?,?,'admin',?,'confirmed','comp_vip',?,0,0,0,0,0,0,0,?)`)
-    .run(ref,show.id,customerId,guests,section,JSON.stringify(details)).lastInsertRowid);
+    (ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,subtotal,gratuity,discount,addons,details,entitlements)
+    VALUES(?,?,?,'admin',?,'confirmed','comp_vip',?,0,0,0,0,0,0,0,?,?)`)
+    .run(ref,show.id,customerId,guests,section,JSON.stringify(details),JSON.stringify(compSeating(allocations??[]))).lastInsertRowid);
   store.prepare('INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary) VALUES(?,?,?,?,?,?)')
     .run(compActor(ref),request,fingerprint,ref,id,JSON.stringify(summary));
   const {tickets}=liveTickets(id,[],guests,customer.name);
-  audit(creator,'comp.created',ref,{id,show:show.id,creator,category,zone,guests,tickets,request,fingerprint});
+  audit(creator,'comp.created',ref,{id,show:show.id,creator,category,zone,guests,tickets,request,fingerprint,allocations});
   for(const ticket of tickets)issueAdmissionTicket(ticket,show.id);
-  placeConfirmedPartyInTransaction(id);
+  if(!allocations)placeConfirmedPartyInTransaction(id);
   verifyTicketBooking(ref,show.id);
   return {ref,replay:false};
 }
 
-function revise(access:Access,body:Record<string,unknown>,show:Performance,fingerprint:string){
+function revise(access:Access,body:Record<string,unknown>,show:Performance,fingerprint:string,allocations?:CompAllocation[]){
   const {ref,request,guests,revision,action}=body;
   const store=db();
   expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref),invalid);
@@ -104,32 +111,44 @@ function revise(access:Access,body:Record<string,unknown>,show:Performance,finge
   expectInput(b,changed,409);
   const id=Number(b.id);
   const proof=verifyComplimentary(id);
+  if(proof.allocations)assertBookingEditor(access.user,ref,id);
   verifyTicketBooking(ref,show.id);
   expectInput(proof.revision===revision&&!store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(id),changed,409);
   const assigned=!!store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(id);
   const context={id,show:show.id,zone:b.zone,creator:proof.creator,category:proof.category,
-    previous:b.guests,request,fingerprint};
+    previous:b.guests,previousAllocations:proof.allocations,request,fingerprint};
   if(action==='cancel'){
     const cancel=()=>{
       expectInput(store.prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status='confirmed'").run(id).changes===1,changed,409);
       const closed=store.prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=? AND status='valid'").run(id);
       expectInput(closed.changes===b.guests,changed,409);
-      audit(access.user.id,'comp.cancelled',ref,{...context,guests:b.guests,tickets:proof.tickets});
+      audit(access.user.id,'comp.cancelled',ref,{...context,guests:b.guests,tickets:proof.tickets,allocations:proof.allocations});
     };
-    if(assigned)moveOwnPartyInTransaction(access.user,ref,null,cancel);
+    if(proof.allocations)moveOwnPartyInTransaction(access.user,ref,null,cancel,true);
+    else if(assigned)moveOwnPartyInTransaction(access.user,ref,null,cancel);
     else cancel();
+    if(proof.allocations)compAllocationHistory(id);
   }else{
-    expectInput(!assigned,'Release the table in Floor Studio before changing the guest count.',409);
-    expectInput(typeof guests==='number'&&Number.isSafeInteger(guests)&&guests!==b.guests,invalid);
-    expectInput(capacity(compShow(access.user,show.id,id),b.zone as Zone,guests),
+    expectInput(!assigned&&(!proof.allocations||!staffSaleClaims(show.id,id).owned.length),
+      'Release the table in Floor Studio before changing the guest count.',409);
+    expectInput(typeof guests==='number'&&Number.isSafeInteger(guests)&&!!allocations===!!proof.allocations&&
+      (allocations?digest(allocations)!==digest(proof.allocations):guests!==b.guests),invalid);
+    const zone=allocations?.[0].zoneId??(b.zone as Zone);
+    const category=allocations?.[0].complimentaryCategory??proof.category;
+    expectInput(capacity(compShow(access.user,show.id,id),zone,guests,allocations),
       'Check the current seating limits for this section.',409);
-    store.prepare('UPDATE bookings SET guests=? WHERE id=?').run(guests,id);
-    store.prepare("UPDATE guest_orders SET summary=json_set(summary,'$.guests',?) WHERE booking_id=?").run(guests,id);
+    if(allocations)store.prepare(`UPDATE bookings SET guests=?,zone=?,entitlements=?,
+      details=json_set(details,'$.complimentaryCategory',?,'$.guestAllocations',json(?)) WHERE id=?`)
+      .run(guests,zone,JSON.stringify(compSeating(allocations)),category,JSON.stringify(allocations),id);
+    else store.prepare('UPDATE bookings SET guests=? WHERE id=?').run(guests,id);
+    store.prepare("UPDATE guest_orders SET summary=json_set(summary,'$.guests',?,'$.section',?) WHERE booking_id=?")
+      .run(guests,zones[zone],id);
     const {tickets,fresh}=liveTickets(id,proof.tickets,guests,String(b.name));
-    audit(access.user.id,'comp.amended',ref,{...context,guests,tickets});
+    audit(access.user.id,'comp.amended',ref,{...context,zone,category,allocations,guests,tickets});
     for(const ticket of fresh)issueAdmissionTicket(ticket,show.id);
     verifyTicketBooking(ref,show.id);
   }
+  if(proof.allocations)assertBookingEditor(access.user,ref,id);
   return {ref,replay:false};
 }
 
@@ -140,18 +159,35 @@ export function saveComp(access:Access,body:Record<string,unknown>){
   const fields=['action','request','show','version',...action==='create'?
     ['category','zone','guests','first','last','email','phone','consent','ageVersion']:
     action==='amend'?['ref','revision','guests']:['ref','revision']];
+  let allocations:CompAllocation[]|undefined;
+  if(action!=='cancel'&&Object.hasOwn(body,'allocations')){
+    allocations=compAllocations(body.allocations,body.guests as number);
+    fields.push('allocations');
+    if(action==='create'||Object.hasOwn(body,'zone')||Object.hasOwn(body,'category')){
+      expectInput(body.zone===allocations[0].zoneId&&body.category===allocations[0].complimentaryCategory,invalid);
+      if(action==='amend')fields.push('zone','category');
+    }
+  }
   expectInput(Object.keys(body).length===fields.length&&fields.every(k=>Object.hasOwn(body,k)),invalid);
-  const fingerprint=digest([access.user.id,...fields.map(k=>body[k])]);
-  return atomic(()=>{
+  const fingerprint=digest([access.user.id,...fields.map(k=>k==='allocations'?allocations:body[k])]);
+  const guard=()=>{
+    access.checkFresh();
     assertShow(access.user,'bookings:manage',show);
-    const prior=db().prepare(`SELECT target,json_extract(data,'$.fingerprint') fingerprint FROM events
+    assertStaffAvailable(access.user);
+  };
+  return atomic(()=>{
+    const prior=db().prepare(`SELECT target,json_extract(data,'$.fingerprint') fingerprint,json_extract(data,'$.id') booking,
+      json_type(data,'$.allocations') split FROM events
       WHERE action IN ('comp.created','comp.amended','comp.cancelled') AND json_extract(data,'$.request')=?`).get(request);
     if(prior){
       expectInput(prior.fingerprint===fingerprint,changed,409);
+      if(prior.split)expectInput(compAllocationHistory(Number(prior.booking))?.length,changed,409);
       return {ref:String(prior.target),replay:true};
     }
     const performance=compShow(access.user,show);
     expectInput(performance.version===body.version&&performance.eligible,'Review this performance before continuing.',409);
-    return action==='create'?create(access,body,performance,fingerprint):revise(access,body,performance,fingerprint);
-  },access.checkFresh);
+    expectInput(action==='cancel'||!performance.fullOnly,
+      'This performance requires full payment. Complimentary bookings are not available.',409);
+    return action==='create'?create(access,body,performance,fingerprint,allocations):revise(access,body,performance,fingerprint,allocations);
+  },guard);
 }

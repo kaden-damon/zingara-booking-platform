@@ -40,7 +40,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
       <div key={String(label)} className={s.tile}><span>{String(label)}</span><strong>{money(Number(value))}</strong></div>)}</div>
     <div className={s.grid}><div className={s.list}>
       <div className={s.row}><h2>Receipts</h2><span className={s.pill}>{b.status==='cancelled'?'Cancelled':Number(b.balance)===0?'Paid in full':'Balance due'}</span></div>
-      {receipts.map(r=><div key={Number(r.id)} className={s.row}><div><b>{r.bank?'EFT · '+r.bank:r.received?'EFT':'Online payment'}</b>
+      {receipts.map(r=><div key={Number(r.id)} className={s.row}><div><b>{r.bank?'EFT · '+r.bank:r.received?'EFT':Number(r.amount)===0?'No payment required':'Online payment'}</b>
         {r.received?<small>{showDate(String(r.received))}{r.actor&&' · '+String(r.actor)}</small>:null}
         {r.note?<small>{String(r.note)}</small>:null}</div><div><strong>{money(Number(r.amount))}</strong>
         {Number(r.fee)>0&&<small>Fee {money(Number(r.fee))}</small>}</div></div>)}

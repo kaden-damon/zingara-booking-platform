@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {api} from './qa-browser.mjs';
 
 // Called by the isolated Corporate Direct and Standard mixed-party journeys.
-export async function floorContractCheck(page,show,ref,standard=false){
+export async function floorContractCheck(page,show,ref,standard=false,splitComp=false){
   assert.equal(process.env.Z2_QA,'1');
   const previous=page.url();
   const href='/floor?show='+show+'&booking='+encodeURIComponent(ref);
@@ -29,7 +29,7 @@ export async function floorContractCheck(page,show,ref,standard=false){
     return unit.id;
   };
   let added;
-  if(standard){
+  if(standard&&!splitComp){
     const {plan,party}=await read();
     assert.deepEqual(party.contract.zones,[{zone:'golden-circle',guests:3,tables:[]}]);
     if(!plan.units.some(t=>fits(t,'golden-circle',3)))added=await temporary(plan);
@@ -66,7 +66,12 @@ export async function floorContractCheck(page,show,ref,standard=false){
     assert.deepEqual(latest.contract.zones.filter(z=>z.zone!==zone),party.contract.zones.filter(z=>z.zone!==zone));
   };
   await operation('golden-circle');
-  if(!standard)await operation('middle-ring');
+  if(!standard||splitComp)await operation('middle-ring');
+  if(splitComp){
+    assert.equal((await read()).party.claims.length,2);
+    await page.goto(previous);
+    return {show,zones:2,released:false};
+  }
   assert.equal((await read()).party.claims.length,standard?1:2);
   if(!standard)await operation('middle-ring',true);
   await operation('golden-circle',true);

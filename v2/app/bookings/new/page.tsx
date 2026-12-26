@@ -11,6 +11,7 @@ import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {db} from '../../../lib/db';
 import {requiresFullPayment} from '../../../lib/availability';
 import {effectivePricingSql} from '../../../lib/calendar-public';
+import {staffExtraChoices} from '../../../lib/staff-sale-extras';
 import {StaffSale} from './StaffSale';
 import s from '../../desk.module.css';
 
@@ -41,6 +42,6 @@ export default async function NewBooking({searchParams}:{searchParams:Promise<{s
       <Link prefetch={false} href="/bookings" className="secondary">Booking register</Link></div>
     {sale&&performance?<StaffSale key={sale.id} choices={choices} show={sale} restricted={performance.restricted}
       canOverride={canOverrideTwoSeaterLimit(staffAuthority(access.user)?.role??null)}
-      fresh={fresh} fullOnly={fullOnly}/>:<p>No performances available.</p>}
+      choicesOfExtras={staffExtraChoices(performance)} fresh={fresh} fullOnly={fullOnly}/>:<p>No performances available.</p>}
   </div>;
 }

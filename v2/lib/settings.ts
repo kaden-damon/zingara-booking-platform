@@ -5,6 +5,7 @@ import {owner,expectInput,type Access} from './access';
 import type {Actor,Venue} from './common';
 import {atomic,audit,db} from './db';
 import {idleTtl,validLogin} from './auth-store';
+import {securityAlertLabel,securityAlertSql} from './security-alerts';
 
 export function venueSales(actor:Actor,venue:Venue){
   owner(actor);
@@ -40,9 +41,10 @@ export function securityActivity(actor:Actor,now=Date.now()){
   const users=db().prepare(`SELECT a.id,a.role,a.enabled,a.factor IS NOT NULL paired,count(s.ticket) sessions,max(s.seen) lastSeen
     FROM auth_accounts a LEFT JOIN auth_sessions s ON a.id=s.actor AND s.expires>? AND s.seen>?
     GROUP BY a.id ORDER BY a.role,a.id`).all(now,now-idleTtl);
-  const alerts=db().prepare(`SELECT id,actor,action,created FROM events WHERE action IN
-    ('auth.rate-limit','auth.reset','auth.disabled','auth.recovery-started','auth.sessions-ended','auth.other-sessions-revoked')
-    ORDER BY id DESC LIMIT 20`).all();
+  const alerts=db().prepare(`SELECT id,actor,action,created,CASE WHEN action='auth.rate-limit' THEN target END kind
+    FROM events WHERE action IN ${securityAlertSql} ORDER BY id DESC LIMIT 20`).all()
+    .map(({id,actor,action,created,kind})=>({id:Number(id),actor:String(actor),action:String(action),created:String(created),
+      label:securityAlertLabel(String(action),kind)}));
   return {users,alerts};
 }
 

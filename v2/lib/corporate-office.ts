@@ -1,3 +1,4 @@
+import {confirmCorporatePromo,validatedPromo} from './promotions';
 import {staffDistribution} from './guest-allocations';
 import {prospectiveFollowup} from './communications-followup';
 import {randomUUID} from 'node:crypto';
@@ -21,6 +22,7 @@ import {corporateCreate,corporateRecord,corporateShow} from './corporate-desk';
 import {changed,contract,digest,installCorporate,verifyCorporateBooking,type BookingOrigin,type Split,type Terms} from './corporate-proof';
 import {issueCorporateTickets} from './corporate-tickets';
 import {restoreExpired} from './corporate-recovery';
+import {increaseDirectTables} from './floor-store';
 import {contractClaims} from './floor-contract';
 import {reconcileAgreement} from './corporate-agreement';
 import {admissionCode,verifyTicketBooking} from './admission';
@@ -78,23 +80,35 @@ const lineTotal=(items:BookingAddon[])=>amount(items.reduce((sum,item)=>sum+cent
 function allocationTerms(show:Show,input:Input){
   expectInput(show.direct&&positive(input.guests),invalid);
   const lines=extras(show,input.extras,input.guests);
-  const distribution=staffDistribution(show,input.allocations,input.guests,lineTotal(lines));
+  const addon=lineTotal(lines);
+  let distribution=staffDistribution(show,input.allocations,input.guests,addon);
+  let promotion;
+  if(input.promoCode!==undefined){
+    const code=input.promoCode;
+    expectInput(typeof code==='string'&&code.trim()&&code.length<=80&&!/\p{Cc}/u.test(code),invalid);
+    const promo=validatedPromo(code,show.id,distribution.allocations[0].zoneId,distribution.pricing.subtotal);
+    expectInput(promo.status==='valid'&&promo.discountAmount>0,'Promo code is not valid for this booking.',409);
+    distribution=staffDistribution(show,input.allocations,input.guests,addon,'corporate',promo.discountAmount);
+    promotion={promoCodeId:promo.promoCodeId,code:promo.code,revision:promo.revision,
+      subtotalAmount:distribution.pricing.subtotal,discountAmount:distribution.pricing.discountAmount};
+  }
   const {pricing}=distribution;
   const seating=allocation(show,distribution.seating,input.guests);
   const ticket=amount(cents(pricing.seatingSubtotal)),gratuity=amount(cents(pricing.serviceFeeAmount)),total=amount(cents(pricing.total));
-  expectInput(total>0&&total===ticket+gratuity+lineTotal(lines)&&!pricing.discountAmount&&!pricing.bookingFeeAmount,changed,409);
-  return {distribution,seating,ticket,gratuity,total,discount:0,extras:lines,guests:input.guests};
+  const discount=cents(pricing.discountAmount);
+  expectInput(total>0&&total===ticket+gratuity+addon-discount&&!pricing.bookingFeeAmount,changed,409);
+  return {distribution,seating,ticket,gratuity,total,discount,extras:lines,guests:input.guests,promotion};
 }
 
 export function reviewAllocation(access:Access,input:Input){
-  fields(input,['show','version','guests','allocations','extras']);
+  fields(input,['show','version','guests','allocations','extras','promoCode']);
   expectInput(positive(input.show),invalid);
   return atomic(()=>{
     const show=corporateShow(access.user,input.show as number);
     assertStaff(access.user,'bookings:manage',show.venue);
     expectInput(input.version===digest([show.version,undefined]),changed,409);
     const terms=allocationTerms(show,input);
-    return {ticket:terms.ticket,gratuity:terms.gratuity,total:terms.total,proof:digest(terms)};
+    return {ticket:terms.ticket,gratuity:terms.gratuity,total:terms.total,discount:terms.discount,promoCode:terms.promotion?.code,proof:digest(terms)};
   },access.check);
 }
 
@@ -105,10 +119,10 @@ function reviewed(show:Show,input:Input,prior?:Terms,meals?:BookingAddon[]){
     expectInput(!prior&&!input.enquiry&&!meals,'Create split allocations at the original staff reservation.');
     const terms=allocationTerms(show,input);
     expectInput(input.allocationProof===digest(terms)&&input.ticket===terms.ticket&&input.total===terms.total&&
-      input.discount===0&&input.gratuity===terms.gratuity&&Array.isArray(input.seating)&&digest(input.seating)===digest(terms.seating),changed,409);
+      input.discount===terms.discount&&input.gratuity===terms.gratuity&&Array.isArray(input.seating)&&digest(input.seating)===digest(terms.seating),changed,409);
     return terms;
   }
-  expectInput(input.allocationProof===undefined,invalid);
+  expectInput(input.allocationProof===undefined&&input.promoCode===undefined,invalid);
   const seating=allocation(show,input.seating,guests);
   const lines=extras(show,input.extras,guests,prior?.extras,meals);
   const ticket=amount(input.ticket),gratuity=amount(input.gratuity),discount=amount(input.discount);
@@ -127,6 +141,7 @@ function save(command:Command,id:number,origin:BookingOrigin,revision:number,sta
     total:s.total,addons:lineTotal(s.extras),seating:s.seating,released:s.released,operations:s.operations.revision});
   audit(actor,'booking.corporate-'+action,origin.ref,{revision,proof,show:origin.show,enquiry:origin.enquiry,
     before:prior?snapshot(prior):null,after:snapshot(state),reason});
+  if(action==='create'&&state.promotion)confirmCorporatePromo(id);
   if(state.released)contract(id);
   else verifyCorporateBooking(id);
 }
@@ -134,7 +149,7 @@ function save(command:Command,id:number,origin:BookingOrigin,revision:number,sta
 function create(access:Access,input:Input,command:Command){
   const full=command.action==='buyout';
   fields(input,['show','version','search','contact','attending','requests',...full?
-    ['package','expected','final','agreed']:['guests','seating','allocations','allocationProof','discount','ticket','gratuity','total','extras','basis','enquiry','ageVersion','consent','approval']]);
+    ['package','expected','final','agreed']:['guests','seating','allocations','allocationProof','promoCode','discount','ticket','gratuity','total','extras','basis','enquiry','ageVersion','consent','approval']]);
   expectInput(positive(input.show)&&typeof input.search==='string'&&input.search.length<=160&&
     (input.enquiry==null||typeof input.enquiry==='string'),invalid);
   const {show,source,contacts,version}=corporateCreate(access,input.show,input.enquiry??undefined,input.search);
@@ -191,7 +206,7 @@ function create(access:Access,input:Input,command:Command){
     customer,companyId:contact.firm,companyName:contact.company,attendingGuestName,requests,addons:state.extras,
     corporateRequestId:origin.enquiry??undefined,corporatePaymentBasis:state.basis,paymentPolicy:'full-payment-only',
     ...(state.distribution?{
-      guestAllocations:state.distribution.allocations,
+      guestAllocations:state.distribution.allocations,promoRedemption:state.promotion,
       depositPercentage:state.distribution.pricing.depositPercentage,
       pricingProvenance:{bookingFeeAmount:0,authorizedByStaffId:command.actor,feePolicyVersion:'payment-method-v2',
         agreedPricePerPerson:state.distribution.pricing.effectivePaidPricePerPerson,
@@ -248,7 +263,7 @@ function operations(raw:unknown,prior:Terms['operations'],staff:string){
 }
 
 const editFields={
-  operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
+  increase:['count','reason'],operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
   allocation:['seating'],'zone-entitlements-updated':['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
 };
 function change(access:Access,input:Input,command:Command){
@@ -280,6 +295,21 @@ function change(access:Access,input:Input,command:Command){
     state.operations=operations(input.operations,prior.operations,access.user.name);
   }else if(action==='components'){
     reconcileAgreement(access.user,b,state,input);
+  }else if(action==='increase'){
+    assertStaff(access.user,'bookings:reconcile',show.venue);
+    const count=input.count,review=record.increase;
+    expectInput(review&&positive(count)&&count>=review.minimum&&count<=review.limit,changed,409);
+    reason=text(input.reason,500);
+    expectInput(reason.length>0,'Enter a reason for changing the guest count.');
+    if(show.restricted)expectInput(isInternalShowApprovalReasonValid(reason),'Enter the management approval reason.');
+    if(!b.balance)verifyTicketBooking(ref,show.id);
+    expectInput(!db().prepare("SELECT 1 FROM events WHERE action='ticket.admitted' AND target=?").get(ref),changed,409);
+    increaseDirectTables(access.user,show.id,id,count,review.fit);
+    state.guests=count;
+    state.seating=[{zoneId:state.seating[0].zoneId,pax:count}];
+    expectInput(db().prepare(`UPDATE bookings SET guests=?,entitlements=? WHERE id=? AND guests=? AND total=?
+      AND paid=? AND balance=? AND status IN ('confirmed','pending_payment') AND imported=0 AND archived=0`)
+      .run(count,JSON.stringify(state.seating),id,b.guests,b.total,b.paid,b.balance).changes===1,changed,409);
   }else if(action==='amend'){
     assertStaff(access.user,'bookings:reconcile',show.venue);
     expectInput(!state.buyout&&show.direct,'Fixed packages retain the original commercial terms.',409);
@@ -338,7 +368,13 @@ function change(access:Access,input:Input,command:Command){
   }
   expectInput(digest(state)!==digest(prior),'There are no changes to save.');
   save(command,id,origin,b.revision+1,state,prior,reason);
-  if(action==='entitlement'&&!b.balance)issueCorporateTickets(id);
+  if((action==='entitlement'||action==='increase')&&!b.balance)issueCorporateTickets(id);
+  if(action==='increase'){
+    const after=contractClaims(show.id,id,false);
+    const released=record.increase?.fit&&state.guests>record.increase.fit.maximum;
+    expectInput(after.owned.length===(released?0:tables.length)&&after.b.paid===b.paid&&after.b.balance===b.balance,changed,409);
+    if(!b.balance)verifyTicketBooking(ref,show.id);
+  }
   assertBookingEditor(access.user,ref,id,holder);
   return {ref};
 }
@@ -360,7 +396,7 @@ export function changeCorporate(access:Access,input:Input){
       const venue=String(replay.venue);
       assertStaff(user,'bookings:manage',venue);
       if(['package','buyout','release','entitlement'].includes(action))assertStaff(user,'settings:manage',venue);
-      if(action==='amend'||action==='components')assertStaff(user,'bookings:reconcile',venue);
+      if(action==='amend'||action==='components'||action==='increase')assertStaff(user,'bookings:reconcile',venue);
       if(action==='allocation')assertStaff(user,'tables:manage',venue);
       return {ref:replay.ref?String(replay.ref):null,replay:true};
     }
