@@ -1951,3 +1951,9 @@ The [staff variants and fixed-total increases](Z2_OPERATIONS_2026-12-26.md#o0306
 ## Isolated Direct and Floor amendments · 306a6ab7
 
 See [Operations](Z2_OPERATIONS_2026-12-26.md#corporate-settlement-cancellation-and-reconciliation--306a6ab7) and [Floor](Z2_FLOOR_2026-12-26.md#zone-pricing-and-cancellation--306a6ab7). Ordinary staff require the applicable current grants. A generated commercial adjustment reason is system wording. Preserve separate bank evidence and genuine cancellation, refund and access controls. No hosted staff binding or new authority was inferred.
+
+## Isolated checkout and two-guest protection · 4e88f8d0
+
+The `20261026153000` trigger counts active pairs across the performance, including pending payments. At the limit a new Direct pair requires the applicable role and separate two-guest override. Cover unpaid, outstanding invoice, paid invoice and Pay Now. Record one attributed override on successful creation. Reject stale reviews, unrelated approval text and re-use. Preserve an unchanged existing pair on the same show. The ordinary Direct agreement edit and reinstatement cannot add another pair at the limit. Existing fixed-total and Standard amendment paths keep their own checks.
+
+The additional Friends & Family and temporary pricing paths preserve role and venue controls. The isolated staff fixtures have no proved named-profile exception. Do not infer named commercial authority, refund authority, accounting access or permission to change permanent capacity from a display name. See [Operations](Z2_OPERATIONS_2026-12-26.md#corporate-and-staff-checkout--4e88f8d0) and [Floor](Z2_FLOOR_2026-12-26.md#staff-capacity-and-multi-table-moves--4e88f8d0).
