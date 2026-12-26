@@ -1943,3 +1943,7 @@ Ordinary reconciliation roles must supply actual evidence and confirmation to po
 ### Isolated Z2 · 26 December · continuation after 90f84e17
 
 The private [staff sale and Corporate changes](Z2_OPERATIONS_2026-12-26.md) retain the role, venue, payment evidence and approval boundaries. No unbound account receives a named financial privilege. The isolated [PostgreSQL comparison and correction](Z2_SCHEMA_2026-12-26.md#f1115--private-correction-72e076d8) exercise fictional actors. Preserve original exceptions and the narrower SQL authorisation. The observed third profile in the application allowlist requires authoritative reconciliation. No actual refund, posting, public financial document activation, gateway or account change follows from the test.
+
+## Zingara 2.0 · 198e4cfc and fa67d900
+
+The [staff variants and fixed-total increases](Z2_OPERATIONS_2026-12-26.md#o0306-o0812-f0110-c01-c06-r01--198e4cfc) use scoped local accounts. No named live profile is mapped to a preview account. Ordinary simulated accounts follow the source reason path. A named staff bypass must be tied to the verified active mapping before operational use. [Disposable PostgreSQL evidence](Z2_SCHEMA_2026-12-26.md#fixed-total-corporate-increases--fa67d900) includes concurrent capacity, rollback, ticket and receipt checks. Preserve the earlier named-account, approval and historical exceptions.

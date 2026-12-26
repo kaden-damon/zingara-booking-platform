@@ -2,7 +2,13 @@
 
 The owner approved the existing visual direction and both themes. Continue implementation and end-to-end verification on `codex/zingara-2` from the latest local application checkpoint below. Keep gallery generation, hosted management review and all releases deferred. No calls to live environments or providers, real payments, customer messages, Production migrations, pushes or changes to other worktrees. Use a separate private test copy for browser and restore checks. Local code and documentation checkpoints only. Preserve existing application state and the review package.
 
-## Current isolated position · 26 December 2026 · 329d354b
+## Current isolated position · 26 December 2026 · 774ff820
+
+Read the [programme](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-functional-status), [traceability amendments](archive/Z2_INDEX_2026-12-26.md#additional-functional-reconciliation--198e4cfc-and-fa67d900) and [evidence](archive/Z2_EVIDENCE_2026-12-26.md#integrated-verification-after-198e4cfc). Local commits 198e4cfc, fa67d900 and 774ff820 extend staff, Corporate and Floor workflows, promotion, identity and incident controls, SQL contention and restart evidence. 499 automated tests, 52 browser tasks, 11 budgets, virtual-device checks, private restore and restart passed. Full parity remains open.
+
+Continue milestones 1–5 at the existing gaps. The source defines split as Paid and COMP in one booking. Keep the deployment, named authority, provider, evidence and venue holds in the programme. Preserve the independent owner preview at http://localhost:4270/login. Keep final visuals, chevrons, gallery and reviewer workspace deferred.
+
+## Prior isolated position · 26 December 2026 · 329d354b
 
 **Read first.** See the [consolidated programme](archive/Z2_PROGRAMME_2026-12-26.md#consolidated-progress--e96c7281-and-42d1b66b--26-december), [route and capability matrix](archive/Z2_INDEX_2026-12-26.md#changes-after-the-90f84e17-reconciliation--26-december) and [verification evidence](archive/Z2_EVIDENCE_2026-12-26.md). Retain the previous handoffs below.
 
@@ -67,6 +73,19 @@ The owner requested the remaining functional work in the same programme. Reconfi
 - 5 R01. Reuse managementAnalytics.ts, supabase/managementAnalyticsServer and dailyAnalytics with the existing reports access gates and filters. Preserve the release distinction between acquisition date, receipt date and demand. Show a limitation for missing timestamps and customer provenance, and do not infer a receipt. Keep the source template intact, no broad export or delivery.
 
 - O03 S01 C07 F01 R01. Check staff creation against release duplicateIntegrityServer.ts 300–349, api/bookings/route.ts 1812–1828, 2184–2202 and 2251–2311, and book/page.tsx 3114–3130. Recheck the original creator assignment for daily reviews. Keep admission, receipt integrity and ledger history separate when a subsequent exclusive show blocks new operations.
+
+- 3 O03 C01 F01–03 G11 C06, after 899eea57. Check existing customer selection, staff-created sale, duplicate evidence, pricing and available catalogue extras against the released book/page.tsx 2981–3044 and api/bookings/route.ts 1512–1644, 1978–2049. Keep the staff actor out of public ownership and preserve timing, held notices and historic prices. Reconcile the original R0 and discounted paths before modifying charge or invoice scope.
+
+- Verify staff and public R0 settlements through the Table Plan workbook. Check `src/lib/exports/tablePlanFinance.ts` and `tablePlan.ts` for the historical fallback before applying any narrowly scoped correction. A proven fully discounted sale must not acquire a new charge. Preserve unknown historical prices and paid or COMP classifications.
+
+- O08–10 F04–07 FL13–15. Apply the released `reconcile_corporate_booking_guest_count_atomic` increase and current reconciliation guards to eligible native Corporate Direct agreements. Preserve original fixed total, receipts and issued ticket identities, apply current zone limits and retain compatible claims or return the party to Floor. Preserve the separate reduction and negotiated-exception decisions.
+- S01–06 A–D. Review generation and current venue on reporter access and held incident notices. Test reset, revoked scope and throttle classification without exposing secrets. Retain management history.
+
+- O03–05 FL13–15 G15–18 F01–03. Reconcile against PHASE_3_MULTI_ZONE_BOOKINGS_SPLIT_PAYMENTS_2026-11-06 and 20261119090000. A split here is a zone and Paid or COMP allocation with one payment payload. Complete the remaining Standard all-COMP route through the existing desk, manually assigned sets, protected passes, internal values and reversal. Keep gateway effects absent.
+
+- Exercise `reconcile_corporate_booking_guest_count_atomic` in the existing disposable PostgreSQL verification runners with only synthetic fixtures. Capture any disagreement with the source procedure or observed grants before relying on local evidence.
+
+- G11 O08–10 F01–03. Check the Corporate mixed calculation in `src/app/api/bookings/route.ts` 1597–1641 and the original promo insert in 20260826120000. Preserve one agreement redemption, no automatic receipt, the existing chargeable-only gratuity base and the hosted accounting boundaries. The 20261105171000 amendment supersedes the original Corporate active-show restriction. Apply current internal policy while retaining actual Buyout protection.
 
 ## Current isolated position · 26 December 2026 · aa638638
 
