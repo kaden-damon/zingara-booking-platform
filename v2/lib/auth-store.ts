@@ -74,6 +74,18 @@ export function installAuth(db:DatabaseSync) {
     CREATE TABLE IF NOT EXISTS auth_limits (
       scope TEXT PRIMARY KEY, attempts INTEGER NOT NULL, until INTEGER NOT NULL
     );
+    -- Credential replacement never preserves an established session or a
+    -- partially completed sign-in, even when an operator changes the account
+    -- through a separate provisioning path. Ordinary TOTP use updates last_step.
+    CREATE TRIGGER IF NOT EXISTS auth_credential_revocation
+    AFTER UPDATE OF version,enabled,salt,verifier,factor,role ON auth_accounts
+    WHEN OLD.version<>NEW.version OR OLD.enabled<>NEW.enabled OR OLD.salt<>NEW.salt OR
+         OLD.verifier<>NEW.verifier OR OLD.factor IS NOT NEW.factor OR
+         (OLD.role<>NEW.role AND NEW.role='owner')
+    BEGIN
+      DELETE FROM auth_sessions WHERE actor=NEW.id;
+      DELETE FROM auth_challenges WHERE actor=NEW.id;
+    END;
   `);
 }
 
@@ -148,7 +160,9 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
     const valid=timingSafeEqual(verifier,account ? Buffer.from(account.verifier,'hex') : randomBytes(32));
     if (!valid||!account) throw new AuthError();
     return atomic(()=>{
-      if (!db().prepare('SELECT 1 FROM auth_accounts WHERE id=? AND enabled=1 AND version=?').get(id,account.version))
+      if (!db().prepare(`SELECT 1 FROM auth_accounts WHERE id=? AND enabled=1 AND version=? AND role=?
+          AND (role='reviewer' OR id='owner') AND salt=? AND verifier=? AND factor IS ?`)
+          .get(id,account.version,account.role,account.salt,account.verifier,account.factor))
         throw new AuthError();
       return challenge(id,!account.factor);
     });
@@ -160,7 +174,8 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
     return atomic(()=>{
       if (!db().prepare(`SELECT 1 FROM auth_accounts a
         JOIN auth_passkeys k ON k.actor=a.id AND k.version=a.version
-        WHERE a.id=? AND a.version=? AND a.enabled=1 AND a.factor IS NOT NULL AND k.id=?`).get(id,version,keyId))
+        WHERE a.id=? AND a.version=? AND a.enabled=1 AND a.factor IS NOT NULL AND k.id=?
+        AND (a.role='reviewer' OR a.id='owner')`).get(id,version,keyId))
         throw new AuthError();
       const next=challenge(id,false);
       audit(id,'auth.passkey-verified',id);
@@ -169,9 +184,11 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
   }
 
   function current(ticket:string) {
+    const now=clock();
     const row=validToken(ticket) && db().prepare(`SELECT a.*, c.pending, c.ticket, c.expires
       FROM auth_challenges c JOIN auth_accounts a ON a.id=c.actor
-      WHERE c.ticket=? AND c.expires>? AND a.enabled=1`).get(digest(ticket),clock()) as Challenge|undefined;
+      WHERE c.ticket=? AND c.expires>? AND c.expires<=? AND a.enabled=1
+      AND (a.role='reviewer' OR a.id='owner')`).get(digest(ticket),now,now+challengeTtl) as Challenge|undefined;
     if (!row) throw new AuthError(410,'Sign in again to continue.');
     return row;
   }
@@ -237,8 +254,9 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
     const ticket=digest(session);
     const account=db().prepare(`SELECT a.id,a.name,a.role,s.seen FROM auth_sessions s
       JOIN auth_accounts a ON a.id=s.actor
-      WHERE s.ticket=? AND s.expires>? AND s.seen>? AND a.enabled=1 AND a.factor IS NOT NULL`)
-      .get(ticket,now,now-idleTtl);
+      WHERE s.ticket=? AND s.expires>? AND s.expires<=? AND s.seen>? AND s.seen<=?
+      AND a.enabled=1 AND a.factor IS NOT NULL AND (a.role='reviewer' OR a.id='owner')`)
+      .get(ticket,now,now+sessionTtl,now-idleTtl,now);
     if (!account) return null;
     if (touch&&Number(account.seen)<now-minute) db().prepare('UPDATE auth_sessions SET seen=? WHERE ticket=? AND seen<?').run(now,ticket,now);
     return {id:String(account.id),name:String(account.name),role:account.role as Actor['role']};

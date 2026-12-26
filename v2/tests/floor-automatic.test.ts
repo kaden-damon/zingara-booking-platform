@@ -9,7 +9,7 @@ import {performanceById} from '../lib/availability';
 import {saveComp} from '../lib/comp-booking';
 import {compDesk,compShow} from '../lib/comp-desk';
 import {atomic,db} from '../lib/db';
-import {automaticStatus,controlAssignment,placeConfirmedPartyInTransaction,processAssignmentBatch} from '../lib/floor-automatic';
+import {automaticReminderState,automaticStatus,controlAssignment,placeConfirmedPartyInTransaction,processAssignmentBatch} from '../lib/floor-automatic';
 import {manageFloor} from '../lib/floor-operations';
 import {readFloor} from '../lib/floor-store';
 import {placeGuest,reviewGuest} from '../lib/guest';
@@ -151,6 +151,11 @@ test('crossing the approved 415-seat denominator pauses before placement and pro
   assert.equal(paused.guests,291);
   assert.equal(paused.percent,70.12);
   assert.equal(paused.state,'threshold_paused');
+  const reminder=automaticReminderState(4);
+  assert.equal(reminder.state,'threshold_paused');
+  assert.equal(reminder.global,true);
+  assert.equal(store.prepare("SELECT json_extract(data,'$.remainingTicketCapacity') remaining FROM events WHERE id=?")
+    .get(reminder.revision)?.remaining,124);
   assert.equal(unit(4,'401').assignment,null);
   assert.equal(unit(4,'402').locked,held);
   const job=change(4,'resume',resume).job!;

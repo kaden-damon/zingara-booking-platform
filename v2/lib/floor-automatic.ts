@@ -90,6 +90,13 @@ function controls(show:number){
     reminder:remaining>0&&remaining<=defaults.days*86400000&&state==='threshold_paused'};
 }
 
+// Internal read for the captive delivery runner. Approval identities and
+// pending booking queues must never enter the reminder payload.
+export function automaticReminderState(show:number){
+  const {venue,revision,state,defaults,global}=controls(show);
+  return {venue,revision,state,defaults:{days:defaults.days},global};
+}
+
 function progress(control:Pick<ReturnType<typeof controls>,'record'>){
   const job=control.record;
   if(!job?.data.queue)return;
@@ -131,11 +138,14 @@ export function automaticStatus(access:Access,show:number){
   return atomic(()=>review(access.user,show).status,access.check);
 }
 
-function pauseAtLimit(show:number,c:ReturnType<typeof controls>,guests:number){
+const remainingTicketCapacity=(plan:Plan,guests:number)=>Math.max(0,plan.areas.reduce((sum,a)=>sum+a.base,0)-guests);
+function pauseAtLimit(show:number,c:ReturnType<typeof controls>,plan:Plan){
+  const guests=plan.parties.reduce((sum,p)=>sum+p.guests,0);
   const percent=Math.round(guests*10000/baseline)/100;
   if(c.override||percent<c.threshold)return false;
   audit('floor-automatic',showEvent,String(show),{state:'threshold_paused',action:'threshold-reached',override:false,
-    reason:'',performance:c.identity,threshold:c.threshold,guests,percent,previous:c.revision,venue:c.venue});
+    reason:'',performance:c.identity,threshold:c.threshold,guests,percent,previous:c.revision,venue:c.venue,
+    remainingTicketCapacity:remainingTicketCapacity(plan,guests)});
   return true;
 }
 
@@ -161,7 +171,7 @@ export function controlAssignment(access:Access,input:unknown){
   installFloor();
   return atomic(()=>{
     const {user}=access;
-    const {status,c,waiting}=review(user,show);
+    const {status,c,waiting,plan}=review(user,show);
     const before={state:c.state,threshold:c.threshold,override:c.override};
     const identity=officer(user.id,c.venue,venueChange);
     expectInput(identity&&identity.user.role===user.role,'Check your staff access.',403);
@@ -189,7 +199,7 @@ export function controlAssignment(access:Access,input:unknown){
       const queue=action==='resume'?waiting.map(p=>[p.id,signature(p)]):undefined;
       audit(user.id,showEvent,String(show),{state,action,reason,threshold:limit,performance:c.identity,
         previous:c.revision,before,venue:c.venue,guests:status.guests,percent:status.percent,override:action==='resume',
-        generation:identity.generation,queue});
+        remainingTicketCapacity:remainingTicketCapacity(plan,status.guests),generation:identity.generation,queue});
     }
     audit(user.id,'floor.assignment-request',key,{digest,action,show,atVenue:c.venue});
     return {status:review(user,show).status,replay:false};
@@ -242,7 +252,7 @@ export function placeConfirmedPartyInTransaction(id:number){
       const plan=readFloorInTransaction(c.actor,show);
       const party=plan.parties.find(p=>p.id===id);
       if(plan.editable&&party?.eligible&&!last('floor.assignment-insert','booking:'+id)&&
-        !pauseAtLimit(show,c,plan.parties.reduce((sum,p)=>sum+p.guests,0))){
+        !pauseAtLimit(show,c,plan)){
         const result=place(c.actor,show,c.revision,plan,[[id,signature(party)]]);
         audit(c.actor.id,'floor.assignment-insert','booking:'+id,{show,approval:c.revision,...result,atVenue:c.venue});
       }

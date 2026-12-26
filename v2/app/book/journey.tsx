@@ -15,6 +15,7 @@ import {
 import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
 import {CorporateFields,Preference} from './corporate';
 import {ManageBooking,Settlement} from './manage';
+import {CancellationTerms,CheckoutPayment,Evening,PaymentTerms} from './disclosures';
 import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
 import s from './book.module.css';
@@ -80,15 +81,20 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
   </>;
 }
 
-function Bill({summary:b,paid=false}:{summary:Summary;paid?:boolean}) {
+function Bill({summary:b,paid=false,amendment,paymentRequired}:{summary:Summary;paid?:boolean;amendment?:GuestOrder['amendment'];paymentRequired?:number}) {
   return <dl className={s.bill}>
     <div><dt>{b.guests} × {money(b.price)}</dt><dd>{money(b.guests*b.price)}</dd></div>
     {b.addons > 0 && <div><dt>Meals</dt><dd>{money(b.addons)}</dd></div>}
     {!!b.discount&&<div><dt>Discount</dt><dd>−{money(b.discount)}</dd></div>}
+    {!!amendment?.barCredit&&<div><dt>Bar allocation</dt><dd>{money(amendment.barCredit)}</dd></div>}
+    {!!amendment?.forfeited&&<div><dt>Forfeited</dt><dd>{money(amendment.forfeited)}</dd></div>}
+    {!!amendment?.refundReview&&<div><dt>Refund Review</dt><dd>{money(amendment.refundReview)}</dd></div>}
     <div><dt>Booking total</dt><dd>{money(b.total)}</dd></div>
     {b.total>0&&<><div><dt>{paid ? 'Paid towards booking' : b.fullOnly ? 'Full payment' : 'Deposit'}</dt><dd>{money(b.payment)}</dd></div>
     <div><dt>Transaction fee</dt><dd>{money(b.fee)}</dd></div>
     <div><dt>Balance due</dt><dd>{money(b.balance)}</dd></div>
+    {!!amendment?.depositDue&&<div><dt>Deposit due</dt><dd>{money(amendment.depositDue)}</dd></div>}
+    {!!paymentRequired&&!b.fullOnly&&<div><dt>Deposit due</dt><dd>{money(paymentRequired)}</dd></div>}
     <div><dt>{paid ? 'Amount charged' : 'Pay now'}</dt><dd>{money(b.payment+b.fee)}</dd></div></>}
   </dl>;
 }
@@ -203,7 +209,7 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
     return ()=>window.removeEventListener('pagehide',closeTickets);
   },[]);
   const used=useCallback((id:number)=>{
-    setOrder(current=>({...current,tickets:current.tickets.map(ticket=>ticket.id===id?{...ticket,status:'checked_in'}:ticket)}));
+    setOrder(current=>({...current,tickets:current.tickets.map(ticket=>ticket.id===id?{...ticket,status:'checked_in',issued:false}:ticket)}));
   },[]);
   const [saving,setSaving] = useState(false);
   const [saved,setSaved] = useState<number>();
@@ -240,8 +246,10 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
       const updated=await post<GuestOrder>({action:'name',ref:order.ref,id,revision,name:fields.get('name'),
         email:fields.get('email'),mobile:fields.get('mobile')});
       // Keep drafts and their original revisions on other open tickets.
-      setOrder({...updated,tickets:updated.tickets.map(ticket=>ticket.id===id ? ticket :
-        order.tickets.find(current=>current.id===ticket.id && current.status===ticket.status)??ticket)});
+      setOrder({...updated,tickets:updated.tickets.map(ticket=>{
+        const draft=ticket.id!==id&&open[ticket.id]&&order.tickets.find(current=>current.id===ticket.id&&current.status===ticket.status);
+        return draft?{...draft,issued:ticket.issued}:ticket;
+      })});
       setOpen(current=>({...current,[id]:false}));
       setSaved(id);
     } catch (err) {setError((err as Error).message);}
@@ -250,24 +258,22 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
   return <article className={s.document}>
     <Link href={'/book?mine=1&venue='+order.venue} className={s.back}><ArrowLeft size={16}/> My bookings</Link>
     <div className={s.result}><CircleCheck size={26}/> {order.ref}</div>
-    <h1>{order.kind==='booking' ? order.status==='confirmed' ? 'Booking confirmed' : order.status==='cancelled'?'Booking cancelled':'Booking details' :
+    <h1>{order.kind==='booking' ? order.paymentRequired?'Payment pending':order.status==='confirmed' ? 'Booking confirmed' : order.status==='cancelled'?'Booking cancelled':'Booking details' :
       order.secret?'Request received':order.kind==='waitlist' ? 'Waitlist request received' : 'Corporate enquiry received'}</h1>
     {order.secret&&<p>You&apos;re on the list. We&apos;ll be in touch if we can make a little magic happen.</p>}
     <p>{venues[order.venue]} · {showDate(order.date)}</p>
     <p>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
     {order.corporate&&<Preference item={order.corporate}/>}
     {order.status==='cancelled'&&order.cancellation&&<Settlement policy={order.cancellation}/>}
-    {order.kind==='booking'&&order.status!=='cancelled' && <>
-      <Bill summary={order} paid/>
-      {order.balanceLink&&<Link href={'/book/balance?link='+order.balanceLink} prefetch={false} className="secondary">Pay outstanding balance</Link>}
-      {order.notice && <section className={s.terms}>
-        <strong>{order.paymentHeading}</strong>
-        {order.notice.split('\n').map(text=><p key={text}>{text}</p>)}
-      </section>}
+    {order.kind==='booking'&&(order.status==='confirmed'||order.status==='checked_in') && <>
+      <Bill summary={order} paid amendment={order.amendment} paymentRequired={order.paymentRequired}/>
+      {order.balanceLink&&<Link href={'/book/balance?link='+order.balanceLink} prefetch={false} className="secondary">
+        {order.linkAmount&&order.linkAmount<order.balance?'View payment link':'Pay outstanding balance'}</Link>}
+      {order.notice && <PaymentTerms heading={order.paymentHeading} lines={order.notice.split('\n')} className={s.terms}/>}
       <h2>Your evening</h2>
       {order.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
       {order.inclusions.map(text=><p key={text}>{text}</p>)}
-      <h2>Tickets</h2>
+      {order.tickets.length>0&&<h2>Tickets</h2>}
       {order.experience&&<div className={s.fold}>
         <strong>{order.experience.heading}</strong><p>{order.experience.phrase}</p><p>{order.experience.instruction}</p>
       </div>}
@@ -612,25 +618,16 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
           {group&&quote.corporate&&<Preference item={quote.corporate}/>}
           {purchase ? <>
             <Bill summary={quote.summary}/>
-            <div className={s.terms}>
-              <strong>{signed.heading}</strong>
-              {quote.summary.fullOnly ? <><p>Full payment is required.</p><p>{signed.nye}</p></> : <><p>{signed.online}</p><p>{signed.upfront}</p><p>{signed.contact}</p></>}
-            </div>
+            <CheckoutPayment signed={signed} fullOnly={quote.summary.fullOnly} className={s.terms}/>
             <details className={s.fold}>
               <summary>Your evening</summary>
-              {data.inclusions.map(text => <p key={text}>{text}</p>)}
-              {data.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
+              <Evening schedule={data.schedule} inclusions={data.inclusions}/>
             </details>
             <details className={s.fold}>
               <summary>Accepted Secure Payment Methods</summary>
               {brands}
             </details>
-            <details className={s.fold}>
-              <summary>Cancellation &amp; guest reductions</summary>
-              <p>Standard: 5 days before the show. Late reductions forfeit R550 per cancelled guest. Corporate: 7 days; late cancellations or reductions forfeit cancelled tickets and their prepaid gratuity. Remaining guests’ gratuity stays allocated.</p>
-              <p>Forfeited amounts cannot become refunds or bar credit. Eligible refunds follow the authorised process. Buyouts and signed agreements retain their separate terms.</p>
-              <a className={s.legal} href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">Read the cancellation policy</a>
-            </details>
+            <CancellationTerms className={s.fold} link={s.legal}/>
             <p className={s.subtle}>{info.policy.policy}</p>
           </> : <p>{group ? draft.company+' · Corporate enquiry' : draft.secret?'The Secret Guest List':'Waitlist request'}. This request does not reserve seats.</p>}
           <label className={s.check}><input type="checkbox" disabled={waiting} checked={accepted} onChange={e=>accept(e.target.checked)}/>

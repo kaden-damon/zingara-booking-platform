@@ -10,7 +10,7 @@ type Selection=number|'remaining';
 type Attempt={request:string;selection:Selection};
 const ticketFormat=(code:string)=>issuedTicketCode.test(code)||importedTicketCode.test(code);
 
-export function CheckIn({shows,initial,owner,manage}:{shows:Show[];initial:number;owner:boolean;manage:boolean}) {
+export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial:number;owner:boolean;manage:boolean;floor:boolean}) {
   const [show,setShow]=useState(initial);
   const [text,setText]=useState('');
   const [camera,setCamera]=useState(false);
@@ -173,7 +173,8 @@ export function CheckIn({shows,initial,owner,manage}:{shows:Show[];initial:numbe
       </form>
       <div className={s.tools}>
         {/* Leave the camera-enabled document, as in the main navigation. */}
-        {owner&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
+        {manage&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
+        {floor&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show+'&kind=floor'}>Floor manifest</a>}
         <button className="secondary" disabled={!show||busy} onClick={()=>{reset();setCamera(!camera);}}><Camera size={16}/>{camera?'Stop camera':'Scan QR'}</button>
         <button className="secondary" disabled={!show||busy} onClick={()=>{setCamera(false);file.current?.click();}}><ImagePlus size={16}/>QR image</button>
         <input hidden type="file" accept="image/png,image/jpeg,image/webp" ref={file} onChange={e=>{

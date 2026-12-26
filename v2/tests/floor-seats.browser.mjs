@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {api} from './qa-browser.mjs';
+
+// The isolated guest harness has just saved and restored this two-person order.
+export async function floorSeatsCheck(page,show,ref){
+  const url='/floor?show='+show+'&booking='+encodeURIComponent(ref);
+  const ctx=page.context();
+  const read=async()=>{const response=await api(ctx,'/api/floor?show='+show);
+    assert.equal(response.status(),200);return response.json()};
+  let plan=await read();
+  const party=()=>plan.parties.find(p=>p.ref===ref);
+  const original=party().source,zone=party().zone;
+  const originalCode=plan.units.find(t=>t.id===original).code;
+  assert.equal(party().guests,2);
+  const temporary=async(code,id)=>{
+    const response=await api(ctx,'/api/floor',{method:'POST',headers:{origin:new URL(page.url()).origin},
+      data:{show,key:randomUUID(),revision:plan.revision,action:'temporary',code,id,zone,capacity:id?0:2,disabled:!!id,price:null,note:''}});
+    assert.equal(response.status(),200);
+    plan=await response.json();
+    return plan.units.find(t=>t.code===code);
+  };
+  const first=await temporary('A '+Date.now()),second=await temporary('B '+Date.now());
+  const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
+  const open=async()=>{
+    const response=await page.goto(url);
+    assert.equal(response.headers()['x-z2-qa'],'1');
+    await button('Individual seating').click();
+    await side.getByRole('heading',{name:'Individual seating'}).waitFor();
+  };
+  const place=async(guest,table,chair)=>{
+    const choose=(name,value)=>side.getByRole('combobox',{name,exact:true}).selectOption(String(value));
+    await choose('Guest',guest);
+    await choose('Destination table',table.id);
+    await choose('Chair',chair);
+    await button('Place guest').click();
+  };
+  const save=async(release=false)=>{
+    await button(release?'Release all tables':'Review seating').click();
+    const unlock=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
+    const commit=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+    await button(release?'Confirm release':'Save seating').click();
+    const result=await commit;
+    assert.equal(result.status(),200);
+    assert.equal((await unlock).status(),200);
+    plan=await read();
+  };
+  await open();
+  await side.getByRole('combobox',{name:'Guest',exact:true}).selectOption('2');
+  await page.getByRole('button',{name:'Table '+originalCode+' chair 1',exact:true}).press('Enter');
+  assert.equal(await side.getByRole('combobox',{name:'Chair',exact:true}).inputValue(),'1');
+  await place(2,first,2);
+  await button('Undo').click();await button('Redo').click();
+  await save();
+  assert.deepEqual(party().seating.seats,[{guest:2,table:first.id,slot:2}]);
+  await open();
+  await side.getByRole('combobox',{name:'Guest',exact:true}).selectOption('2');
+  await button('Add seat note').click();
+  await side.getByRole('textbox',{name:/Seat note/}).fill('Leave room for the chair');
+  const unlock=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
+  const note=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+  await button('Save seat note').click();
+  assert.equal((await note).status(),200);assert.equal((await unlock).status(),200);
+  plan=await read();
+  assert.equal(party().chairNotes[2],'Leave room for the chair');
+  await open();await place(1,second,1);await save();
+  assert.equal(party().claims.length,2);
+  await open();await button('Clear selection').click();await save(true);
+  assert.ok(party().eligible);
+  assert.ok(!party().chairNotes);
+  await temporary(first.code,first.id);await temporary(second.code,second.id);
+  await page.goto(url);
+  await side.getByRole('button',{name:new RegExp('^Assign to '+originalCode+' ·')}).click();
+  const pending=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  assert.equal((await pending).status(),200);
+  plan=await read();
+  assert.equal(party().source,original);
+  await floorZoneCheck(page,show,ref);
+  return {partial:true,split:true,release:true,restored:true};
+}
+
+export async function floorZoneCheck(page,show,ref){
+  assert.equal(process.env.Z2_QA,'1');
+  const ctx=page.context(),url='/floor?show='+show+'&booking='+encodeURIComponent(ref);
+  const read=async()=>{
+    const response=await api(ctx,'/api/floor?show='+show);
+    assert.equal(response.status(),200);
+    return (await response.json()).parties.find(p=>p.ref===ref);
+  };
+  const original=await read();
+  assert.ok(original.source&&original.zoneReview);
+  async function move(restore){
+    const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
+    const response=await page.goto(url);
+    assert.equal(response.headers()['x-z2-qa'],'1');
+    const review=page.waitForResponse(r=>r.url().endsWith('/api/floor/zone')&&r.request().method()==='POST');
+    await button('Change zone').click();
+    const result=await review;
+    assert.equal(result.status(),200);
+    const {targets}=await result.json();
+    const selected=restore?targets.find(t=>t.id===original.source):targets[0];
+    assert.ok(selected,'A second eligible price zone is required.');
+    await side.getByRole('combobox',{name:'New table',exact:true}).selectOption(String(selected.id));
+    await button('Review move').click();
+    await side.getByText(/Financials:\s*No change/).waitFor();
+    await button('Cancel move').click();
+    assert.notEqual((await read()).source,selected.id);
+    await button('Review move').click();
+    const unlock=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
+    const commit=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+    await button('Confirm move').click();
+    assert.equal((await commit).status(),200);
+    assert.equal((await unlock).status(),200);
+    const latest=await read();
+    assert.equal(latest.source,selected.id);
+    assert.equal(latest.zone,selected.zone);
+    assert.deepEqual(latest.claims,[selected.code]);
+  }
+  await move(false);
+  await move(true);
+  assert.deepEqual((await read()).claims,original.claims);
+  return {confirmed:true,cancelled:true,restored:true};
+}

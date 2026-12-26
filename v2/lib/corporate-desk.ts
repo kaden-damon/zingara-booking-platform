@@ -1,0 +1,157 @@
+import {isCorporateBuyoutShowEligible} from '@/lib/corporateBuyouts';
+import {getCorporateConversionGate} from '@/lib/corporateConversionGuard';
+import {getCorporateDietaryAddons} from '@/lib/corporateDietaryRequirements';
+import {normalizeBookingCustomer} from '@/lib/bookingCreateValidation';
+import {getInternalShowBookingDecision} from '@/lib/internalShowBookingPolicy';
+import {resolveZoneCapacityState} from '@/lib/capacityModel';
+import {getConfiguredZoneMaxSeats,getEnabledSeatingZones} from '@/lib/zingaraDemo';
+import type {CorporateRequest} from '@/lib/zingaraDemo';
+import {db} from './db';
+import {expectInput,todaySA,type Access} from './access';
+import {settings} from './availability';
+import {activeClaim} from './checkout-holds';
+import {calendarRevisionSql} from './calendar-public';
+import {assertStaff,canStaff,staffVenues} from './staff';
+import {quoteDesk} from './quotes';
+import {packagesFor} from './buyout-packages';
+import type {CorporatePreference} from './corporate-request';
+import {changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking} from './corporate-proof';
+import {recoveryPreview,recoveryUnits} from './corporate-recovery';
+import {getCorporatePaymentHoldStatus} from '@/lib/bookingDeadlines';
+import {validateCorporateZoneEntitlements} from '@/lib/corporateZoneEntitlements';
+import {zones,type Actor,type Venue,type Zone,type Show} from './common';
+
+// A current, linked directory contact is required. A name or an email alone
+// neither links two records nor delegates access to the guest account.
+function contacts(venue:Venue,search:string){
+  if(!exists('customer_links'))return [];
+  const rows=db().prepare(`WITH directory AS (
+    SELECT p.customer person,l.company firm,f.revision companyRevision,p.revision customerRevision,
+      json_extract(f.data,'$.legalName') company,coalesce(json_extract(p.data,'$.name'),c.name) name,
+      coalesce(json_extract(p.data,'$.email'),json_extract(b.details,'$.customer.email'),'') email,
+      coalesce(json_extract(p.data,'$.mobile'),json_extract(b.details,'$.customer.phone'),'') phone
+    FROM customer_links l JOIN customer_companies f ON f.id=l.company JOIN customers c ON c.id=l.customer
+    JOIN customer_profiles p ON p.customer=l.customer LEFT JOIN bookings b ON b.id=(
+      SELECT b.id FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.customer_id=c.id AND b.imported=0
+        AND s.venue=f.venue ORDER BY b.id LIMIT 1)
+    WHERE l.active=1 AND f.archived=0 AND p.archived=0 AND f.venue=? AND (p.venue=f.venue OR p.venue IS NULL)
+      AND json_extract(p.data,'$.mergedInto') IS NULL)
+    SELECT * FROM directory WHERE instr(lower(company||' '||name||' '||email),lower(?))
+    ORDER BY company,name,person LIMIT 51`).all(venue,search);
+  return rows.map(row=>({key:digest(row),company:String(row.company),person:Number(row.person),firm:Number(row.firm),
+    ...normalizeBookingCustomer({name:String(row.name),email:String(row.email),phone:String(row.phone)})}));
+}
+
+export function corporateShow(user:Actor,id:number,exclude=0,restoring=false){
+  const show=db().prepare(`SELECT id,venue,date,time,status,buyout,${calendarRevisionSql} revision FROM shows WHERE id=?`)
+    .get(id) as unknown as Show;
+  expectInput(show,changed,404);
+  assertStaff(user,'bookings:manage',show.venue);
+  const policy=getInternalShowBookingDecision({status:show.status,hasActiveBuyout:!!show.buyout});
+  const future=Date.parse(show.date+'T'+show.time+'+02:00')>Date.now();
+  const active=activeClaim(Date.now());
+  const claims=db().prepare(`SELECT ref,guests,status,zone,entitlements FROM bookings b WHERE show_id=? AND id<>?
+    AND archived=0 AND status IN ('new','confirmed','pending_payment','checked_in')${active.sql} ORDER BY id`)
+    .all(id,exclude,...active.args).map(b=>({partySize:Number(b.guests),status:String(b.status),ref:String(b.ref),
+      zoneId:String(b.zone) as Zone,zoneEntitlements:JSON.parse(String(b.entitlements))}));
+  const unknown=claims.some(c=>{
+    const parts=c.zoneEntitlements;
+    if(restoring&&(!Number.isSafeInteger(c.partySize)||c.partySize<=0||!Array.isArray(parts)))return true;
+    if(!parts?.length)return !Object.hasOwn(zones,c.zoneId);
+    if(!restoring)return false;
+    return parts.some((part:{pax:number})=>!Number.isSafeInteger(part?.pax))||!!validateCorporateZoneEntitlements(parts,c.partySize);
+  });
+  const tables=restoring?recoveryUnits(id):[];
+  const config=settings();
+  const sections=getEnabledSeatingZones(config).filter(z=>Object.hasOwn(zones,z.id)).map(z=>{
+    const zone=z.id as Zone,capacity=getConfiguredZoneMaxSeats(config,z);
+    const {baseSellableRemaining,operationalRemaining}=resolveZoneCapacityState({bookings:claims,showId:String(show.id),zoneId:zone,tables,baseCapacity:capacity});
+    return {zone,capacity,remaining:unknown?0:baseSellableRemaining,operational:unknown?0:operationalRemaining};
+  });
+  const prices=canStaff(user,'bookings:reconcile',show.venue),manage=canStaff(user,'settings:manage',show.venue);
+  return {...show,sections,prices,manage,plan:canStaff(user,'tables:manage',show.venue),future,
+    direct:future&&!show.buyout&&policy.allowed&&(!policy.requiresManagementApproval||prices),
+    restricted:policy.requiresManagementApproval,
+    buyoutAllowed:future&&!show.buyout&&manage&&isCorporateBuyoutShowEligible(show.status,user.role==='owner'),
+    review:claims.map(c=>({ref:c.ref,guests:c.partySize})),version:digest([show,sections,claims])};
+}
+
+function conversion(access:Access,ref:string){
+  const {current,quotes}=quoteDesk(access,ref);
+  expectInput(current&&exists('enquiry_cases'),'Open a confirmed or quote-sent Corporate enquiry.',409);
+  assertStaff(access.user,'waitlist:manage',current.venue);
+  const row=db().prepare(`SELECT o.actor,o.summary,o.enquiry,c.revision,c.status,c.archived,c.booking FROM guest_orders o
+    JOIN enquiry_cases c ON c.ref=o.ref WHERE o.ref=? AND o.booking_id IS NULL`).get(ref);
+  expectInput(row,'Open a confirmed or quote-sent Corporate enquiry.',409);
+  const gate=getCorporateConversionGate({guestCount:current.guests,status:row.status as CorporateRequest['status'],
+    archivedAt:row.archived?'archived':undefined,linkedBookingReference:row.booking?'converted':undefined});
+  expectInput(gate.outcome==='create',gate.outcome==='blocked'?gate.reason:'This enquiry already has a booking.',409);
+  const quote=quotes[0]??null;
+  expectInput(!quote||quote.status==='accepted'||quote.status==='issued',
+    'Review the current quotation before converting this enquiry.',409);
+  const enquiry=JSON.parse(String(row.enquiry));
+  const preference:CorporatePreference|null=enquiry.corporate??null;
+  const meals=preference?getCorporateDietaryAddons({dietaryRequirements:Object.keys(preference.dietary),
+    dietaryQuantities:preference.dietary,otherDietaryRequirement:preference.other}):[];
+  return {...current,show:Number(JSON.parse(String(row.summary)).showId),revision:Number(row.revision),
+    state:String(row.status),preference,meals,quote,attending:String(enquiry.attendingGuestName||''),
+    requests:String(enquiry.requests||''),signature:digest([row,quote])};
+}
+
+export function corporateCreate(access:Access,showId?:number,enquiry?:string,search=''){
+  access.check();
+  const user=access.user;
+  assertStaff(user,'bookings:manage');
+  const source=enquiry===undefined?null:conversion(access,enquiry);
+  const scope=source?[source.venue]:staffVenues(user,'bookings:manage');
+  const choices=db().prepare(`SELECT id,venue,date,time,status,buyout FROM shows WHERE venue IN
+    (SELECT value FROM json_each(?)) AND date>=? AND status NOT IN ('archived','venue_closure') ORDER BY date,time,id`)
+    .all(JSON.stringify(scope),todaySA()).map(row=>({...row})) as unknown as Show[];
+  const selected=showId??source?.show??choices.find(c=>c.status==='active'&&!c.buyout&&Date.parse(c.date+'T'+c.time+'+02:00')>Date.now())?.id;
+  expectInput(selected&&choices.some(c=>c.id===selected),'Choose an available performance.',409);
+  const show=corporateShow(user,selected);
+  const query=source?.email??search.trim().slice(0,160);
+  const directory=contacts(show.venue,query);
+  const matches=directory.filter(c=>!source||(c.name===source.name&&c.email.toLowerCase()===source.email.toLowerCase()&&
+    c.company.toLowerCase()===source.company.toLowerCase()));
+  const packages=show.manage?packagesFor(show.venue):[];
+  const version=digest([show.version,source?.signature]);
+  access.check();
+  return {show,choices,source,search:query,contacts:matches.slice(0,50),more:matches.length>50,packages,version};
+}
+
+export function readCorporate(access:Access,ref:string,desk=false){
+  access.check();
+  const scope=staffVenues(access.user,'bookings:manage');
+  const row=db().prepare(`SELECT b.id FROM bookings b JOIN shows s ON b.show_id=s.id WHERE b.ref=?
+    AND s.venue IN (SELECT value FROM json_each(?)) AND b.source='corporate-direct' AND b.archived=0 AND b.imported=0`)
+    .get(ref,JSON.stringify(scope));
+  expectInput(row,'Corporate booking unavailable.',404);
+  const id=Number(row.id);
+  const saved=contract(id);
+  const expiredAt=desk&&saved.b.status==='cancelled'&&!saved.state.released?expiredCorporate(saved):null;
+  if(!saved.state.released&&!expiredAt)verifyCorporateBooking(id);
+  access.check();
+  return {...saved,expiredAt};
+}
+
+export function corporateRecord(access:Access,ref:string){
+  const {b,origin,state,details,expiredAt}=readCorporate(access,ref,true);
+  const show=corporateShow(access.user,b.show_id,b.id,!!expiredAt);
+  const tables=db().prepare('SELECT code,zone FROM tables WHERE booking_id=? ORDER BY code').all(b.id).map(t=>({code:String(t.code),zone:String(t.zone)}));
+  const tickets=db().prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(b.id).map(t=>({id:Number(t.id),status:String(t.status)}));
+  const recovery=expiredAt?recoveryPreview(b,state,show,expiredAt,tickets):null;
+  const version=digest([b,show.version,tables,tickets,recovery]);
+  const active=!state.released&&!recovery&&b.status!=='checked_in';
+  const paymentStatus=origin.followup?getCorporatePaymentHoldStatus({amountPaid:b.paid/100,
+    deadline:new Date(origin.followup.deadline).toISOString()}):null;
+  const notice=origin.followup&&exists('staff_operational_notices')&&db().prepare(`SELECT processed FROM staff_operational_notices
+    WHERE topic='corporate-payment-reminder' AND venue=? AND event=?`).get(b.venue,ref);
+  const reminderFiled=notice?Number(notice.processed):null;
+  const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
+  access.check();
+  return {ref,show,version,recovery,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+    notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
+    quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
+    id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};
+}

@@ -1,3 +1,5 @@
+import {runOperationalNotices} from './communications-operational';
+import {activeLinkAmount} from './balance-links';
 import {corporateInbox,fileNotice,prepareNotice} from './communications-staff';
 import {runReviewNotices} from './communications-review-notices';
 import {installDaily,runDaily} from './communications-daily';
@@ -188,9 +190,7 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     state='suppressed';reason='Email operational updates are temporarily paused.';
   }else if((topic.startsWith('secret-')||topic==='corporate-staff')&&payload.revision!==rule.revision){
     state='suppressed';reason='Notification settings changed.';
-  }else if(topic==='balance-link'&&(!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='balance_links'").get()||
-    !db().prepare("SELECT 1 FROM balance_links WHERE booking=? AND id=? AND status='active' AND amount=? AND expires>?")
-      .get(row.booking_id,payload.link,payload.amount,now))){
+  }else if(topic==='balance-link'&&(!Number.isSafeInteger(payload.amount)||activeLinkAmount(row.booking_id,payload.link,now)!==payload.amount)){
     state='suppressed';reason='The payment link is no longer available.';
   }else if(topic==='payment-received'&&(!Number.isSafeInteger(payload.receipt)||!Number.isSafeInteger(payload.amount)||
     !db().prepare("SELECT 1 FROM receipts WHERE id=? AND booking_id=? AND amount=? AND amount>0 AND status IN ('deposit_paid','fully_paid')")
@@ -204,6 +204,9 @@ function processMessage(row:QueueItem,config:ReturnType<typeof rules>,now:number
     state='suppressed';reason='The Waitlist promotion is no longer active.';
   }else if((topic==='booking-transfer'||topic==='cancellation-refund')&&(payload.show!==show_id||!row.booking_id)){
     state='suppressed';reason='The booking has changed.';
+  }else if(topic==='cancellation-refund'&&id!==db().prepare(
+    "SELECT max(id) id FROM outbox WHERE booking_id=? AND topic='cancellation-refund'").get(row.booking_id)?.id){
+    state='suppressed';reason='A later cancellation superseded this notice.';
   }else if(row.booking_id!==null&&(row.imported||row.archived||(topic==='cancellation-refund'?row.status!=='cancelled':
     !['deposit_paid','fully_paid','comp_vip'].includes(row.payment)||
     (row.status!=='confirmed'&&!(row.status==='checked_in'&&topic==='payment-received'))))){
@@ -249,6 +252,7 @@ function processBatch(now:number,worker:boolean,access?:Access,retry?:number){
   return atomic(()=>{
     const config=rules();
     const result={delivered:0,failed:0,suppressed:0};
+    if(retry===undefined)result.delivered+=runOperationalNotices(now);
     if(!ready())return result;
     if(retry===undefined)result.delivered+=runDaily(now)+runReviewNotices(now);
     const store=db();

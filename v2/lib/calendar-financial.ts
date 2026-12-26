@@ -1,3 +1,7 @@
+import {readReductionAllocation} from '@/lib/guestReductionPolicy';
+import {verifyAmendment} from './amend-proof';
+import {hasOverrides,overrideDue} from './expired-order';
+import {verifyCorporateSettlement} from './corporate-proof';
 import ExcelJS from 'exceljs';
 import {buildBoxOfficeFinancialReport,getBoxOfficeBookingType,type BoxOfficeBookingRow,
   type BoxOfficePaymentRow,type BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
@@ -16,7 +20,7 @@ const fields=['from','to','bookingType','location','showId','paymentStatus','sea
 const paymentStatuses=['all','deposit_paid','fully_paid'] as const;
 export const coverage='Isolated checkouts, zero-value promotions and verified EFTs only. Imported receipts without dated payment evidence are excluded.';
 const stale='The payment evidence does not reconcile. Review the ledger before generating this report.';
-const nativeSales=`b.imported=0 AND b.source='online' AND (b.paid>0 OR
+const nativeSales=`b.imported=0 AND b.source IN ('online','corporate-direct') AND (b.paid>0 OR
   (b.paid=0 AND b.total=0 AND b.archived=0 AND b.status IN ('confirmed','checked_in') AND b.payment='fully_paid'))`;
 const parse=(actor:Actor,input:unknown)=>{
   assertStaff(actor,'analytics:read');
@@ -48,14 +52,16 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
       b.total,b.paid,b.balance,b.subtotal,b.gratuity,b.discount,b.addons,b.archived,s.venue,
       strftime('%Y-%m-%dT%H:%M:%fZ',b.created) created,${bookingNameSql()} name,
       json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') corporate,
-      json_extract(b.details,'$.pricingProvenance.bookingFeeAmount') booking_fee
+      json_extract(b.details,'$.pricingProvenance.bookingFeeAmount') booking_fee,
+      CASE WHEN json_type(b.details,'$.valueAllocation')='object' THEN b.details END allocation,
+      json_extract(b.details,'$.companyName') company
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
     WHERE ${nativeSales} AND s.venue IN (SELECT value FROM json_each(?))
       AND (?='all' OR b.show_id=?) AND (?='all' OR b.payment=?) ORDER BY b.id`)
     .all(JSON.stringify(venues),filters.showId,filters.showId,filters.paymentStatus,filters.paymentStatus);
   const bookings:BoxOfficeBookingRow[]=[];
   for(const row of rows){
-    const name=String(row.name),ref=String(row.ref);
+    const name=String(row.company||row.name),ref=String(row.ref);
     const info={bookingSource:String(row.source),bookingOrigin:row.origin?String(row.origin):null,
       corporateRequestId:row.corporate?String(row.corporate):null};
     if(filters.search&&!(ref+' '+name).toLowerCase().includes(filters.search.toLowerCase()))continue;
@@ -66,8 +72,18 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
       .every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&row.booking_fee===0&&
       Number(row.paid)+Number(row.balance)===row.total&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
       Number(row.subtotal)>=Number(row.addons)&&Number(row.subtotal)>=Number(row.discount),stale,409);
-    bookings.push({...info,id:String(row.id),customerName:name,customerId:String(row.customer_id),bookingReference:ref,
-      showId:String(row.show_id),guestCount:Number(row.guests),location:row.venue as Venue,section:String(row.zone),
+    const allocation=row.allocation?readReductionAllocation('__zingara_booking_meta__:'+row.allocation):null;
+    if(row.allocation){
+      const evidence=verifyAmendment(Number(row.id));
+      expectInput(evidence&&allocation&&Math.round(allocation.ticketAmount*100)===evidence.ticketAmount&&
+        Math.round(allocation.ticketGratuityAmount*100)===evidence.gratuity&&
+        Math.round(allocation.barTabAmount*100)===evidence.barCredit&&
+        Math.round(allocation.forfeitedAmount*100)===evidence.forfeited&&
+        Math.round(allocation.refundReviewAmount*100)===evidence.refundReview,stale,409);
+    }
+    bookings.push({...info,allocatedTicketAmount:allocation?.ticketAmount,
+      allocatedShowGratuityAmount:allocation?.ticketGratuityAmount,id:String(row.id),customerName:name,customerId:String(row.customer_id),bookingReference:ref,
+      showId:String(row.show_id),guestCount:Number(row.guests),location:row.venue as Venue,section:row.zone===null?'Full Show Buyout':String(row.zone),
       createdAt:String(row.created),archivedAt:row.archived?'archived':null,
       bookingStatus:String(row.status),paymentStatus:String(row.payment),bookingFeeAmount:0,
       amountPaid:Number(row.paid)/100,totalAmount:Number(row.total)/100,balanceOutstanding:Number(row.balance)/100,
@@ -118,7 +134,28 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
   const store=db();
   const tables=new Set(store.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>String(r.name)));
   const eft=tables.has('eft_evidence'),link=tables.has('balance_actions');
-  expectInput(tables.has('checkout_decisions')&&tables.has('checkout_holds'),stale,409);
+  const checkout=tables.has('checkout_decisions')&&tables.has('checkout_holds');
+  const selected=tables.has('balance_guest_deposits');
+  const instalments=tables.has('balance_instalments');
+  const corporate=new Set<string>();
+  if(tables.has('corporate_contracts')){
+    const ids=store.prepare(`SELECT id FROM bookings WHERE source='corporate-direct' AND (json_extract(details,'$.corporateContract') IS NOT NULL OR id IN (SELECT booking FROM corporate_contracts))
+      AND id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
+    for(const row of ids){
+      verifyCorporateSettlement(Number(row.id));
+      corporate.add(String(row.id));
+    }
+  }
+  const restored=new Set<string>();
+  if(hasOverrides()){
+    const recovered=store.prepare('SELECT booking_id FROM checkout_reinstatements WHERE booking_id IN (SELECT value FROM json_each(?))')
+      .all(JSON.stringify(bookings.map(b=>Number(b.id))));
+    for(const row of recovered){
+      expectInput(overrideDue(Number(row.booking_id))!==undefined,stale,409);
+      restored.add(String(row.booking_id));
+    }
+  }
+  expectInput(checkout||bookings.every(b=>corporate.has(b.id)),stale,409);
   const rows=store.prepare(`WITH evidence AS (
     SELECT target,action,json_extract(data,'$.receipt') AS receipt,json_extract(data,'$.paid') AS paid,
       json_extract(data,'$.fee') AS fee,json_extract(data,'$.received') AS received,
@@ -130,15 +167,18 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
     CASE WHEN e.action='booking.created' AND d.outcome='approved' AND d.gross=h.due+h.fee AND h.fee=r.fee
       AND h.due=r.amount AND d.decided>=h.started AND d.decided<h.expires THEN d.decided
     ${link?`WHEN e.action='booking.settled' AND a.action='pay' AND a.gross=r.amount+r.fee AND a.fee=r.fee
-      AND l.status='used' AND l.amount=r.amount AND l.booking=r.booking_id AND a.at>=l.created AND a.at<l.expires THEN a.at`:''}
+      AND l.status='used' AND ${selected&&instalments?'coalesce(gd.amount,i.amount,l.amount)':instalments?'coalesce(i.amount,l.amount)':'l.amount'}=r.amount AND l.amount>=r.amount AND l.booking=r.booking_id AND a.at>=l.created AND a.at<l.expires THEN a.at`:''}
     END AS decision,
     ${eft?'m.received AS eft,':'NULL AS eft,'}
     ${tables.has('eft_corrections')?`(SELECT after_amount FROM eft_corrections c WHERE c.receipt=r.id
       AND c.booking_id=r.booking_id ORDER BY c.id DESC LIMIT 1)`:'NULL'} AS corrected
   FROM receipts r JOIN bookings b ON b.id=r.booking_id
   LEFT JOIN evidence e ON e.target=b.ref AND e.receipt=r.id
-  LEFT JOIN checkout_holds h ON h.booking_id=b.id LEFT JOIN checkout_decisions d ON d.booking_id=b.id
+  ${checkout?'LEFT JOIN checkout_holds h ON h.booking_id=b.id LEFT JOIN checkout_decisions d ON d.booking_id=b.id':
+    'LEFT JOIN (SELECT NULL due,NULL fee,NULL started,NULL expires) h ON 0 LEFT JOIN (SELECT NULL outcome,NULL gross,NULL decided) d ON 0'}
   ${link?'LEFT JOIN balance_actions a ON a.receipt=r.id LEFT JOIN balance_links l ON l.id=a.link':''}
+  ${link&&selected?'LEFT JOIN balance_guest_deposits gd ON gd.link=l.id':''}
+  ${link&&instalments?'LEFT JOIN balance_instalments i ON i.link=l.id':''}
   ${eft?'LEFT JOIN eft_evidence m ON m.receipt=r.id':''}
   WHERE r.booking_id IN (SELECT value FROM json_each(?)) AND r.status IN ('deposit_paid','fully_paid')
   ORDER BY r.id`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
@@ -180,7 +220,7 @@ export function readPayments(bookings:Pick<BoxOfficeBookingRow,'id'|'amountPaid'
       amount:amount/100,transactionFeeAmount:fee/100,providerGrossAmount:manual?0:(amount+fee)/100,
       providerTransactionId:null,method:zero?'platform':manual?'eft':'isolated'});
   }
-  for(const row of bookings)expectInput(original.has(row.id)&&sums.get(row.id)===Math.round(row.amountPaid*100),stale,409);
+  for(const row of bookings)expectInput((original.has(row.id)||corporate.has(row.id)||restored.has(row.id))&&sums.get(row.id)===Math.round(row.amountPaid*100),stale,409);
   verifyPromoSales(promos);
   return payments;
 }

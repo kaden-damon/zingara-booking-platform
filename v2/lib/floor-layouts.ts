@@ -28,7 +28,7 @@ function geometry(plan:Plan,original=false) {
   return physical.map(table=>{
     const {zone,code}=table;
     const {x,y,r}=original?referencePosition(code)!:table;
-    return {zone,code,x,y,r};
+    return {zone,code,x,y,r,...(!original&&table.shape?{shape:table.shape}:{})};
   });
 }
 
@@ -58,7 +58,7 @@ export function previewLayout(staff:Actor,show:number,ref:LayoutRef):LayoutPrevi
       const place=entries.get(key);
       if(!place)unmatched.push(zones[table.zone]+' '+table.code);
       else {
-        places.push({id:table.id,x:place.x,y:place.y,r:place.r});
+        places.push({id:table.id,x:place.x,y:place.y,r:place.r,shape:place.shape??null});
         entries.delete(key);
       }
     }

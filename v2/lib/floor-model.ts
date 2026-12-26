@@ -1,16 +1,32 @@
 import type { Zone } from './common';
+import {footprintProblem,shapeDiffers,type Shape} from './floor-geometry';
 
+export type Seat = {guest:number;table:number;slot:number};
+export type Seating = {seats:Seat[];sources:number[];version:string};
+export type ContractZone={zone:Zone;guests:number;tables:number[]};
+export type ContractPlan={buyout:boolean;zones:ContractZone[];remaining:number;version:string};
 export type Party = {
   id: number; ref: string; name: string; guests: number; zone: string; eligible: boolean;
-  source?: number; claims?: string[];
+  source?: number; claims?: string[]; seating?:Seating; contract?:ContractPlan; zoneReview?:boolean;
+  names?:Record<number,string>; chairNotes?:Record<number,string>;released?:boolean;
 };
-export type Position = { x: number; y: number; r: number };
+export function attendee(value:unknown){
+  const name=typeof value==='string'?value.trim():'';
+  return /^(guest\s*\d+|unnamed guest(\s*\d+)?)$/i.test(name)?'':name;
+}
+export type Position = { x: number; y: number; r: number; shape?:Shape|null };
 // A release must explicitly name the incumbent. A missing assignment alone never removes a claim.
 export type Edit = Position & { id: number; note: string; assignment: number | null; release?: number };
+export type InventorySetting={capacity:number;state:'available'|'disabled'|'hidden'};
+export type InventoryTemplate=InventorySetting&{version:number};
+export type InventoryControl={
+  minimum:number;maximum:number;state:InventorySetting['state'];version:number;snapshot:string;template?:InventoryTemplate;
+};
 export type Unit = Edit & {
   code: string; zone: Zone; capacity: number; min: number; max: number;
   kind?: 'temporary'|'merged'; members?: number[]; price?: number|null;
   status: string; locked: number | null; parent: number | null;
+  hidden?:boolean;configuration?:InventoryControl;
 };
 export type Area = {
   zone:Zone; base:number; active:number; temporary:number; maxTables:number; reserved:number; unconfigured:number;
@@ -32,12 +48,62 @@ export type LayoutCommand = {
 export type Command = { show: number; revision: number; key: string; edits: Edit[]; layout?:LayoutRef };
 
 export type FloorAction =
+  | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price';snapshot:string;confirm:true}
+  | ({action:'seats'; party:number} & Seating)
+  | ({action:'seat-note';party:number;version:string;note:string}&Seat)
+  | {action:'zone-tables'|'release-zone';party:number;zone:Zone;version:string;sources:number[];tables:number[]}
+  | ({action:'configure';id:number;publish:boolean;snapshot:string;confirm:true}&InventorySetting)
+  | {action:'adopt';id:number;version:number;snapshot:string;confirm:true}
   | {action:'temporary'; id?:number; zone:Zone; code:string; capacity:number; price:number|null; disabled:boolean; note:string}
   | {action:'merge'; parent?:number; members:number[]}
   | {action:'unmerge'; parent:number}
   | {action:'allocate'; snapshot:string}
   | {action:'capacity'; confirm:true; zone:Zone; snapshot:string; capacities:number[]};
 export type FloorOperation=Pick<Command,'show'|'key'|'revision'> & FloorAction;
+
+export function fitsContractZone(t:Unit,p:Party,allocation:ContractZone){
+  return t.zone===allocation.zone&&t.max>0&&t.capacity>0&&!t.parent&&t.assignment===null&&
+    (t.status==='available'&&t.locked===null||t.status==='booked'&&t.locked===p.id&&allocation.tables.includes(t.id));
+}
+export function contractSetProblem(units:Unit[],p:Party,allocation:ContractZone,ids:number[]){
+  if(!Array.isArray(ids)||!ids.length||ids.length>units.length||new Set(ids).size!==ids.length)
+    return 'Choose a set of distinct tables for this zone.';
+  const tables=units.filter(t=>ids.includes(t.id));
+  if(ids.length!==tables.length||!tables.every(t=>fitsContractZone(t,p,allocation)))
+    return 'Select available tables in the allocated zone.';
+  if(tables.reduce((n,t)=>n+t.max,0)<allocation.guests)return 'Select enough tables for the allocated guests.';
+  if(tables.reduce((n,t)=>n+t.min,0)>allocation.guests)return 'Check the minimum guests for each table.';
+  return '';
+}
+
+export function eligibleChairTable(t:Unit,p:Party){
+  return t.zone===p.zone&&!t.parent&&t.max>0&&t.capacity>0&&(
+    t.status==='available'&&t.assignment===null&&t.locked===null ||
+    t.status==='booked'&&p.seating?.sources.includes(t.id)&&
+      (t.assignment===p.id||t.locked===p.id)
+  );
+}
+
+export function chairProblem(units:Unit[],party:Party,seats:Seat[]){
+  if(!Array.isArray(seats)||seats.length>party.guests)return 'Check the number of guests.';
+  const guests=new Set<number>(),slots=new Set<string>(),counts=new Map<Unit,number>();
+  for(const seat of seats){
+    if(!seat||typeof seat!=='object'||Object.keys(seat).length!==3||
+      !Number.isSafeInteger(seat.guest)||seat.guest<1||seat.guest>party.guests||guests.has(seat.guest))
+      return 'Choose each guest only once.';
+    const table=units.find(t=>t.id===seat.table);
+    if(!table||!eligibleChairTable(table,party))return 'Choose available tables in the booked zone.';
+    const key=seat.table+':'+seat.slot;
+    if(!Number.isSafeInteger(seat.slot)||seat.slot<1||seat.slot>table.capacity||slots.has(key))
+      return 'Choose a different available chair for every guest.';
+    guests.add(seat.guest);slots.add(key);
+    counts.set(table,(counts.get(table)??0)+1);
+  }
+  // A hold can grow to the normal minimum. Do not accept a distribution
+  // where even placing all remaining guests would require an exception.
+  const required=[...counts].reduce((total,[t,count])=>total+Math.max(t.min,count),0);
+  return required>party.guests?'Check the minimum guests for each table.':'';
+}
 
 export function mergeSource(t:Unit) {
   return !t.kind && !t.parent && !t.locked && !t.assignment && t.max>0 && t.status==='available';
@@ -74,7 +140,7 @@ export function assignmentProblem(plan:Plan, edits:Edit[]):string {
   for(const edit of edits) {
     const unit=byId.get(edit.id);
     if(!unit)return 'Table unavailable for this performance.';
-    if(unit.kind && (edit.x!==unit.x || edit.y!==unit.y || edit.r!==unit.r))
+    if(unit.kind && (edit.x!==unit.x || edit.y!==unit.y || edit.r!==unit.r || edit.shape))
       return 'Operational units do not have separate drawing positions.';
     if(unit.kind==='temporary' && edit.note.length>500)return 'Temporary table notes can contain up to 500 characters.';
     if(edit.assignment===unit.assignment && edit.release===undefined)continue;
@@ -93,13 +159,13 @@ export function assignmentProblem(plan:Plan, edits:Edit[]):string {
   return '';
 }
 
-export function editOf({id,x,y,r,note,assignment}: Unit): Edit {
-  return {id,x,y,r,note,assignment};
+export function editOf({id,x,y,r,note,assignment,shape}: Unit): Edit {
+  return {id,x,y,r,note,assignment,...(shape!==undefined?{shape}:{})};
 }
 
 export function different(a: Edit, b: Edit) {
   return a.x !== b.x || a.y !== b.y || a.r !== b.r ||
-    a.note !== b.note || a.assignment !== b.assignment;
+    a.note !== b.note || a.assignment !== b.assignment || shapeDiffers(a.shape,b.shape);
 }
 
 // The four bands describe drawing coordinates only. Capacity always comes from inventory.
@@ -118,7 +184,7 @@ export function placementError(unit: Unit, units: Unit[]) {
   if (outside) return 'Keep table ' + unit.code + ' inside its zone and clear of the aisles.';
   const other = units.find(t => !t.kind && t.id !== unit.id && Math.hypot(t.x - x, t.y - y) < tableRadius * 2);
   if (other) return 'Leave room for the chairs at table ' + other.code + '.';
-  return '';
+  return footprintProblem(unit,units,center);
 }
 
 export function snapPosition(unit: Unit, x: number, y: number) {

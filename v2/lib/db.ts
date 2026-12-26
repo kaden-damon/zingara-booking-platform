@@ -15,12 +15,14 @@ export function db() {
     }
   }
   const store = new DatabaseSync(memory ? ':memory:' : file);
+  // A second process can meet WAL recovery on the very first environment read.
+  store.exec('PRAGMA busy_timeout=2000');
   if (memory) store.exec(readFileSync('lib/schema.sql', 'utf8'));
   else if (!store.prepare("SELECT 1 FROM environment WHERE id='zingara-2-local'").get()) {
     store.close();
     throw new Error('Unknown environment');
   }
-  store.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
+  store.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
   connection = store;
   return store;
 }

@@ -3,6 +3,8 @@ import { FloorError, readFloor, saveFloor } from '../../../lib/floor-store';
 
 import {manageFloor} from '../../../lib/floor-operations';
 import {floorReview} from '../../../lib/floor-planning';
+import {requiredHolder} from '../../../lib/booking-locks';
+import {RequestError} from '../../../lib/access';
 const reply = (body: unknown, status = 200) =>
   Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 
@@ -24,10 +26,15 @@ async function handle(request: Request) {
     if (Number(request.headers.get('content-length'))>128*1024) return reply({error:'Save fewer notes at once.'},413);
     const data = await request.json().catch(()=>null);
     check();
+    if(['seats','zone-tables','release-zone','seat-note','move-zone'].includes(data?.action)){
+      const {editor,lockId,...command}=data;
+      return reply(manageFloor(staff,command,check,requiredHolder(editor,lockId)));
+    }
+    if(data?.action==='configure'||data?.action==='adopt')return reply(manageFloor(staff,data,access.checkFresh));
     if(data?.action!==undefined)return reply(manageFloor(staff,data,check));
     return reply(saveFloor(staff,data,check));
   } catch (error) {
-    if (error instanceof AuthError || error instanceof FloorError) return reply({error:error.message},error.status);
+    if (error instanceof AuthError || error instanceof FloorError || error instanceof RequestError) return reply({error:error.message},error.status);
     return reply({error:'The floor is unavailable. Your draft is still here.'},503);
   }
 }

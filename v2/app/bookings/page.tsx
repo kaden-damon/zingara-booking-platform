@@ -13,8 +13,12 @@ import {register,lookup,states,statuses,bookingActivity,filtersFromParams,regist
 import {readBookingContact} from '../../lib/register-edits';
 import {contactLabels} from '../../lib/register-fields';
 import {Detail} from './detail';
+import {Reinstate} from './Reinstate';
+import {AmendGuests} from './AmendGuests';
 import {EditBooking} from './edit';
+import {ManageBooking} from '../book/manage';
 import {Transfer} from './transfer';
+import {canTransferUnissued} from '../../lib/register-transfer';
 import s from './register.module.css';
 const options=(map:Record<string,string>)=>Object.entries(map).map(([id,label])=><option key={id} value={id}>{label}</option>);
 const label=(value:string)=>value?.replaceAll('_',' ').replaceAll('-',' ')||'Unassigned';
@@ -42,6 +46,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const contact=b?readBookingContact(actor,b.ref):undefined;
   return <div className={s.wrap}>
     <div className={s.heading}><h1>Bookings</h1><span>{total.toLocaleString('en-ZA')} {total===1?'result':'results'}</span>
+      <Link prefetch={false} className="secondary" href="/corporate">Corporate Direct</Link>
+      {canStaff(actor,'settings:manage')&&<Link prefetch={false} className="secondary" href="/corporate?mode=buyout">Full Show Buyout</Link>}
       <Link prefetch={false} className="secondary" href={'/reports?'+scope}>Report <ArrowUpRight size={15}/></Link>
     </div>
     <form className={s.filters} key={href()} action="/bookings">
@@ -111,16 +117,27 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       </section>}
       <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
         <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
+        {detail.distribution&&<><dt>Guest allocation</dt><dd>{detail.distribution.summary}</dd>
+          <dt>Paid / COMP</dt><dd>{detail.distribution.paidPax} / {detail.distribution.complimentaryPax}</dd></>}
+        {detail.needsAllocationReview&&<><dt>Guest allocation</dt><dd role="alert">Review the Corporate agreement.</dd></>}
         {detail.entitlements.map(({zoneId,pax},index)=><div key={zoneId+index}>
           <dt>{getDisplayZoneTitle(zoneId) || label(zoneId)}</dt><dd>{pax} {pax===1?'guest':'guests'}</dd>
         </div>)}
         {!b.imported&&<><dt>Attendance</dt><dd>{b.attendance||'Awaiting response'}</dd></>}
         <dt>Tables</dt><dd>{detail.tables.map(t=>String(t.code)).join(', ')||'Unassigned'}</dd>
       </dl>
+      {!b.imported&&b.source==='online'&&b.status==='cancelled'&&(!b.archived&&b.paid>0||!!b.archived&&b.payment==='pending_payment'&&!b.paid&&!b.promoCode)&&
+        <Reinstate key={b.ref} reference={b.ref}/>}
+      {!b.imported&&b.source==='corporate-direct'&&<Link className="secondary" prefetch={false} href={'/corporate?ref='+encodeURIComponent(b.ref)}>Corporate booking</Link>}
+      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&detail.tickets.some(t=>t.status==='valid')&&
+        <AmendGuests key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
       {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
       {canStaff(actor,'tables:manage',b.venue)&&<Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>}
-      {actor.role==='owner'&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&
-        detail.tickets.length===1&&detail.tickets[0].status==='valid'&&detail.tickets[0].n===b.guests&&
+      {actor.role!=='owner'&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&b.total>0&&b.paid>0&&
+        detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)&&<ManageBooking key={b.ref} reference={b.ref} staff register/>}
+      {canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&b.total>0&&
+        (b.paid>0&&detail.tickets.some(group=>group.status==='valid'&&group.n===b.guests)||
+          !detail.tickets.length&&canTransferUnissued(actor,b.ref))&&
         <Transfer reference={b.ref} show={b.show_id}/>}
       {service&&(service.attending||service.requests||service.meals.length>0)&&<section className={s.service}>
         <h3>Guest requirements</h3>
@@ -134,7 +151,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <h3>Payment</h3><p>{states[b.payment]??label(b.payment)}</p>
       <dl><dt>Booking total</dt><dd>{money(b.total)}</dd><dt>Recorded paid</dt><dd>{money(b.paid)}</dd>
         <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
-      {actor.role==='owner'&&!b.imported&&b.source==='online'&&b.ref.startsWith('ZNG-')&&
+      {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct')&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
       {b.promoCode&&<dl>
         <dt>Promo Code</dt><dd>{b.promoCode}</dd>
@@ -162,6 +179,16 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='comp.created'?'Complimentary booking created':
               event.action==='comp.amended'?'Complimentary booking updated':
               event.action==='comp.cancelled'?'Complimentary booking cancelled':
+              event.action==='booking.tickets-restored'?'Tickets issued after payment':
+              event.action==='booking.reinstated'?'Booking reinstated':
+              event.action==='booking.gratuity-recorded'?(event.financial?.agreed?'Guest gratuity agreed':'Gratuity agreement withdrawn'):
+              event.action==='booking.two-seater-limit-override'?'Two-guest limit override':
+              event.action==='booking.restricted-show-transfer-approved'?'Restricted performance transfer approved':
+              event.action==='booking.zone-change'?'Seating zone changed · Agreed price retained':
+              event.action==='booking.buyout-agreed-price'?'Buyout price agreed':
+              event.action==='booking.guests-amended'?'Guest count changed':
+              event.action.startsWith('booking.corporate-')?'Corporate · '+label(event.action.slice(18)):
+              ['balance.create-deposit','balance.create-guest-deposit'].includes(event.action)?'Deposit link created':
               event.action==='balance.create'?'Balance link created':
               event.action==='balance.revoke'?'Balance link revoked':
               event.action==='balance.send'?'Balance link queued':
@@ -187,6 +214,14 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
                 <p>Before · {c.before||'Empty'}</p><p>After · {c.after||'Empty'}</p>
               </div>)}
             </details>}
+            {event.financial&&<>{event.financial.from&&event.financial.to&&
+              <p>{zones[event.financial.from]} → {zones[event.financial.to]}</p>}
+              {event.financial.guests!=null&&event.financial.guests!==event.financial.fromGuests&&
+                <p>Guests · {event.financial.fromGuests!=null&&event.financial.fromGuests+' → '}{event.financial.guests}</p>}
+              {event.financial.toTotal!=null&&event.financial.toTotal!==event.financial.fromTotal&&
+                <p>Total · {event.financial.fromTotal!=null&&money(event.financial.fromTotal)+' → '}{money(event.financial.toTotal)}</p>}
+              {event.financial.amount!=null&&<p>{money(event.financial.amount)}</p>}
+            </>}
             {event.beforeBalance!==null&&event.afterBalance!==null&&<p>Balance · {money(event.beforeBalance)} → {money(event.afterBalance)}</p>}
             {event.paid!==null&&<p>{money(event.paid)} paid{event.fee?' · '+money(event.fee)+' transaction fee':''}</p>}
             <p>{event.actor} · <time dateTime={when.toISOString()}>{when.toLocaleString('en-ZA',{

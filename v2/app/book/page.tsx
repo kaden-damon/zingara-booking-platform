@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {canPreview} from '../../lib/scam-access';
 import {guestQuotes} from '../../lib/quotes';
 import { requireActor,requestAccess } from '../../lib/auth';
-import { venues, showDate } from '../../lib/common';
+import { venues, showDate, money } from '../../lib/common';
 import { guestInfo, guestJourneyScope, ownOrder, ownOrders, GuestError } from '../../lib/guest';
 import { BookingAgreement, LegalCentre } from './policies';
 import PaymentBrandMarks from '@/app/components/PaymentBrandMarks';
@@ -46,7 +46,11 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       } catch (error) {
         if (!(error instanceof GuestError)) throw error;
       }
-      if(order&&(!venue||order.venue===venue)) return <>{links.length>0&&<div className={s.document}>{links}</div>}<Confirmation key={order.ref} initial={order}/></>;
+      if(order&&(!venue||order.venue===venue)){
+        const version=[order.ref,order.showId,order.status,order.guests,order.payment,order.balance,order.fee,
+          order.linkAmount,...order.tickets.map(t=>t.status)].join(':');
+        return <>{links.length>0&&<div className={s.document}>{links}</div>}<Confirmation key={version} initial={order}/></>;
+      }
     }
     const orders = ownOrders(user.id);
     return <article className={s.document}>
@@ -58,9 +62,14 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       {links}
       <BookingSearch key={String(query.ref)+':'+venue} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
       {!orders.length && !query.ref && <p>No bookings yet.</p>}
-      {orders.map(({ref,summary}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
+      {orders.map(({ref,summary,status}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
         <span><b>{venues[summary.venue]} · {showDate(summary.date)}</b>
-          <small>{ref} · {summary.kind === 'booking' ? summary.section : summary.kind === 'waitlist' ? 'Waitlist' : 'Corporate enquiry'}</small></span>
+          <small>{ref} · {summary.kind === 'booking' ? summary.section : summary.kind === 'waitlist' ? 'Waitlist' : 'Corporate enquiry'}</small>
+          {summary.kind==='booking'&&(status==='cancelled'?<small>Booking cancelled</small>:
+            status==='refunded'?<small>Refunded</small>:
+            (status==='confirmed'||status==='checked_in')&&summary.total>0&&<small>
+              Paid {money(summary.payment)} · Balance due {money(summary.balance)}
+            </small>)}</span>
         <ChevronRight size={16}/>
       </Link>)}
     </article>;

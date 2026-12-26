@@ -6,6 +6,7 @@ import { ageRestrictionPolicy } from '@/lib/ageRestrictionPolicy';
 import { guestInfo, guestJourneyScope, recoverGuest, reviewGuest, placeGuest, ownOrder, ownOrders, renameTicket } from '../lib/guest';
 import { performanceById, shows } from '../lib/availability';
 import { db } from '../lib/db';
+import { processAdmission } from '../lib/admission';
 import type { GuestDraft } from '../lib/guest-types';
 
 import {blankCorporate} from '../lib/corporate-request';
@@ -164,9 +165,15 @@ test('a confirmed booking that becomes checked in cannot be edited through old t
   fixture.run(11,'cape-town','2099-01-11','active','{}');
   const booking=submit({...d,showId:11});
   const {id,revision}=booking.tickets[0];
-  connection.prepare("UPDATE tickets SET status='checked_in' WHERE id=?").run(id);
+  const access={user:{id:'owner',name:'Fixture',role:'owner'} as const,check(){},checkFresh(){}};
+  const target={show:booking.showId,entry:booking.ref};
+  const {record}=processAdmission(access,{...target,action:'inspect'});
+  processAdmission(access,{...target,action:'admit',version:record.version,selection:id,request:randomUUID()});
   assert.throws(()=>renameTicket('self',booking.ref,id,revision,'New name'),/unavailable/);
-  assert.equal(ownOrder('self',booking.ref).tickets[0].name,'Pat Guest');
+  const {tickets}=ownOrder('self',booking.ref);
+  assert.equal(tickets[0].name,'Pat Guest');
+  assert.equal(tickets[0].issued,false);
+  assert.ok(tickets.slice(1).every(t=>t.issued));
 });
 
 test('lost confirmation survives closed sales and retry without a second capture, with a new key for a deliberate booking',()=>{

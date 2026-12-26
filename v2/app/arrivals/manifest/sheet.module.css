@@ -2,6 +2,10 @@
 .item>div{min-width:0}
 @media(max-width:780px){.sheet .item{grid-template-columns:1fr 1fr}.item>div:last-child{grid-column:1/-1}}
 @media print{
+  .floor{page:floorManifest}
+  .daily{page:dailyManifest}
+  @page floorManifest{size:A4 landscape}
+  @page dailyManifest{size:A4 portrait}
   :global(body):has(.sheet)>header,.sheet .hide{display:none}
   :global(body):has(.sheet),.sheet,.sheet *{background:white!important;color:black!important;border-color:#bbb!important;overflow:visible!important}
   .sheet{display:block;width:100%;font-size:10pt}

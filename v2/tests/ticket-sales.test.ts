@@ -110,7 +110,7 @@ test('Current receipts follow the original sale through later EFT, corrections a
   const ref=order(3,'2025-01-05 00:00:00');
   const query={from:'2025-01-05',to:'2025-01-05'};
   const version=()=>paymentRecord(access.user,ref).version;
-  const {receipt}=recordEft(access,{ref,version:version(),request:randomUUID(),received:'2025-03-01',
+  const {receipt}=recordEft(access,{confirmed:true,ref,version:version(),request:randomUUID(),received:'2025-03-01',
     amount:'125.05',bank:'Fictional',note:'Test EFT'});
   assert.equal(read(query).summary.amountPaid,1775.05);
   assert.equal(read({from:'2025-03-01',to:'2025-03-01'}).summary.bookings,0);

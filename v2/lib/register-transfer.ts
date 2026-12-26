@@ -1,7 +1,8 @@
 import {activeReceiptSql} from './receipt-evidence';
+import {verifyAmendment} from './amend-proof';
 import {createHash} from 'node:crypto';
 import {isBookingEligibleForShowTransfer} from '@/lib/bookingShowTransfers';
-import {getInternalShowBookingDecision} from '@/lib/internalShowBookingPolicy';
+import {getInternalShowBookingDecision,isInternalShowApprovalReasonValid,normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
 import {getRestrictedDietaryQuantities,getPerformanceStartTimestamp} from '@/lib/dietaryAddonOrdering';
 import {getPublicDietaryAddonCatalogue} from '@/lib/bookingAddons';
 import {normalizePhoneForComparison} from '@/lib/phone';
@@ -10,21 +11,51 @@ import {effectivePricingSql} from './calendar-public';
 import {performances,performanceById,requiresFullPayment} from './availability';
 import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
-import {expectInput,owner,type Access} from './access';
+import {canOverrideTwoSeaterLimit,normalizeTwoSeaterOverrideReason} from '@/lib/twoSeaterOverrideServer';
+import {rolePermissions} from '@/lib/zingaraAccess';
+import {expectInput,RequestError,type Access} from './access';
+import {AuthError} from './auth-store';
+import {assertBookingEditor} from './booking-locks';
+import {assertStaffAvailable} from './maintenance';
+import {assertStaff,assertShow,staffAuthority} from './staff';
+import {activeClaim} from './checkout-holds';
+import {overrideDue} from './expired-order';
+import {readPayments} from './calendar-financial';
 import {atomic,audit,db} from './db';
 import {replaceAdmissionTickets,verifyTicketBooking} from './admission';
 import {type Actor,type Show,type Venue,type Performance,zones} from './common';
-import {installFloor,moveOwnPartyInTransaction} from './floor-store';
+import {chairEvidence,installFloor,moveOwnPartyInTransaction} from './floor-store';
 import type {BookingAddon} from '@/lib/zingaraDemo';
 
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exists=(table:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table);
-type Destination=Show & {pricing:string};
-const destinationSql='SELECT id,date,time,venue,status,buyout,'+effectivePricingSql()+' AS pricing FROM shows';
-const destinationIdentity=(s:Destination)=>({id:s.id,date:s.date,time:s.time,venue:s.venue,signature:digest(s)});
+type Destination=Show & {pricing:string;pairs:number};
+function destinations(guests:number,venues:string[],source:number,id?:number){
+  const active=activeClaim(Date.now());
+  const pairs=guests===2?`(SELECT count(*) FROM bookings b WHERE b.show_id=shows.id AND b.guests=2
+      AND b.archived=0 AND b.status IN ('new','confirmed','pending_payment','checked_in')${active.sql})`:'0';
+  return db().prepare(`SELECT id,date,time,venue,status,buyout,${effectivePricingSql()} pricing,${pairs} pairs FROM shows
+    WHERE venue IN (SELECT value FROM json_each(?)) AND id<>? ${id===undefined?'':'AND id=?'} ORDER BY date,time,id`)
+    .all(...(guests===2?active.args:[]),JSON.stringify(venues),source,...(id===undefined?[]:[id])) as unknown as Destination[];
+}
+const restricted=(s:Destination)=>getInternalShowBookingDecision({status:s.status,hasActiveBuyout:!!s.buyout}).requiresManagementApproval;
+const destinationIdentity=(s:Destination)=>({
+  id:s.id,date:s.date,time:s.time,venue:s.venue,signature:digest(s),
+  restricted:restricted(s),twoSeaterOverride:s.pairs>=TWO_SEATER_BOOKING_LIMIT,
+});
 const changed='This booking changed. Reopen the transfer to review it.';
+const outside='One of these performances is outside your assigned location.';
+function staffScope(actor:Actor,ref:string){
+  assertStaff(actor,'bookings:manage');
+  assertStaffAvailable(actor);
+  const staff=staffAuthority(actor);
+  const source=db().prepare('SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.ref=?').get(ref);
+  expectInput(staff&&source&&staff.venues.some(v=>v===source.venue),outside,403);
+  return {venues:staff.venues,role:staff.role,special:rolePermissions[staff.role].includes('bookings:reconcile'),
+    pairs:canOverrideTwoSeaterLimit(staff.role)};
+}
 
-export function managementSource(ref:string){
+export function managementSource(ref:string,allowUnissued=false){
   expectInput(/^ZNG-[A-Z0-9]{6}$/.test(ref)&&exists('guest_orders'),'Booking unavailable.',404);
   const store=db();
   const b=store.prepare(`SELECT b.id,b.ref,b.show_id,b.status,b.zone,b.guests,b.payment,b.paid,b.total,b.balance,
@@ -37,36 +68,62 @@ export function managementSource(ref:string){
     !['venue_closure','archived'].includes(String(b.source_status))&&
     b.entitlements==='[]'&&Object.hasOwn(zones,String(b.zone)),
     'This booking needs individual review before a transfer.',409);
-  const evidence=store.prepare(`SELECT
-    (SELECT count(*) FROM tickets WHERE booking_id=? AND status='valid') valid,
-    (SELECT count(*) FROM tickets WHERE booking_id=?) tickets,
+  const retired=JSON.stringify(verifyAmendment(Number(b.id))?.retired??[]);
+  const evidence=store.prepare(`WITH live AS (SELECT status FROM tickets WHERE booking_id=?
+    AND NOT (status='cancelled' AND id IN (SELECT value FROM json_each(?)))) SELECT
+    (SELECT count(*) FROM live WHERE status='valid') valid,
+    (SELECT count(*) FROM live) tickets,
     (SELECT sum(amount) FROM receipts WHERE booking_id=? AND status IN ('deposit_paid','fully_paid')) applied,
     (SELECT count(*) FROM receipts WHERE booking_id=? AND status NOT IN ('deposit_paid','fully_paid')${activeReceiptSql()}) unresolved`)
-    .get(b.id,b.id,b.id,b.id)!;
-  expectInput(b.guests===evidence.valid&&b.guests===evidence.tickets,'Check this booking’s tickets before moving it.',409);
-  expectInput(evidence.applied===b.paid&&!evidence.unresolved&&Number(b.paid)>0&&Number(b.balance)>=0&&
-    Number(b.paid)+Number(b.balance)===b.total&&b.payment===(b.balance?'deposit_paid':'fully_paid'),
-    'Check the payments on this booking before moving it.',409);
+    .get(b.id,retired,b.id,b.id)!;
+  const restored=overrideDue(Number(b.id));
+  if(restored){
+    // Only a confirmed reinstatement has both the original expired decision
+    // and a separate reservation. A public checkout in progress cannot move.
+    expectInput(allowUnissued&&evidence.tickets===0&&Number(b.balance)>0&&!evidence.unresolved&&
+      (evidence.applied??0)===b.paid&&b.payment===(b.paid?'deposit_paid':'pending_payment')&&
+      !store.prepare("SELECT 1 FROM events WHERE target=? AND action IN ('booking.created','booking.tickets-restored','ticket.admitted')").get(ref),
+      'Review the deposit on this booking before moving it.',409);
+  }else{
+    expectInput(b.guests===evidence.valid&&b.guests===evidence.tickets,'Check this booking’s tickets before moving it.',409);
+    expectInput(evidence.applied===b.paid&&!evidence.unresolved&&Number(b.paid)>0&&Number(b.balance)>=0&&
+      Number(b.paid)+Number(b.balance)===b.total&&b.payment===(b.balance?'deposit_paid':'fully_paid'),
+      'Check the payments on this booking before moving it.',409);
+  }
+  if(restored!==undefined&&b.paid)readPayments([{id:String(b.id),amountPaid:Number(b.paid)/100}]);
   // Orders made before admission credentials were introduced have no issuance
   // records. Never fabricate a credential or repair a partial issuance on move.
   const issued=exists('admission_tickets')&&!!store.prepare(`SELECT 1 FROM admission_tickets a
     JOIN tickets t ON t.id=a.ticket WHERE t.booking_id=? LIMIT 1`).get(b.id);
   if(issued)verifyTicketBooking(ref,Number(b.show_id));
   const claims=store.prepare('SELECT id,show_id,code,status FROM tables WHERE booking_id=? ORDER BY id').all(b.id);
-  expectInput(claims.length<=1&&(!claims.length||claims[0].show_id===b.show_id),'Review the complete table assignment in Floor Studio.',409);
+  const chairs=chairEvidence(Number(b.id),Number(b.show_id),claims.map(t=>Number(t.id)));
+  expectInput(chairs&&claims.every(t=>t.show_id===b.show_id),'Review the complete table assignment in Floor Studio.',409);
   const details=JSON.parse(String(b.details));
   const addons:BookingAddon[]=details.addons??[];
   const meals=Object.entries(getRestrictedDietaryQuantities(addons)).filter(([,count])=>count>0).map(([id])=>id);
-  return {b,claim:claims[0],meals,issued,revision:digest([b,evidence,claims,issued])};
+  const claim=claims.length>1?{...claims[0],code:claims.map(t=>t.code).join(', ')}:claims[0];
+  return {b,claim,meals,issued,restored,unpaidFull:!!restored&&details.paymentPolicy==='full-payment-only'&&
+    b.payment==='pending_payment'&&b.paid===0&&b.total===b.balance,
+    revision:digest([b,evidence,claims,issued,...(chairs.length?[chairs]:[])])};
 }
 type Source=ReturnType<typeof managementSource>;
 
-function unavailable({b,meals}:Source,dest:Destination){
+export function canTransferUnissued(actor:Actor,ref:string){
+  try{
+    staffScope(actor,ref);
+    return !!managementSource(ref,true).restored;
+  }catch(error){
+    if(error instanceof AuthError||error instanceof RequestError||error instanceof SyntaxError)return false;
+    throw error;
+  }
+}
+function unavailable({b,meals,unpaidFull}:Source,dest:Destination,special=false){
   const decision=getInternalShowBookingDecision({status:dest.status,hasActiveBuyout:!!dest.buyout});
-  if(!decision.allowed||decision.requiresManagementApproval||dest.buyout||dest.id===b.show_id||
+  if(!decision.allowed||decision.requiresManagementApproval&&!special||dest.buyout||dest.id===b.show_id||
     (getPerformanceStartTimestamp(dest.date,dest.time)??0)<=Date.now())
     return 'Choose another available performance.';
-  if(requiresFullPayment(dest.date,normalizeShowCustomPricing(JSON.parse(dest.pricing)))&&b.payment!=='fully_paid')
+  if(requiresFullPayment(dest.date,normalizeShowCustomPricing(JSON.parse(dest.pricing)))&&b.payment!=='fully_paid'&&!unpaidFull)
     return 'Settle the booking before moving it to a full-payment performance.';
   if(meals.length){
     // No meal is added or increased during a transfer. Existing quantities
@@ -98,54 +155,97 @@ function guestDestination({b}:Source,show?:Performance){
     &&show.offers.some(o=>o.zone===b.zone&&o.open&&o.remaining>=Number(b.guests));
 }
 export function transferOptions(actor:Actor,ref:string,mobile?:string){
-  if(mobile===undefined)owner(actor);
-  else verifyCustomer(actor,ref,mobile);
-  const src=managementSource(ref);
+  const scope=mobile===undefined?staffScope(actor,ref):null;
+  if(mobile!==undefined)verifyCustomer(actor,ref,mobile);
+  const src=managementSource(ref,mobile===undefined);
+  if(scope)expectInput(scope.venues.some(venue=>venue===src.b.venue),outside,403);
   const available=new Map<number,Performance>();
   if(mobile!==undefined){
     manageable(src);
     for(const show of performances(src.b.venue as Venue))available.set(show.id,show);
   }
-  const shows=(db().prepare(destinationSql+' WHERE id<>? ORDER BY date,time,id').all(src.b.show_id) as unknown as Destination[])
-    .filter(s=>!unavailable(src,s)&&(mobile===undefined||guestDestination(src,available.get(s.id)))).map(destinationIdentity);
-  return {ref,revision:src.revision,source:Number(src.b.show_id),shows};
+  const shows=destinations(Number(src.b.guests),scope?.venues??[String(src.b.venue)],Number(src.b.show_id))
+    .filter(s=>!unavailable(src,s,scope?.special)&&(s.pairs<TWO_SEATER_BOOKING_LIMIT||scope?.pairs)&&
+      (scope||guestDestination(src,available.get(s.id)))).map(destinationIdentity);
+  return {ref,revision:src.revision,source:Number(src.b.show_id),unissued:!!src.restored,shows};
 }
 export type TransferOptions=ReturnType<typeof transferOptions>;
 
 export function transferBooking(access:Access,body:Record<string,unknown>,mobile?:string){
-  if(mobile===undefined)owner(access.user);
+  const staff=mobile===undefined;
+  if(staff)assertStaff(access.user,'bookings:manage');
   const {ref,revision,request,destination,signature}=body;
+  const keys=['ref','revision','request','destination','signature',...(staff?['restrictedShowApprovalReason','twoSeaterOverrideReason']:[])];
   expectInput(typeof ref==='string'&&typeof revision==='string'&&typeof signature==='string'&&
     typeof request==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(request)&&
-    typeof destination==='number'&&Number.isSafeInteger(destination)&&Object.keys(body).length===5,'Choose another performance.');
+    typeof destination==='number'&&Number.isSafeInteger(destination)&&Object.keys(body).every(k=>keys.includes(k)),'Choose another performance.');
+  const approval=normalizeInternalShowApprovalReason(body.restrictedShowApprovalReason);
+  const override=normalizeTwoSeaterOverrideReason(body.twoSeaterOverrideReason);
+  if(body.restrictedShowApprovalReason!==undefined)
+    expectInput(typeof body.restrictedShowApprovalReason==='string'&&approval===body.restrictedShowApprovalReason.trim()&&
+      isInternalShowApprovalReasonValid(approval)&&!/\p{Cc}/u.test(approval),'Enter the management approval reason before continuing.');
+  if(body.twoSeaterOverrideReason!==undefined)
+    expectInput(typeof body.twoSeaterOverrideReason==='string'&&override===body.twoSeaterOverrideReason.trim()&&
+      override.length>=3&&!/\p{Cc}/u.test(override),'Enter an authorised two-guest override reason of 3 to 500 characters.');
   const store=db();
-  const fingerprint=digest([access.user.id,ref,revision,destination,signature,mobile!==undefined]);
+  const fingerprint=digest([access.user.id,ref,revision,destination,signature,!staff,...(approval||override?[approval,override]:[])]);
+  let origin:{venue:string;show:number}|undefined;
+  let scope:ReturnType<typeof staffScope>|undefined;
+  const checkOrigin=()=>{
+    if(!staff||!origin)return;
+    assertStaff(access.user,'bookings:manage',origin.venue);
+    assertShow(access.user,'bookings:manage',origin.show);
+  };
+  const guard=()=>{
+    if(!staff){access.check();return}
+    access.checkFresh();
+    scope=staffScope(access.user,ref);
+    assertShow(access.user,'bookings:manage',destination);
+    checkOrigin();
+    expectInput(!approval||scope.special,'Authorised management approval is required for this performance.',403);
+    expectInput(!override||scope.pairs,'You are not authorised to override the two-guest booking limit.',403);
+  };
   installFloor();
   return atomic(()=>{
     if(mobile!==undefined)verifyCustomer(access.user,ref,mobile);
-    const src=managementSource(ref);
+    const src=managementSource(ref,staff);
     const {b,claim}=src;
-    const previous=store.prepare(`SELECT id,json_extract(data,'$.fingerprint') digest FROM events
+    const previous=store.prepare(`SELECT id,actor,json_extract(data,'$.fingerprint') digest,
+      json_extract(data,'$.before.venue') sourceVenue,json_extract(data,'$.before.show') sourceShow,
+      json_extract(data,'$.after.venue') venue,json_extract(data,'$.after.show') show FROM events
       WHERE target=? AND action='booking.show-transfer' AND json_extract(data,'$.request')=?`).get(ref,request);
     if(previous){
       const last=store.prepare("SELECT max(id) id FROM events WHERE target=? AND action='booking.show-transfer'").get(ref);
-      expectInput(previous.digest===fingerprint&&last?.id===previous.id&&destination===b.show_id,changed,409);
+      expectInput(previous.actor===access.user.id&&previous.digest===fingerprint&&last?.id===previous.id&&
+        previous.show===destination&&destination===b.show_id&&previous.venue===b.venue,changed,409);
+      // On retry the booking is already in the destination. Its present venue
+      // alone cannot establish authority over the original move.
+      origin={venue:String(previous.sourceVenue),show:Number(previous.sourceShow)};
+      checkOrigin();
       return {ref,show:destination,table:claim?.code??null,replay:true};
     }
+    origin={venue:String(b.venue),show:Number(b.show_id)};
+    if(staff)assertBookingEditor(access.user,ref,Number(b.id));
     expectInput(src.revision===revision,changed,409);
-    const dest=store.prepare(destinationSql+' WHERE id=?').get(destination) as unknown as Destination|undefined;
-    expectInput(dest&&destinationIdentity(dest).signature===signature,'The destination changed. Reopen the transfer and choose again.',409);
+    const [dest]=destinations(Number(b.guests),scope?.venues??[String(b.venue)],Number(b.show_id),destination);
+    expectInput(dest,changed,409);
+    const available=destinationIdentity(dest);
+    if(available.twoSeaterOverride){
+      expectInput(scope?.pairs&&override,'This performance has reached its two-guest limit. Review the override before continuing.',409);
+    }else expectInput(!override,'This move does not need a two-guest override.',409);
+    expectInput(available.signature===signature,'The destination changed. Reopen the transfer and choose again.',409);
     if(mobile!==undefined){
       manageable(src);
       expectInput(guestDestination(src,performanceById(destination)),'That performance is no longer publicly available for this booking.',409);
     }
-    const issue=unavailable(src,dest);
+    const issue=unavailable(src,dest,scope?.special);
     expectInput(!issue,issue,409);
-    const unsafe=store.prepare(`SELECT count(*) FILTER(WHERE guests=2) pairs,count(*) FILTER(
+    if(available.restricted)expectInput(approval,'Enter the management approval reason before continuing.');
+    else expectInput(!approval,'This move does not require restricted performance approval.',409);
+    const unsafe=store.prepare(`SELECT count(*) FILTER(
         WHERE coalesce(json_array_length(entitlements),0)=0 AND (zone IS NULL OR zone NOT IN ('golden-circle','middle-ring','royal-booths','royal-balcony'))
       ) unresolved FROM bookings WHERE show_id=? AND archived=0 AND status IN ('confirmed','new','pending_payment','checked_in')`).get(destination)!;
     expectInput(!unsafe.unresolved,'Resolve the destination seating before moving this booking.',409);
-    expectInput(b.guests!==2||Number(unsafe.pairs)<TWO_SEATER_BOOKING_LIMIT,'The destination has reached its two-guest limit.',409);
 
     // The original attendance URL must not regain authority when a booking returns
     // to a previous performance. Existing delivered envelopes remain immutable.
@@ -162,14 +262,23 @@ export function transferBooking(access:Access,body:Record<string,unknown>,mobile
         WHERE ref=? AND booking_id=? AND json_extract(summary,'$.showId')=?`)
         .run(dest.id,dest.date,dest.time,dest.venue,ref,b.id,b.show_id);
       expectInput(moved.changes===1&&revised.changes===1,changed,409);
-      replaceAdmissionTickets(Number(b.id),dest.id);
+      if(!src.restored)replaceAdmissionTickets(Number(b.id),dest.id);
       if(src.issued)verifyTicketBooking(ref,destination);
-    });
-    store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-transfer',?)")
+    },staff,approval||undefined);
+    if(!src.restored)store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-transfer',?)")
       .run(b.id,JSON.stringify({ref,show:destination}));
     audit(access.user.id,'booking.show-transfer',ref,{request,fingerprint,origin:mobile===undefined?'staff':'guest-self-service',zone:b.zone,
+      ...(src.restored?{unissued:true,required:src.restored}:{}),
       before:{show:b.show_id,date:b.date,time:b.time,venue:b.venue,table:claim?.code??null},
       after:{show:dest.id,date:dest.date,time:dest.time,venue:dest.venue,table}});
+    if(src.restored!==undefined)expectInput(overrideDue(Number(b.id))===src.restored,changed,409);
+    if(approval)audit(access.user.id,'booking.restricted-show-transfer-approved',ref,{
+      request,show:destination,booking:b.id,role:scope?.role,reason:approval,status:dest.status,
+      approval:getInternalShowBookingDecision({status:dest.status}).label});
+    if(override)audit(access.user.id,'booking.two-seater-limit-override',ref,{
+      request,show:destination,booking:b.id,role:scope?.role,reason:override,
+      before:{pairs:dest.pairs,limit:TWO_SEATER_BOOKING_LIMIT},
+      after:{pairs:dest.pairs+1,limit:TWO_SEATER_BOOKING_LIMIT,guests:b.guests}});
     return {ref,show:destination,table,replay:false};
-  },mobile===undefined?access.checkFresh:access.check);
+  },guard);
 }

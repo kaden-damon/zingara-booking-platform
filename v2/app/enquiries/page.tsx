@@ -106,6 +106,8 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
           {item.kind==='corporate'&&<div><dt>Quotation</dt><dd><Link href={'/quotes?ref='+item.ref} prefetch={false}>Open quotation</Link></dd></div>}
           {item.requests && <div className={s.requests}><dt>Requests</dt><dd>{item.requests}</dd></div>}
           {item.kind==='waitlist'&&<div><dt>Public seating</dt><dd>{item.availability}</dd></div>}
+          {item.kind==='corporate'&&!item.linked&&!item.archived&&['quote-sent','confirmed'].includes(item.status)&&canStaff(actor,'bookings:manage',item.venue)&&
+            <div><dt>Booking</dt><dd><Link href={'/corporate?enquiry='+item.ref} prefetch={false}>Convert to booking</Link></dd></div>}
           {item.linked&&<div><dt>Linked booking</dt><dd><Link href={'/bookings?selected='+item.linked}>{item.linked}</Link></dd></div>}
         </dl>
         <EnquiryAction key={item.revision} reference={item.ref} status={item.status} wait={item.kind==='waitlist'}

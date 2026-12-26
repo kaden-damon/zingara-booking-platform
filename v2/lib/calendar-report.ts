@@ -7,6 +7,8 @@ import {buildTablePlanWorkbook,type TablePlanExportInput,type TablePlanBooking,t
 import {audit,atomic,db} from './db';
 import {settings} from './availability';
 import {assertShow,assertStaff} from './staff';
+import {assertManifest,chairAnnotations,exclusiveBooking,type ManifestKind} from './manifest-scope';
+import {contractClaims} from './floor-contract';
 import {expectInput,type Access} from './access';
 import {installFloor} from './floor-store';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
@@ -20,8 +22,9 @@ function lastReport(){
 
 // The event ID is a process-independent lease. Never hold a write transaction
 // across workbook rendering. An expired worker cannot release its successor.
-type ReportScope={show:number}|{venues:Venue[]};
+type ReportScope={show:number;manifest?:ManifestKind}|{venues:Venue[]};
 function authorize(access:Access,scope:ReportScope){
+  if('show' in scope&&scope.manifest)return assertManifest(access.user,scope.manifest,scope.show);
   if('show' in scope)return assertShow(access.user,'analytics:read',scope.show);
   expectInput(scope.venues.length>0,'Select an authorised venue.',403);
   for(const venue of scope.venues)assertStaff(access.user,'analytics:read',venue);
@@ -29,6 +32,8 @@ function authorize(access:Access,scope:ReportScope){
 export async function generateReport<I,T>(access:Access,kind:string,scope:ReportScope,read:()=>I,
   render:(input:I)=>Promise<T>,now=Date.now){
   const actor=access.user.id;
+  if('show' in scope&&scope.manifest)
+    expectInput(kind===scope.manifest+'-manifest','Invalid manifest type.',403);
   const acquired=atomic(()=>{
     authorize(access,scope);
     const active=lastReport();
@@ -60,12 +65,15 @@ export async function generateReport<I,T>(access:Access,kind:string,scope:Report
   }
 }
 
-function tablePlanInput(show:number):TablePlanExportInput{
+function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
   const store=db();
   installFloor();
-  const row=store.prepare('SELECT date,time,venue FROM shows WHERE id=?').get(show);
+  const row=store.prepare('SELECT date,time,venue,buyout FROM shows WHERE id=?').get(show);
   expectInput(row&&Object.hasOwn(venues,String(row.venue)),'Performance unavailable.',404);
+  const exclusive=row.buyout?exclusiveBooking(show):null;
+  expectInput(!row.buyout||exclusive,'Verify the active Buyout agreement before export.',409);
   const config=settings();
+  const annotations=chairAnnotations(actor,show,String(row.venue));
   const configured=(zone:Zone)=>getConfiguredZonePrice(config,getZoneById(zone)!);
   const raw=store.prepare(`SELECT t.*,p.note,u.members FROM tables t
     LEFT JOIN floor_positions p ON p.table_id=t.id LEFT JOIN floor_operational_units u ON u.table_id=t.id
@@ -73,6 +81,7 @@ function tablePlanInput(show:number):TablePlanExportInput{
   const tables:TablePlanTable[]=[];
   const claims=new Map<string,TablePlanTable[]>();
   for(const t of raw){
+    if(exclusive&&t.booking_id!==null&&t.booking_id!==exclusive)continue;
     if(!Object.hasOwn(zones,String(t.zone))){
       expectInput(t.booking_id===null,'Some claims need zone review before export.',409);
       continue;
@@ -95,6 +104,8 @@ function tablePlanInput(show:number):TablePlanExportInput{
     AND b.status IN ('confirmed','checked_in','pending_payment','new') ORDER BY b.id`).all(show);
   const customers:TablePlanCustomer[]=[],bookings:TablePlanBooking[]=[];
   for(const record of records){
+    if(exclusive&&record.id!==exclusive)continue;
+    if(!record.imported&&record.source==='corporate-direct')contractClaims(show,Number(record.id),!!exclusive);
     const details=JSON.parse(String(record.details));
     const edited=record.edited?JSON.parse(String(record.edited)):null;
     const id=String(record.id),held=claims.get(id)??[];
@@ -107,7 +118,7 @@ function tablePlanInput(show:number):TablePlanExportInput{
       paymentOption:details.paymentOption??(details.paymentPolicy==='standard'?'deposit':
         details.paymentPolicy==='full-payment-only'?'full':undefined)};
     const parts=JSON.parse(String(record.entitlements));
-    const section=record.zone==='buyout'?'Full Show Buyout':String(record.zone??'');
+    const section=exclusive||record.zone==='buyout'?'Full Show Buyout':String(record.zone??'');
     expectInput(Object.hasOwn(zones,section)||section==='Full Show Buyout'||parts.length>0,
       'Review missing booking sections before generating a table plan.',409);
     bookings.push({id,customer_id:customer,guest_count:Number(record.guests),section,archived_at:null,
@@ -119,12 +130,14 @@ function tablePlanInput(show:number):TablePlanExportInput{
       service_fee:record.gratuity===null?undefined:Number(record.gratuity)/100,
       subtotal_amount:record.subtotal===null?undefined:Number(record.subtotal)/100,table_id:held.length===1?held[0].id:null,
       dietary_requirements:details.dietaryRequirements??null,notes:'__zingara_booking_meta__:'+JSON.stringify(notes),
-      supplemental_operational_notes:held.filter(t=>t.override_notes).map(t=>'Table '+t.table_code+' · '+t.override_notes)});
+      supplemental_operational_notes:held.flatMap(t=>[t.override_notes,...annotations.get(Number(t.id))??[]]
+        .filter(Boolean).map(note=>'Table '+t.table_code+' · '+note))});
   }
   const eft=store.prepare("SELECT 1 FROM sqlite_schema WHERE name='eft_evidence' AND type='table'").get()?
     'EXISTS(SELECT 1 FROM eft_evidence e WHERE e.receipt=r.id)':'0';
   const payments:TablePlanPayment[]=store.prepare(`SELECT r.*,${eft} AS eft FROM receipts r JOIN bookings b ON b.id=r.booking_id
-    WHERE b.show_id=? AND b.archived=0 AND r.status IN ('fully_paid','deposit_paid') ORDER BY r.id`).all(show).map(p=>({
+    WHERE b.show_id=? AND b.archived=0 AND (? IS NULL OR b.id=?) AND r.status IN ('fully_paid','deposit_paid')
+    ORDER BY r.id`).all(show,exclusive,exclusive).map(p=>({
       booking_id:String(p.booking_id),amount:Number(p.amount)/100,payment_status:String(p.status),notes:null,
       // Never map an isolated checkout or anonymous imported amount to card.
       method:p.eft?'eft':null,payment_type:p.eft?'balance':'unknown',
@@ -138,7 +151,7 @@ function tablePlanInput(show:number):TablePlanExportInput{
 
 export function tablePlan(access:Access,show:number){
   expectInput(Number.isSafeInteger(show)&&show>0,'Select a performance.');
-  return generateReport(access,'table-plan',{show},()=>tablePlanInput(show),async input=>{
+  return generateReport(access,'table-plan',{show},()=>tablePlanInput(show,access.user),async input=>{
     const templateBuffer=await readFile(resolve('..','src','templates','Zingara_Table_Plan_Master_Template.xlsx'));
     const workbook=await buildTablePlanWorkbook({...input,templateBuffer});
     return {bytes:new Uint8Array(workbook),name:'Zingara_Table_Plan_'+input.show.venue+'_'+input.show.date+'.xlsx'};

@@ -1,7 +1,17 @@
+import {captureDietaryConfirmation} from './communications-dietary';
 import {createHash} from 'node:crypto';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,todaySA,validDate,type Access} from './access';
 import {activeReceiptSql} from './receipt-evidence';
+import {assertStaff} from './staff';
+import {assertStaffAvailable} from './maintenance';
+import {assertBookingEditor} from './booking-locks';
+import {overrideDue} from './expired-order';
+import {requireTicketStorage} from './admission';
+import {issueGuestTickets} from './checkout';
+import {verifyCorporateSettlement} from './corporate-proof';
+import {issueCorporateTickets} from './corporate-tickets';
+import {verifyAmendment} from './amend-proof';
 import {verifyTicketBooking} from './admission';
 import type {Actor} from './common';
 
@@ -26,36 +36,123 @@ export function installReceipts(){
 }
 
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+export function assertCollection(actor:Actor,ref:string){
+  assertStaff(actor,'bookings:manage');
+  assertStaff(actor,'bookings:reconcile');
+  if(actor.role==='owner')return;
+  const row=db().prepare(`SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id
+    WHERE b.ref=? AND b.imported=0 AND b.source IN ('online','corporate-direct')`).get(ref);
+  const venue=String(row?.venue??'');
+  assertStaff(actor,'bookings:manage',venue);
+  assertStaff(actor,'bookings:reconcile',venue);
+}
 export function paymentRecord(actor:Actor,ref:string){
   owner(actor);
+  return receiptLedger(ref);
+}
+export function collectionRecord(actor:Actor,ref:string){
+  assertCollection(actor,ref);
+  const record=receiptLedger(ref);
+  if(actor.role==='owner')return record;
+  return {...record,correctable:null,manageable:false,corrections:[],
+    receipts:record.receipts.map(({id,amount,fee,status,received})=>({id,amount,fee,status,received,bank:null,note:null,recorded:null,actor:null}))};
+}
+function receiptLedger(ref:string){
   installReceipts();
-  const b=db().prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.status,b.payment,b.total,b.paid,b.balance,b.archived,
+  const b=db().prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.source,b.status,b.payment,b.total,b.paid,b.balance,b.archived,b.gratuity,
+    json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') enquiry,
+    json_extract(b.details,'$.gratuityAcceptance') acceptance,
     (SELECT max(id) FROM events WHERE target=b.ref AND action LIKE 'booking.%') revision
-    FROM bookings b WHERE ref=? AND imported=0 AND source='online'`).get(ref);
+    FROM bookings b WHERE ref=? AND imported=0 AND source IN ('online','corporate-direct')`).get(ref);
   expectInput(b,'This payment record is unavailable.',404);
+  const corporate=b.source==='corporate-direct';
+  const lateEft=corporate&&b.status==='cancelled';
+  if(corporate)verifyCorporateSettlement(Number(b.id));
+  const unpaidOverride=!corporate&&b.status==='confirmed'?overrideDue(Number(b.id)):undefined;
+  const amendment=!corporate&&b.status==='confirmed'?verifyAmendment(Number(b.id)):null;
   const receipts=db().prepare(`SELECT r.id,r.amount,r.fee,r.status,e.received,e.bank,e.note,e.recorded,e.actor
     FROM receipts r LEFT JOIN eft_evidence e ON e.receipt=r.id WHERE r.booking_id=? ORDER BY r.id`).all(b.id);
   const corrections=db().prepare('SELECT receipt,before_amount,after_amount,recorded,actor FROM eft_corrections WHERE booking_id=? ORDER BY id').all(b.id);
   const count=Number(db().prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(b.id)?.n);
   const active=receipts.filter(r=>r.status==='deposit_paid'||r.status==='fully_paid');
   const sum=active.reduce((n,r)=>n+Number(r.amount),0);
-  const eligible=(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&b.payment==='deposit_paid'&&
+  const payable=corporate?(lateEft||b.status==='pending_payment')&&['pending_payment','deposit_paid'].includes(String(b.payment)):
+    (b.status==='confirmed'||b.status==='checked_in')&&(b.payment==='deposit_paid'||b.payment==='pending_payment'&&!!unpaidOverride);
+  const eligible=payable&&!b.archived&&
     Number(b.balance)>0&&Number(b.total)-Number(b.paid)===b.balance&&sum===b.paid&&
     active.length===count;
   const manual=active.filter(r=>r.bank&&r.fee===0);
-  const correctable=(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
+  const correctable=!corporate&&!unpaidOverride&&(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
     active.length===count&&sum===b.paid&&Number(b.total)-Number(b.paid)===b.balance&&manual.length===1?
     {id:Number(manual[0].id),amount:Number(manual[0].amount),bank:String(manual[0].bank),status:String(manual[0].status)}:null;
-  const manageable=!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
-  return {booking:b,receipts,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
+  const manageable=!corporate&&!amendment?.depositDue&&!amendment?.retired.length&&!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
+  const agreement=!corporate&&!b.archived&&b.origin==='customer_public'&&b.enquiry===null&&
+    (b.status==='confirmed'||b.status==='checked_in')&&['deposit_paid','fully_paid'].includes(String(b.payment))&&
+    !unpaidOverride&&Number(b.total)>0&&Number(b.paid)+Number(b.balance)===b.total&&sum===b.paid&&active.length===count&&
+    Number.isSafeInteger(b.gratuity)&&Number(b.gratuity)>=0&&Number(b.gratuity)<=Number(b.total);
+  const prior=b.acceptance?JSON.parse(String(b.acceptance)):null;
+  const bound=agreement&&prior?.totalAmount===Number(b.total)/100&&prior?.showGratuityAmount===Number(b.gratuity)/100;
+  const gratuity=agreement?{amount:Number(b.gratuity),accepted:bound&&typeof prior.accepted==='boolean'?prior.accepted as boolean:null}:null;
+  return {booking:b,receipts,gratuity,unpaidOverride,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
+}
+
+// An acknowledgement is evidence for the saved amounts only. It has no
+// calculation or settlement authority, including when it is withdrawn.
+export function recordGratuity(access:Access,input:Record<string,unknown>){
+  const {ref,version,request,accepted}=input;
+  const stale='The saved amounts changed. Reopen Payments before recording this agreement.';
+  expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&typeof version==='string'&&
+    typeof request==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request)&&
+    typeof accepted==='boolean'&&input.action==='gratuity'&&Object.keys(input).length===5,stale);
+  const actor=access.user;
+  const guard=()=>{access.checkFresh();assertStaffAvailable(actor);assertCollection(actor,ref)};
+  return atomic(()=>{
+    const fingerprint=hash([actor.id,ref,version,accepted]);
+    const store=db();
+    const replay=store.prepare(`SELECT json_extract(data,'$.fingerprint') fingerprint FROM events
+      WHERE target=? AND action='booking.gratuity-recorded' AND json_extract(data,'$.request')=?`).get(ref,request);
+    if(replay){
+      expectInput(replay.fingerprint===fingerprint,stale,409);
+      return {replay:true};
+    }
+    const record=receiptLedger(ref),b=record.booking;
+    expectInput(record.version===version&&record.gratuity&&record.gratuity.accepted!==accepted,stale,409);
+    assertBookingEditor(actor,ref,Number(b.id));
+    verifyTicketBooking(ref,Number(b.show_id),{allowPendingAmendment:true});
+    const amount=record.gratuity.amount,total=Number(b.total);
+    const after={accepted,showGratuityAmount:amount/100,totalAmount:total/100,recordedAt:new Date().toISOString(),actor:actor.id};
+    const before=b.acceptance?JSON.parse(String(b.acceptance)):null;
+    const changed=store.prepare(`UPDATE bookings SET details=json_set(details,'$.gratuityAcceptance',json(?))
+      WHERE id=? AND total=? AND gratuity=? AND paid=? AND balance=?`).run(JSON.stringify(after),b.id,total,amount,b.paid,b.balance);
+    expectInput(changed.changes===1,stale,409);
+    audit(actor.id,'booking.gratuity-recorded',ref,{request,fingerprint,before,after,accepted,gratuity:amount,total,paid:b.paid,balance:b.balance});
+    return {replay:false};
+  },guard);
+}
+
+// Called inside the same write transaction as the first qualifying payment.
+// An expired checkout stays expired even after an independent receipt.
+export function issueReinstatedTickets(actor:string,ref:string,receipt:number){
+  const store=db();
+  const b=store.prepare(`SELECT b.id,b.show_id,b.guests,b.details FROM bookings b JOIN receipts r ON r.booking_id=b.id
+    WHERE b.ref=? AND b.status='confirmed' AND b.archived=0 AND b.source='online' AND b.imported=0
+      AND r.id=? AND r.amount>0 AND r.status=b.payment
+      AND NOT EXISTS(SELECT 1 FROM tickets WHERE booking_id=b.id)`).get(ref,receipt);
+  expectInput(b&&overrideDue(Number(b.id))===0,'Review the restored reservation.',409);
+  const details=JSON.parse(String(b.details));
+  requireTicketStorage();
+  issueGuestTickets(Number(b.id),Number(b.guests),Number(b.show_id),details.attendingGuestName||details.customer.name);
+  verifyTicketBooking(ref,Number(b.show_id));
+  audit(actor,'booking.tickets-restored',ref,{show:b.show_id,guests:b.guests,receipt});
+  captureDietaryConfirmation(Number(b.id));
 }
 
 export function recordEft(access:Access,input:Record<string,unknown>){
-  owner(access.user);
+  assertStaff(access.user,'bookings:reconcile');
   const {ref,version,request,received,amount}=input;
   const bank=typeof input.bank==='string'?input.bank.trim():'';
   const note=typeof input.note==='string'?input.note.trim():'';
-  expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&typeof version==='string'&&
+  expectInput(typeof ref==='string'&&/^ZNG-(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(ref)&&typeof version==='string'&&
     typeof request==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(request),'Check the booking and try again.');
   expectInput(typeof received==='string'&&validDate(received)&&received<=todaySA(),'Choose a valid receipt date up to today.');
   expectInput(bank.length>=3&&bank.length<=120&&!/\p{Cc}/u.test(bank),'Enter a valid bank reference.');
@@ -64,6 +161,12 @@ export function recordEft(access:Access,input:Record<string,unknown>){
   const [whole,fraction='']=amount.split('.');
   const credit=Number(whole)*100+Number(fraction.padEnd(2,'0'));
   expectInput(credit>0,'Enter the amount received.');
+  expectInput(note.length>=3&&input.confirmed===true,'Enter the evidence note and confirm the EFT.');
+  const guard=()=>{
+    access.checkFresh();
+    assertStaffAvailable(access.user);
+    assertCollection(access.user,ref);
+  };
   const canonical=bank.toLowerCase(),fingerprint=hash([access.user.id,ref,version,credit,received,canonical,note]);
   return atomic(()=>{
     installReceipts();
@@ -73,24 +176,36 @@ export function recordEft(access:Access,input:Record<string,unknown>){
       expectInput(previous.fingerprint===fingerprint,'This request was already used. Reload the payment record.',409);
       return {receipt:Number(previous.receipt),replay:true};
     }
-    const {booking:b,version:current,eligible}=paymentRecord(access.user,ref);
+    const {booking:b,version:current,eligible,unpaidOverride}=receiptLedger(ref);
     expectInput(version===current,'The booking changed. Reload before recording a payment.',409);
     expectInput(eligible,'This booking cannot accept another payment.',409);
     expectInput(!store.prepare('SELECT 1 FROM eft_evidence WHERE canonical=?').get(canonical),'This bank reference has already been recorded.',409);
     expectInput(credit<=Number(b.balance),'The amount exceeds the outstanding balance.',409);
+    const corporate=b.source==='corporate-direct';
+    if(!corporate&&verifyAmendment(Number(b.id)))verifyTicketBooking(ref,Number(b.show_id),{allowPendingAmendment:true});
     const balance=Number(b.balance)-credit,paid=Number(b.paid)+credit;
     const payment=balance===0?'fully_paid':'deposit_paid';
     const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,0,?)')
       .run(b.id,credit,payment).lastInsertRowid);
     store.prepare('INSERT INTO eft_evidence(receipt,request,fingerprint,actor,received,bank,canonical,note) VALUES(?,?,?,?,?,?,?,?)')
       .run(receipt,request,fingerprint,access.user.id,received,bank,canonical,note);
-    store.prepare('UPDATE bookings SET paid=?,balance=?,payment=? WHERE id=?').run(paid,balance,payment,b.id);
+    const status=corporate&&b.status==='pending_payment'&&!balance?'confirmed':b.status;
+    store.prepare('UPDATE bookings SET paid=?,balance=?,payment=?,status=? WHERE id=?').run(paid,balance,payment,status,b.id);
     audit(access.user.id,'booking.settled',ref,{receipt,paid:credit,fee:0,received,
-      before:{paid:b.paid,balance:b.balance,payment:b.payment},after:{paid,balance,payment}});
-    store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
-      .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
+      before:{paid:b.paid,balance:b.balance,payment:b.payment,...(corporate?{status:b.status}:{})},
+      after:{paid,balance,payment,...(corporate?{status}:{})}});
+    if(corporate){
+      if(!balance&&status==='confirmed'){
+        issueCorporateTickets(Number(b.id));
+        captureDietaryConfirmation(Number(b.id));
+      }else verifyCorporateSettlement(Number(b.id));
+    }else{
+      if(unpaidOverride&&credit>=unpaidOverride)issueReinstatedTickets(access.user.id,ref,receipt);
+      store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
+        .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
+    }
     return {receipt,replay:false};
-  },access.checkFresh);
+  },guard);
 }
 
 export function correctEft(access:Access,body:Record<string,unknown>){

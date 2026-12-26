@@ -1,5 +1,8 @@
 // Local, server-only correspondence. The inherited delivery modules also initialise
 // live clients and build Production links. Reuse their pure content sources only.
+import {overrideDue} from './expired-order';
+import {activeLinkAmount} from './balance-links';
+import {verifyAmendment} from './amend-proof';
 import {createCorporateEnquiryNotificationMessage,resolveCorporateEnquiryLocation} from '@/lib/corporateEnquiryRouting';
 import {getCorporateDietarySummary} from '@/lib/corporateDietaryRequirements';
 import {type CorporatePreference} from './corporate-request';
@@ -25,14 +28,14 @@ type Line = string | {label:string; htmlLabel?:string; url:string};
 const origin = 'http://localhost:4270';
 const from = {name:'Zingara Bookings',address:'bookings@zingara.co.za'} as const;
 
-export function savedNotices(row:SavedPayment, date:string) {
+export function savedNotices(row:SavedPayment, date:string, pendingDeposit=false) {
   const details:Partial<DemoBooking> = JSON.parse(row.details);
   const booking = {
     ...details, amountPaid:row.paid/100, source:row.source as DemoBooking['source'],
     paymentStatus:row.payment.replaceAll('_','-') as DemoBooking['paymentStatus'],
   };
   return getGuestPaymentDisclosures({
-    booking, showDate:date, standardBooking:isStandardPaymentDisclosure(booking), balanceOutstanding:row.balance/100,
+    booking, showDate:date, onlineBooking:pendingDeposit, standardBooking:isStandardPaymentDisclosure(booking), balanceOutstanding:row.balance/100,
     serviceFeeAmount:Math.max((row.gratuity??0)/100,details.serviceFeeAmount??0,details.gratuityCollectedAmount??0),
   });
 }
@@ -193,14 +196,26 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
     totalPrice:row.total/100,amountPaid:row.paid/100,balanceDue:row.balance/100,pricePerPerson:summary.price/100,
     createdAt:row.created,communicationHistory:[],status:enquiry?'new':'confirmed',
   };
+  // Reuse the approved deposit request while the amended party's deposit
+  // is short. A previous positive receipt alone cannot confirm the new count.
+  const paymentNotices=()=>{
+    if(row.booking_id&&JSON.parse(row.details).guestAmendment){
+      const proof=verifyAmendment(row.booking_id);
+      if(!proof)throw Error('Amended payment evidence unavailable.');
+      return savedNotices(row,date,proof.depositDue>0);
+    }
+    return savedNotices(row,date,!!row.booking_id&&!!overrideDue(row.booking_id));
+  };
   if(kind==='balance-link'){
     if(!link||!/^[a-f0-9-]{36}$/.test(link))throw Error('Payment link unavailable.');
-    return format(customer.email,'Your Zingara payment link',[
+    const amount=activeLinkAmount(row.booking_id,link);
+    if(!amount)throw Error('Payment link unavailable.');
+    return format(customer.email,'Secure payment link for '+ref,[
       'Dear '+(customer.name||'guest')+',','',
       'Your secure Zingara payment link for booking '+ref+' is ready:',
       {label:'Payment link',url:origin+'/book/balance?link='+link},'',
-      'Amount due: R'+(row.balance/100).toFixed(2)+'.','',
-      'Payment is processed through the secure PayFast checkout.','',...savedNotices(row,date)
+      'Amount due: R'+(amount/100).toFixed(2)+'.','',
+      'Payment is processed through the secure PayFast checkout.','',...paymentNotices()
     ]);
   }
   const trigger = promoted?'waitlist-promotion':cancellation?'cancellation-refund':enquiry?'corporate-tentative-booking':kind==='payment-received'?'payment-confirmation':'reservation-confirmed';
@@ -217,7 +232,7 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
   if (enquiry || cancellation) return format(customer.email,render(template.subject),[render(template.body)]);
   const times = getCustomerExperienceTimes(config,venue);
   if (!times) throw new Error('Guest schedule unavailable.');
-  const notices = savedNotices(row,date);
+  const notices = paymentNotices();
   const location = getShowLocationOption(venue);
   const inclusions = getGuestVenueInclusions(venue);
   if (kind==='pre-show') {

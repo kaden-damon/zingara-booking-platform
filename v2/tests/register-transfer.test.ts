@@ -18,6 +18,9 @@ import {paymentRecord,recordEft} from '../lib/payments';
 import {reminderDue} from '../lib/guest-copy';
 import {readBookingContact,saveBookingContact} from '../lib/register-edits';
 import {admissionCode,processAdmission} from '../lib/admission';
+import {installAuth} from '../lib/auth-store';
+import {changeStaff,staffList} from '../lib/staff';
+import {changeBookingLock,BookingLockError} from '../lib/booking-locks';
 
 process.env.Z2_MEMORY='1';
 const store=db();
@@ -87,8 +90,8 @@ test('moving a seated order carries an exact table only, updates both calendars,
   assert.equal(readFloor(owner,2).parties.find(p=>p.ref===ref)?.claims?.[0],code);
   const history=bookingActivity(owner,ref)!.activity;
   assert.equal(history.filter(e=>e.transfer).length,1);
-  assert.equal(history[0].transfer?.before.venue,'cape-town');
-  assert.equal(history[0].transfer?.after.venue,'johannesburg');
+  assert.equal(history[0].transfer?.before?.venue,'cape-town');
+  assert.equal(history[0].transfer?.after?.venue,'johannesburg');
   assert.equal(history.filter(e=>e.action==='floor.saved').length,3);
   assert.equal(history.filter(e=>e.released).length,1);
 });
@@ -110,7 +113,9 @@ test('destination controls separate internal availability, buyout protection, pa
   const regular=submit(6),full=submit(15),kosher=submit(6,{'dietary-kosher':1});
   const ids=transferOptions(owner,regular.ref).shows.map(s=>s.id);
   for(const allowed of [8,9,13])assert.ok(ids.includes(allowed));
-  for(const blocked of [6,10,11,12,14,15,16])assert.ok(!ids.includes(blocked));
+  for(const blocked of [6,10,11,14,15,16])assert.ok(!ids.includes(blocked));
+  assert.ok(transferOptions(owner,regular.ref).shows.find(s=>s.id===12)?.restricted);
+  assert.throws(()=>transferBooking(access,command(regular.ref,12)),/approval reason/);
   assert.ok(!transferOptions(owner,kosher.ref).shows.some(s=>s.venue==='cape-town'));
   assert.equal(transferBooking(access,command(full.ref,16)).show,16);
   assert.equal(transferBooking(access,command(regular.ref,13)).show,13);
@@ -239,7 +244,7 @@ test('failed confirmation and payment retries follow a transfer, even after anot
   dispatch();
   const {ref}=submit(21);
   const payment=paymentRecord(owner,ref);
-  recordEft(access,{ref,version:payment.version,request:randomUUID(),amount:'10.00',
+  recordEft(access,{confirmed:true,note:'Checked test receipt',ref,version:payment.version,request:randomUUID(),amount:'10.00',
     bank:'Synthetic transfer test',received:'2026-01-01'});
   const receipts=lookup(ref)!.receipts;
   contact(ref,'');
@@ -343,7 +348,7 @@ test('customer move and cancellation bind account, verified mobile, live invento
   assert.throws(()=>manageBooking(customer,{...opts,mobile:'082 222 3333'}),{status:404});
   assert.throws(()=>manageBooking(customer,opts,true),{status:403});
   const result=manageBooking(customer,opts);
-  assert.ok('shows' in result);
+  assert.ok('shows' in result&&result.shows);
   assert.ok(result.shows.every(s=>s.venue==='cape-town'&&s.id!==15&&s.id!==5));
   const chosen=result.shows.find(s=>s.id===19)!;
   const change={ref,action:'move-confirm',mobile,destination:chosen.id,request:randomUUID(),revision:result.revision,signature:chosen.signature};
@@ -394,9 +399,9 @@ test('inside the cancellation window the original Standard deposit is retained, 
   assert.equal(first.policy.fullRefundWindow,false);
   assert.equal(first.policy.refundableAmount,0);
   assert.equal(first.policy.forfeitedAmount,1100);
-  recordEft(access,{ref,version:paymentRecord(owner,ref).version,request:randomUUID(),
+  recordEft(access,{confirmed:true,note:'Checked test receipt',ref,version:paymentRecord(owner,ref).version,request:randomUUID(),
     amount:'13.01',received:'2026-01-01',bank:'Fictional late cancellation'});
-  const command={ref,action:'cancel',request:randomUUID(),revision:first.revision};
+  const command={ref,action:'cancel',request:randomUUID(),revision:first.revision,reason:'Fictional cancellation'};
   assert.throws(()=>manageBooking(access,command,true),{status:409});
   const latest=preview();assert.ok('policy' in latest);
   assert.equal(latest.policy.refundableAmount,13.01);
@@ -420,4 +425,135 @@ test('self-service cannot bypass a partial admission and failed mobile checks co
   for(let index=0;index<8;index++)assert.throws(()=>manageBooking(customer,{ref,action:'move-options',mobile:'invalid'}),{status:404});
   assert.throws(()=>manageBooking(customer,{ref,action:'move-options',mobile}),{status:429});
   assert.equal(ownOrder('booker',ref).status,'confirmed');
+});
+
+const office={...access,user:{...reviewer,id:'transfer-office'}};
+const both=['cape-town','johannesburg'];
+function grant(role:string,venues:string[]=both){
+  installAuth(store);
+  const setup=store.prepare("INSERT OR IGNORE INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,'test','unused','paired')");
+  for(const user of [office.user,owner])setup.run(user.id,user.name,user.role);
+  const {version,revision}=staffList(owner).find(a=>a.id===office.user.id)!;
+  changeStaff(access,{target:office.user.id,version,revision,role,venues});
+}
+function stage(id:number,status='active'){
+  show.run(id,id%2?'cape-town':'johannesburg','2099-03-'+String(id-26).padStart(2,'0'),status,0,'{}');
+  for(const table of physicalTableDefinitions)stock.run(id,table.code,table.zoneId,table.defaultCapacity);
+}
+function officeCommand(ref:string,destination:number){
+  const options=transferOptions(office.user,ref);
+  const choice=options.shows.find(s=>s.id===destination);
+  assert.ok(choice);
+  return {ref,destination,signature:choice.signature,revision:options.revision,request:randomUUID()};
+}
+test('bookings:manage covers only the assigned performances, even at replay and after a late loss of source scope',()=>{
+  stage(27);stage(28);stage(29);
+  const {ref}=submit(27);
+  const originalTable=attach(ref),before=money(ref);
+  grant('box-office',['cape-town']);
+  const visible=transferOptions(office.user,ref).shows;
+  assert.ok(visible.some(s=>s.id===29)&&visible.every(s=>s.venue==='cape-town'&&!s.restricted));
+  assert.throws(()=>readFloor(office.user,27),{status:403});
+  const cross=command(ref,28);
+  assert.throws(()=>transferBooking(office,cross),{status:403});
+  const editor=randomUUID(),lockId=changeBookingLock(access,{editor,ref,action:'acquire'}).lock!.id;
+  assert.throws(()=>transferBooking(office,officeCommand(ref,29)),BookingLockError);
+  changeBookingLock(access,{editor,ref,lockId,action:'release'});
+  const local=officeCommand(ref,29);
+  assert.equal(transferBooking(office,local).table,originalTable);
+  assert.equal(transferBooking(office,local).replay,true);
+  assert.equal(lookup(ref)?.booking.show_id,29);
+  grant('box-office',['johannesburg']);
+  assert.throws(()=>transferOptions(office.user,ref),{status:403});
+  assert.throws(()=>transferBooking(office,local),{status:403});
+  grant('box-office');
+  const move=officeCommand(ref,28),prior=lookup(ref);
+  const logs=()=>store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.show-transfer'").get(ref)?.n;
+  let count=0;
+  assert.throws(()=>transferBooking({...office,checkFresh(){
+    if(++count===2)store.prepare('UPDATE staff_grants SET venues=? WHERE actor=?')
+      .run(JSON.stringify(['johannesburg']),office.user.id);
+  }},move),{status:403});
+  assert.equal(count,2);
+  assert.deepEqual(lookup(ref),prior);
+  assert.equal(logs(),1);
+  assert.equal(transferBooking(office,move).table,originalTable);
+  assert.equal(logs(),2);
+  assert.deepEqual(money(ref),before);
+  grant('box-office',['johannesburg']);
+  assert.equal(transferOptions(office.user,ref).source,28);
+  assert.throws(()=>transferBooking(office,move),{status:403});
+  const scoped=bookingActivity(office.user,ref)!.activity.filter(event=>event.transfer);
+  assert.equal(scoped.length,1);
+  assert.equal(scoped[0].transfer?.before,null);
+  assert.equal(scoped[0].transfer?.after?.venue,'johannesburg');
+  grant('box-office');
+  assert.equal(transferBooking(office,move).replay,true);
+  assert.equal(logs(),2);
+  for(const role of ['finance','floor-manager','concierge','marketing']){
+    grant(role);
+    assert.throws(()=>transferOptions(office.user,ref),{status:403});
+    assert.throws(()=>transferBooking(office,move),{status:403});
+  }
+});
+
+test('special performances and the two-guest cap require independent current-role approvals, never a transferable grant',()=>{
+  stage(30,'special_event');stage(31);stage(32);
+  const {ref}=submit(31);
+  const sourceTable=attach(ref);
+  const add=store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance)
+    VALUES(?,?,1,'online',2,'confirmed','deposit_paid','middle-ring',100,20,80)`);
+  for(const id of [30,32])for(let n=0;n<20;n++)add.run('queue-'+id+'-'+n,id);
+  grant('venue-manager');
+  assert.ok(!transferOptions(office.user,ref).shows.some(s=>s.id===30||s.id===32));
+  grant('box-office-staff');
+  const officeChoices=transferOptions(office.user,ref).shows;
+  assert.ok(!officeChoices.some(s=>s.id===30));
+  assert.ok(officeChoices.find(s=>s.id===32)?.twoSeaterOverride);
+  grant('box-office-manager');
+  const restricted=transferOptions(office.user,ref).shows.find(s=>s.id===30);
+  assert.ok(restricted?.twoSeaterOverride&&restricted.restricted);
+  assert.ok(!transferOptions(booker,ref,mobile).shows.some(s=>s.id===30||s.id===32));
+  const command=officeCommand(ref,30);
+  const approvals={restrictedShowApprovalReason:'Fictional special performance',twoSeaterOverrideReason:'Fictional party override'};
+  const move={...command,...approvals};
+  assert.throws(()=>transferBooking(customer,move,mobile),{status:400});
+  assert.throws(()=>transferBooking(office,{...move,twoSeaterOverrideReason:undefined}),{status:409});
+  assert.throws(()=>transferBooking(office,{...move,restrictedShowApprovalReason:undefined}),{status:400});
+  assert.throws(()=>transferBooking(office,{...move,twoSeaterOverrideReason:'xx'}),{status:400});
+  assert.throws(()=>transferBooking(office,{...move,restrictedShowApprovalReason:'x'.repeat(501)}),{status:400});
+  grant('box-office');
+  assert.throws(()=>transferBooking(office,move),{status:403});
+  grant('box-office-manager');
+  store.prepare("UPDATE bookings SET archived=1 WHERE ref='queue-30-0'").run();
+  assert.throws(()=>transferBooking(office,move),{status:409});
+  store.prepare("UPDATE bookings SET archived=0 WHERE ref='queue-30-0'").run();
+  const auditRows=()=>store.prepare(`SELECT actor,action,data FROM events WHERE target=? AND action IN
+    ('booking.two-seater-limit-override','booking.restricted-show-transfer-approved') ORDER BY id`).all(ref);
+  let checks=0;
+  assert.throws(()=>transferBooking({...office,checkFresh(){if(++checks===2)throw Error('expired')}},move),/expired/);
+  assert.equal(auditRows().length,0);
+  assert.equal(lookup(ref)?.booking.show_id,31);
+  assert.deepEqual(lookup(ref)?.tables.map(t=>t.code),[sourceTable]);
+  const approved=transferBooking(office,move);
+  assert.equal(approved.show,30);
+  assert.equal(approved.table,sourceTable);
+  assert.equal(readFloor(owner,30).editable,false);
+  assert.equal(transferBooking(office,move).replay,true);
+  assert.throws(()=>transferBooking(office,{...move,twoSeaterOverrideReason:'Different reason'}),{status:409});
+  const history=auditRows();
+  assert.deepEqual(history.map(row=>row.action),['booking.restricted-show-transfer-approved','booking.two-seater-limit-override']);
+  const evidence=history.map(row=>JSON.parse(String(row.data)));
+  assert.deepEqual(evidence.map(item=>item.reason),Object.values(approvals));
+  assert.ok(history.every(row=>row.actor===office.user.id)&&evidence.every(item=>item.request===move.request&&
+    item.role==='box-office-manager'&&item.show===30&&item.atVenue==='johannesburg'));
+  assert.deepEqual([evidence[1].before.pairs,evidence[1].after.pairs],[20,21]);
+  grant('box-office');
+  assert.throws(()=>transferBooking(office,move),{status:403});
+  assert.equal(transferBooking(office,officeCommand(ref,31)).table,sourceTable);
+  assert.equal(readFloor(owner,30).editable,false);
+  assert.equal(store.prepare('SELECT count(*) n FROM tables WHERE show_id=? AND booking_id=?').get(30,lookup(ref)!.booking.id)?.n,0);
+  grant('box-office-manager');
+  assert.throws(()=>transferBooking(office,move),{status:409});
+  assert.equal(auditRows().length,2);
 });

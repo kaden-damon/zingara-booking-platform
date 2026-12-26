@@ -14,7 +14,7 @@ export function proxy(request:NextRequest) {
     const issueMedia=issues&&upload;
     const evidence=request.nextUrl.pathname==='/api/admin/scam-reports/submit'&&upload;
     const mime=request.headers.get('content-type')?.split(';')[0].trim();
-    const limit=issueMedia?staffIssueMediaMaxFileSize:evidence?4194304:request.nextUrl.pathname==='/api/quotes'?quoteByteLimit:131072;
+    const limit=issueMedia?staffIssueMediaMaxFileSize:evidence?4194304:['/api/quotes','/api/payments/accounts'].includes(request.nextUrl.pathname)?quoteByteLimit:131072;
     if((request.method!=='POST'&&!(issues&&request.method==='PATCH')) || request.headers.get('origin')!=='http://'+host ||
        (issueMedia?!isStaffIssueMediaType(mime):evidence?!['image/jpeg','image/png','image/webp'].includes(mime??''):mime!=='application/json') ||
        !Number.isSafeInteger(bytes) || bytes<2 || bytes>limit)

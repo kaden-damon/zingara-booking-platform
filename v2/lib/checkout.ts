@@ -1,3 +1,5 @@
+import {captureDietaryConfirmation} from './communications-dietary';
+import {expiryEvidence,installOverrides} from './expired-order';
 import {installed,untouched} from './checkout-holds';
 import {assertPublicAvailable} from './maintenance';
 import {expirePromo,confirmPromo,authorisePromo} from './promotions';
@@ -30,6 +32,7 @@ export function installCheckout(){
   CREATE TRIGGER IF NOT EXISTS hold_fixed BEFORE UPDATE ON checkout_holds BEGIN SELECT RAISE(ABORT,'Hold immutable'); END;
   CREATE TRIGGER IF NOT EXISTS decision_keep BEFORE DELETE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision retained'); END;
   CREATE TRIGGER IF NOT EXISTS decision_fixed BEFORE UPDATE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision immutable'); END;`);
+  installOverrides();
 }
 export function holdOrder(id:number,summary:Summary,now=Date.now()){
   expectInput(db().isTransaction,unavailable,409);
@@ -41,11 +44,11 @@ export function holdOrder(id:number,summary:Summary,now=Date.now()){
 function release(id:number,ref:string,reason:'expired'|'failed'|'cancelled',now:number){
   const store=db();
   store.prepare('INSERT INTO checkout_decisions VALUES(?,?,?,0,?)').run(id,randomUUID(),reason,now);
-  const changed=store.prepare(`UPDATE bookings AS b SET status='cancelled',payment='cancelled',archived=1
-    WHERE b.id=? AND ${untouched}`).run(id);
+  const changed=store.prepare(`UPDATE bookings AS b SET status='cancelled',payment=?,archived=1
+    WHERE b.id=? AND ${untouched}`).run(reason==='expired'?'pending_payment':'cancelled',id);
   expectInput(changed.changes===1,unavailable,409);
   expirePromo(id);
-  audit('local-checkout','checkout.'+reason,ref,{booking:id});
+  audit('local-checkout','checkout.'+reason,ref,reason==='expired'?expiryEvidence(id):{booking:id});
 }
 export function expireHolds(now=Date.now()){
   if(!installed())return 0;
@@ -156,18 +159,24 @@ function issueOrder(actor:string,row:{id:number;ref:string;details:string},summa
   const details=JSON.parse(String(row.details));
   const receipt=store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
     .run(row.id,summary.payment,summary.fee,payment);
-  const issue=store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')");
-  const name=store.prepare('INSERT INTO guest_ticket_names(id,name) VALUES(?,?)');
-  for(let i=0;i<summary.guests;i++){
-    const id=issue.run(row.id).lastInsertRowid;
-    name.run(id,i?'':details.attendingGuestName||details.customer.name);
-    issueAdmissionTicket(Number(id),summary.showId);
-  }
+  issueGuestTickets(row.id,summary.guests,summary.showId,details.attendingGuestName||details.customer.name);
   const ref=String(row.ref);
   audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,
     receipt:receipt.lastInsertRowid,completedAt:Date.now(),...summary.discount&&{discount:summary.discount}});
   verifyTicketBooking(ref,summary.showId);
+  captureDietaryConfirmation(row.id);
   store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
     .run(row.id,JSON.stringify({...summary,ref}));
   placeConfirmedPartyInTransaction(Number(row.id));
+}
+export function issueGuestTickets(booking:number,guests:number,show:number,holder:string){
+  const store=db();
+  expectInput(store.isTransaction&&!store.prepare('SELECT 1 FROM tickets WHERE booking_id=?').get(booking),unavailable,409);
+  const issue=store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')");
+  const name=store.prepare('INSERT INTO guest_ticket_names(id,name) VALUES(?,?)');
+  for(let i=0;i<guests;i++){
+    const id=issue.run(booking).lastInsertRowid;
+    name.run(id,i?'':holder);
+    issueAdmissionTicket(Number(id),show);
+  }
 }

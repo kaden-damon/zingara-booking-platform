@@ -46,12 +46,15 @@ function install(){
     actor TEXT NOT NULL, audience TEXT NOT NULL, staff_name TEXT, created TEXT NOT NULL, expires TEXT,
     proof TEXT NOT NULL, UNIQUE(ref,version,action), FOREIGN KEY(ref,version) REFERENCES quote_versions(ref,version),
     CHECK((action='issue')=(expires IS NOT NULL)));
+  CREATE TABLE IF NOT EXISTS quote_acceptance_evidence(
+    request TEXT PRIMARY KEY REFERENCES quote_actions(request), accepted_by TEXT NOT NULL CHECK(length(accepted_by) BETWEEN 1 AND 200),
+    evidence TEXT NOT NULL CHECK(length(evidence) BETWEEN 1 AND 2000), proof TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS quote_notifications(
     ref TEXT NOT NULL, version INTEGER NOT NULL, recipient TEXT NOT NULL, venue TEXT NOT NULL,
     subject TEXT NOT NULL, message TEXT NOT NULL, created TEXT NOT NULL,
     PRIMARY KEY(ref,version), FOREIGN KEY(ref,version) REFERENCES quote_versions(ref,version));
   CREATE INDEX IF NOT EXISTS quote_inbox ON quote_notifications(recipient,created DESC);`);
-  for(const table of ['quote_versions','quote_actions','quote_notifications']){
+  for(const table of ['quote_versions','quote_actions','quote_acceptance_evidence','quote_notifications']){
     store.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_update BEFORE UPDATE ON ${table}
       BEGIN SELECT RAISE(ABORT,'Immutable quotation record'); END;
     CREATE TRIGGER IF NOT EXISTS ${table}_delete BEFORE DELETE ON ${table}
@@ -121,7 +124,8 @@ function text(value:unknown,limit:number){
     'Check the quotation fields.');
   return value.trim();
 }
-function draft(row:Source,input:Input):Snapshot{
+export function documentDraft(input:Input,guests:number){
+  expectInput(Number.isSafeInteger(guests)&&guests>=0,'Check the guest count.');
   const {amountType}=input;
   expectInput(amountType==='no-tax'||amountType==='exclusive'||amountType==='inclusive','Check the tax basis.');
   expectInput(Array.isArray(input.lines)&&input.lines.length>0&&input.lines.length<=100,'Add between 1 and 100 lines.');
@@ -136,27 +140,34 @@ function draft(row:Source,input:Input):Snapshot{
   });
   const customerName=text(input.customerName,200),customerEmail=text(input.customerEmail,320),
     billingAddress=text(input.billingAddress,2000),documentDate=text(input.documentDate,10),validUntil=text(input.validUntil,10)||null;
-  const errors=validateXeroDraftFields({amountType,billingAddress,customerName,customerEmail,documentDate,guestCount:String(row.guests),lines});
+  const errors=validateXeroDraftFields({amountType,billingAddress,customerName,customerEmail,documentDate,guestCount:String(guests),lines});
   const issue=Object.values(errors)[0];
   expectInput(!issue,issue||'Check the quotation fields.');
-  expectInput([row.name,row.company].includes(customerName)&&customerEmail.toLowerCase()===row.email.toLowerCase(),
-    'Use the saved Corporate contact or company and the original email.');
-  expectInput(validDate(documentDate)&&(!validUntil||validDate(validUntil)&&validUntil>=documentDate),'Check the quotation dates.');
-  return {customerName,customerEmail:row.email,billingAddress,documentDate,validUntil,amountType,guestCount:row.guests,
+  expectInput(validDate(documentDate)&&(!validUntil||validDate(validUntil)&&validUntil>=documentDate),'Check the document dates.');
+  return {customerName,customerEmail,billingAddress,documentDate,validUntil,amountType:amountType as XeroLineAmountType,guestCount:guests,
     paymentTerms:text(input.paymentTerms,2000)||null,customerNotes:text(input.customerNotes,4000)||null,
-    venue:row.venue,date:row.date,time:row.time,section:row.section,...calculateXeroDocumentTotals(lines,amountType)};
+    ...calculateXeroDocumentTotals(lines,amountType)};
+}
+function draft(row:Source,input:Input):Snapshot{
+  const draft=documentDraft(input,row.guests);
+  expectInput([row.name,row.company].includes(draft.customerName)&&draft.customerEmail.toLowerCase()===row.email.toLowerCase(),
+    'Use the saved Corporate contact or company and the original email.');
+  return {...draft,customerEmail:row.email,venue:row.venue,date:row.date,time:row.time,section:row.section};
 }
 
-function proof(row:Source,number:number,version:number,snapshot:string){
+function proof(row:Pick<Source,'binding'>,number:number,version:number,snapshot:string){
   return digest(['ZAR',row.binding,number,version,snapshot]);
 }
 function versions(where:string,...args:(string|number)[]){
+  const manual=hasEnquiryTable('quote_acceptance_evidence');
   return db().prepare(`SELECT v.*,d.proof drafted,i.created issuedAt,i.expires expiresAt,i.proof issued,
-    a.created acceptedAt,a.proof accepted,r.proof requested
+    a.created acceptedAt,a.proof accepted,a.request acceptanceRequest,a.actor acceptedActor,a.staff_name recorder,r.proof requested
+    ${manual?',m.accepted_by acceptedBy,m.evidence,m.proof evidenceProof':''}
     FROM quote_versions v
     LEFT JOIN quote_actions d ON d.ref=v.ref AND d.version=v.version AND d.action='draft'
     LEFT JOIN quote_actions i ON i.ref=v.ref AND i.version=v.version AND i.action='issue'
     LEFT JOIN quote_actions a ON a.ref=v.ref AND a.version=v.version AND a.action='accept'
+    ${manual?'LEFT JOIN quote_acceptance_evidence m ON m.request=a.request':''}
     LEFT JOIN quote_actions r ON r.ref=v.ref AND r.version=v.version AND r.action='request-invoice'
     WHERE ${where} ORDER BY v.version DESC`).all(...args);
 }
@@ -168,13 +179,16 @@ function history(row:Source,version?:number){
   expectInput(rows.length===(version===undefined?row.version:1),changed,409);
   return rows.map(v=>readVersion(row,v));
 }
-function readVersion(row:Source,v:ReturnType<typeof versions>[number]):Quote{
+function readVersion(row:Pick<Source,'binding'|'version'|'ref'>,v:ReturnType<typeof versions>[number]):Quote{
     const version=Number(v.version),number=Number(v.number),saved=String(v.snapshot);
     const expected=proof(row,number,version,saved);
     const issuedAt=v.issuedAt as string|null,expiresAt=v.expiresAt as string|null,acceptedAt=v.acceptedAt as string|null;
+    const recorded=!!v.recorder&&!!v.acceptedBy&&!!v.evidence&&
+      v.evidenceProof===digest([expected,v.acceptanceRequest,v.acceptedActor,v.acceptedBy,v.evidence]);
     expectInput(v.source_hash===row.binding&&v.proof===expected&&v.drafted===expected&&
       (!issuedAt||(v.issued===expected&&expiresAt&&Date.parse(expiresAt)>Date.parse(issuedAt)))&&
-      (!acceptedAt||(issuedAt&&expiresAt&&Date.parse(expiresAt)>Date.parse(acceptedAt)&&v.accepted===expected))&&
+      (!acceptedAt||v.accepted===expected&&(v.recorder?recorded:
+        !v.evidenceProof&&issuedAt&&expiresAt&&Date.parse(expiresAt)>Date.parse(acceptedAt)))&&
       (!v.requested||(acceptedAt&&v.requested===expected)),changed,409);
     const data:Snapshot=JSON.parse(saved);
     const status=version!==row.version?'replaced':acceptedAt?'accepted':!issuedAt?'draft':
@@ -194,7 +208,10 @@ export function quoteDesk(access:Access,ref?:string,page=1){
     ORDER BY n.created DESC,n.ref LIMIT ?`).all(access.user.id,generation(access.user.id),JSON.stringify(staffVenues(access.user,'bookings:manage')),pageSize) as unknown as QuoteNotice[]:[];
   const quotes=selected?history(selected):[];
   const canRequestInvoice=!!selected?.invoiceEligible&&quotes[0]?.status==='accepted'&&!quotes[0].invoiceRequested;
-  const result={page:list.page,pages:list.pages,enquiries:ref===undefined?list.rows.map(displayed):[],current:selected?displayed(selected):null,
+  const acceptance=selected&&quotes[0]?.status==='accepted'&&hasEnquiryTable('quote_acceptance_evidence')?
+    db().prepare(`SELECT m.accepted_by acceptedBy,m.evidence,a.staff_name recorder FROM quote_acceptance_evidence m
+      JOIN quote_actions a ON a.request=m.request AND a.action='accept' WHERE a.ref=? AND a.version=?`).get(selected.ref,selected.version) as {acceptedBy:string;evidence:string;recorder:string}|undefined:undefined;
+  const result={acceptance,page:list.page,pages:list.pages,enquiries:ref===undefined?list.rows.map(displayed):[],current:selected?displayed(selected):null,
     quotes,canRequestInvoice,notifications};
   access.check();
   return result;
@@ -254,9 +271,11 @@ function notifyCreator(quote:Quote,at:string){
 
 export function changeQuote(access:Access,input:Input){
   const {action,ref,request,version}=input;
+  const manual=action==='record-acceptance';
   const fields=['action','ref','request','version'];
+  if(manual)fields.push('acceptedBy','evidence');
   if(action==='draft')fields.push('customerName','customerEmail','billingAddress','documentDate','validUntil','amountType','lines','paymentTerms','customerNotes');
-  expectInput((action==='draft'||action==='issue'||action==='accept'||action==='request-invoice')
+  expectInput((manual||action==='draft'||action==='issue'||action==='accept'||action==='request-invoice')
     &&typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&typeof version==='number'&&Number.isSafeInteger(version)&&version>=0
     &&typeof request==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(request)
     &&Object.keys(input).every(k=>fields.includes(k)),'Check the quotation and try again.');
@@ -292,6 +311,9 @@ export function changeQuote(access:Access,input:Input){
       expectInput(current?.status==='draft',changed,409);
       expires=quoteAcceptanceExpiry(current.validUntil);
       expectInput(Date.parse(expires)>Date.now(),'This quotation has expired. Revise it before issuing.',409);
+    }else if(manual){
+      expectInput(current&&!current.acceptedAt&&['draft','issued','expired'].includes(current.status),changed,409);
+      expectInput(text(input.acceptedBy,200)&&text(input.evidence,2000),'Record who accepted and the acceptance evidence.');
     }else if(action==='accept'){
       expectInput(current?.status==='issued'&&current.expiresAt&&Date.parse(current.expiresAt)>Date.now(),changed,409);
       // Existing quote acceptance does not book, allocate, charge or convert.
@@ -301,7 +323,14 @@ export function changeQuote(access:Access,input:Input){
     }
     store.prepare(`INSERT INTO quote_actions(request,fingerprint,ref,version,action,actor,audience,staff_name,created,expires,proof)
       SELECT ?,?,ref,version,?,?,?,?,?,?,proof FROM quote_versions WHERE ref=? AND version=?`)
-      .run(request,fingerprint,action,user.id,audience,guest?null:user.name,at,expires,ref,next);
+      .run(request,fingerprint,manual?'accept':action,user.id,audience,guest?null:user.name,at,expires,ref,next);
+    if(manual){
+      const acceptedBy=text(input.acceptedBy,200),evidence=text(input.evidence,2000);
+      const saved=store.prepare('SELECT proof FROM quote_actions WHERE request=?').get(request);
+      expectInput(saved,changed,409);
+      store.prepare('INSERT INTO quote_acceptance_evidence VALUES(?,?,?,?)').run(request,acceptedBy,evidence,
+        digest([saved.proof,request,user.id,acceptedBy,evidence]));
+    }
     const [after]=history({...row,version:next},next);
     if(guest)notifyCreator(after,at);
     audit(user.id,'quote.'+action,ref,{atVenue:row.venue,reference:after.reference,version:next,previousVersion:version,
@@ -309,4 +338,54 @@ export function changeQuote(access:Access,input:Input){
       currency:'ZAR',subtotalCents:after.subtotalCents,taxCents:after.taxCents,totalCents:after.totalCents});
     return {ref,version:next,replay:false};
   },guest?access.check:access.checkFresh);
+}
+
+// Internal scheduler projection, never a grant to edit a quotation or create
+// an invoice. The Accounts entry point checks the requested venue separately.
+type InvoiceRow={ref:string;reference:string;venue:Venue;version:number;totalCents:number;
+  acceptedAt:string;requestedAt:string;customerName:string};
+export function requestedQuoteBatch(venue:Venue,page:number,after:number,now:number){
+  const size=25;
+  if(!hasEnquiryTable('quote_actions'))return {rows:[] as InvoiceRow[],page:1,pages:1,total:0};
+  const cases=hasEnquiryTable('enquiry_cases');
+  const query=`FROM quote_actions r JOIN quote_versions v ON v.ref=r.ref AND v.version=r.version AND v.proof=r.proof
+    JOIN quote_actions a ON a.ref=v.ref AND a.version=v.version AND a.action='accept' AND a.proof=v.proof
+    JOIN guest_orders o ON o.ref=v.ref AND o.booking_id IS NULL AND
+      ((o.actor=a.actor AND a.staff_name IS NULL) ${hasEnquiryTable('quote_acceptance_evidence')?
+        'OR (a.staff_name IS NOT NULL AND EXISTS(SELECT 1 FROM quote_acceptance_evidence m WHERE m.request=a.request))':''})
+    JOIN shows s ON s.id=json_extract(o.summary,'$.showId') AND s.venue=json_extract(o.summary,'$.venue')
+    ${cases?'LEFT JOIN enquiry_cases c ON c.ref=o.ref':''}
+    WHERE r.action='request-invoice' AND s.venue=? AND r.created>=a.created AND r.created<=?
+      AND json_extract(v.snapshot,'$.venue')=s.venue AND json_extract(o.summary,'$.kind')='corporate'
+      AND o.enquiry IS NOT NULL AND s.date=json_extract(o.summary,'$.date') AND s.time=json_extract(o.summary,'$.time')
+      ${cases?`AND coalesce(c.archived,0)=0 AND coalesce(c.status,'corporate-tentative') IN
+        ('corporate-tentative','quote-sent','awaiting-acceptance','awaiting-payment','confirmed','converted')`:''}
+      AND NOT EXISTS(SELECT 1 FROM quote_versions l WHERE l.ref=v.ref AND l.version>v.version)
+      AND EXISTS(SELECT 1 FROM events e WHERE e.action='corporate.created' AND e.target=o.ref AND e.actor=o.actor
+        AND json_extract(e.data,'$.show')=s.id AND json_extract(e.data,'$.guests')=json_extract(o.summary,'$.guests'))
+      AND EXISTS(SELECT 1 FROM events e WHERE e.action='quote.request-invoice' AND e.target=r.ref AND e.actor=r.actor
+        AND e.id>? AND json_extract(e.data,'$.version')=r.version AND json_extract(e.data,'$.atVenue')=s.venue
+        AND json_extract(e.data,'$.totalCents')=json_extract(v.snapshot,'$.totalCents'))`;
+  const args=[venue,new Date(now).toISOString(),after];
+  const total=Number(db().prepare('SELECT count(*) total '+query).get(...args)?.total);
+  const pages=Math.max(1,Math.ceil(total/size));
+  page=Number.isSafeInteger(page)?Math.max(1,Math.min(page,pages)):1;
+  const found=db().prepare(`SELECT r.created,r.version,o.ref,o.actor,o.request,o.fingerprint,o.summary,o.enquiry ${query}
+    ORDER BY r.created,v.number LIMIT ? OFFSET ?`).all(...args,size,(page-1)*size);
+  if(!found.length)return {rows:[] as InvoiceRow[],page,pages,total};
+  const prepared=versions(`(v.ref,v.version) IN (SELECT key,value FROM json_each(?))`,
+    JSON.stringify(Object.fromEntries(found.map(row=>[row.ref,row.version]))));
+  const byRef=new Map(prepared.map(version=>[version.ref,version]));
+  const rows=found.map((row):InvoiceRow=>{
+    const ref=String(row.ref),version=Number(row.version),requestedAt=String(row.created);
+    const binding=digest([ref,row.actor,row.request,row.fingerprint,row.summary,row.enquiry]);
+    const saved=byRef.get(row.ref);
+    expectInput(saved,changed,409);
+    const q=readVersion({ref,version,binding},saved);
+    expectInput(q.status==='accepted'&&q.acceptedAt&&q.invoiceRequested&&q.venue===venue&&
+      Date.parse(requestedAt)>=Date.parse(q.acceptedAt)&&Date.parse(requestedAt)<=now,changed,409);
+    return {ref,version,venue,requestedAt,acceptedAt:q.acceptedAt,reference:q.reference,
+      customerName:q.customerName,totalCents:q.totalCents};
+  });
+  return {rows,page,pages,total};
 }

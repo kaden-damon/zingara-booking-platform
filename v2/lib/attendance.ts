@@ -1,3 +1,4 @@
+import { notifyAttendance } from './communications-operational';
 import { atomic, audit, db } from './db';
 import { GuestError } from './guest';
 import type { AttendanceReply, AttendanceState } from './guest-types';
@@ -42,6 +43,7 @@ export function saveAttendance(actor:string,input:Record<string,unknown>,check:(
     if (version!==current.version) throw new GuestError('Your response changed. Reopen the link and try again.',409);
     const next:AttendanceReply = answer;
     audit(actor,'attendance.'+answer,ref,{show,version:version+1,previous:current.answer});
+    notifyAttendance(Date.now());
     return {...current,answer:next,version:version+1};
   },check);
 }

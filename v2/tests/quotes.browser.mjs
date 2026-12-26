@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {api} from './qa-browser.mjs';
 
-export async function quoteCheck(page,qa){
+export async function quoteCheck(page,qa,recorded=false){
   assert.equal(process.env.Z2_QA,'1');
   const source=qa.prepare("SELECT ref FROM guest_orders WHERE actor='owner' AND json_extract(summary,'$.kind')='corporate' ORDER BY rowid DESC LIMIT 1").get();
   assert.ok(source,'Requires the Corporate enquiry journey');
@@ -40,6 +40,20 @@ export async function quoteCheck(page,qa){
   await button('Remove line 2').click();
   await operate('Save draft','Version 1 · draft');
   assert.equal((await pdf(1)).status(),404);
+  if(recorded){
+    await main.locator('summary').filter({hasText:'Record Acceptance'}).click();
+    await field('Accepted by').fill('Fictional contact');
+    await field('Acceptance evidence').fill('Fictional signed correspondence');
+    await operate('Record Acceptance','Version 1 · accepted');
+    await page.reload();
+    await main.getByText('Fictional signed correspondence',{exact:true}).waitFor();
+    assert.equal((await pdf(1)).status(),404);
+    assert.equal((await pdf(1,'staff')).status(),200);
+    assert.equal(qa.prepare('SELECT count(*) n FROM quote_notifications WHERE ref=?').get(ref).n,0);
+    await operate('Request invoice','Invoice requested');
+    assert.deepEqual(totals(),before);
+    return {recorded:true,private:true,issued:false,requested:true};
+  }
   await operate('Share in My bookings','Version 1 · issued');
   await main.getByText('Revise quotation',{exact:true}).click();
   await field('Unit price 1').fill('1265');
@@ -84,7 +98,7 @@ export async function quoteCheck(page,qa){
 }
 
 export async function quoteRestart(page,qa){
-  const {ref,version}=qa.prepare("SELECT ref,version FROM quote_actions WHERE action='accept' LIMIT 1").get();
+  const {ref,version}=qa.prepare("SELECT ref,version FROM quote_actions WHERE action='accept' AND staff_name IS NULL LIMIT 1").get();
   const main=page.getByRole('main');
   await page.goto('/book/quotation?ref='+ref+'&version='+version);
   await main.getByText('Version '+version+' · accepted').waitFor();

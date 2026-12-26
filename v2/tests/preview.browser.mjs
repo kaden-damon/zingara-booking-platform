@@ -105,7 +105,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','promotions','maintenance','ticket-sales','forecast','operations'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','floor-inventory','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','notices','promotions','maintenance','ticket-sales','forecast','operations','accounts','amend','corporate','reduction','reinstate'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -138,6 +138,7 @@ try{
       assert.deepEqual(qa.prepare('SELECT total,paid,balance FROM bookings WHERE id=?').all(booked.id).map(b=>[b.total,b.paid,b.balance]),[[308000,110000,198000]]);
       console.log('Guest → saved receipt, tickets, Admin combined search, single table assignment and Admin readback passed');
       await (await import('./floor.browser.mjs')).assignmentCheck(page,receipt.show,booked.ref);
+      await (await import('./floor-seats.browser.mjs')).floorSeatsCheck(page,receipt.show,booked.ref);
     }
     if(task==='restart'){
       const cancelled=qa.prepare(`SELECT b.ref FROM bookings b JOIN cancellation_reviews c ON c.booking_id=b.id
@@ -166,6 +167,10 @@ try{
     if(task==='floor-operations')await (await import('./floor-operations.browser.mjs')).floorOperationsCheck(page);
     if(task==='management')await (await import('./management.browser.mjs')).managementCheck(page,qa);
     if(task==='reviews')await (await import('./communications.browser.mjs')).reviewsCheck(page);
+    if(task==='record-quote'){
+      await enquiryCheck(page,qa);
+      console.log('Recorded acceptance passed',await (await import('./quotes.browser.mjs')).quoteCheck(page,qa,true));
+    }
     if(task==='quotes')console.log('Quotations',await (await import('./quotes.browser.mjs')).quoteCheck(page,qa));
     if(task==='operations')console.log('Platform operations',await (await import('./operations.browser.mjs')).operationsCheck(page));
     if(task==='opening')await (await import('./opening.browser.mjs')).openingCheck(page);
@@ -173,6 +178,7 @@ try{
     if(task==='ticket-sales')console.log('Ticket Sales',await (await import('./ticket-sales.browser.mjs')).ticketSalesCheck(page));
     if(task==='promotions')console.log('Promotions',await (await import('./promotions.browser.mjs')).promotionsCheck(page));
     if(task==='maintenance')console.log('Maintenance',await (await import('./maintenance.browser.mjs')).maintenanceCheck(page));
+    if(task==='notices'){await (await import('./communications-operational.browser.mjs')).operationalNoticesCheck(page);console.log('Operational notices passed')}
     if(task==='routing')await (await import('./staff-notices.browser.mjs')).routingCheck(page);
     if(task==='training')console.log('Academy',await (await import('./training.browser.mjs')).trainingCheck(page));
     if(task==='issue-size')await (await import('./issue-size.browser.mjs')).issueSizeCheck(page,qa);
@@ -185,7 +191,13 @@ try{
     if(task==='reconciliation')console.log('Reconciliation',await (await import('./reconciliation.browser.mjs')).reconciliationCheck(page));
     if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page));
     if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page);
+    if(task==='accounts')await (await import('./accounts.browser.mjs')).accountsCheck(page,qa);
+    if(task==='reinstate')await (await import('./management.browser.mjs')).reinstatementCheck(page,qa);
+    if(task==='reduction')await (await import('./accounts.browser.mjs')).reductionCheck(page,qa);
+    if(task==='amend'){await (await import('./amend.browser.mjs')).amendCheck(page,qa);console.log('Amendment and deposit checkout passed')}
+    if(task==='corporate')await (await import('./corporate-office.browser.mjs')).corporateOfficeCheck(page,qa);
     if(task==='balance')await (await import('./balance.browser.mjs')).balanceCheck(page,qa);
+    if(task==='floor-inventory')await (await import('./floor-inventory.browser.mjs')).floorInventoryCheck(page);
     if(task==='calendar')console.log('Calendar',await (await import('./calendar.browser.mjs')).calendarCheck(page));
     if(task==='cases')await (await import('./cases.browser.mjs')).caseCheck(page,qa);
     if(task==='verification'){
@@ -201,10 +213,10 @@ try{
       await (await import('./register.browser.mjs')).registerEditCheck(page,qa);
       console.log('Two-tab register edit, safe retry, history, imported notes and filtered report passed');
     }
-    if(task==='followup')await (await import('./office.browser.mjs')).followupCheck(page,qa,qa.prepare("SELECT ref FROM message_deliveries WHERE topic='payment-received' ORDER BY outbox_id DESC LIMIT 1").get().ref);
+    if(task==='followup')await (await import('./office.browser.mjs')).followupCheck(page,qa,qa.prepare("SELECT d.ref FROM message_deliveries d JOIN bookings b ON b.ref=d.ref JOIN guest_orders o ON o.booking_id=b.id WHERE d.topic='payment-received' AND b.status='checked_in' AND b.payment='fully_paid' AND b.imported=0 AND o.actor='owner' ORDER BY d.outbox_id DESC LIMIT 1").get().ref);
     if(task==='office')await (await import('./office.browser.mjs')).officeCheck(page,qa);
     if(task==='restart'){
-      const saved=qa.prepare("SELECT ref,show_id FROM bookings WHERE imported=0 AND status='checked_in' AND balance=0 ORDER BY id DESC LIMIT 1").get();
+      const saved=qa.prepare("SELECT ref,show_id FROM bookings WHERE imported=0 AND source='online' AND status='checked_in' AND balance=0 ORDER BY id DESC LIMIT 1").get();
       assert.ok(saved);
       await page.goto('/arrivals?show='+saved.show_id,{waitUntil:'networkidle'});
       await page.getByLabel('Ticket code or booking reference').fill(saved.ref);

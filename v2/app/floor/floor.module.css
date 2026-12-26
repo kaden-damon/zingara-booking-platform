@@ -38,7 +38,21 @@
   background-size: 18px 18px;
 }
 .scroll { overflow: auto; min-height: 0; scrollbar-width: thin; overscroll-behavior: contain; }
-.scroll svg { display: block; user-select: none; }
+.scroll svg { display: block; user-select: none; touch-action:none; }
+.studio .tools select { width:auto; max-width:30%; font-size:12px; border-radius:24px; }
+.studio .drawing[data-expanded=true] { position:fixed; inset:0; height:100dvh; z-index:99; background-color:var(--bg); }
+.handle { stroke:var(--accent-ink); stroke-width:2; fill:var(--panel); cursor:crosshair; }
+.grip { display:flex; align-items:center; gap:8px; font-size:13px; padding:10px; border:1px dashed var(--line); border-radius:12px; touch-action:none; cursor:grab; user-select:none; }
+.grip:active { cursor:grabbing; }
+.socket { pointer-events:none; fill:var(--panel); }
+.socket circle { stroke:var(--ink); stroke-width:1; }
+.socket text { fill:var(--ink); font-size:7px; font-weight:700; }
+.socket[data-seated=true] circle { fill:var(--accent); }
+.socket[data-seated=true] text { fill:#141414; }
+.socket[data-interactive=true] { pointer-events:all; cursor:pointer; }
+.socket[data-interactive=true]:is(:focus-visible,:hover) circle { stroke:var(--accent-ink); stroke-width:3; }
+.scope { display:flex; gap:6px; }
+.scope select { flex:1; text-overflow:ellipsis; }
 .tools { justify-content: space-between; padding: 12px 20px 4px; }
 .tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 40px; min-height: 40px; border-radius: 28px; color: var(--muted); }
 .tools button:hover { color: var(--ink); }

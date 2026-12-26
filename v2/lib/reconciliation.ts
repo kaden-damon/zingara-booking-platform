@@ -45,19 +45,25 @@ function scope(access:Access,value:unknown):Venue{
 function sources(venue:Venue,refs:string[]|null){
   const decisions=exists('checkout_decisions');
   const manual=exists('eft_evidence');
+  const links=exists('balance_actions')&&exists('balance_transactions');
   const reference=refs?' AND b.ref IN (SELECT value FROM json_each(?))':'';
   const rows=db().prepare(`SELECT b.ref,b.status state,b.archived,r.id,r.status,r.amount,r.fee,
       ${decisions?'d.transaction_id,d.gross,d.outcome,d.decided':'NULL transaction_id,NULL gross,NULL outcome,NULL decided'},
+      ${links?'x.id settlement,a.gross link_gross,a.at paid_at':'NULL settlement,NULL link_gross,NULL paid_at'},
       e.id original,json_extract(e.data,'$.paid') saved_amount,json_extract(e.data,'$.fee') saved_fee
     FROM bookings b JOIN shows s ON s.id=b.show_id
     ${decisions?'LEFT JOIN checkout_decisions d ON d.booking_id=b.id':''}
     LEFT JOIN receipts r ON r.booking_id=b.id
       ${manual?'AND NOT EXISTS(SELECT 1 FROM eft_evidence m WHERE m.receipt=r.id)':''}
-    LEFT JOIN events e ON e.target=b.ref AND e.action='booking.created' AND json_extract(e.data,'$.receipt')=r.id
+    ${links?"LEFT JOIN balance_actions a ON a.receipt=r.id AND a.action='pay' LEFT JOIN balance_transactions x ON x.receipt=a.receipt":""}
+    LEFT JOIN events e ON e.target=b.ref AND e.action=${links?"CASE WHEN a.link IS NULL THEN 'booking.created' ELSE 'booking.settled' END":"'booking.created'"} AND json_extract(e.data,'$.receipt')=r.id
     WHERE s.venue=? AND b.imported=0 AND b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public'
     ${reference} ORDER BY b.id DESC,r.id ${refs?'':'LIMIT 50'}`)
     .all(venue,...(refs?[JSON.stringify(refs)]:[]));
-  return rows.map(r=>({
+  return rows.map(row=>{
+    // Use the separate transaction identity. Never export a link or guest request key.
+    const r=row.link_gross!==null?{...row,transaction_id:row.settlement,gross:row.link_gross,decided:row.paid_at,outcome:'approved'}:row;
+    return ({
     ref:String(r.ref),receipt:r.id===null?null:Number(r.id),amount:r.amount===null?null:Number(r.amount),
     fee:r.fee===null?null:Number(r.fee),state:String(r.status),closed:!!r.archived||['cancelled','refunded'].includes(String(r.state)),
     pendingGross:r.gross===null?null:Number(r.gross),decided:Number(r.decided),
@@ -65,7 +71,7 @@ function sources(venue:Venue,refs:string[]|null){
     consistent:r.saved_amount===r.amount&&r.saved_fee===r.fee&&r.gross===Number(r.amount)+Number(r.fee),
     // Only a local, system-generated transaction identifier can be exported in a sample.
     sample:!refs&&r.original&&r.outcome==='approved'&&/^[a-f0-9-]{36}$/.test(String(r.transaction_id))?String(r.transaction_id):null,
-  }));
+  })});
 }
 type Candidate=ReturnType<typeof sources>[number];
 

@@ -1,0 +1,141 @@
+import Link from 'next/link';
+import {formatGuestAllocationSummary} from '@/lib/bookingGuestAllocations';
+import {redirect,notFound} from 'next/navigation';
+import {AuthError,requestAccess} from '../../lib/auth';
+import {RequestError} from '../../lib/access';
+import {canStaff,staffVenues} from '../../lib/staff';
+import {money,venues,showDate,zones,type Venue} from '../../lib/common';
+import {corporateCreate,corporateRecord} from '../../lib/corporate-desk';
+import {packagesFor} from '../../lib/buyout-packages';
+import {showPreference} from '../../lib/corporate-request';
+import {getCorporateOperationsReadiness} from '@/lib/corporateBookingOperations';
+import {Create,Editor,PackageEditor} from './forms';
+import s from '../desk.module.css';
+
+const localTime=(at:number|string)=>new Date(at).toLocaleString('en-ZA',{
+  timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short',
+});
+
+function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
+  const {ref,company,show,state,quote,enquiry,paid,balance,review}=record;
+  const plan=state.buyout;
+  const ready=getCorporateOperationsReadiness(state.operations);
+  const spent=state.seating.reduce((n,a)=>n+a.pax,0);
+  const label=state.released?'Released':record.recovery?'Cancelled':balance?paid?'Part paid':'Awaiting payment':'Confirmed';
+  return <>
+    <div className={s.top}><div><p className="eyebrow">{plan?'Full Show Buyout':'Corporate Direct'} · {ref}</p>
+      <h1>{company}</h1></div><span className={s.pill}>{label}</span></div>
+    <div className={s.actions}>
+      <Link href={'/bookings?selected='+ref} prefetch={false} className="secondary">Booking Details</Link>
+      {!state.released&&!record.recovery&&show.plan&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
+      {!state.released&&show.prices&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
+      {enquiry&&<Link href={'/enquiries?kind=corporate&q='+enquiry} prefetch={false} className="secondary">Enquiry {enquiry}</Link>}
+      {quote&&<Link href={'/quotes?ref='+enquiry} prefetch={false} className="secondary">{quote.reference} · v{quote.version}</Link>}
+    </div>
+    <article className={s.card}><h2>{showDate(show.date)} · {show.time} · {venues[show.venue]}</h2>
+      <p>{record.customer} · {state.guests} guests{record.attending&&' · Attending guest '+record.attending}</p>
+      <div className={s.actions}>{state.seating.map(a=><span key={a.zoneId}>{zones[a.zoneId]} × {a.pax}</span>)}
+        {spent<state.guests&&<span className={s.pill}>{state.guests-spent} unallocated</span>}</div>
+      {state.distribution&&<p>{formatGuestAllocationSummary(state.distribution.allocations)}</p>}
+      {!!record.tables.length&&<p>Tables {record.tables.map(t=>t.code).join(', ')}</p>}
+      {review.length>0&&!state.released&&<details><summary>Existing bookings to review · {review.length}</summary>
+        <p className={s.sub}>These parties retain their original claims. Resolve seating and admission before service.</p>
+        <div className={s.actions}>{review.map(r=><Link className={s.link} key={r.ref} href={'/bookings?selected='+r.ref} prefetch={false}>
+          {r.ref} · {r.guests} guests</Link>)}</div></details>}
+      {plan&&<details><summary>{plan.package.displayName} · {money(plan.agreed)} agreed</summary>
+        <p>Package v{plan.package.version} · {money(Math.round(plan.package.totalAmount*100))} · {plan.expected} expected
+          {plan.final!=null&&' · '+plan.final+' final'}</p>
+        <p>{plan.package.description}</p>{plan.package.exclusions.length>0&&<p>Excluded · {plan.package.exclusions.join(', ')}</p>}
+        <p>Base {money(plan.base)} · VAT {money(plan.vat)} · Additional guests {money(plan.additional)}</p></details>}
+      <div className={s.tiles}>
+        <div className={s.tile}><span>Agreed total</span><strong>{money(state.total)}</strong></div>
+        <div className={s.tile}><span>Received</span><strong>{money(paid)}</strong></div>
+        {!state.released&&<div className={s.tile}><span>Outstanding</span><strong>{money(balance)}</strong></div>}
+      </div>
+      <p>{state.basis==='invoice-outstanding'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
+        {' · '}Tickets {money(state.ticket)} · Discount {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
+      {!state.released&&!record.recovery&&record.followup&&<details>
+        <summary>{record.paymentStatus==='payment-received'?'Payment received':
+          record.paymentStatus==='payment-follow-up-due'?'Payment follow-up due':'Awaiting payment follow-up'}</summary>
+        <p>Payment due · {localTime(record.followup.deadline)} SAST</p>
+        {record.reminderFiled?<p>Local reminder filed · {localTime(record.reminderFiled)} SAST</p>:
+          !paid&&record.paymentStatus==='awaiting-payment-follow-up'&&<p>Reminder scheduled · {localTime(record.followup.reminder)} SAST</p>}
+      </details>}
+      {!!state.extras.length&&<div><h3>Saved add-ons and meals</h3>
+        {state.extras.map(a=><p key={a.id}>{a.name} × {a.quantity} · {money(Math.round(a.price*100))} {a.description}</p>)}</div>}
+      {record.selections&&<details><summary>Original enquiry preferences</summary>
+        {showPreference(record.selections).map(([name,value])=><p key={name}>{name} · {value}</p>)}</details>}
+      {record.requests&&<p>Requested · {record.requests}</p>}
+      {record.notes&&<p>Operations · {record.notes}</p>}
+    </article>
+    {record.recovery&&<article className={s.card}>
+      <h2>Corporate reinstatement</h2>
+      <p>Expired · {localTime(record.recovery.expiredAt)} SAST</p>
+      {record.recovery.seats.map(a=><p key={a.zoneId}>{zones[a.zoneId]} · {a.pax} required · {a.available} available
+        {a.deficit>0&&<strong> · Shortfall {a.deficit}</strong>}</p>)}
+      {record.recovery.code==='READY'?<Editor key={record.version} record={record}/>:
+        <p className={s.error}>{record.recovery.code==='PAYMENT_REQUIRED'?'Full payment is required before reinstatement.':
+          record.recovery.code==='CAPACITY_BLOCKED'?'Resolve the capacity conflict before reinstatement.':
+          'Check the performance, table assignments and ticket history before reinstating.'}</p>}
+    </article>}
+    {!state.released&&!record.recovery&&<>
+      <article className={s.card}><h2>Function documents</h2>
+        <div className={s.actions}>{([['function-brief','Function Brief',ready.function],['bar-brief','Bar Brief',ready.bar],['checklist','Checklist',ready.checklist]] as const)
+          .map(([doc,title,status])=><a key={doc} className="secondary" href={'/api/corporate/brief?ref='+ref+'&document='+doc}>{title} · {status.completed}/{status.total}</a>)}</div>
+        {state.operations.updatedAt&&<p className={s.sub}>Updated by {state.operations.updatedByName} · {state.operations.updatedAt.slice(0,10)}</p>}
+      </article>
+      <article className={s.card}><h2>Digital tickets · {record.tickets.length}</h2>
+        {plan&&<p>Ticket entitlement · {state.entitlement} of {state.guests}</p>}
+        {!!balance?<p className={s.sub}>Full payment is required before admission.</p>:
+          !!record.tickets.length&&<details><summary>Individual tickets</summary><div className={s.actions}>
+            {record.tickets.map((t,i)=>t.status==='valid'?<a key={t.id} href={'/api/corporate/brief?ref='+ref+'&ticket='+t.id}
+              target="_blank" rel="noreferrer" className={s.link}>Ticket {i+1} · QR</a>:<span key={t.id}>Ticket {i+1} · {t.status.replaceAll('_',' ')}</span>)}
+          </div></details>}
+      </article>
+      {record.active&&<Editor record={record}/>}
+    </>}
+  </>;
+}
+
+export default async function Corporate({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+  const access=await requestAccess();
+  if(!access)redirect('/login?next=/corporate');
+  if(!canStaff(access.user,'bookings:manage'))redirect('/');
+  const {mode,ref,show,enquiry,q,venue}=await searchParams;
+  if([mode,ref,show,enquiry,q,venue].some(Array.isArray)||mode&&!['buyout','packages'].includes(String(mode))||
+    show!==undefined&&!/^[1-9]\d*$/.test(String(show))||enquiry!==undefined&&mode)notFound();
+  const manage=canStaff(access.user,'settings:manage');
+  if(mode&&!manage)notFound();
+  let record,data,errorText;
+  if(typeof ref==='string'||mode!=='packages'){
+    try{
+      if(typeof ref==='string')record=corporateRecord(access,ref);
+      else data=corporateCreate(access,show?Number(show):undefined,enquiry as string|undefined,String(q??''));
+    }catch(error){
+      if(error instanceof AuthError)notFound();
+      if(!(error instanceof RequestError))throw error;
+      errorText=error.message;
+    }
+  }
+  let content;
+  if(record)content=<Overview key={record.version} record={record}/>;
+  else if(data)content=<Create key={data.version+String(mode)+data.search} data={data} buyout={mode==='buyout'}/>;
+  else if(errorText)content=<p className={s.error} role="alert">{errorText}</p>;
+  else{
+      const scope=staffVenues(access.user,'settings:manage');
+      const current=String(venue??scope[0]) as Venue;
+      if(!scope.includes(current))notFound();
+      access.check();
+      const packages=packagesFor(current);
+      content=<><h1>Buyout packages</h1><div className={s.actions}>{scope.map(k=><Link key={k} href={'/corporate?mode=packages&venue='+k}
+        className="secondary" aria-current={current===k?'page':undefined} prefetch={false}>{venues[k as Venue]}</Link>)}</div>
+        <p className={s.sub}>New versions apply to future agreements at {venues[current]}.</p>
+        {packages.map(p=><PackageEditor key={current+p.id} item={p} venue={current}/>)}</>;
+  }
+  return <div className={s.wrap}><div className={s.actions}>
+    <Link className="secondary" href="/bookings?kind=corporate" prefetch={false}>Corporate bookings</Link>
+    <Link className="secondary" href="/corporate" prefetch={false}>Corporate Direct</Link>
+    {manage&&<><Link className="secondary" href="/corporate?mode=buyout" prefetch={false}>Full Show Buyout</Link>
+      <Link className="secondary" href="/corporate?mode=packages" prefetch={false}>Buyout packages</Link></>}
+  </div>{content}</div>;
+}

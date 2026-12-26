@@ -136,6 +136,7 @@ export function staffLinks(user:Actor){
   if(canStaff(user,'tickets:validate'))links.push('/arrivals');
   if(canStaff(user,'analytics:read')||canStaff(user,'bookings:manage'))links.push('/reports','/calendar');
   if(canStaff(user,'bookings:reconcile'))links.push('/payments/reconciliation');
+  if(canStaff(user,'bookings:reconcile')||staffAuthority(user)?.role==='finance')links.push('/payments/accounts');
   if(canStaff(user,'communications:manage'))links.push('/communications');
   if(staffAuthority(user)?.venues.length)links.push('/issues','/training');
   if(auditVenues(user).length)links.push('/audit');

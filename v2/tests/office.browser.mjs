@@ -36,6 +36,8 @@ export async function officeCheck(page,qa){
   const amount=main.getByLabel('Amount received (R)');
   await amount.fill((order.balance/100+1).toFixed(2));
   await main.getByLabel('Bank reference').fill(randomUUID());
+  await page.getByLabel('Evidence note',{exact:true}).fill('Fictional statement checked');
+  await page.getByLabel('I confirm this EFT was received.').check();
   await button('Record payment').click();
   await main.getByRole('alert').filter({hasText:'exceeds'}).waitFor();
   assert.deepEqual(receipts(),prior);

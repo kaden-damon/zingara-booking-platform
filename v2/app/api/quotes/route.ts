@@ -29,7 +29,7 @@ export async function POST(request:Request){
     const bytes=await boundedBytes(request,quoteByteLimit);
     let body;
     try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{body=null}
-    expectInput(body&&typeof body==='object'&&!Array.isArray(body)&&['draft','issue','request-invoice','accept'].includes(body.action),
+    expectInput(body&&typeof body==='object'&&!Array.isArray(body)&&['draft','issue','request-invoice','accept','record-acceptance'].includes(body.action),
       'Choose a quotation action.');
     const access=body.action==='accept'?signedIn:await staffRequestAccess(request);
     if(access instanceof Response)return access;

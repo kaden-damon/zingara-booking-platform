@@ -1,18 +1,64 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type Ref} from 'react';
 import {ArrowLeft} from 'lucide-react';
 import {money,zones,type Zone} from '../../lib/common';
-import {mergeSource,type FloorAction,type Plan,type Unit} from '../../lib/floor-model';
+import {mergeSource,type FloorAction,type Plan,type Unit,type Party,type InventorySetting} from '../../lib/floor-model';
+import {Manual,MoveZone,ZoneTables,type ChairSelection} from './Manual';
+import type {Seat} from '../../lib/floor-model';
 import type {FloorReview} from '../../lib/floor-planning';
 import {Automatic} from './Automatic';
 import style from './floor.module.css';
 
-export type Panel={view:'temporary'|'merge'|'review'|'automatic';unit?:Unit};
+export type Panel={view:'temporary'|'merge'|'review'|'automatic'|'seats'|'configure'|'zone-tables'|'move-zone';unit?:Unit;party?:Party};
 
-type Props={plan:Plan;panel:Panel;busy:boolean;lock:(b:boolean)=>void;back:()=>void;saved:(next:Plan,id?:number)=>void};
+type Props={plan:Plan;panel:Panel;busy:boolean;lock:(b:boolean)=>void;back:()=>void;saved:(next:Plan,id?:number)=>void;
+  selection:Ref<ChairSelection>;preview:(s:Seat[])=>void};
 
-export function Operations({plan,panel,busy,lock,back,saved}:Props){
+function Inventory({unit,busy,submit}:{unit:Unit;busy:boolean;submit:(action:FloorAction)=>Promise<void>}){
+  const current=unit.configuration!,{template}=current;
+  const [seats,setSeats]=useState(String(unit.capacity));
+  const [state,setState]=useState(current.state);
+  const [scope,setScope]=useState('show');
+  const [confirm,setConfirm]=useState(false);
+  const adopt=scope==='adopt'&&!!template;
+  const capacity=adopt?template.capacity:Number(seats);
+  const status=adopt?current.state==='hidden'||template.state==='hidden'?'hidden':
+    current.state==='disabled'?'disabled':template.state:capacity===0&&state==='available'?'disabled':state;
+  const publish=scope==='venue',disabled=busy||confirm;
+  const changed=unit.capacity!==capacity||current.state!==status||publish&&(template?.capacity!==capacity||template.state!==status);
+  const valid=Number.isSafeInteger(capacity)&&(adopt||seats!=='')&&
+    (capacity===0||capacity>=current.minimum&&capacity<=current.maximum);
+  const common={id:unit.id,confirm:true,snapshot:current.snapshot} as const;
+  return <>
+    <div><b>Table {unit.code} · {zones[unit.zone]}</b><p>{unit.capacity} chairs · {current.state}</p>
+      {current.version>0&&<p>Configuration {current.version}</p>}</div>
+    <label>Apply to<select disabled={disabled} value={scope} onChange={e=>setScope(e.target.value)}>
+      <option value="show">This performance</option>
+      <option value="venue">This performance and venue template</option>
+      {template&&<option value="adopt">Use venue template · {template.version}</option>}
+    </select></label>
+    {adopt?<p>{template.capacity} chairs · {template.state}. Blocked and hidden tables stay unavailable.</p>:<>
+      <label>Physical chairs<input type="number" disabled={disabled} value={seats} min="0" max={current.maximum}
+        onChange={e=>setSeats(e.target.value)}/></label>
+      <p>Use {current.minimum}–{current.maximum} chairs. Zero blocks this table.</p>
+      <label>Table state<select disabled={disabled} value={state} onChange={e=>setState(e.target.value as InventorySetting['state'])}>
+        <option value="available">Available</option><option value="disabled">Blocked</option>
+        <option value="hidden">Hidden from plan</option>
+      </select></label>
+    </>}
+    <p>Public capacity and existing bookings stay unchanged. {publish?'Other performances must adopt this version separately.':''}</p>
+    {confirm?<>
+      <strong>{capacity} chairs · {status}</strong>
+      <button className="primary" disabled={busy} onClick={()=>submit(adopt?
+        {action:'adopt',...common,version:template.version}:{action:'configure',...common,publish,capacity,state:status})}>
+        Confirm configuration</button>
+      <button className="secondary" disabled={busy} onClick={()=>setConfirm(false)}>Change selection</button>
+    </>:<button className="primary" disabled={busy||!changed||!valid} onClick={()=>setConfirm(true)}>Review configuration</button>}
+  </>;
+}
+
+export function Operations({plan,panel,busy,lock,back,saved,selection,preview}:Props){
   const {view,unit}=panel;
   const [error,setError]=useState('');
   const [review,setReview]=useState<FloorReview|null>(null);
@@ -39,18 +85,20 @@ export function Operations({plan,panel,busy,lock,back,saved}:Props){
     return ()=>controller.abort();
   },[plan.show,plan.revision,view]);
 
-  async function submit(action:FloorAction){
+  async function submit(action:FloorAction,identity?:{editor:string;lockId?:string}){
     if(busy)return;
     lock(true);setError('');
     const input=JSON.stringify(action);
     if(retry.current?.input!==input)retry.current={key:crypto.randomUUID(),input};
     try{
       const response=await fetch('/api/floor',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({...action,show:plan.show,revision:plan.revision,key:retry.current.key})});
+        body:JSON.stringify({...action,show:plan.show,revision:plan.revision,key:retry.current.key,
+          editor:identity?.editor,lockId:identity?.lockId})});
       const next=await response.json();
       if(!response.ok){setError(next.error||'Save failed. Review the change and try again.');return;}
       const current:Plan=next;
       const target=action.action==='temporary'?current.units.find(t=>t.code===action.code.trim()):
+        action.action==='configure'||action.action==='adopt'?current.units.find(t=>t.id===action.id):
         action.action==='merge'?current.units.find(t=>t.members?.includes(action.members[0])):
         action.action==='unmerge'?current.units.find(t=>t.id===unit?.members?.[0]):undefined;
       saved(current,target?.id);
@@ -61,7 +109,11 @@ export function Operations({plan,panel,busy,lock,back,saved}:Props){
   if(view==='automatic')return <Automatic show={plan.show} busy={busy} lock={lock} back={back}/>;
   return <div className={style.detail}>
     <button className={style.back} disabled={busy} onClick={back}><ArrowLeft size={16}/> Back</button>
-    <h2>{view==='review'?'Seating plan':view==='temporary'?unit?'Edit temporary table':'Add temporary table':parent?'Manage merged table':'Merge tables'}</h2>
+    <h2>{view==='move-zone'?'Change zone':view==='zone-tables'?'Zone tables':view==='configure'?'Configure table':view==='seats'?'Individual seating':view==='review'?'Seating plan':view==='temporary'?unit?'Edit temporary table':'Add temporary table':parent?'Manage merged table':'Merge tables'}</h2>
+    {view==='move-zone'&&panel.party&&<MoveZone plan={plan} party={panel.party} busy={busy} submit={submit}/>}
+    {view==='zone-tables'&&panel.party&&<ZoneTables plan={plan} party={panel.party} busy={busy} submit={submit}/>}
+    {view==='configure'&&unit?.configuration&&<Inventory unit={unit} busy={busy} submit={submit}/>}
+    {view==='seats'&&panel.party&&<Manual plan={plan} party={panel.party} busy={busy} submit={submit} selection={selection} preview={preview}/>}
     {error && <><p role="alert">{error}</p><button className="secondary" disabled={busy} onClick={()=>window.location.reload()}>Refresh floor</button></>}
     {view==='temporary' && <form className={style.form} onSubmit={e=>{
       e.preventDefault();
@@ -117,6 +169,7 @@ export function Operations({plan,panel,busy,lock,back,saved}:Props){
         const capacities=a.proposals.flatMap(p=>p.extra);
         return <div key={a.zone} className={style.card}><b>{zones[a.zone]}</b>
           <p>{a.active} of {a.capacity} seats · {a.guests} guests waiting · {a.shortfall} without a fit</p>
+          {a.partial.map(p=><p key={p.ref}>{p.ref} · {p.remaining} still to seat on a partial hold</p>)}
           {!!a.proposals.length && <details><summary>Review {a.waiting} bookings</summary>
             {a.proposals.map(p=><p key={p.ref}>{p.ref} · {p.pax} guests · {p.reason||'Table '+p.existing.join(', ')}</p>)}
             {a.insufficient?<p>Insufficient capacity for current commitments.</p>:!!capacities.length &&

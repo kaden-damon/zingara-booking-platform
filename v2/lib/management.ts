@@ -1,8 +1,15 @@
+import {assertStaff} from './staff';
+import {assertStaffAvailable} from './maintenance';
+import {assertBookingEditor} from './booking-locks';
+import {installCycles,lastCancellation} from './cancellation-history';
+import {reductionReviews,refundEvidence} from './refund-review';
 import {createHash} from 'node:crypto';
 import {resolveBookingCancellationPolicy,type BookingCancellationPolicy} from '@/lib/bookingManagementPolicy';
 import {normalizePhoneForComparison} from '@/lib/phone';
 import {expectInput,owner,RequestError,type Access} from './access';
 import {verifyTicketBooking} from './admission';
+import {overrideDue} from './expired-order';
+import {readPayments} from './calendar-financial';
 import {atomic,audit,db} from './db';
 import {moveOwnPartyInTransaction} from './floor-store';
 import {managementSource,manageable,verifyCustomer,transferBooking,transferOptions} from './register-transfer';
@@ -60,12 +67,13 @@ export function findBooking(access:Access,body:Record<string,unknown>){
       Object.keys(body).some(k=>!['action','bookingReference','verificationType','location',field].includes(k)))return 'missing';
     const store=db();
     if(!store.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='guest_orders'").get())return 'missing';
-    const row=store.prepare(`SELECT b.show_id,b.details FROM guest_orders o
+    const row=store.prepare(`SELECT b.id,b.show_id,b.details,b.paid,b.guests,
+        EXISTS(SELECT 1 FROM events e WHERE e.target=b.ref AND e.action='booking.created' AND e.actor=o.actor) issued
+      FROM guest_orders o
       JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
       WHERE o.actor=? AND o.ref=? AND o.enquiry IS NULL AND b.imported=0 AND b.archived=0 AND b.source='online'
         AND b.status IN ('confirmed','checked_in') AND b.payment IN ('deposit_paid','fully_paid')
-        AND (? IS NULL OR s.venue=?) AND json_valid(b.details) AND json_valid(o.summary)
-        AND EXISTS(SELECT 1 FROM events e WHERE e.target=b.ref AND e.action='booking.created' AND e.actor=o.actor)`)
+        AND (? IS NULL OR s.venue=?) AND json_valid(b.details) AND json_valid(o.summary)`)
       .get(actor,ref,location??null,location??null);
     if(!row)return 'missing';
     // Native staff edits update this booking's customer, independently of the
@@ -76,7 +84,24 @@ export function findBooking(access:Access,body:Record<string,unknown>){
     const normalize=verificationType==='email'?(v:string)=>v.trim().toLowerCase():normalizePhoneForComparison;
     const entered=normalize(value);
     if(!entered||entered!==normalize(saved))return 'missing';
-    try{verifyTicketBooking(ref,Number(row.show_id))}
+    try{
+      const due=overrideDue(Number(row.id));
+      if(due!==undefined){
+        if(row.issued||due!==0)return 'missing';
+        // An expired checkout never becomes a paid creation event. Only the
+        // later receipt and its one issuance at the then-current show count.
+        const issues=store.prepare(`SELECT json_extract(e.data,'$.receipt') receipt,
+          json_extract(e.data,'$.guests') guests,json_extract(e.data,'$.show') performance,
+          coalesce((SELECT json_extract(m.data,'$.before.show') FROM events m WHERE m.target=e.target
+            AND m.action='booking.show-transfer' AND m.id>e.id ORDER BY m.id LIMIT 1),?) expected
+          FROM checkout_reinstatements x JOIN events e ON e.id>x.event AND e.target=? AND e.action='booking.tickets-restored'
+          WHERE x.booking_id=? LIMIT 2`).all(row.show_id,ref,row.id);
+        if(issues.length!==1||issues[0].guests!==row.guests||issues[0].performance!==issues[0].expected)return 'missing';
+        const receipts=readPayments([{id:String(row.id),amountPaid:Number(row.paid)/100}]);
+        if(!receipts.some(item=>Number(item.id)===issues[0].receipt))return 'missing';
+      }else if(!row.issued)return 'missing';
+      verifyTicketBooking(ref,Number(row.show_id));
+    }
     catch(error){
       if(error instanceof RequestError||error instanceof SyntaxError)return 'missing';
       throw error;
@@ -111,18 +136,26 @@ function preview(ref:string,guest:boolean){
   return {revision:digest([source.revision,receipts,guest,policy]),policy};
 }
 
+function manageAtVenue(actor:Actor,ref:string){
+  assertStaff(actor,'bookings:manage');
+  assertStaffAvailable(actor);
+  const booking=db().prepare(`SELECT s.venue FROM bookings b JOIN shows s ON b.show_id=s.id
+    WHERE b.ref=? AND b.imported=0 AND b.source='online'`).get(ref);
+  if(actor.role!=='owner')assertStaff(actor,'bookings:manage',String(booking?.venue??''));
+}
 function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boolean,mobile:string){
   const {revision,request}=body;
   const reason=typeof body.reason==='string'?body.reason.trim():'';
-  expectInput((reason.length>=3||(!guest&&!reason))&&reason.length<=255&&!reason.includes(String.fromCharCode(0)),'Please provide a cancellation reason.');
+  expectInput(reason.length>=3&&reason.length<=255&&!reason.includes(String.fromCharCode(0)),'Please provide a cancellation reason.');
   expectInput(typeof revision==='string'&&typeof request==='string'&&key.test(request),changed,409);
   const origin=guest?'guest-self-service':'staff';
   const fingerprint=digest([origin,access.user.id,ref,reason,revision]);
   return atomic(()=>{
     storage();
     if(guest)verifyCustomer(access.user,ref,mobile);
-    else owner(access.user);
-    const prior=db().prepare('SELECT fingerprint FROM cancellations WHERE request=?').get(request);
+    else manageAtVenue(access.user,ref);
+    installCycles();
+    const prior=db().prepare('SELECT fingerprint FROM cancellations WHERE request=? UNION ALL SELECT fingerprint FROM subsequent_cancellations WHERE request=?').get(request,request);
     if(prior){
       expectInput(prior.fingerprint===fingerprint,changed,409);
       return {ref,replay:true};
@@ -131,31 +164,39 @@ function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boole
     expectInput(state.revision===revision,changed,409);
     const {policy}=state;
     const {b}=managementSource(ref);
+    if(!guest)assertBookingEditor(access.user,ref,Number(b.id));
     moveOwnPartyInTransaction(access.user,ref,null,()=>{
       const cancelled=db().prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status='confirmed'").run(b.id);
       const tickets=db().prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=? AND status='valid'").run(b.id);
       expectInput(cancelled.changes===1&&tickets.changes===b.guests,changed,409);
-      db().prepare(`INSERT INTO cancellations(booking_id,actor,origin,reason,request,fingerprint,policy)
-        VALUES(?,?,?,?,?,?,?)`).run(b.id,access.user.id,origin,reason||'Booking cancelled.',request,fingerprint,JSON.stringify(policy));
+      const priorCycle=db().prepare('SELECT id FROM reinstatements WHERE booking_id=? ORDER BY id DESC LIMIT 1').get(b.id);
+      const values=[b.id,access.user.id,origin,reason,request,fingerprint,JSON.stringify(policy)];
+      if(priorCycle)db().prepare(`INSERT INTO subsequent_cancellations(booking_id,actor,origin,reason,request,fingerprint,policy,reinstatement)
+        VALUES(?,?,?,?,?,?,?,?)`).run(...values,priorCycle.id);
+      else db().prepare(`INSERT INTO cancellations(booking_id,actor,origin,reason,request,fingerprint,policy)
+        VALUES(?,?,?,?,?,?,?)`).run(...values);
       db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'cancellation-refund',?)")
         .run(b.id,JSON.stringify({ref,show:b.show_id}));
       audit(access.user.id,'booking.cancel',ref,{origin,show:b.show_id,tickets:tickets.changes,
         before:b.status,after:'cancelled',refundState:policy.refundState,
         refundable:Math.round(policy.refundableAmount*100),forfeited:Math.round(policy.forfeitedAmount*100)});
-    });
+    },!guest);
     return {ref,replay:false};
-  },guest?access.check:access.checkFresh);
+  },guest?access.check:()=>{access.checkFresh();manageAtVenue(access.user,ref)});
 }
 
 export function manageBooking(access:Access,body:Record<string,unknown>,staff=false){
   const {action,ref}=body;
-  if(staff)owner(access.user);
+  if(staff&&action!=='cancel'&&action!=='cancellation-preview')owner(access.user);
   expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref),'Booking unavailable.',404);
   const mobile=typeof body.mobile==='string'?body.mobile.trim():'';
   if(!staff){
     limit(access,ref);
     verifyCustomer(access.user,ref,mobile);
-  }else access.checkFresh();
+  }else{
+    access.checkFresh();
+    if(action==='cancel'||action==='cancellation-preview')manageAtVenue(access.user,ref);
+  }
   if(action==='cancellation-preview')return preview(ref,!staff);
   if(action==='cancel')return cancel(access,ref,body,!staff,mobile);
   if(!staff&&action==='move-options'){
@@ -167,21 +208,34 @@ export function manageBooking(access:Access,body:Record<string,unknown>,staff=fa
     const {show,replay}=transferBooking(access,{ref,revision,signature,destination,request},mobile);
     return {show,replay};
   }
-  if(staff&&action==='review'){
+  if(staff&&action==='refund-evidence')return atomic(()=>refundEvidence(access,ref),access.checkFresh);
+  if(staff&&(action==='review'||action==='review-reduction')){
     const {request,version}=body;
     const note=typeof body.note==='string'?body.note.trim():'';
     expectInput(note.length>=3&&note.length<=500&&typeof request==='string'&&key.test(request),'Enter a review note.');
     return atomic(()=>{
-      const found=cancellations(access.user,ref)[0];
-      expectInput(found?.policy.manualRefundRequired,'No pending review.',409);
-      const existing=db().prepare('SELECT * FROM cancellation_reviews WHERE request=?').get(request);
+      storage();
+      const reduction=action==='review-reduction';
+      const found=reduction?reductionReviews(access.user,ref)[0]:cancellations(access.user,ref)[0];
+      expectInput(found&&('policy' in found?found.policy.manualRefundRequired:found.amount>0),'No pending review.',409);
+      if(reduction)db().exec(`CREATE TABLE IF NOT EXISTS reduction_reviews(
+        id INTEGER PRIMARY KEY,booking_id INTEGER NOT NULL REFERENCES bookings,amendment INTEGER NOT NULL REFERENCES booking_amendments,
+        actor TEXT NOT NULL,note TEXT NOT NULL,request TEXT NOT NULL UNIQUE,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX IF NOT EXISTS reduction_notes ON reduction_reviews(amendment);
+        CREATE TRIGGER IF NOT EXISTS reduction_keep BEFORE DELETE ON reduction_reviews BEGIN SELECT RAISE(ABORT,'Review retained'); END;
+        CREATE TRIGGER IF NOT EXISTS reduction_fixed BEFORE UPDATE ON reduction_reviews BEGIN SELECT RAISE(ABORT,'Review immutable'); END;`);
+      const table=reduction?'reduction_reviews':'cancellation_reviews';
+      const existing=db().prepare('SELECT * FROM '+table+' WHERE request=?').get(request);
       if(existing){
         expectInput(existing.actor===access.user.id&&existing.note===note&&existing.booking_id===found.id,changed,409);
         return {replay:true};
       }
       expectInput(found.version===version,'Review changed. Refresh and try again.',409);
-      db().prepare('INSERT INTO cancellation_reviews(booking_id,actor,note,request) VALUES(?,?,?,?)').run(found.id,access.user.id,note,request);
-      audit(access.user.id,'booking.refund-reviewed',ref,{version:version+1});
+      const evidence=refundEvidence(access,ref);
+      if('amendment' in found)db().prepare('INSERT INTO reduction_reviews(booking_id,amendment,actor,note,request) VALUES(?,?,?,?,?)')
+        .run(found.id,found.amendment,access.user.id,note,request);
+      else db().prepare('INSERT INTO cancellation_reviews(booking_id,actor,note,request) VALUES(?,?,?,?)').run(found.id,access.user.id,note,request);
+      audit(access.user.id,'booking.refund-reviewed',ref,{version:version+1,reduction,...evidence});
       return {replay:false};
     },access.checkFresh);
   }
@@ -191,10 +245,11 @@ export function cancellations(user:Actor,ref?:string){
   owner(user);
   storage();
   return db().prepare(`SELECT b.id,b.ref,c.created,c.reason,c.origin,c.policy,
-    (SELECT count(*) FROM cancellation_reviews n WHERE n.booking_id=b.id) version
-    FROM cancellations c JOIN bookings b ON b.id=c.booking_id WHERE `+
+    (SELECT count(*) FROM cancellation_reviews n WHERE n.booking_id=b.id) notes,
+    (SELECT count(*) FROM events e WHERE e.target=b.ref AND e.action='booking.reinstated') cycles
+    FROM ${lastCancellation()} c JOIN bookings b ON b.id=c.booking_id WHERE b.status='cancelled' AND `+
     (ref?'b.ref=?':"json_extract(c.policy,'$.manualRefundRequired')=1")+' ORDER BY c.created DESC,b.id DESC')
     .all(...(ref?[ref]:[])).map(c=>({id:Number(c.id),ref:String(c.ref),created:String(c.created),reason:String(c.reason),
-      origin:String(c.origin),policy:JSON.parse(String(c.policy)) as BookingCancellationPolicy,version:Number(c.version),
+      origin:String(c.origin),policy:JSON.parse(String(c.policy)) as BookingCancellationPolicy,version:Number(c.notes)+Number(c.cycles),count:Number(c.notes),
       notes:ref?db().prepare('SELECT actor,note,created FROM cancellation_reviews WHERE booking_id=? ORDER BY id DESC').all(c.id):[]}));
 }

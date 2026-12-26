@@ -49,7 +49,7 @@ test('isolated decision, corrected and zeroed EFTs and separate balance checkout
   assert.equal(read().receipts[0].method,'Isolated checkout');
   assert.equal(read().receipts[0].providerTransactionId,null);
   const version=()=>paymentRecord(owner,ref).version;
-  const settle=(received:string,bank:string)=>recordEft(access,{ref,version:version(),request:randomUUID(),
+  const settle=(received:string,bank:string)=>recordEft(access,{confirmed:true,ref,version:version(),request:randomUUID(),
     received,amount:'100.01',bank,note:'Fictional receipt'});
   const {receipt}=settle('2020-02-29','prior day');
   const revise=(amount:string)=>correctEft(access,{receipt,version:version(),request:randomUUID(),ref,amount});

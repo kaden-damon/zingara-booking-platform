@@ -1,3 +1,4 @@
+import {operationalAccess} from '../../lib/communications-operational';
 import {IssueInbox} from './issue-inbox';
 import {noticeScope} from '../../lib/communications-staff';
 import {venues,showDate} from '../../lib/common';
@@ -44,6 +45,7 @@ export default async function Communications({searchParams}:{searchParams:Promis
         <Link href="/communications/reviews/guest" className="secondary">My reviews</Link></>:
         <Link href="/communications/reviews" className="secondary">Guest reviews</Link>}
         {staff&&<Link href="/communications?issues=1" className="secondary">Issue resolutions</Link>}
+        {!personal&&operationalAccess(user)&&<Link href="/communications/operations" className="secondary">Operational notices</Link>}
         {!personal&&!!noticeScope(user).length&&<Link href="/communications/staff" className="secondary">Staff emails</Link>}
         {!personal&&<Link href="/communications/compose" className="secondary">Guest messages</Link>}
         {!personal&&canStaff(user,'bookings:manage')&&<Link href="/communications/daily" className="secondary">Daily Booking Review</Link>}

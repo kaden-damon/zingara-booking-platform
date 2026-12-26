@@ -1,3 +1,4 @@
+import {verifyCorporateBooking} from './corporate-proof';
 import {db,audit,atomic} from './db';
 import {owner,expectInput,type Access} from './access';
 import {staffVenues} from './staff';
@@ -83,6 +84,21 @@ function creators(now:number,day:string){
        OR (b.status='cancelled' AND EXISTS(SELECT 1 FROM events x WHERE x.target=b.ref AND x.action='comp.cancelled'
          AND x.created>=datetime(?1/1000,'unixepoch','-7 days') AND x.created<=datetime(?1/1000,'unixepoch'))))
     ORDER BY s.date,s.time,b.ref`).all({'1':now,'2':day});
+  if(db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='corporate_contracts'").get()){
+    const corporate=db().prepare(`SELECT a.id,a.role,a.name,b.ref,b.guests,b.status,b.payment,b.id corporate,b.balance,
+      c.name guest,s.date,s.time,s.venue,json_extract(k.origin,'$.followup.deadline') deadline,
+      (SELECT json_group_array(t.code) FROM tables t WHERE t.booking_id=b.id AND t.show_id=b.show_id AND t.status IN ('booked','merged')) tables
+      FROM corporate_contracts k JOIN bookings b ON k.booking=b.id
+      JOIN auth_accounts a ON a.id=json_extract(k.origin,'$.creator') AND a.version=json_extract(k.origin,'$.creatorVersion')
+      JOIN shows s ON s.id=b.show_id AND s.venue=json_extract(k.origin,'$.venue') JOIN customers c ON c.id=b.customer_id
+      WHERE a.enabled=1 AND a.factor IS NOT NULL AND b.imported=0 AND b.archived=0 AND b.source='corporate-direct'
+        AND b.status IN('pending_payment','confirmed','checked_in') AND s.date>=?`).all(day);
+    for(const row of corporate){
+      try{verifyCorporateBooking(Number(row.corporate))}catch{continue}
+      rows.push(row);
+    }
+    rows.sort((a,b)=>(String(a.date)+a.time+a.ref).localeCompare(String(b.date)+b.time+b.ref));
+  }
   const reports=new Map<string,{user:Actor;scope:string[];items:Item[];enabled:boolean}>();
   for(const row of rows){
     const user={id:String(row.id),role:row.role as Actor['role'],name:String(row.name)};
@@ -95,10 +111,12 @@ function creators(now:number,day:string){
     const tables=(JSON.parse(String(row.tables)) as string[]).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     const cancelled=row.status==='cancelled';
     const attention=[...(cancelled?['Cancelled record']:[]),...(row.moved?['Booking moved']:[]),
-      ...(!cancelled&&!tables.length?['Table needed']:[])];
+      ...(!cancelled&&!tables.length?['Table needed']:[]),
+      ...(row.corporate&&row.deadline&&Number(row.deadline)<=now&&Number(row.balance)>0?['Payment follow-up due']:[])];
+    const payment=row.payment==='fully_paid'?'Paid':row.payment==='deposit_paid'?'Deposit paid':row.payment==='comp_vip'?'Complimentary':'Unpaid';
     report.items.push({ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guest:String(row.guest),
-      guests:Number(row.guests),state:cancelled?'Cancelled record':row.status==='checked_in'?'Checked in':'Confirmed',
-      payment:'Complimentary',attention,tables:cancelled?'Not required':!tables.length?'Table needed':(tables.length===1?'Table ':'Tables ')+tables.join(' + ')});
+      guests:Number(row.guests),state:cancelled?'Cancelled record':row.status==='checked_in'?'Checked in':row.status==='pending_payment'?'Awaiting payment':'Confirmed',
+      payment,attention,tables:cancelled?'Not required':!tables.length?'Table needed':(tables.length===1?'Table ':'Tables ')+tables.join(' + ')});
   }
   return [...reports.values()].filter(report=>report.items.length);
 }

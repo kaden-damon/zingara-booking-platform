@@ -3,8 +3,10 @@ import {isExactBookingReferenceSearch,type AdminBookingListKind} from '@/lib/adm
 import {expandBookingAddonFilter,getBookingAddonFilterOptions,normalizeBookingAddonFilter} from '@/lib/bookingAddons';
 import type {CorporateZoneEntitlement} from '@/lib/corporateZoneEntitlements';
 import {db} from './db';
+import {hasOverrides} from './expired-order';
 import {type Actor,type Venue,type Zone} from './common';
-import {validDate} from './access';
+import {validDate,RequestError} from './access';
+import {allocationCandidate,bookingDistribution} from './booking-distribution';
 import {assertStaff,assertShow,canStaff,staffVenues} from './staff';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
 import {changesBetween} from './register-fields';
@@ -167,9 +169,11 @@ export function register(filter:Filters){
 }
 
 export function lookup(reference:string,actor?:Actor){
-  const row=db().prepare('SELECT '+columns()+','+promoAmounts+',b.entitlements,b.imported,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & PromoEvidence & {entitlements:string;imported:number;attendance:'confirmed'|'declined'|null})|undefined;
+  const row=db().prepare('SELECT '+columns()+','+promoAmounts+',b.entitlements,b.imported,(b.discount=0 AND b.gratuity=0 AND json_extract(b.details,\'$.paymentPolicy\')=\'standard\' AND json_extract(b.details,\'$.valueAllocation\') IS NULL) amendable,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & PromoEvidence & {entitlements:string;imported:number;amendable:number;attendance:'confirmed'|'declined'|null})|undefined;
   if(!row||actor&&!canStaff(actor,'bookings:manage',row.venue))return;
   const {entitlements:stored,...booking}=row;
+  if(booking.amendable&&hasOverrides()&&db().prepare('SELECT 1 FROM checkout_reinstatements WHERE booking_id=?').get(booking.id))
+    booking.amendable=0;
   const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);
   const receipts=db().prepare('SELECT status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(booking.id);
   const overlay=booking.imported&&db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admissions'").get();
@@ -178,13 +182,20 @@ export function lookup(reference:string,actor?:Actor){
     ) THEN 'checked_in' ELSE t.status END AS status,count(*) n FROM tickets t WHERE t.booking_id=? GROUP BY 1`).all(booking.show_id,booking.id)
     :db().prepare('SELECT status,count(*) n FROM tickets WHERE booking_id=? GROUP BY status').all(booking.id);
   const tables=db().prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code').all(booking.show_id,booking.id);
-  return {booking,entitlements,receipts,tickets,tables};
+  let distribution:ReturnType<typeof bookingDistribution>|null=null;
+  let needsAllocationReview=false;
+  if(!booking.imported&&booking.source==='corporate-direct'&&
+    db().prepare('SELECT 1 FROM bookings b WHERE b.id=? AND '+allocationCandidate).get(booking.id)){
+    try{distribution=bookingDistribution(booking.id);}
+    catch(error){if(!(error instanceof RequestError))throw error;needsAllocationReview=true;}
+  }
+  return {booking,entitlements,receipts,tickets,tables,distribution,needsAllocationReview};
 }
 
 type Entry = {
-  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'comp.created'|'comp.amended'|'comp.cancelled'|'balance.create'|'balance.send'|'balance.revoke'|'booking.cancel'|'booking.refund-reviewed'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.metadata-edit'|'booking.settled'|'booking.manual-payment-corrected';
+  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'comp.created'|'comp.amended'|'comp.cancelled'|'booking.tickets-restored'|'booking.reinstated'|'booking.guests-amended'|`booking.corporate-${string}`|'booking.gratuity-recorded'|'booking.restricted-show-transfer-approved'|'booking.two-seater-limit-override'|'booking.zone-change'|'booking.buyout-agreed-price'|'balance.create-guest-deposit'|'balance.create-deposit'|'balance.create'|'balance.send'|'balance.revoke'|'booking.cancel'|'booking.refund-reviewed'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.metadata-edit'|'booking.settled'|'booking.manual-payment-corrected';
   created:string;paid:number|null;fee:number|null;tableCode:string|null;fromCode:string|null;released:number|null;
-  moved:string|null;previous:string|null;current:string|null;beforeBalance:number|null;afterBalance:number|null;
+  effect:string|null;moved:string|null;previous:string|null;current:string|null;beforeBalance:number|null;afterBalance:number|null;
 };
 type Service = {attending:string;requests:string;meals:{name:string;quantity:number}[]};
 
@@ -221,23 +232,33 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
       WHERE tr.target=? AND tr.action='booking.show-transfer'
     )
     SELECT e.id AS id,e.actor,e.action,e.created,
+      CASE
+        WHEN e.action='booking.zone-change' THEN json_object('from',json_extract(e.data,'$.from'),'to',json_extract(e.data,'$.to'))
+        WHEN e.action='booking.gratuity-recorded' THEN json_object('agreed',json_extract(e.data,'$.accepted'),'amount',json_extract(e.data,'$.gratuity'))
+        WHEN e.action IN ('balance.create-guest-deposit','balance.create-deposit','balance.create','balance.send','balance.revoke')
+          THEN json_object('amount',json_extract(e.data,'$.amount'),'guests',json_extract(e.data,'$.guests'))
+        WHEN e.action='booking.buyout-agreed-price' THEN json_object('fromTotal',json_extract(e.data,'$.before'),'toTotal',json_extract(e.data,'$.after'))
+        WHEN e.action='booking.guests-amended' OR e.action LIKE 'booking.corporate-%' THEN
+          json_object('fromGuests',json_extract(e.data,'$.before.guests'),'guests',json_extract(e.data,'$.after.guests'),
+          'fromTotal',json_extract(e.data,'$.before.total'),'toTotal',json_extract(e.data,'$.after.total'))
+      END effect,
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.paid') END paid,
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.fee') END fee,
       NULL tableCode, NULL fromCode, NULL released,
       ${edits?'d.previous,d.current':'NULL previous,NULL current'},
-      CASE WHEN e.action IN ('booking.settled','booking.manual-payment-corrected') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
-      CASE WHEN e.action IN ('booking.settled','booking.manual-payment-corrected') THEN json_extract(e.data,'$.after.balance') END afterBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected') THEN json_extract(e.data,'$.after.balance') END afterBalance,
       CASE WHEN e.action='booking.show-transfer' THEN json_object(
         'before',json(CASE WHEN m.origin IS NOT NULL THEN json_extract(e.data,'$.before') END),
         'after',json(CASE WHEN m.destination IS NOT NULL THEN json_extract(e.data,'$.after') END)) END moved
     FROM events e LEFT JOIN moves m ON m.id=e.id ${edits?"LEFT JOIN booking_edits d ON d.event_id=e.id AND d.booking_id=? AND e.action='booking.metadata-edit'":''}
-    WHERE e.target=? AND e.action IN ('checkout.expired','checkout.failed','checkout.cancelled','booking.created','comp.created','comp.amended','comp.cancelled','balance.create','balance.send','balance.revoke','booking.cancel','booking.refund-reviewed','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.manual-payment-corrected','booking.metadata-edit') AND e.id<?
+    WHERE e.target=? AND (e.action LIKE 'booking.corporate-%' OR e.action IN ('booking.tickets-restored','booking.reinstated','booking.guests-amended','balance.create-guest-deposit','booking.two-seater-limit-override','booking.restricted-show-transfer-approved','booking.buyout-agreed-price','booking.gratuity-recorded','booking.zone-change','balance.create-deposit','checkout.expired','checkout.failed','checkout.cancelled','booking.created','comp.created','comp.amended','comp.cancelled','balance.create','balance.send','balance.revoke','booking.cancel','booking.refund-reviewed','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.manual-payment-corrected','booking.metadata-edit')) AND e.id<?
       AND CASE WHEN e.action='booking.show-transfer' THEN m.origin IS NOT NULL OR m.destination IS NOT NULL
           WHEN EXISTS(SELECT 1 FROM moves n WHERE n.id>e.id)
           THEN (SELECT n.origin FROM moves n WHERE n.id>e.id ORDER BY n.id LIMIT 1) IS NOT NULL
           ELSE 1 END
     UNION ALL
-    SELECT e.id,e.actor,e.action,e.created,NULL,NULL,coalesce(json_extract(a.value,'$.code'),t.code),coalesce(json_extract(a.value,'$.fromCode'),p.code),json_extract(a.value,'$.released'),NULL,NULL,NULL,NULL,NULL
+    SELECT e.id,e.actor,e.action,e.created,NULL,NULL,NULL,coalesce(json_extract(a.value,'$.code'),t.code),coalesce(json_extract(a.value,'$.fromCode'),p.code),json_extract(a.value,'$.released'),NULL,NULL,NULL,NULL,NULL
     FROM events e JOIN json_each(e.data,'$.bookings') a
       JOIN tables t ON t.id=json_extract(a.value,'$.table') AND cast(t.show_id AS text)=e.target
       JOIN allowed ON allowed.id=t.show_id
@@ -248,7 +269,8 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
     ORDER BY id DESC LIMIT 26
   `).all(scope,ref,...(edits?[booking.id]:[]),ref,cutoff,String(booking.show_id),ref,cutoff,booking.id) as unknown as Entry[];
   type Stop={venue:Venue;date:string;time:string;table:string|null};
-  const activity=rows.slice(0,25).map(({previous,current,moved,...entry})=>({
+  const activity=rows.slice(0,25).map(({previous,current,moved,effect,...entry})=>({
+    financial:effect?JSON.parse(effect) as {from?:Zone;to?:Zone;amount?:number;agreed?:number;fromGuests?:number;guests?:number;fromTotal?:number;toTotal?:number}:null,
     transfer:moved?JSON.parse(moved) as {before:Stop|null;after:Stop|null}:null,
     ...entry,changes:previous&&current?changesBetween(JSON.parse(previous),JSON.parse(current)):[],
   }));

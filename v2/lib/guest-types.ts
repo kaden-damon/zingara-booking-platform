@@ -42,10 +42,13 @@ export type Summary = {
   balance: number;
 };
 export type GuestOrder = Summary & {
+  amendment?:{barCredit:number;forfeited:number;refundReview:number;depositDue:number};
   corporate?:import('./corporate-request').CorporatePreference;
   cancellation?:import('@/lib/bookingManagementPolicy').BookingCancellationPolicy;
   manageable?:boolean;
   balanceLink?:string;
+  linkAmount?:number;
+  paymentRequired?:number;
   ref: string;
   status: string;
   schedule: string[][];

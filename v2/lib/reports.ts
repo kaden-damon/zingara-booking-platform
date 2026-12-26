@@ -4,6 +4,7 @@ import {db} from './db';
 import {venues,zones,type Actor,type Zone,type Venue} from './common';
 import {canStaff,scopedFilters} from './staff';
 import {expectInput} from './access';
+import {allocationCandidate,bookingDistribution} from './booking-distribution';
 import {registerQuery,type Filters,type Result,filtersFromParams} from './register';
 
 export function reportFilters(params:Record<string,string|undefined|string[]>){
@@ -46,10 +47,11 @@ export function exportRows(actor:Actor,filter:Filters){
   const promoted=manage&&withPromotion(filter);
   const {source,parameters,fields}=registerQuery(scopedFilters(actor,manage?'bookings:manage':'tickets:validate',filter),promoted);
   const rows=db().prepare(`SELECT ${fields},${promoted?promoAmounts+',':''}date(b.created,'+2 hours') created,b.entitlements,s.time,
+    ${manage?allocationCandidate:'0'} AS distributed,
     (SELECT json_group_array(t.code) FROM tables t WHERE t.show_id=b.show_id AND t.booking_id=b.id) codes
-    ${source} ORDER BY b.id DESC`).all(...parameters) as unknown as (Result&PromoEvidence&{created:string;time:string;entitlements:string;codes:string})[];
+    ${source} ORDER BY b.id DESC`).all(...parameters) as unknown as (Result&PromoEvidence&{created:string;time:string;entitlements:string;codes:string;distributed:number})[];
   return rows.map(r=>[r.ref,r.name,r.created,r.date,r.time,venues[r.venue],r.guests,
-    formatBookingExportSeating(zones[r.zone as Zone]??r.zone,JSON.parse(r.entitlements)),
+    r.distributed?bookingDistribution(r.id).summary:formatBookingExportSeating(zones[r.zone as Zone]??r.zone,JSON.parse(r.entitlements)),
     formatBookingExportFloorState({bookingStatus:r.status,hasStoredTable:false,tableCodes:JSON.parse(r.codes)}),
     formatBookingExportStatus(r.status),formatBookingExportPaymentStatus(r.payment),
     r.total/100,r.paid/100,r.balance/100,r.archived?'Archived':'Active',formatBookingExportSource(r.source),

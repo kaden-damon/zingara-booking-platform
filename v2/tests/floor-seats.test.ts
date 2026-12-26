@@ -1,0 +1,207 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import ExcelJS from 'exceljs';
+import {defaultVenueSettings} from '@/lib/zingaraDemo';
+import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {atomic,db} from '../lib/db';
+import {installAuth} from '../lib/auth-store';
+import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
+import {editOf,type Plan,type Seat} from '../lib/floor-model';
+import {moveOwnPartyInTransaction,readFloor,resizePartyInTransaction,saveFloor} from '../lib/floor-store';
+import {floorReview} from '../lib/floor-planning';
+import {manageFloor} from '../lib/floor-operations';
+import {placeGuest,reviewGuest,ownOrder,renameTicket} from '../lib/guest';
+import {transferBooking,transferOptions} from '../lib/register-transfer';
+import {dailyManifest} from '../lib/manifest';
+import {manifestFloor,manifestView} from '../lib/manifest-filter';
+import {changeStaff} from '../lib/staff';
+import {tablePlan} from '../lib/calendar-report';
+import type {Actor} from '../lib/common';
+import type {GuestDraft} from '../lib/guest-types';
+
+process.env.Z2_MEMORY='1';
+const store=db();
+assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
+const config=structuredClone(defaultVenueSettings);
+Object.assign(config.operationalSettings.publicBookings['cape-town'],{enabled:true,opensAt:null});
+store.prepare("INSERT INTO environment VALUES('zingara-2-local','now',?)").run(JSON.stringify(config));
+installAuth(store);
+store.exec("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES('owner','Owner','owner','sample','sample','sample')");
+const owner={id:'owner',role:'owner',name:'Owner'} as const;
+const guest={id:'guest',role:'reviewer',name:'Guest'} as const;
+const access={user:owner,check(){},checkFresh(){}};
+const zone='golden-circle';
+const read=(show:number)=>readFloor(owner,show);
+const source=(plan:Plan)=>plan.parties[0];
+const fixture=(show:number,guests=4)=>{
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'17:00','active',0,'{}','{}','{}')")
+    .run(show,'2099-02-'+String(show).padStart(2,'0'));
+  const add=store.prepare("INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override) VALUES(?,?,?,?,'available',1,1,0)");
+  for(const code of ['401','402','403','404'])add.run(show,code,zone,6);
+  add.run(show,'200','middle-ring',4);
+  if(guests){
+    const draft:GuestDraft={kind:'booking',showId:show,venue:'cape-town',zone,guests,first:'Pat',last:'Example',
+      email:'pat@example.invalid',phone:'+27 82 123 4567',company:'',callback:false,attending:'',
+      requests:'',meals:{},consent:true,ageVersion:ageRestrictionPolicy.version};
+    placeGuest(guest.id,draft,randomUUID(),reviewGuest(draft).version,true);
+  }
+  let plan=read(show);
+  for(const code of ['A','B','C','D'])plan=manageFloor(owner,{show,revision:plan.revision,key:randomUUID(),
+    action:'temporary',zone,code,capacity:4,disabled:false,note:'',price:null});
+  return plan;
+};
+const chair=(plan:Plan,code:string,guest:number,slot=1):Seat=>({guest,table:plan.units.find(t=>t.code===code)!.id,slot});
+const command=(plan:Plan,seats:Seat[])=>({show:plan.show,key:randomUUID(),revision:plan.revision,action:'seats' as const,
+  party:source(plan).id,...source(plan).seating!,seats});
+const financial=(id:number)=>[store.prepare('SELECT * FROM bookings WHERE id=?').get(id),
+  store.prepare('SELECT * FROM tickets WHERE booking_id=?').all(id),store.prepare('SELECT * FROM receipts WHERE booking_id=?').all(id)];
+
+test('partial holds keep original guest and chair indexes outside automatic allocation, including after a failed competing edit',()=>{
+  const plan=fixture(1),p=source(plan),before=financial(p.id);
+  const seats=[chair(plan,'A',3,4)];
+  const request=command(plan,seats), held=manageFloor(owner,request);
+  assert.deepEqual(read(1),held);
+  assert.deepEqual(manageFloor(owner,request),held);
+  assert.deepEqual(source(held).seating?.seats,seats);
+  assert.equal(source(held).eligible,false);
+  assert.equal(floorReview(owner,1).assignments.length,0);
+  assert.deepEqual(floorReview(owner,1).zones.find(z=>z.zone===zone)?.partial,[{ref:p.ref,remaining:3}]);
+  assert.throws(()=>manageFloor(owner,command(plan,[chair(plan,'B',1)])),{status:409});
+  assert.throws(()=>manageFloor(owner,{...command(held,[]),sources:[]}),{status:409});
+  for(const list of [[...seats,chair(plan,'A',1,4)],[...seats,chair(plan,'B',3)],[chair(plan,'B',5)],
+    [chair(plan,'B',0)],[chair(plan,'B',2,5)],[chair(plan,'200',1)],[{guest:1,table:-1,slot:1}]])
+    assert.throws(()=>manageFloor(owner,command(held,list)),{status:409});
+  const original=source(held).seating!.sources[0];
+  assert.throws(()=>manageFloor(owner,{action:'temporary',id:original,code:'A',zone,capacity:2,
+    disabled:true,note:'',price:null,key:randomUUID(),show:1,revision:held.revision}),{status:409});
+  const split=['A','B','C','D'].map((code,i)=>chair(plan,code,i+1,i+1));
+  const saved=manageFloor(owner,command(held,split));
+  assert.deepEqual(source(saved).seating?.seats,split);
+  assert.equal(source(saved).claims?.length,4);
+  assert.deepEqual(financial(p.id),before);
+  const merge=manageFloor(owner,{action:'merge',show:1,key:randomUUID(),revision:saved.revision,
+    members:['401','402'].map(c=>chair(saved,c,1).table)});
+  const parent=merge.units.find(t=>t.kind==='merged')!;
+  const target=Array.from({length:p.guests},(_,i)=>chair(merge,parent.code,i+1,12-i));
+  assert.throws(()=>manageFloor(owner,command(merge,[chair(merge,'401',1)])),{status:409});
+  let passes=0;
+  assert.throws(()=>manageFloor(owner,command(merge,target),()=>{if(++passes===2)throw Error('revoked')}),/revoked/);
+  assert.deepEqual(read(1),merge);
+  const moved=manageFloor(owner,command(merge,target));
+  assert.deepEqual(source(moved).claims,[parent.code]);
+  assert.deepEqual(source(moved).seating?.seats,target);
+  assert.ok(manageFloor(owner,command(moved,[])).parties[0].eligible);
+  assert.deepEqual(financial(p.id),before);
+});
+
+test('same-show saved whole claims may become explicit seats, respecting editor identity, changes and minimums',()=>{
+  const plan=fixture(2),p=source(plan);
+  const unit=plan.units.find(t=>t.code==='401')!;
+  const assigned=saveFloor(owner,{key:randomUUID(),show:2,revision:plan.revision,edits:[{...editOf(unit),assignment:p.id}]});
+  const request=command(assigned,[chair(plan,'401',1,3),chair(plan,'A',4,2)]);
+  const editor=randomUUID(),ref=p.ref;
+  const lock=changeBookingLock(access,{action:'acquire',ref,editor}).lock!;
+  assert.throws(()=>manageFloor(owner,request),{status:409});
+  assert.throws(()=>manageFloor(owner,request,access.check,requiredHolder(randomUUID(),lock.id)),{status:409});
+  const holder=requiredHolder(editor,lock.id);
+  const held=manageFloor(owner,request,access.check,holder);
+  assert.deepEqual(source(held).seating?.seats,request.seats);
+  changeBookingLock(access,{action:'release',ref,editor,lockId:lock.id});
+  assert.throws(()=>manageFloor(owner,command(held,[]),access.check,holder),{status:409});
+  assert.throws(()=>manageFloor(owner,command(held,[1,2,3].map(i=>chair(held,'A',i,i)).concat(chair(held,'401',4)))),{status:409});
+  assert.throws(()=>atomic(()=>resizePartyInTransaction(owner,ref,3)),{status:409});
+  assert.throws(()=>atomic(()=>resizePartyInTransaction(guest,ref,5)),{status:404});
+  atomic(()=>resizePartyInTransaction(owner,ref,5));
+  store.prepare('UPDATE bookings SET guests=5 WHERE id=?').run(p.id);
+  assert.throws(()=>manageFloor(owner,command(held,[])),{status:409});
+  assert.deepEqual(source(read(2)).seating?.seats,request.seats);
+});
+
+test('transfer binds exact guest seats and releases a complete split in the same transaction without auto-splitting the destination',()=>{
+  const plan=fixture(3),p=source(plan);
+  const dest=fixture(4,0),ref=p.ref;
+  const held=manageFloor(owner,command(plan,[chair(plan,'C',1),chair(plan,'D',3)]));
+  const transfer=()=>{
+    const options=transferOptions(owner,ref);
+    return {request:randomUUID(),ref,revision:options.revision,destination:4,signature:options.shows.find(s=>s.id===4)!.signature};
+  };
+  const stale=transfer();
+  const latest=manageFloor(owner,command(held,[chair(plan,'C',1,3),chair(plan,'D',3)]));
+  assert.throws(()=>transferBooking(access,stale),{status:409});
+  const move=transfer();
+  assert.throws(()=>atomic(()=>moveOwnPartyInTransaction(guest,ref,null,()=>{throw Error('rollback')})),/rollback/);
+  assert.deepEqual(read(3),latest);
+  assert.throws(()=>atomic(()=>moveOwnPartyInTransaction({...guest,id:'other'},ref,null,()=>{})),{status:404});
+  const result=transferBooking(access,move);
+  assert.equal(result.table,null);
+  assert.equal(source(read(dest.show)).eligible,true);
+  assert.equal(store.prepare('SELECT 1 FROM floor_seats WHERE booking_id=?').get(p.id),undefined);
+  assert.equal(store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(p.id),undefined);
+});
+
+test('only explicitly named guests retain their ticket indexes and private chair notes are scoped, audited and cleared on release',async()=>{
+  const plan=fixture(5),p=source(plan),ref=p.ref;
+  const guest3=ownOrder(guest.id,ref).tickets[2];
+  assert.equal(p.names,undefined);
+  renameTicket(guest.id,ref,guest3.id,guest3.revision,'Third Attendee',undefined,{email:'visitor@example.invalid'});
+  const next=read(5);
+  assert.deepEqual(source(next).names,{3:'Third Attendee'});
+  assert.ok(!JSON.stringify(next).includes('visitor@example.invalid'));
+  const stale=command(plan,[chair(plan,'A',3)]);
+  assert.throws(()=>manageFloor(owner,stale),{status:409});
+  const placed=manageFloor(owner,command(next,[chair(next,'A',3)]));
+  const note='Leave room for a folding chair';
+  const save={key:randomUUID(),show:5,revision:placed.revision,action:'seat-note' as const,party:p.id,
+    version:source(placed).seating!.version,...chair(placed,'A',3),note};
+  assert.throws(()=>manageFloor(guest,save),{status:403});
+  assert.throws(()=>manageFloor(owner,{...save,guest:1}),{status:409});
+  assert.throws(()=>manageFloor(owner,{...save,slot:2}),{status:409});
+  assert.throws(()=>manageFloor(owner,{...save,note:'x'.repeat(1001)}),{status:400});
+  const saved=manageFloor(owner,save);
+  assert.deepEqual(manageFloor(owner,save),saved);
+  assert.deepEqual(source(read(5)).chairNotes,{3:note});
+  assert.throws(()=>manageFloor(owner,{...save,key:randomUUID(),note:'Changed'}),{status:409});
+  const activity=store.prepare("SELECT actor,data FROM events WHERE target='5' AND action='floor.seat-note'").all();
+  assert.equal(activity.length,1);assert.equal(activity[0].actor,owner.id);
+  assert.ok(!String(activity[0].data).includes(note));
+  assert.ok(!JSON.stringify(ownOrder(guest.id,ref)).includes(note));
+  const moved=manageFloor(owner,command(saved,[chair(saved,'C',3,2)]));
+  assert.deepEqual(source(moved).chairNotes,{3:note});
+  const floor=dailyManifest(owner,5,'floor')!;
+  const partial=manifestView(floor.rows,ref,'unassigned','','','table').selected;
+  const lines=manifestFloor(floor.tables,partial,'',ref);
+  assert.equal(partial[0].unassigned,p.guests-1);
+  assert.deepEqual(lines.map(l=>l.guests),[1,p.guests-1]);
+  assert.equal(lines[0].notes,'Chair 2 · Guest 3 · '+note);
+  async function exported(user:Actor){
+    const workbook=new ExcelJS.Workbook();
+    await workbook.xlsx.load((await tablePlan({...access,user},5)).bytes.buffer);
+    const sheet=workbook.getWorksheet('Table Plan')!;
+    return Array.from({length:sheet.rowCount},(_,i)=>String(sheet.getCell(i+1,10).value)).join('\n');
+  }
+  assert.ok((await exported(owner)).includes('Table C · Chair 2 · Guest 3 · '+note));
+  for(const [id,role] of [['office','box-office-staff'],['floor','floor-manager'],['finance','finance']]){
+    const user={...guest,id};
+    store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,'reviewer','sample','sample','paired')").run(id,id);
+    changeStaff(access,{target:id,version:1,revision:0,role,venues:['cape-town']});
+    if(role==='finance')assert.ok(!(await exported(user)).includes(note));
+    else assert.ok(!JSON.stringify(dailyManifest(user,5,'floor')).includes(note));
+  }
+  const released=manageFloor(owner,command(moved,[]));
+  assert.ok(!JSON.stringify(dailyManifest(owner,5,'floor')).includes(note));
+  assert.equal(source(released).chairNotes,undefined);
+  assert.equal(source(released).released,true);
+  assert.equal(store.prepare('SELECT 1 FROM floor_seat_notes WHERE booking_id=?').get(p.id),undefined);
+});
+
+test('an unclaimed imported row still contributes demand but cannot enter a native whole-party or manual placement',()=>{
+  const plan=fixture(6);
+  store.prepare('UPDATE bookings SET imported=1 WHERE show_id=6').run();
+  const changed=read(6);
+  assert.equal(source(changed).eligible,false);
+  assert.equal(source(changed).seating,undefined);
+  assert.equal(floorReview(owner,6).assignments.length,0);
+  assert.equal(changed.areas.find(a=>a.zone===zone)?.active,4);
+  assert.throws(()=>manageFloor(owner,command(plan,[chair(plan,'A',1)])),{status:409});
+});

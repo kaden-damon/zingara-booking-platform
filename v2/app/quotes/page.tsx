@@ -5,7 +5,7 @@ import {RequestError,todaySA} from '../../lib/access';
 import {quoteDesk} from '../../lib/quotes';
 import {canStaff} from '../../lib/staff';
 import {showDate,venues} from '../../lib/common';
-import {QuoteEditor} from './actions';
+import {QuoteEditor,RecordAcceptance} from './actions';
 import {Quotation} from './quotation';
 import s from '../desk.module.css';
 
@@ -44,7 +44,11 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
       <p>{venues[current.venue]} · {showDate(current.date)} · {current.time} · {current.guests} guests · {current.section}</p>
       <p className={s.sub}>{current.name} · {current.email}</p>
     </article>
+      {current.open&&latest?.status==='accepted'&&<Link className="secondary" href={'/corporate?enquiry='+current.ref} prefetch={false}>Convert to booking</Link>}
       {latest&&<Quotation quote={latest} editable={current.open} canRequestInvoice={desk.canRequestInvoice}/>}
+      {current.open&&latest&&latest.status!=='accepted'&&<RecordAcceptance key={latest.version} quote={latest}/>}
+      {desk.acceptance&&<section className={s.card}><h2>Accepted by {desk.acceptance.acceptedBy}</h2>
+        <p className={s.copy}>{desk.acceptance.evidence}</p><small>Recorded by {desk.acceptance.recorder}</small></section>}
       {current.open&&!latest&&current.version===0&&<QuoteEditor key={current.ref} enquiry={current} today={todaySA()}/>}
       {current.open&&latest&&latest.status!=='accepted'&&<details key={current.ref+latest.version} className={s.card}>
         <summary>Revise quotation</summary>

@@ -197,7 +197,7 @@ test('native owner-only ticket verification reads current contacts, receipt evid
   assert.equal(read(first).admission,'used');
   assert.equal(read(second).admission,'eligible');
   assert.equal(snapshot(),afterAdmission);
-  recordEft(owner,{ref,version:paymentRecord(owner.user,ref).version,amount:'2100',request:randomUUID(),
+  recordEft(owner,{confirmed:true,note:'Checked test receipt',ref,version:paymentRecord(owner.user,ref).version,amount:'2100',request:randomUUID(),
     bank:'SYNTHETIC-RECEIPT-1',received:'2026-12-01'});
   const afterSettlement=snapshot();
   const settled=read(second);

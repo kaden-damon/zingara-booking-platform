@@ -7,6 +7,8 @@ import {assertStaff,assertShow,staffVenues} from './staff';
 import {type Actor,type Venue} from './common';
 import {db,atomic} from './db';
 import {bookingNameSql} from './register-edits';
+import {verifyCorporateBooking} from './corporate-proof';
+import {allocationCandidate,bookingDistribution} from './booking-distribution';
 import {readPayments} from './calendar-financial';
 import {generateReport} from './calendar-report';
 
@@ -81,17 +83,25 @@ function snapshot({filters,venues}:ReturnType<typeof parse>){
       b.total,b.paid,b.balance,b.zone,s.venue,s.buyout,s.date,s.time,${bookingNameSql()} name,
       strftime('%Y-%m-%dT%H:%M:%fZ',b.created) created,length(b.created) precision,
       json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') corporate,
-      json_extract(b.details,'$.companyName') company
+      json_extract(b.details,'$.companyName') company,json_extract(b.details,'$.corporateContract') native_contract,
+      ${allocationCandidate} distributed
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
     WHERE b.imported=0 AND s.venue IN (SELECT value FROM json_each(?))
       AND strftime('%Y-%m-%dT%H:%M:%fZ',b.created)>=? AND strftime('%Y-%m-%dT%H:%M:%fZ',b.created)<?`)
     .all(allowed,start,endExclusive);
   const bookings:TicketSalesBooking[]=[];
+  const distributions=new Map<string,ReturnType<typeof bookingDistribution>>();
+  const buyouts:Parameters<typeof buildTicketSalesReport>[0]['buyouts']=[];
   let unsupportedBuyouts=0;
   for(const row of rows){
     // Neither a show flag nor a package guest count establishes a contract's
     // active state and ticket entitlement count.
-    if(row.buyout||row.zone==='buyout'){unsupportedBuyouts++;continue}
+    if((row.native_contract||row.distributed)&&row.status!=='cancelled'){
+      const evidence=verifyCorporateBooking(Number(row.id));
+      if(row.distributed)distributions.set(String(row.ref),bookingDistribution(Number(row.id)));
+      if(evidence.buyout)buyouts.push({bookingId:String(row.id),state:row.balance?'awaiting_payment':'fully_paid',
+        ticketEntitlementCount:evidence.ticketCount});
+    }else if(row.buyout||row.zone==='buyout'){unsupportedBuyouts++;continue}
     expectInput(Number(row.precision)>10&&[row.total,row.paid,row.balance].every(Number.isSafeInteger),stale,409);
     bookings.push({id:String(row.id),bookingReference:String(row.ref),createdAt:String(row.created),
       bookingOrigin:row.origin?String(row.origin):null,bookingSource:String(row.source),bookingStatus:String(row.status),
@@ -102,11 +112,26 @@ function snapshot({filters,venues}:ReturnType<typeof parse>){
       showName:'Performance',paymentStatus:String(row.payment),totalAmount:Number(row.total)/100,
       amountPaid:Number(row.paid)/100,balanceOutstanding:Number(row.balance)/100});
   }
-  const report=buildTicketSalesReport({bookings,buyouts:[],filters});
+  const report=buildTicketSalesReport({bookings,buyouts,filters});
   report.venues=report.venues.filter(v=>venues.includes(v.venue));
   report.excluded.importedUnreliableSaleDate+=Number(imported.n);
   verifySales(report,new Map(bookings.map(b=>[b.bookingReference,b])));
-  return {...report,unsupportedBuyouts};
+  // Release Ticket Sales excludes comp_vip bookings. It counts the full
+  // entitlement on a paid mixed booking. Show the included split separately,
+  // without changing that number or treating any COMP as cash.
+  const mixed={paid:0,complimentary:0};
+  const detail=report.rows.map(row=>{
+    const split=distributions.get(row.bookingReference);
+    if(split&&row.ticketEntitlements){
+      expectInput(split.allocatedPax===row.ticketEntitlements,stale,409);
+      if(split.complimentaryPax){
+        mixed.paid+=split.paidPax;
+        mixed.complimentary+=split.complimentaryPax;
+      }
+    }
+    return {...row,allocation:split?.summary??''};
+  });
+  return {...report,rows:detail,mixed,unsupportedBuyouts};
 }
 
 export function ticketSales(access:Access,input:unknown){
@@ -132,12 +157,17 @@ export async function ticketSalesExport(access:Access,input:unknown){
     await book.xlsx.load(new Uint8Array(buffer).buffer);
     const detail=book.getWorksheet('BOOKING DETAIL')!;
     // Excel serials are zone-free. Use the local sale clock alongside the SAST day.
-    report.rows.forEach((row,index)=>{detail.getCell(index+5,2).value=new Date(Date.parse(row.saleTimestamp)+7200000)});
+    report.rows.forEach((row,index)=>{
+      detail.getCell(index+5,2).value=new Date(Date.parse(row.saleTimestamp)+7200000);
+      if(row.allocation)detail.getCell(index+5,8).note=row.allocation;
+    });
     const summary=book.getWorksheet('SUMMARY')!;
     summary.addRows([['Unpaid entitlements excluded',report.excluded.unpaidTicketEntitlements],
       ['Buyouts without ticket evidence excluded',report.unsupportedBuyouts],
       ['Booking type',report.filters.bookingType],['Payment status',report.filters.paymentStatus],
       ['Performance',report.filters.performanceId||'All'],['Sale time','SAST']]);
+    if(report.mixed.complimentary)summary.addRows([
+      ['Paid tickets in mixed sales',report.mixed.paid],['COMP tickets in mixed sales',report.mixed.complimentary]]);
     return {name:ticketSalesFilename(report),bytes:new Uint8Array(await book.xlsx.writeBuffer())};
   });
 }

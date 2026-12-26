@@ -47,6 +47,8 @@ export function planReview(plan:Plan){
       }
     }
     const held=new Set(stock.filter(t=>t.zone===zone && t.booking_id!==null).map(t=>t.booking_id));
+    const partial=plan.parties.filter(p=>p.zone===zone&&!!p.seating?.seats.length&&p.seating.seats.length<p.guests)
+      .map(p=>({ref:p.ref,remaining:p.guests-p.seating!.seats.length}));
     const queuedBookings=demand.flatMap(row=>{
       if(held.has(row.id))return [];
       const parts=JSON.parse(String(row.entitlements)) as {zoneId:string;pax:number}[];
@@ -62,7 +64,7 @@ export function planReview(plan:Plan){
           sortOrder:getPhysicalTableSortOrder(t.zone,t.code)
         }))
     });
-    return {zone,active,capacity:result.zoneCapacity,waiting:result.queuedBookings,guests:result.queuedPax,
+    return {zone,active,capacity:result.zoneCapacity,waiting:result.queuedBookings,guests:result.queuedPax,partial,
       shortfall:result.operationalShortfall,insufficient:result.zoneCapacityInsufficient,
       proposals:result.bookingPlans.map(b=>({ref:b.bookingReference,pax:b.pax,existing:b.existingTableCodes,
         extra:b.newCapacities,reason:b.unresolvedReason}))};

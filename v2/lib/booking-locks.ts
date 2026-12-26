@@ -49,7 +49,10 @@ function existing(id:number){
   return db().prepare('SELECT * FROM booking_edit_locks WHERE booking_id=?').get(id) as unknown as Lease|undefined;
 }
 function booking(ref:string){
-  return db().prepare(`SELECT b.id,b.ref,b.archived,b.show_id,s.venue
+  return db().prepare(`SELECT b.id,b.ref,CASE WHEN b.archived=1 AND b.imported=0 AND b.source='online'
+      AND b.status='cancelled' AND b.payment='pending_payment' AND b.paid=0 AND EXISTS(
+        SELECT 1 FROM events WHERE target=b.ref AND action='checkout.expired' AND actor='local-checkout'
+        AND json_extract(data,'$.reason')='Public payment hold expired') THEN 0 ELSE b.archived END archived,b.show_id,s.venue
     FROM bookings b JOIN shows s ON b.show_id=s.id WHERE b.ref=?`).get(ref) as unknown as Booking|undefined;
 }
 

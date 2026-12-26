@@ -66,6 +66,43 @@ test('bootstrap requires a second factor and a new password. Only opaque tickets
   db.close();
 });
 
+test('a future challenge, session or last-active time does not establish current assurance after a clock change',async()=>{
+  const {db,store,advance,enroll,otp}=fixture();
+  const account=await enroll();
+  const pending=await store.start(account.id,account.password);
+  advance(-1);
+  assert.equal(store.resolve(account.session),null);
+  assert.equal(store.fresh(account.session),false);
+  await assert.rejects(store.verify(pending.ticket,otp(account.id,account.secret),''),{status:410});
+  advance(90);
+  const verified=store.access(account.session);
+  assert.ok(verified);
+  advance(-10);
+  assert.equal(store.access(account.session,false),null);
+  assert.throws(verified.checkFresh,{status:401});
+  db.close();
+});
+
+test('only the provisioned local owner can assume owner authority and credential changes revoke existing login evidence',async()=>{
+  const {db,store,advance,enroll,otp}=fixture();
+  const account=await enroll('reviewer');
+  const pending=await store.start(account.id,account.password);
+  const previous=store.access(account.session)!;
+  db.exec("UPDATE auth_accounts SET version=version+1 WHERE id='reviewer'");
+  advance(31);
+  assert.throws(previous.check,{status:401});
+  await assert.rejects(store.verify(pending.ticket,otp(account.id,account.secret),''),{status:410});
+  const next=await store.start(account.id,account.password);
+  const active=await store.verify(next.ticket,otp(account.id,account.secret),'');
+  assert.equal(store.resolve(active.session)?.role,'reviewer');
+  db.exec("UPDATE auth_accounts SET role='owner' WHERE id='reviewer'");
+  assert.equal(store.resolve(active.session),null);
+  await assert.rejects(store.start(account.id,account.password),{status:401});
+  assert.equal(db.prepare('SELECT count(*) n FROM auth_challenges').get()?.n,0);
+  assert.equal(db.prepare('SELECT count(*) n FROM auth_sessions').get()?.n,0);
+  db.close();
+});
+
 test('passive status requests and their rechecks never extend idle time or fresh authentication',async()=>{
   const {store,db,advance,enroll}=fixture();
   const {session}=await enroll();

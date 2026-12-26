@@ -1,10 +1,13 @@
+import {overrideDue} from './expired-order';
+import {RequestError} from './access';
+import {lastCancellation} from './cancellation-history';
 import {corporateIntake,corporateExtras,limitCorporate} from './corporate-intake';
 import {barTerms,corporateTerms} from './corporate-request';
 import type {PublicBookingFailureReason} from '@/lib/bookingFailureTracking';
 import {performancePhrase} from './experience-phrase';
 import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
 import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
-import {currentLink} from './balance-links';
+import {currentLinkDetails} from './balance-links';
 import {assertPublicAvailable} from './maintenance';
 import {validatedPromo,reservePromo} from './promotions';
 import {installCheckout,completeZeroOrder,expireHolds,holdOrder,checkoutProgress,decideLocalCheckout,fulfilCheckout} from './checkout';
@@ -26,6 +29,7 @@ import { performanceById, performances, settings } from './availability';
 import { atomic, audit, db } from './db';
 import { savedNotices } from './guest-copy';
 import { admissionCode, requireTicketStorage, verifyTicketBooking } from './admission';
+import {verifyAmendment} from './amend-proof';
 import { zones, type Venue } from './common';
 import { fits, isSoldOut, type GuestDraft, type GuestInfo, type GuestOrder, type Summary } from './guest-types';
 
@@ -178,6 +182,7 @@ export function ledger() {
     booking_id INTEGER UNIQUE REFERENCES bookings, summary TEXT NOT NULL, enquiry TEXT, duplicate TEXT UNIQUE,
     created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(actor,request)
   );
+  CREATE INDEX IF NOT EXISTS recent_guest_orders ON guest_orders(actor);
   CREATE TABLE IF NOT EXISTS guest_ticket_names (
     id INTEGER PRIMARY KEY REFERENCES tickets, name TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
   );`);
@@ -200,55 +205,94 @@ export function recoverGuest(actor: string, key: string) {
   return {ref:row ? String(row.ref) : null};
 }
 
+// The checkout summary records the original agreement, not a running account.
+// Always project paid, balance and the fees actually charged from the same read.
+const orderFields=`o.ref,o.summary,o.booking_id,b.status,b.total,b.paid,b.balance,b.guests,b.zone,
+  s.id AS showId,s.date,s.time,s.venue`;
+const visibleOrders=`FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
+  LEFT JOIN shows s ON s.id=b.show_id WHERE o.actor=? AND (o.booking_id IS NULL OR
+    (s.id IS NOT NULL AND b.imported=0 AND b.archived=0 AND b.status<>'pending_payment'))`;
+const paidReceipts=`LEFT JOIN receipts r ON r.booking_id=orders.booking_id AND r.status IN ('deposit_paid','fully_paid')`;
+const received=`coalesce(sum(r.fee),0) fee,coalesce(sum(r.amount),0) applied`;
+function currentSummary(row:Record<string,unknown>){
+  const summary:Summary=JSON.parse(String(row.summary));
+  if(!row.booking_id)return summary;
+  return {...summary,showId:Number(row.showId),date:String(row.date),time:String(row.time),venue:row.venue as Venue,
+    guests:Number(row.guests),section:zones[row.zone as keyof typeof zones]??summary.section,
+    total:Number(row.total),payment:Number(row.paid),balance:Number(row.balance),fee:Number(row.fee)};
+}
+function consistent(row:Record<string,unknown>){
+  return !row.booking_id||!['confirmed','checked_in'].includes(String(row.status))||
+    row.applied===row.paid&&Number(row.paid)+Number(row.balance)===row.total&&
+    [row.paid,row.balance,row.fee].every(n=>Number.isSafeInteger(n)&&Number(n)>=0);
+}
 export function ownOrders(actor: string) {
   if (!hasOrders()) return [];
-  return db().prepare(`SELECT ref, summary FROM guest_orders o WHERE actor=? AND (booking_id IS NULL OR
-    EXISTS(SELECT 1 FROM bookings b WHERE b.id=o.booking_id AND b.archived=0 AND b.status<>'pending_payment')) ORDER BY rowid DESC LIMIT 50`)
-    .all(actor).map(row => ({ref:String(row.ref), summary: JSON.parse(String(row.summary)) as Summary}));
+  return db().prepare(`WITH orders AS (
+    SELECT o.rowid seq,${orderFields} ${visibleOrders} ORDER BY o.rowid DESC LIMIT 50
+  ) SELECT orders.*,${received} FROM orders ${paidReceipts} GROUP BY seq ORDER BY seq DESC`)
+    .all(actor).map(row => ({ref:String(row.ref),summary:currentSummary(row),
+      status:consistent(row)?String(row.status??'received'):'review'}));
 }
 
 export function ownOrder(actor: string, ref: string): GuestOrder {
   check(hasOrders(), 'No matching booking found.',404);
   const connection = db();
-  const row = connection.prepare(`SELECT o.summary,o.booking_id,json_extract(o.enquiry,'$.corporate') corporate,b.status,b.total,b.paid,b.balance,b.gratuity,
-      b.details,b.source,b.payment,b.archived,b.guests,b.zone,s.id AS showId,s.date,s.time,s.venue,
-      (SELECT sum(r.fee) FROM receipts r WHERE r.booking_id=b.id AND r.status IN ('deposit_paid','fully_paid')) AS fee
-    FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
-    LEFT JOIN shows s ON s.id=b.show_id WHERE o.actor=? AND o.ref=?`).get(actor,ref);
+  const row = connection.prepare(`WITH orders AS (
+    SELECT ${orderFields},json_extract(o.enquiry,'$.corporate') corporate,b.gratuity,b.details,b.source,b.payment
+    ${visibleOrders} AND o.ref=?
+  ) SELECT orders.*,${received} FROM orders ${paidReceipts} GROUP BY orders.ref`).get(actor,ref);
   check(row, 'No matching booking found.', 404);
-  const summary: Summary = JSON.parse(String(row.summary));
+  check(consistent(row),'Review this booking before viewing tickets.',409);
+  const summary=currentSummary(row);
   if (!row.booking_id) return {...summary,corporate:row.corporate?JSON.parse(String(row.corporate)):undefined, ref, status:'received',tickets:[],notice:'',schedule:[],inclusions:[],paymentHeading:''};
-  check(row.showId && !row.archived && row.status!=='pending_payment', 'No matching booking found.',404);
   const venue = row.venue as Venue;
   const times = getCustomerExperienceTimes(settings(),venue);
   const schedule = times ? getCustomerExperienceScheduleRows(times) : [];
+  const details=JSON.parse(String(row.details));
+  const contacts=details.ticketContacts;
+  const active=row.status==='confirmed'||row.status==='checked_in';
+  const pendingOverride=active?overrideDue(Number(row.booking_id)):undefined;
+  const amendment=row.source==='online'&&row.status!=='cancelled'?verifyAmendment(Number(row.booking_id)):null;
+  check(!details.guestAmendment||row.status==='cancelled'||amendment,'Review this booking before viewing tickets.',409);
   const notice = ['confirmed','checked_in'].includes(String(row.status)) ? savedNotices({
     details:String(row.details), source:String(row.source), payment:String(row.payment),
     paid:Number(row.paid), balance:Number(row.balance), gratuity:Number(row.gratuity),
-  },String(row.date)).join('\n') : '';
-  const contacts = JSON.parse(String(row.details)).ticketContacts;
+  },String(row.date),!!amendment?.depositDue||!!pendingOverride).join('\n') : '';
   const hasPasses=connection.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admission_tickets'").get();
-  const tickets = connection.prepare(`SELECT t.id, n.name, n.revision, t.status, ${hasPasses?'a.ticket IS NOT NULL':'0'} AS issued
+  let tickets = !active||pendingOverride?[]:connection.prepare(`SELECT t.id, n.name, n.revision, t.status, ${hasPasses?'a.ticket IS NOT NULL':'0'} AS issued
     FROM tickets t JOIN guest_ticket_names n ON n.id=t.id
     ${hasPasses?'LEFT JOIN admission_tickets a ON a.ticket=t.id AND a.show_id=?':''}
     WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`)
-    .all(...(hasPasses?[row.showId]:[]),row.booking_id,Number(row.source==='admin'&&row.payment==='comp_vip'));
+    .all(...(hasPasses?[row.showId]:[]),row.booking_id,Number(row.source==='admin'&&row.payment==='comp_vip'||!!amendment));
+  // A saved pass may since have lost eligibility (e.g. unresolved buyout).
+  // Keep the account visible without offering unusable ticket controls.
+  if(!amendment?.depositDue&&tickets.some(t=>t.issued)){
+    try{verifyTicketBooking(ref,Number(row.showId))}
+    catch(error){
+      if(!(error instanceof RequestError))throw error;
+      tickets=[];
+    }
+  }
   const cancellation=row.status==='cancelled'&&connection.prepare("SELECT 1 FROM sqlite_schema WHERE name='cancellations'").get()?
-    connection.prepare('SELECT policy FROM cancellations WHERE booking_id=?').get(row.booking_id):undefined;
-  const details=JSON.parse(String(row.details));
-  const manageable=row.status==='confirmed'&&Number(row.total)>0&&!details.valueAllocation&&isGuestManageableStandardBooking({
+    connection.prepare(`SELECT policy FROM ${lastCancellation()} WHERE booking_id=?`).get(row.booking_id):undefined;
+  const manageable=row.status==='confirmed'&&tickets.length===row.guests&&tickets.every(t=>t.status==='valid')&&
+    !pendingOverride&&Number(row.total)>0&&!details.valueAllocation&&!amendment?.depositDue&&isGuestManageableStandardBooking({
     bookingOrigin:details.bookingOrigin,bookingSource:String(row.source),bookingStatus:String(row.status),
     paymentStatus:String(row.payment),corporateRequestId:details.corporateRequestId,
     performanceDate:String(row.date),performanceTime:String(row.time),now:new Date()});
-  const phrase=row.status==='confirmed'?performancePhrase(Number(row.showId)):null;
+  const phrase=row.status==='confirmed'&&tickets.length&&!amendment?.depositDue?performancePhrase(Number(row.showId)):null;
   const experience=phrase?{heading:phrase.heading,phrase:phrase.phrase,instruction:phrase.instruction}:undefined;
-  return {...summary, ref, experience, balanceLink:currentLink(actor,ref),manageable,cancellation:cancellation?JSON.parse(String(cancellation.policy)):undefined,status:String(row.status), payment:Number(row.paid), total:Number(row.total),
-    showId:Number(row.showId), date:String(row.date), time:String(row.time), venue, guests:Number(row.guests),
-    section:zones[row.zone as keyof typeof zones]??summary.section, fee:Number(row.fee??summary.fee),
+  const amounts=amendment?{barCredit:amendment.barCredit,forfeited:amendment.forfeited,
+    refundReview:amendment.refundReview,depositDue:amendment.depositDue}:undefined;
+  const link=active&&summary.balance>0?currentLinkDetails(actor,ref):undefined;
+  return {...summary,ref,experience,amendment:amounts,balanceLink:link?.id,linkAmount:link?.amount,manageable,
+    paymentRequired:pendingOverride||undefined,cancellation:cancellation?JSON.parse(String(cancellation.policy)):undefined,status:String(row.status),
     inclusions:getGuestVenueInclusions(venue), paymentHeading:standardPaymentAndGratuity.heading,
-    balance:Number(row.balance), notice, schedule, tickets:tickets.map(ticket=>{
+    notice, schedule, tickets:tickets.map(ticket=>{
       const id=Number(ticket.id);
-      return {id,name:String(ticket.name),revision:Number(ticket.revision),status:String(ticket.status),issued:!!ticket.issued&&row.status!=='cancelled',
+      return {id,name:String(ticket.name),revision:Number(ticket.revision),status:String(ticket.status),
+        issued:!!ticket.issued&&ticket.status==='valid'&&row.status==='confirmed'&&!amendment?.depositDue,
         email:contacts?.[id]?.email??'',mobile:contacts?.[id]?.mobile??''};
     })};
 }
@@ -365,11 +409,11 @@ export function placeGuest(actor:string,draft:GuestDraft,key:string,version:stri
 export function ticketPass(actor:string, ref:string, id:number) {
   const missing='Ticket unavailable.';
   check(typeof ref==='string' && Number.isSafeInteger(id) && hasOrders(),missing,404);
-  const row=db().prepare(`SELECT b.show_id,t.status FROM guest_orders o
+  const row=db().prepare(`SELECT b.id,b.show_id,t.status FROM guest_orders o
     JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN tickets t ON t.booking_id=b.id
     WHERE o.actor=? AND o.ref=? AND t.id=? AND b.archived=0 AND b.imported=0
       AND b.status IN ('confirmed','checked_in')`).get(actor,ref,id);
-  check(row,missing,404);
+  check(row&&!overrideDue(Number(row.id)),missing,404);
   const code=row.status==='valid'?admissionCode(id,Number(row.show_id)):null;
   if (code) verifyTicketBooking(ref,Number(row.show_id));
   return {status:String(row.status),code};
@@ -401,7 +445,7 @@ export function renameTicket(actor:string, ref:string, id:number, revision:numbe
       JOIN tickets t ON b.id=t.booking_id JOIN guest_ticket_names n ON n.id=t.id
       WHERE o.actor=? AND o.ref=? AND t.id=? AND t.status='valid' AND b.status='confirmed'
         AND b.archived=0 AND b.imported=0`).get(actor,ref,id);
-    check(ticket,unavailable,409);
+    check(ticket&&!overrideDue(Number(ticket.id)),unavailable,409);
     const details=JSON.parse(String(ticket.details));
     const before=details.ticketContacts?.[id]??{email:'',mobile:''};
     const after={email:email===undefined?before.email:normalized.email,mobile:mobile===undefined?before.mobile:normalized.phone};

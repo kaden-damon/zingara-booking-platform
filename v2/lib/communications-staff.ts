@@ -1,6 +1,7 @@
 import {atomic,audit,db} from './db';
 import {expectInput,owner,type Access} from './access';
 import {installDaily} from './communications-daily';
+import {accountVenues} from './accounts';
 import {staffVenues} from './staff';
 import type {Actor,Venue} from './common';
 
@@ -9,14 +10,17 @@ const definitions={
   'corporate-staff':['corporate-enquiry','New Corporate Enquiries'],
   'secret-staff':['secret-guest-list','The Secret Guest List'],
   'daily-waitlist':['daily-waitlist-reminder','Daily Waitlist Reminder'],
+  'attendance-confirmations':['attendance-confirmations','Attendance Confirmations'],
+  'invoice-request-reminders':['invoice-request-reminders','Invoice Request Reminders'],
   'review-alert':['new-review-alert','New Review Alerts'],
   'daily-review':['daily-review-summary','Daily Review Summary'],
 } as const;
 type Key=keyof typeof definitions;
 export type ReviewTopic='review-alert'|'daily-review';
-type Scope='enquiries'|'reviews';
-const section=(topic:Key):Scope=>topic==='review-alert'||topic==='daily-review'?'reviews':'enquiries';
-const managed=(topic:Key)=>topic==='corporate-staff'||topic==='review-alert';
+type Scope='enquiries'|'reviews'|'accounts'|'attendance';
+const section=(topic:Key):Scope=>topic==='attendance-confirmations'?'attendance':
+  topic==='invoice-request-reminders'?'accounts':topic==='review-alert'||topic==='daily-review'?'reviews':'enquiries';
+const managed=(topic:Key)=>topic==='attendance-confirmations'||topic==='invoice-request-reminders'||topic==='corporate-staff'||topic==='review-alert';
 type Recipient={id:string;version:number;copy:'to'|'cc'};
 type Rule={revision:number;recipients:Recipient[];after_id:number};
 function install(){
@@ -37,6 +41,11 @@ function install(){
   CREATE TRIGGER IF NOT EXISTS notice_copy_keep BEFORE DELETE ON staff_notice_copies BEGIN SELECT RAISE(ABORT,'Retain notice'); END;`);
 }
 export function noticeScope(user:Actor,scope:Scope='enquiries'){
+  if(scope==='attendance'){
+    const communications=staffVenues(user,'communications:manage');
+    return staffVenues(user,'bookings:manage').filter(v=>communications.includes(v)) as Venue[];
+  }
+  if(scope==='accounts')return accountVenues(user);
   if(scope==='reviews')return staffVenues(user,'communications:manage') as Venue[];
   const bookings=staffVenues(user,'bookings:manage'),waitlist=staffVenues(user,'waitlist:manage');
   return staffVenues(user,'communications:manage').filter(v=>bookings.includes(v)&&waitlist.includes(v)) as Venue[];
@@ -100,7 +109,7 @@ export function saveNotice(access:Access,input:Record<string,unknown>){
       audience.push({id:record.id,version:record.version,copy:record.copy});
     }
     expectInput(!audience.length||audience.some(row=>row.copy==='to'),'Choose a primary recipient or clear the route.');
-    const last=area==='reviews'?lastReviewSequence():Number(db().prepare('SELECT coalesce(max(id),0) n FROM outbox').get()?.n);
+    const last=area!=='enquiries'?lastReviewSequence():Number(db().prepare('SELECT coalesce(max(id),0) n FROM outbox').get()?.n);
     db().prepare('INSERT INTO staff_notice_routes VALUES(?,?,?,?,?,?)').run(venue,key,revision+1,user.id,last,JSON.stringify(audience));
     audit(user.id,'notification.routed',definitions[key][0],{venue,revision:revision+1,recipients:audience});
   },access.checkFresh);
@@ -116,6 +125,10 @@ function eligibleMembers(venue:string,topic:Key,current:Rule){
     const account=people.find(person=>person.id===r.id&&person.version===r.version&&person.venues.includes(venue as Venue));
     return account&&(managed(topic)||preference(account,topic).enabled);
   });
+}
+export function managementRouting(venue:Venue,topic:'invoice-request-reminders'|'attendance-confirmations'){
+  const current=exists('staff_notice_routes')?route(venue,topic):{revision:0,after_id:0,recipients:[]};
+  return {...current,recipients:current.recipients.length?eligibleMembers(venue,topic,current):[]};
 }
 export function reviewRouting(venue:Venue,topic:ReviewTopic){
   const current=exists('staff_notice_routes')?route(venue,topic):{revision:0,after_id:0,recipients:[]};

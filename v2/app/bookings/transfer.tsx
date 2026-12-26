@@ -16,6 +16,7 @@ export function Transfer({reference,show}:{reference:string;show:number}){
   const router=useRouter();
   const key=useRef('');
   const busy=useRef(false);
+  const choice=options?.shows.find(d=>d.id===Number(selected));
 
   async function load(){
     if(busy.current)return;
@@ -35,16 +36,19 @@ export function Transfer({reference,show}:{reference:string;show:number}){
     finally{busy.current=false;setPending(false)}
   }
 
-  async function move(event:FormEvent){
+  async function move(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    const dest=options?.shows.find(d=>d.id===Number(selected));
+    const dest=choice;
     if(!dest||!options||busy.current)return;
+    const form=new FormData(event.currentTarget);
     busy.current=true;
     setPending(true);setError('');
     key.current ||= crypto.randomUUID();
     try{
       const r=await fetch('/api/bookings/transfer',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({ref:reference,revision:options.revision,request:key.current,destination:dest.id,signature:dest.signature})});
+        body:JSON.stringify({ref:reference,revision:options.revision,request:key.current,destination:dest.id,signature:dest.signature,
+          restrictedShowApprovalReason:dest.restricted?form.get('approval'):undefined,
+          twoSeaterOverrideReason:dest.twoSeaterOverride?form.get('override'):undefined})});
       const result=await r.json();
       if(!r.ok){setError(result.error||'Check the saved booking before retrying.');return}
       if(result.ref!==reference||result.show!==dest.id)throw new Error();
@@ -62,9 +66,15 @@ export function Transfer({reference,show}:{reference:string;show:number}){
           setSelected(e.target.value);setError('');key.current='';
         }}>
           <option value="">Choose a performance</option>
-          {options.shows.map(d=><option key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}</option>)}
+          {options.shows.map(d=><option key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}{d.restricted?' · Special event':''}</option>)}
         </select></label>:<p>No eligible performances.</p>}
-      {!!options.shows.length&&<p>Keep the tickets and price. The table carries over only if the same table fits and is free.</p>}
+      {choice?.restricted&&<label key={'approval'+selected}>Management approval reason
+        <input name="approval" required minLength={3} maxLength={500} disabled={pending} className="field"
+          onChange={()=>{key.current='';setError('')}}/></label>}
+      {choice?.twoSeaterOverride&&<label key={'override'+selected}>Two-guest override reason
+        <input name="override" required minLength={3} maxLength={500} disabled={pending} className="field"
+          onChange={()=>{key.current='';setError('')}}/></label>}
+      {!!options.shows.length&&<p>{options.unissued?'Payment required. This move issues no tickets.':'Keep the tickets and price.'} The table carries over only if the same table fits and is free.</p>}
       <div className={s.actions}>
         {!!options.shows.length&&<button className="primary" disabled={!selected||pending}>{pending?'Moving…':'Move booking'}</button>}
         <button type="button" className="secondary" disabled={pending} onClick={()=>{setOptions(undefined);setError('')}}>Cancel</button>

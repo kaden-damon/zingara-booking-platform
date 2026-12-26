@@ -9,7 +9,7 @@ export default async function Floor({searchParams}: {searchParams: Promise<{show
   const staff = await requireActor();
   if (!canStaff(staff,'tables:manage')) redirect('/');
   const {show,booking} = await searchParams;
-  const reference=typeof booking==='string' && /^ZNG-[A-Z0-9]{6}$/.test(booking)?booking:'';
+  const reference=typeof booking==='string' && /^ZNG-(?:[A-Z0-9]{6}|[A-F0-9]{8})$/.test(booking)?booking:'';
   const choices = shows().filter(s=>canStaff(staff,'tables:manage',s.venue) && !['archived','venue_closure'].includes(s.status));
   const now = new Date().getTime();
   const selected = show ? choices.find(s=>s.id===Number(show)) :

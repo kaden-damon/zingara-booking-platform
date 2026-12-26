@@ -29,6 +29,8 @@ export async function managementCheck(page,qa){
   await page.goto('/payments?ref='+ref);
   await main.getByLabel('Amount received (R)').fill('11.99');
   await main.getByLabel('Bank reference').fill('Fictional '+ref);
+  await page.getByLabel('Evidence note',{exact:true}).fill('Fictional statement checked');
+  await page.getByLabel('I confirm this EFT was received.').check();
   const payment=async name=>{
     const event=page.waitForResponse(r=>r.url().endsWith('/api/bookings/payment'));
     await click(name);assert.equal((await event).status(),200);
@@ -58,6 +60,8 @@ export async function managementCheck(page,qa){
   assert.equal(qa.prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='cancelled'").get(original.id).n,2);
   await page.goto('/payments/reviews');
   await main.getByRole('link',{name:new RegExp(ref)}).click();
+  await main.getByRole('button',{name:'Check refund evidence'}).click();
+  await main.getByText('PayFast refunds are not enabled for this environment.').waitFor();
   await main.getByLabel('Accounts review note').fill('Awaiting review of the fictional receipt.');
   const saved=request('review');
   await click('Save review');
@@ -65,4 +69,38 @@ export async function managementCheck(page,qa){
   await main.getByText(/Awaiting review of the fictional receipt\..*UTC/).waitFor();
   assert.equal(qa.prepare('SELECT count(*) n FROM cancellation_reviews WHERE booking_id=?').get(original.id).n,1);
   console.log('Mobile-verified guest transfer, cancellation replay, ticket withdrawal, preserved cents and Accounts review passed');
+}
+
+export async function reinstatementCheck(page,qa){
+  const {ref,id}=qa.prepare(`SELECT b.ref,b.id FROM bookings b JOIN cancellation_reviews r ON r.booking_id=b.id
+    WHERE b.status='cancelled' AND b.source='online' AND b.imported=0 AND b.paid>0 ORDER BY b.id DESC LIMIT 1`).get();
+  const original=()=>qa.prepare('SELECT id,amount,fee,status FROM receipts WHERE booking_id=? ORDER BY id').all(id);
+  const tickets=()=>qa.prepare('SELECT t.id,a.digest FROM tickets t JOIN admission_tickets a ON a.ticket=t.id WHERE t.booking_id=? ORDER BY t.id').all(id);
+  const paymentEvidence=original(),passes=JSON.stringify(tickets());
+  const response=await page.goto('/bookings?selected='+ref);
+  assert.equal(response.headers()['x-z2-qa'],'1');
+  const panel=page.getByRole('dialog',{name:'Booking details'});
+  const click=name=>panel.getByRole('button',{name,exact:true}).click();
+  await click('Reinstate Booking');
+  await click('Check payment and capacity');
+  await panel.getByText(/Restore the original tickets/).waitFor();
+  const save=page.waitForResponse(r=>r.url().endsWith('/api/bookings/reinstate')&&r.request().postDataJSON().action==='reinstate');
+  await click('Confirm reinstatement');
+  assert.equal((await save).status(),200);
+  await panel.getByText('Booking reinstated',{exact:true}).waitFor();
+  assert.equal(qa.prepare('SELECT count(*) n FROM tables WHERE booking_id=?').get(id).n,0);
+  assert.ok(passes===JSON.stringify(tickets()));
+  await page.goto('/book?ref='+ref);
+  await page.getByRole('heading',{name:'Booking confirmed'}).waitFor();
+  await page.goto('/payments?ref='+ref);
+  const main=page.getByRole('main');
+  await main.getByRole('button',{name:'Cancel Booking'}).click();
+  await main.getByLabel('Cancellation reason').fill('Second fictional cancellation.');
+  await main.getByRole('button',{name:'Confirm Cancellation'}).click();
+  await main.getByText(/Second fictional cancellation\..*UTC/).waitFor();
+  assert.deepEqual(original(),paymentEvidence);
+  assert.ok(passes===JSON.stringify(tickets()));
+  for(const name of ['cancellations','reinstatements','subsequent_cancellations','cancellation_reviews'])
+    assert.equal(qa.prepare('SELECT count(*) n FROM '+name+' WHERE booking_id=?').get(id).n,1);
+  console.log('Reinstatement, original ticket identities and second cancellation with retained history passed');
 }

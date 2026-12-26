@@ -197,7 +197,7 @@ test('a payment posted between inspection and entry forces fresh server verifica
   const {ref}=order(1);
   const early=ready(1,ref);
   const record=paymentRecord(access.user,ref);
-  recordEft(access,{ref,version:record.version,amount:'2100',request:randomUUID(),bank:'EFT-PROOF-1',received:'2026-12-01'});
+  recordEft(access,{confirmed:true,note:'Checked test receipt',ref,version:record.version,amount:'2100',request:randomUUID(),bank:'EFT-PROOF-1',received:'2026-12-01'});
   assert.throws(()=>processAdmission(access,early),{status:409});
   assert.equal(inspect(1,ref).balance,0);
   assert.equal(processAdmission(access,ready(1,ref)).admitted,3);
@@ -209,7 +209,7 @@ test('a checked-in party can settle the outstanding balance once without reopeni
   assert.equal(processAdmission(access,all).record.balance,210000);
   const record=paymentRecord(access.user,ref);
   assert.equal(record.eligible,true);
-  const proof={ref,version:record.version,amount:'2100',request:randomUUID(),bank:'EFT-PROOF-2',received:'2026-12-01'};
+  const proof={ref,confirmed:true,note:'Checked test receipt',version:record.version,amount:'2100',request:randomUUID(),bank:'EFT-PROOF-2',received:'2026-12-01'};
   assert.equal(recordEft(access,proof).replay,false);
   assert.equal(recordEft(access,proof).replay,true);
   assert.equal(paymentRecord(access.user,ref).eligible,false);

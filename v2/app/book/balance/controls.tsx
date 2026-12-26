@@ -1,5 +1,6 @@
 'use client';
 import {useRef,useState} from 'react';
+import GuestDepositLinkControl from '@/app/admin/GuestDepositLinkControl';
 import {useRouter} from 'next/navigation';
 import type {linkPanel} from '../../../lib/balance-links';
 import {money} from '../../../lib/common';
@@ -9,16 +10,17 @@ const url=(id:string)=>'/book/balance?link='+id;
 function useChange(reference:string){
   const router=useRouter(),key=useRef({action:'',request:''});
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
-  async function submit(action:string,value:string){
+  async function submit(action:string,value:string,guests?:number){
     if(busy)return;
     setError('');setMessage('');setBusy(true);
     try{
       if(action==='copy'){
         await navigator.clipboard.writeText(location.origin+url(value));setMessage('Link copied.');return;
       }
-      if(key.current.action!==action+value)key.current={action:action+value,request:crypto.randomUUID()};
+      const operation=JSON.stringify([action,value,guests]);
+      if(key.current.action!==operation)key.current={action:operation,request:crypto.randomUUID()};
       const response=await fetch('/api/book/balance',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,ref:reference,request:key.current.request,...(action==='create'?{revision:value}:{id:value})})});
+        body:JSON.stringify({action,guests,ref:reference,request:key.current.request,...(action.startsWith('create')?{revision:value}:{id:value})})});
       if(response.status===401||response.status===403){setError('Please sign in again.');return}
       const result=await response.json();
       if(!response.ok){setError(result.error);return}
@@ -38,14 +40,18 @@ export function Links({panel,fresh}:{panel:NonNullable<ReturnType<typeof linkPan
   return <section className={s.card}>
     <h2>Payment links</h2>
     {!fresh&&<a className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+panel.ref)}>Sign in again to manage links</a>}
+    {fresh&&!active&&panel.eligible&&panel.deposit>0&&<button disabled={busy} className="secondary" onClick={()=>submit('create-deposit',panel.revision)}>Create deposit link · {money(panel.deposit)}</button>}
     {fresh&&!active&&panel.eligible&&<button disabled={busy} className="secondary" onClick={()=>submit('create',panel.revision)}>Create balance link · {money(panel.amount)}</button>}
+    {fresh&&panel.eligible&&panel.guests>0&&<div className={s.form}>
+      <GuestDepositLinkControl key={panel.revision} busy={busy} guestCount={panel.guests} onCreate={guests=>void submit('create-guest-deposit',panel.revision,guests)}/>
+    </div>}
     {active&&<div className={s.form}>
       <label>Guest sign-in required<input className="field" readOnly value={'http://localhost:4270'+url(active.id)}/></label>
       <div className={s.actions}>
         <button disabled={busy} className="secondary" onClick={()=>submit('copy',active.id)}>Copy link</button>
         {fresh&&<>
-          <button disabled={busy} className="secondary" onClick={()=>submit('send',active.id)}>Send to guest inbox</button>
-          <button disabled={busy} className="secondary" onClick={()=>submit('revoke',active.id)}>Revoke link</button>
+          {panel.canSend&&<button disabled={busy} className="secondary" onClick={()=>submit('send',active.id)}>Send to guest inbox</button>}
+          {panel.canRevoke&&<button disabled={busy} className="secondary" onClick={()=>submit('revoke',active.id)}>Revoke link</button>}
         </>}
       </div>
     </div>}

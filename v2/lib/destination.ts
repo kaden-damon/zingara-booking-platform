@@ -16,18 +16,19 @@ export function returnTo(candidate:unknown){
   const target=new URL(candidate,'http://localhost:4270');
   const fields:Record<string,string[]>={
     '/reports/forecast':['venue','scope','performanceFrom','performanceTo','performanceId','dayOfWeek','seatingZone','bookingType','bookingStatus','paymentStatus','source'],
-    '/quotes':['ref','page'],'/book/quotation':['ref','version'],'/training':[],'/issues':['venue','id','status','page','mine'],'/audit':['venue','older','outcome'],'/reports/failures':['from','to','venue','performanceDate','zone','reason','page'],'/reports/tickets':['venue','from','to','bookingType','paymentStatus','performanceId','page'],'/reports/financial':['show','venue','from','to'],'/customers':['id','venue','page'],'/calendar':['month','venue','show'],'/floor':['show','booking'],'/complimentary':['show','ref'],'/bookings':['promo','show','selected','page','archived'],
-    '/book/balance':['link'],'/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments':['ref'],'/payments/reviews':[],'/payments/reconciliation':['venue','id'],
+    '/corporate':['ref','mode','show','enquiry'],'/quotes':['ref','page'],'/book/quotation':['ref','version'],'/training':[],'/issues':['venue','id','status','page','mine'],'/audit':['venue','older','outcome'],'/reports/failures':['from','to','venue','performanceDate','zone','reason','page'],'/reports/tickets':['venue','from','to','bookingType','paymentStatus','performanceId','page'],'/reports/financial':['show','venue','from','to'],'/customers':['id','venue','page'],'/calendar':['month','venue','show'],'/floor':['show','booking'],'/complimentary':['show','ref'],'/bookings':['promo','show','selected','page','archived'],
+    '/book/balance':['link'],'/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments/accounts':['ref','venue','version','page','booking','new','requests'],'/payments':['ref'],'/payments/reviews':[],'/payments/reconciliation':['venue','id'],
     '/communications/reviews/guest':['invitation'], '/communications/reviews':['id'], '/communications/reviews/notifications':[],'/communications/reviews/report':['month','venue','basis'],
-    '/communications/staff':[],'/communications/compose':['ref'],'/communications/daily':[],'/communications':['mine','id','page','issues'],'/enquiries':['show'],'/enquiries/secret':[],'/reports':['show','promo'],
-    '/arrivals':['show'],'/arrivals/manifest':['show'],'/settings':[],'/settings/promotions':[],'/operations':['period','booking'],'/operations/maintenance':[],'/security':[]
+    '/communications/operations':['venue'],'/communications/staff':[],'/communications/compose':['ref'],'/communications/daily':[],'/communications':['mine','id','page','issues'],'/enquiries':['show'],'/enquiries/secret':[],'/reports':['show','promo'],
+    '/arrivals':['show'],'/arrivals/manifest':['show','kind'],'/settings':[],'/settings/promotions':[],'/operations':['period','booking'],'/operations/maintenance':[],'/security':[]
   };
   if(!Object.hasOwn(fields,target.pathname))return '/';
   const query=new URLSearchParams();
   for(const k of fields[target.pathname]){
     const value=target.searchParams.get(k);
     if(!value||target.searchParams.getAll(k).length!==1)continue;
-    if(k==='dayOfWeek'?/^[0-6](,[0-6]){0,6}$/.test(value):
+    if(k==='kind'?['floor','daily'].includes(value):
+      k==='dayOfWeek'?/^[0-6](,[0-6]){0,6}$/.test(value):
       k==='seatingZone'?['all','Golden Circle','Middle Ring','Private Booths','Royal Balcony'].includes(value):
       /^[\w-]{1,90}$/.test(value))query.set(k,value);
   }

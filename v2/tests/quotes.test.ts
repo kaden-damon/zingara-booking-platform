@@ -18,7 +18,7 @@ import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
 import {changeStaff} from '../lib/staff';
 import {assertPublicAvailable,maintenanceState,saveMaintenance} from '../lib/maintenance';
-import {changeQuote,guestQuotes,quoteDesk,quotePdf} from '../lib/quotes';
+import {changeQuote,guestQuotes,quoteDesk,quotePdf,requestedQuoteBatch} from '../lib/quotes';
 
 process.env.Z2_MEMORY='1';
 const store=db();
@@ -529,4 +529,35 @@ test('existing quotation consent remains available under a public pause without 
     assert.throws(()=>changeQuote(buyer,command('request-invoice')),{status:403});
     assert.deepEqual(activity(),before);
   }finally{pause(false)}
+});
+
+test('recorded acceptance remains staff-only, fixes the accepted revision and never manufactures guest consent or issuance',()=>{
+  for(const issued of [false,true]){
+    const {ref,draft,buyer,command}=enquiry();
+    changeQuote(admin,draft);
+    if(issued)changeQuote(admin,command('issue'));
+    const accept={...command('record-acceptance'),acceptedBy:'Fictional Coordinator',evidence:'Signed fictional email, revision 1'};
+    assert.throws(()=>changeQuote(buyer,accept),{status:403});
+    assert.throws(()=>changeQuote(admin,{...accept,evidence:' '}),{status:400});
+    assert.throws(()=>changeQuote(admin,{...accept,acceptedBy:'X'.repeat(201)}),{status:400});
+    assert.throws(()=>changeQuote(admin,{...accept,version:2}),{status:409});
+    let n=0;
+    assert.throws(()=>changeQuote({...admin,checkFresh(){if(++n===2)throw Error('expired')}},accept),/expired/);
+    assert.equal(quoteDesk(admin,ref).acceptance,undefined);
+    assert.equal(changeQuote(admin,accept).replay,false);
+    assert.equal(changeQuote(admin,accept).replay,true);
+    assert.throws(()=>changeQuote(admin,{...accept,evidence:'Changed'}),{status:409});
+    assert.throws(()=>changeQuote(admin,{...draft,...command('draft')}),{status:409});
+    assert.throws(()=>changeQuote(admin,{...accept,request:randomUUID()}),{status:409});
+    const saved=quoteDesk(admin,ref);
+    assert.deepEqual({...saved.acceptance},{acceptedBy:accept.acceptedBy,evidence:accept.evidence,recorder:admin.user.name});
+    assert.equal(saved.quotes[0].status,'accepted');
+    assert.equal(saved.notifications.some(n=>n.ref===ref),false);
+    assert.equal(guestQuotes(buyer,ref).length,issued?1:0);
+    assert.equal(JSON.stringify(guestQuotes(buyer,ref)).includes(accept.evidence),false);
+    assert.throws(()=>store.prepare('DELETE FROM quote_acceptance_evidence WHERE request=?').run(accept.request),/Immutable/);
+    changeQuote(admin,command('request-invoice'));
+    assert.ok(requestedQuoteBatch('cape-town',1,0,Date.now()).rows.some(r=>r.ref===ref));
+    assert.equal(store.prepare('SELECT booking_id FROM guest_orders WHERE ref=?').get(ref)?.booking_id,null);
+  }
 });

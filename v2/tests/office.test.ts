@@ -41,7 +41,7 @@ function purchase(day='2099-02-10'){
 }
 function input(ref:string,amount='100.01'){
   const {version}=paymentRecord(owner,ref);
-  return {ref,amount,version,bank:randomUUID(),received:'2026-01-05',request:randomUUID()};
+  return {ref,amount,version,confirmed:true,note:'Checked test receipt',bank:randomUUID(),received:'2026-01-05',request:randomUUID()};
 }
 test('a scheduled queue before the first booking never makes an unknown attendance link valid',()=>{
   dispatch();

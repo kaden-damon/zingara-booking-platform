@@ -37,13 +37,14 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Ticket Sales</h1></div>
       <Link className="secondary" href="/reports" prefetch={false}>Booking report</Link>
     </div>
-    <p className={s.sub}>Paid ticket entitlements by booking sale date in SAST. Current paid and outstanding values follow the selected booking cohort.</p>
+    <p className={s.sub}>Ticket entitlements on paid and deposit-paid bookings by sale date in SAST. Amounts reflect current payments and balances.</p>
     <SalesFilters key={link(page)} filters={filters} performances={performances} ranges={ranges} permitted={permitted} pageSize={pageSize}>
       <div className={s.tiles}>{[['Tickets sold',summary.ticketsSold],['Bookings',summary.bookings],
         ['Booking value',cash(summary.bookingValue)],['Current paid',cash(summary.amountPaid)],
         ['Outstanding',cash(summary.outstanding)]].map(([k,v])=>
           <div key={k} className={s.tile}><span>{k}</span><strong>{v}</strong></div>)}</div>
-      <p className={s.sub}>Excluded in this sale range and venue scope · {excluded.complimentary} complimentary, {excluded.inactiveLifecycle} inactive,
+      {report.mixed.complimentary>0&&<p className={s.sub}>Tickets sold include {report.mixed.paid} Paid and {report.mixed.complimentary} COMP tickets from mixed bookings.</p>}
+      <p className={s.sub}>Excluded in this sale range and venue scope · {excluded.complimentary} complimentary bookings, {excluded.inactiveLifecycle} inactive,
         {' '}{excluded.importedUnreliableSaleDate} imports without a reliable sale time and {report.unsupportedBuyouts} buyouts without ticket evidence.
         {' '}Imported counts use the recorded day. Unpaid bookings contribute no sold tickets.</p>
       {!totalRows?<p>No matching bookings.</p>:<>
@@ -65,7 +66,7 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
             <td>{row.saleDate}</td><td>{manage?<Link prefetch={false} className={s.link}
               href={'/bookings?'+new URLSearchParams({q:row.bookingReference,selected:row.bookingReference})}>{row.bookingReference}</Link>:row.bookingReference}</td>
             <td>{row.customerName}</td><td>{venues[row.venue]}</td><td>{row.bookingType}</td><td>{row.paymentStatus.replaceAll('_',' ')}</td>
-            <td>{row.ticketEntitlements}</td><td>{cash(row.bookingValue)}</td><td>{cash(row.amountPaid)}</td><td>{cash(row.outstanding)}</td>
+            <td>{row.ticketEntitlements}{row.allocation&&<small>{row.allocation}</small>}</td><td>{cash(row.bookingValue)}</td><td>{cash(row.amountPaid)}</td><td>{cash(row.outstanding)}</td>
             <td>{row.performanceDate} · {row.performance}</td>
           </tr>)}</tbody>
         </table></div>

@@ -6,6 +6,7 @@ import {floorVenue,readFloorInTransaction} from './floor-store';
 import {states,statuses} from './register';
 import {readBookingContact} from './register-edits';
 import {assertShow} from './staff';
+import {attendee} from './floor-model';
 
 const stale='This booking or floor changed. Review the latest floor.';
 const selectionError='Choose a booking on this floor.';
@@ -20,15 +21,11 @@ function selection(params:URLSearchParams){
     return value;
   }
   const reference=params.get('reference')??'';
-  expectInput(/^ZNG-[A-Z0-9]{6}$/.test(reference),selectionError);
+  expectInput(/^ZNG-(?:[A-Z0-9]{6}|[A-F0-9]{8})$/.test(reference),selectionError);
   return {show:id('show'),revision:id('revision'),party:id('party'),reference};
 }
 
 const text=(value:unknown)=>typeof value==='string'?value.trim():'';
-function attendee(value:unknown){
-  const name=text(value);
-  return /^(guest\s*\d+|unnamed guest(\s*\d+)?)$/i.test(name)?'':name;
-}
 
 function namedTicket(party:number,ref:string){
   const store=db();

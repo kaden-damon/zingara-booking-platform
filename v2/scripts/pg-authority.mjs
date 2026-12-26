@@ -252,10 +252,100 @@ async function save(pg,fixture,index) {
   }
 }
 
+// The December release records an optional answer, never a rate or a new
+// sale. Compare identical authorised edits with no answer, yes and no.
+async function verifyGratuity(pg,base) {
+  const show=await one(pg,`insert into shows(name,venue,date,time)
+    values ('QA gratuity','cape-town',current_date+100,'19:00') returning id`);
+  const fixture={...base,show:show.id};
+  const actor=fixture.staff[0];
+  const answer=(booking,value,user=actor)=>{
+    const request=operational(booking,user);
+    if (value!==undefined) request.p_operational_components._guestGratuityAccepted=value;
+    return request;
+  };
+  const record=async (booking,request)=>{
+    const prior=await evidence(pg,booking);
+    await call(pg,'operational',request);
+    await assertActor(pg,request,'booking.financial-reconciliation');
+    await assertActor(pg,request,'booking.commercial-exception');
+    assert.ok(JSON.stringify(prior)===JSON.stringify(await evidence(pg,booking)));
+    const row=await one(pg,`select b.updated_at::text revision,b.service_fee fee,
+      substring(b.notes from 26)::jsonb meta,e.before_values previous,e.after_values current_values,
+      (select count(*)::int from payments p where p.booking_id=b.id) receipts
+      from bookings b join audit_events e on e.entity_id=b.id::text
+      where b.id=$1 and e.request_id=$2 and e.action='booking.commercial-exception'`,
+      [booking.id,request.p_request_id]);
+    const {meta,previous,current_values:current}=row;
+    assert.equal(row.receipts,1);
+    assert.equal(Number(row.fee),request.p_operational_components.gratuityAmount);
+    assert.equal(current.total_amount,request.p_total_amount);
+    assert.equal(meta.serviceFeeAmount,Number(row.fee));
+    assert.equal(meta.totalPrice,request.p_total_amount);
+    assert.ok(!JSON.stringify([meta,current]).includes('_guestGratuityAccepted'));
+    assert.ok(JSON.stringify(current.gratuityAcceptance)===JSON.stringify(meta.gratuityAcceptance??null));
+    return {meta,previous,revision:row.revision};
+  };
+  let saved;
+  for (const [index,value] of [undefined,true,false].entries()) {
+    const booking=await seed(pg,fixture,'QA-GRAT-'+index);
+    const request=answer(booking,value);
+    const {meta,previous,revision}=await record(booking,request);
+    assert.deepEqual(await balance(pg,booking),{guests:2,state:'fully_paid',subtotal:'1000.01',
+      total:'1050.01',paid:'1200.00',due:'0.00',link:'revoked'});
+    assert.equal(previous.gratuityAcceptance,null);
+    if (value===undefined) assert.ok(!Object.hasOwn(meta,'gratuityAcceptance'));
+    else {
+      const consent=meta.gratuityAcceptance;
+      assert.equal(consent.accepted,value);
+      assert.equal(consent.showGratuityAmount,50);
+      assert.equal(consent.totalAmount,1050.01);
+      assert.ok(consent.staffProfileId===actor.id);
+      assert.ok(Number.isFinite(Date.parse(consent.recordedAt)));
+      assert.equal(consent.recordedAt,meta.operationalFinancialAgreement.recordedAt);
+      if (value) saved={booking:{...booking,revision},consent};
+    }
+  }
+
+  // A later edit with no answer keeps the historical basis and original
+  // operator. It does not retarget the previous answer to the new price.
+  const {booking,consent}=saved;
+  const malformed=[null,'true',1,{},[]];
+  for (const value of malformed) await rejects(pg,()=>call(pg,'operational',answer(booking,value)),
+    'GRATUITY_ACCEPTANCE_INVALID');
+  await rejects(pg,()=>call(pg,'operational',answer(booking,true,fixture.staff[10])),
+    'RECONCILIATION_PERMISSION_REQUIRED');
+  await rejects(pg,()=>pg.query("update bookings set notes='__zingara_booking_meta__:{' where id=$1",
+    [booking.id]),'OPERATIONAL_EVIDENCE_CANNOT_BE_CHANGED');
+  const revise=answer(booking,undefined,fixture.staff[1]);
+  revise.p_total_amount=1200;
+  Object.assign(revise.p_operational_components,{ticketAmount:1200,gratuityAmount:0});
+  const {meta,previous,revision}=await record(booking,revise);
+  assert.ok([previous,meta].every(row=>JSON.stringify(row.gratuityAcceptance)===JSON.stringify(consent)));
+  await rejects(pg,()=>call(pg,'operational',answer(booking,false)),'BOOKING_REVISION_CHANGED');
+  const zero={...revise,p_request_id:randomUUID(),p_expected_updated_at:revision,
+    p_operational_components:{...revise.p_operational_components,_guestGratuityAccepted:true}};
+  const unchanged=await balance(pg,booking);
+  const result=await record(booking,zero);
+  assert.deepEqual(await balance(pg,booking),unchanged);
+  assert.ok(JSON.stringify(result.previous.gratuityAcceptance)===JSON.stringify(consent));
+  assert.equal(result.meta.gratuityAcceptance.accepted,true);
+  assert.equal(result.meta.gratuityAcceptance.showGratuityAmount,0);
+  assert.equal(result.meta.gratuityAcceptance.totalAmount,1200);
+  assert.ok(result.meta.gratuityAcceptance.staffProfileId===fixture.staff[1].id);
+  for (const kind of ['corporate','import','complimentary']) {
+    const request=answer(await seed(pg,fixture,'QA-GRAT-'+kind.toUpperCase(),kind),false);
+    if (kind==='complimentary') request.p_amount_paid=0;
+    await rejects(pg,()=>call(pg,'operational',request),'GRATUITY_ACCEPTANCE_INVALID');
+  }
+  return {gratuityAnswers:3,gratuityOmitted:2,gratuityInvalid:malformed.length,gratuityNonstandardDenied:4};
+}
+
 export async function verifyAuthority(pg) {
   const fixture=await prepare(pg);
   await rights(pg,fixture);
   for (const index of [0,1,2,3,4,5,6,7,8,9,11]) await save(pg,fixture,index);
+  const gratuity=await verifyGratuity(pg,fixture);
   await overloads(pg,fixture);
   await financialBranches(pg,fixture);
   await cancellation(pg,fixture);
@@ -264,7 +354,7 @@ export async function verifyAuthority(pg) {
   const restored=await verifyReinstatement(pg,fixture,{one,seed,assignment,rejects,snapshot});
   const accounts=await verifyAccounts(pg,fixture);
   const races=pg.connect?await concurrentChanges(pg,fixture):{};
-  return {...races,...links,...restored,...accounts,serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
+  return {...races,...links,...restored,...accounts,...gratuity,serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};
 }
@@ -431,6 +521,9 @@ async function agreement(pg,fixture,operator) {
     company_id,contact_customer_id,package_id,package_snapshot,expected_guest_count)
     values (2,2,2,1000,$1,150,1275,$2,125,$3,$4,$5,$6,'{}',2)`,
     [booking.id,operator.id,fixture.show,company.id,fixture.customer,pkg.id]);
+  const consent={...operational(booking,operator),p_amount_paid:0};
+  consent.p_operational_components._guestGratuityAccepted=true;
+  await rejects(pg,()=>call(pg,'operational',consent),'GRATUITY_ACCEPTANCE_INVALID');
   const components={originalBase:1000,discount:100,vat:135,gratuity:125,
     addons:[{id:'custom-qa',name:'QA item',description:'Fixture',amount:17.35}],
     requirements:{strictlyHalaal:0,kosher:0,sourceQuantity:'QA'},

@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import ExcelJS from 'exceljs';
 import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {audit,db} from '../lib/db';
 import {dailyManifest} from '../lib/manifest';
-import {manifestView} from '../lib/manifest-filter';
+import {manifestFloor,manifestView} from '../lib/manifest-filter';
+import {manifestWorkbook} from '../lib/manifest-workbook';
+import {installAuth} from '../lib/auth-store';
+import {changeStaff} from '../lib/staff';
+import {changeBookingLock} from '../lib/booking-locks';
+import {amendGuests,type AmendmentPreview} from '../lib/amend';
 import {processAdmission} from '../lib/admission';
 import {placeGuest,reviewGuest,ticketPass,renameTicket} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
@@ -103,9 +109,91 @@ test('current RSVPs, guest names, admissions and settlement are independent and 
   assert.equal(arrival.selected[0].status,'checked_in');
   assert.deepEqual(arrival.totals,{guests:2,entered:2,review:0,balance:140000});
   const payment=paymentRecord(actor,ref);
-  recordEft(access,{ref,version:payment.version,request:randomUUID(),bank:'EFT-MANIFEST',received:'2026-01-01',amount:'1400'});
+  recordEft(access,{confirmed:true,note:'Checked test receipt',ref,version:payment.version,request:randomUUID(),bank:'EFT-MANIFEST',received:'2026-01-01',amount:'1400'});
   const before=store.prepare('SELECT total_changes() n').get()?.n;
   assert.deepEqual(view(3,ref,'arrived').totals,{guests:2,entered:2,review:0,balance:0});
   assert.equal(view(3,'','active','','','balance').selected[0].ref,'OTHER-TIME');
   assert.equal(store.prepare('SELECT total_changes() n').get()?.n,before);
+});
+
+test('manifest excludes only retired Standard tickets with bound amendment evidence, preserving bar credit',()=>{
+  installAuth(store);
+  const session={...access,user:{...actor,id:'owner'}};
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,'local','unused','paired')").run(session.user.id,actor.name,actor.role);
+  const draft:GuestDraft={kind:'booking',showId:3,venue:'cape-town',zone:'golden-circle',
+    guests:3,first:'Arden',last:'Lake',email:'lake@example.invalid',phone:'+27 82 123 4567',company:'',callback:false,
+    attending:'',requests:'',meals:{},consent:true,ageVersion:ageRestrictionPolicy.version};
+  const {ref,tickets}=placeGuest('other',draft,randomUUID(),reviewGuest(draft).version,true);
+  renameTicket('other',ref,tickets[2].id,1,'Retired Person');
+  const editor=randomUUID(),lockId=changeBookingLock(session,{ref,action:'acquire',editor}).lock!.id;
+  const input={ref,editor,lockId,previous:3,guests:2,disposition:'bar-credit'};
+  const previous=amendGuests(session,{...input,action:'preview'}) as AmendmentPreview;
+  amendGuests(session,{...input,action:'save',reason:'Fictional guest list change',revision:previous.revision,request:randomUUID()});
+  const row=view(3,ref).selected[0];
+  assert.deepEqual([row.entered,row.valid,row.guests,row.barCredit,row.balance],[0,2,2,55000,140000]);
+  assert.ok(!row.names.includes('Retired Person'));
+  store.prepare("UPDATE tickets SET status='cancelled' WHERE id=?").run(tickets[1].id);
+  assert.equal(view(3,ref).selected[0].valid,null);
+  assert.equal(view(3,ref).selected[0].barCredit,null);
+});
+
+test('daily and zonal Excel exports enforce separate Operations grants, scopes and repeated authorisation',async()=>{
+  installAuth(store);
+  const owner={...access,user:{...actor,id:'owner'}};
+  function staff(id:string,role:string){
+    const user={id,role:'reviewer' as const,name:id};
+    store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,'local','unused','paired')").run(id,id,user.role);
+    changeStaff(owner,{target:id,version:1,revision:0,role,venues:['cape-town']});
+    return {...access,user};
+  }
+  const desk=staff('desk','box-office-staff'),floor=staff('floor','floor-manager');
+  for(const role of ['finance','marketing','concierge']){
+    const blocked=staff(role,role);
+    for(const kind of ['daily','floor'] as const){
+      assert.throws(()=>dailyManifest(blocked.user,1,kind),{status:403});
+      await assert.rejects(manifestWorkbook(blocked,{kind,show:1}),{status:403});
+    }
+  }
+  for(const kind of ['daily','floor'] as const){
+    assert.throws(()=>dailyManifest(desk.user,2,kind),{status:403});
+    await assert.rejects(manifestWorkbook(desk,{kind,show:2}),{status:403});
+  }
+  assert.throws(()=>dailyManifest(floor.user,1,'daily'),{status:403});
+  await assert.rejects(manifestWorkbook(floor,{kind:'daily',show:1}),{status:403});
+  assert.throws(()=>manifestWorkbook(floor,{kind:'floor',show:1,contact:true}),{status:400});
+  const filtered={kind:'daily',show:3,query:'Jordan Vale',status:'arrived'};
+  const book=new ExcelJS.Workbook();
+  await book.xlsx.load((await manifestWorkbook(desk,filtered)).bytes.buffer);
+  const list=book.getWorksheet('Daily Manifest')!;
+  assert.equal(list.getCell('E2').value,'guest@example.invalid');
+  assert.equal(list.getCell('D2').value,'+27821234567');
+  assert.equal(list.getCell('F2').value,2);
+  assert.equal(list.getCell('L2').value,2500);
+  assert.equal(list.getCell('M2').value,0);
+  assert.equal(list.getCell('A3').value,null);
+  const safe=dailyManifest(floor.user,3,'floor')!;
+  assert.ok(!JSON.stringify(safe).includes('Jordan Vale'));
+  assert.ok(!JSON.stringify(safe).includes('guest@example.invalid'));
+  const zonal=new ExcelJS.Workbook();
+  await zonal.xlsx.load((await manifestWorkbook(floor,{kind:'floor',show:1,query:'FICTION-0'})).bytes.buffer);
+  assert.equal(zonal.worksheets.length,4);
+  const sheet=zonal.getWorksheet('Golden Circle')!;
+  assert.equal(sheet.getCell('A2').value,'112');
+  assert.equal(sheet.getCell('A3').value,'113');
+  assert.equal(sheet.getCell('C3').value,'Part of multi-table assignment');
+  assert.equal(sheet.getCell('F2').value,3);
+  assert.equal(sheet.getCell('F3').value,0);
+  assert.equal(sheet.getCell('L2').value,2050);
+  assert.equal(sheet.getCell('L3').value,null);
+  assert.equal(sheet.getCell('K2').value,1650);
+  assert.equal(sheet.getCell('K3').value,null);
+  assert.ok(!sheet.getRow(1).values.toString().includes('Email'));
+  const party=view(1,'112').selected[0];
+  const manual=manifestFloor(dailyManifest(floor.user,1,'floor')!.tables.map(t=>({...t,seats:1})),[party],'','');
+  assert.deepEqual(manual.map(t=>t.guests),[1,1,1]);
+  assert.equal(manual.at(-1)?.status,'Requires floor assignment');
+  assert.equal(manual.filter(t=>t.primary).length,1);
+  let checks=0;
+  await assert.rejects(manifestWorkbook({...desk,checkFresh(){if(++checks===5)throw new Error('expired');}},filtered),/expired/);
+  assert.equal(store.prepare("SELECT action FROM events WHERE target='analytics-heavy-report' ORDER BY id DESC LIMIT 1").get()?.action,'report.failed');
 });

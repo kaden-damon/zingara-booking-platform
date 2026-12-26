@@ -3,8 +3,11 @@ import {normalizeTemporaryTableCustomPrice} from '@/lib/temporaryTablePricing';
 import {comparePhysicalTableCodes,physicalTableDefinitions} from '@/lib/physicalTables';
 import {atomic,audit,db} from './db';
 import type {Actor,Zone} from './common';
-import {editOf,mergeSource,type FloorAction,type FloorOperation,type Plan,type Unit} from './floor-model';
-import {commitFloorInTransaction,FloorError,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
+import {editOf,mergeSource,placementError,type FloorAction,type FloorOperation,type Plan,type Unit} from './floor-model';
+import {commitFloorInTransaction,commitSeatsInTransaction,FloorError,floorVenue,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
+import {assertBookingEditor,type requiredHolder} from './booking-locks';
+import {changeContractTables,verifyContractChange} from './floor-contract';
+import {moveZone} from './floor-zone';
 import {planReview} from './floor-planning';
 
 function checkCode(show:number,code:string,id?:number){
@@ -120,28 +123,122 @@ function capacity(plan:Plan,data:Extract<FloorAction,{action:'capacity'}>){
   });
 }
 
-function summary(units:Unit[],ids:number[]){
-  return units.filter(t=>ids.includes(t.id)).map(t=>({id:t.id,code:t.code,zone:t.zone,status:t.status,
-    seats:t.capacity,parent:t.parent,members:t.members,price:t.price,hasNote:!!t.note}));
+function configure(staff:Actor,plan:Plan,data:Extract<FloorOperation,{action:'configure'|'adopt'}>){
+  const store=db(),unit=plan.units.find(t=>t.id===data.id),current=unit?.configuration;
+  if(!unit||!current||current.snapshot!==data.snapshot||unit.kind||unit.parent||unit.locked||unit.assignment)
+    throw new FloorError('Review the current table configuration before saving.',409);
+  const allowed=['action','show','revision','key','id','snapshot','confirm',
+    ...(data.action==='configure'?['state','capacity','publish']:['version'])];
+  if(data.confirm!==true||Object.keys(data).some(k=>!allowed.includes(k))||
+     data.action==='configure'&&typeof data.publish!=='boolean')
+    throw new FloorError('Confirm the inventory change.');
+  const venue=floorVenue(plan.show);
+  const adoption=data.action==='adopt';
+  const template=current.template;
+  if(adoption&&(!template||template.version!==data.version))
+    throw new FloorError('The venue configuration changed. Review it again.',409);
+  const capacity=adoption?template!.capacity:data.capacity;
+  // A later version can never make a show-specific hidden or disabled
+  // table available. Only the direct control may restore it.
+  const state=adoption?current.state==='hidden'||template!.state==='hidden'?'hidden':
+    current.state==='disabled'?'disabled':template!.state:data.state;
+  const publish=!adoption&&data.publish;
+  if(!Number.isSafeInteger(capacity)||capacity!==0&&(capacity<current.minimum||capacity>current.maximum)||
+    !['available','disabled','hidden'].includes(state)||capacity===0&&state==='available')
+    throw new FloorError('Use the physical limits or block the table with zero seats.');
+  if(capacity===unit.capacity&&current.state===state&&(!publish||template?.capacity===capacity&&template.state===state))
+    throw new FloorError('This table already uses the selected configuration.',409);
+  const demand=plan.areas.find(a=>a.zone===unit.zone)!;
+  const represented=plan.units.filter(t=>t.zone===unit.zone&&!t.parent&&t.max>0&&['available','booked'].includes(t.status));
+  const previous=represented.includes(unit)?unit.capacity:0;
+  const loss=previous-(state==='available'?capacity:0);
+  if(loss>0&&represented.reduce((n,t)=>n+t.capacity,0)-loss<demand.active)
+    throw new FloorError('This would leave too few configured chairs for current commitments.',409);
+  if(unit.shape&&capacity!==unit.capacity){
+    const problem=placementError({...unit,capacity},plan.units);
+    if(problem)throw new FloorError(problem,409);
+  }
+  const changed=store.prepare(`UPDATE tables AS target SET capacity=?,configured=?,status=?
+      WHERE id=? AND show_id=? AND zone=? AND code=? AND physical=1 AND override=0
+      AND booking_id IS NULL AND parent_id IS NULL AND status IN ('available','disabled')
+      AND NOT EXISTS (SELECT 1 FROM tables WHERE parent_id=target.id)
+      AND NOT EXISTS (SELECT 1 FROM floor_seats WHERE table_id=target.id)
+      AND NOT EXISTS (SELECT 1 FROM floor_positions WHERE table_id=target.id AND assignment IS NOT NULL)`)
+    .run(capacity||null,capacity?1:0,state==='available'?'available':'disabled',unit.id,plan.show,unit.zone,unit.code);
+  if(changed.changes!==1)throw new FloorError('Check this table’s claims before changing inventory.',409);
+  store.prepare(`INSERT INTO floor_configurations(show_id,revision,table_id,venue,zone,code,capacity,state,published,adopted,actor)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(plan.show,plan.revision+1,unit.id,venue,unit.zone,unit.code,capacity,state,
+      Number(publish),adoption?template!.version:null,staff.id);
+  return [unit.id];
 }
 
-export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void):Plan{
+function summary(units:Unit[],ids:number[]){
+  return units.filter(t=>ids.includes(t.id)).map(t=>({id:t.id,code:t.code,zone:t.zone,status:t.status,
+    seats:t.capacity,parent:t.parent,members:t.members,price:t.price,hasNote:!!t.note,
+    configuration:t.configuration?.version,template:t.configuration?.template?.version,state:t.configuration?.state}));
+}
+
+function seatNote(staff:Actor,plan:Plan,data:Extract<FloorOperation,{action:'seat-note'}>,digest:string,
+  replay:boolean,holder?:ReturnType<typeof requiredHolder>){
+  const {show,revision,key,party:id,guest,table,slot,version}=data;
+  if(!plan.canSeat)throw new FloorError('Booking and table management access is required.',403);
+  if(typeof data.note!=='string'||data.note.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(data.note)||
+    Object.keys(data).some(k=>!['action','party','show','revision','key','guest','table','slot','version','note'].includes(k)))
+    throw new FloorError('Check the seat note and selected chair.');
+  const p=plan.parties.find(row=>row.id===id),note=data.note.trim(),previous=p?.chairNotes?.[guest]??'';
+  if(!p?.seating?.seats.some(s=>s.table===table&&s.guest===guest&&s.slot===slot))
+    throw new FloorError('Review the saved chair assignment.',409);
+  assertBookingEditor(staff,p.ref,id,holder);
+  if(replay&&note===previous)return plan;
+  if(replay||!p.seating||p.seating.version!==version||previous===note)
+    throw new FloorError('Check this guest and the latest saved note.',409);
+  const store=db();
+  if(note)store.prepare(`INSERT INTO floor_seat_notes(booking_id,guest,note) VALUES(?,?,?)
+    ON CONFLICT(booking_id,guest) DO UPDATE SET note=excluded.note`).run(id,guest,note);
+  else store.prepare('DELETE FROM floor_seat_notes WHERE booking_id=? AND guest=?').run(id,guest);
+  store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
+    .run(key,show,revision+1,staff.id,digest);
+  audit(staff.id,'floor.seat-note',String(show),{revision:revision+1,booking:id,guest,table,slot,
+    previous:!!previous,current:!!note});
+  const latest=readFloorInTransaction(staff,show);
+  const saved=latest.parties.find(row=>row.id===id);
+  if(!saved?.seating||(saved.chairNotes?.[guest]??'')!==note)throw new FloorError('Review this seat note again.',409);
+  assertBookingEditor(staff,p.ref,p.id,holder);
+  return latest;
+}
+
+export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,holder?:ReturnType<typeof requiredHolder>):Plan{
   const {show,revision,key,action}=data;
   if(!Number.isSafeInteger(show) || !Number.isSafeInteger(revision) || typeof key!=='string' || !/^[a-f0-9-]{36}$/i.test(key))
     throw new FloorError('Check the selected performance and revision.');
   requireFloorAccess(staff,show);
+  if((action==='configure'||action==='adopt')&&(staff.id!=='owner'||staff.role!=='owner'))
+    throw new FloorError('Owner access is required for physical table configuration.',403);
   installFloor();
   return atomic(()=>{
     const store=db();
     const plan=readFloorInTransaction(staff,show);
-    if(!plan.editable)throw new FloorError('Review the performance before changing operational tables.',409);
+    const zoneChange=action==='zone-tables'||action==='release-zone';
+    if(!plan.editable&&!zoneChange)throw new FloorError('Review the performance before changing operational tables.',409);
     if((action==='allocate'||action==='capacity')&&!plan.canSeat)throw new FloorError('Booking and table management access is required.',403);
     const digest=createHash('sha256').update(JSON.stringify([staff.id,data])).digest('hex');
     const replay=store.prepare('SELECT digest,revision FROM floor_changes WHERE key=?').get(key);
-    if(replay?.digest===digest && replay.revision===plan.revision)return plan;
+    if(replay?.digest===digest && replay.revision===plan.revision){
+      if(action==='move-zone')return moveZone(staff,plan,data,digest,true,holder);
+      if(zoneChange)changeContractTables(staff,plan,data,true,holder);
+      if(action==='seat-note')return seatNote(staff,plan,data,digest,true,holder);
+      return action==='seats'?commitSeatsInTransaction(staff,plan,data,digest,true,holder):plan;
+    }
     if(replay||plan.revision!==revision)throw new FloorError('The floor changed. Refresh and review before saving.',409);
     let ids:number[];
     switch(action){
+      case 'move-zone':return moveZone(staff,plan,data,digest,false,holder);
+      case 'zone-tables':
+      case 'release-zone':ids=changeContractTables(staff,plan,data,false,holder);break;
+      case 'configure':
+      case 'adopt':ids=configure(staff,plan,data);break;
+      case 'seats':return commitSeatsInTransaction(staff,plan,data,digest,false,holder);
+      case 'seat-note':return seatNote(staff,plan,data,digest,false,holder);
       case 'temporary':ids=temporary(plan,data);break;
       case 'merge':
       case 'unmerge':ids=merge(plan,data);break;
@@ -158,6 +255,7 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void):Pla
     store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
       .run(key,show,revision+1,staff.id,digest);
     const latest=readFloorInTransaction(staff,show);
+    if(zoneChange){verifyContractChange(latest,data);return latest;}
     const affected=ids.filter(id=>action!=='unmerge'||id!==data.parent);
     if(affected.some(id=>!latest.units.some(t=>t.id===id)))
       throw new FloorError('The resulting operational inventory is incomplete.',409);

@@ -10,6 +10,8 @@ import {atomic,audit,db} from './db';
 import {sealLocal,openLocal} from './auth-store';
 import {verifyZeroPromo} from './promotions';
 import {verifyComplimentary} from './comp-proof';
+import {verifyAmendment} from './amend-proof';
+import {verifyCorporateBooking} from './corporate-proof';
 import {activeReceiptSql} from './receipt-evidence';
 import {assertShow,assertStaff} from './staff';
 import {expectInput,type Access} from './access';
@@ -20,6 +22,7 @@ import {bookingGuestSql} from './register-edits';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 
 const refFormat=/^ZNG-[A-Z0-9]{6}$/;
+const buyoutRef=/^ZNG-[A-F0-9]{8}$/;
 const missing='This ticket is unavailable for the selected performance.';
 const denied='Review the booking and payment evidence before admitting guests.';
 const stale='The ticket or booking changed. Check it again.';
@@ -98,7 +101,8 @@ export function issueAdmissionTicket(ticket:number,show:number){
   const pass='Z2-'+new Secret({size:20}).base32;
   const result=store.prepare(`INSERT INTO admission_tickets(ticket,show_id,digest,sealed)
     SELECT t.id,b.show_id,?,? FROM tickets t JOIN bookings b ON b.id=t.booking_id
-    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND (b.source='online' OR (b.source='admin' AND b.payment='comp_vip')) AND b.imported=0
+    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND (b.source='online' OR (b.source='admin' AND b.payment='comp_vip')
+      OR (b.source='corporate-direct' AND b.payment='fully_paid' AND b.balance=0)) AND b.imported=0
       AND b.archived=0 AND b.status='confirmed'`).run(hash(pass),sealLocal(key,'ticket:'+ticket,pass),ticket,show);
   expectInput(result.changes===1,missing,409);
 }
@@ -111,11 +115,13 @@ export function admissionCode(ticket:number,show:number):string|null {
     JOIN bookings b ON b.id=t.booking_id AND b.show_id=a.show_id
     WHERE t.id=? AND a.show_id=? AND t.status='valid' AND b.status='confirmed'
       AND b.archived=0 AND b.imported=0 AND ((b.source='online' AND b.payment IN ('deposit_paid','fully_paid'))
-        OR (b.source='admin' AND b.payment='comp_vip'))
+        OR (b.source='admin' AND b.payment='comp_vip') OR (b.source='corporate-direct' AND b.payment='fully_paid' AND b.balance=0))
       AND NOT EXISTS (SELECT 1 FROM admissions WHERE ticket=t.id)`).get(ticket,show);
   if(!row)return null;
   try{
     if(row.source==='admin')verifyComplimentary(Number(row.booking));
+    if(row.source==='corporate-direct')verifyCorporateBooking(Number(row.booking));
+    if(row.source==='online'&&verifyAmendment(Number(row.booking))?.depositDue)return null;
     const key=displayKey(false);
     if(!key)return null;
     const pass=openLocal(key,'ticket:'+ticket,String(row.sealed));
@@ -129,14 +135,15 @@ export function replaceAdmissionTickets(booking:number,show:number){
   const store=db();
   expectInput(store.isTransaction,'Move tickets with the booking transaction.',409);
   if(!has('admission_tickets'))return;
+  const retired=JSON.stringify(verifyAmendment(booking)?.retired??[]);
   const state=store.prepare(`SELECT count(*) n,count(a.ticket) issued,count(c.ticket) used,
     count(*) FILTER(WHERE t.status<>'valid') invalid FROM tickets t
     JOIN bookings b ON b.id=t.booking_id AND b.show_id=? AND b.archived=0 AND b.status='confirmed'
     LEFT JOIN admission_tickets a ON a.ticket=t.id LEFT JOIN admissions c ON c.ticket=t.id
-    WHERE t.booking_id=?`).get(show,booking)!;
+    WHERE t.booking_id=? AND t.id NOT IN (SELECT value FROM json_each(?))`).get(show,booking,retired)!;
   expectInput(state.n && !state.invalid && !state.used && (!state.issued||state.n===state.issued),stale,409);
   if(state.issued){
-    const moved=store.prepare('UPDATE admission_tickets SET show_id=? WHERE ticket IN (SELECT id FROM tickets WHERE booking_id=?)')
+    const moved=store.prepare("UPDATE admission_tickets SET show_id=? WHERE ticket IN (SELECT id FROM tickets WHERE booking_id=? AND status='valid')")
       .run(show,booking);
     expectInput(moved.changes===state.issued,stale,409);
   }
@@ -144,7 +151,7 @@ export function replaceAdmissionTickets(booking:number,show:number){
 
 type Booking={
   id:number; ref:string; name:string; show_id:number; source:string; date:string; pricing:string; status:string; payment:string;
-  guests:number; total:number; paid:number; balance:number; details:string; summary:string; zone:Zone;
+  guests:number; total:number; paid:number; balance:number; details:string; summary:string; zone:Zone;buyout:number;
 };
 type Receipt={id:number;amount:number;status:string;fee:number|null};
 type Ticket={id:number;name:string;status:string;at:string|null;issued:number;checked:number};
@@ -153,9 +160,10 @@ type Inspection={ref:string;name:string;show:number;zone:string;tables:string[];
   tickets:{id:number;name:string;status:string;at:string|null}[]};
 export type AdmissionResult={record:Inspection;admitted:number;replay:boolean};
 
-function verifyPayment(b:Booking,receipts:Receipt[]){
+function verifyPayment(b:Booking,receipts:Receipt[],amendment:ReturnType<typeof verifyAmendment>,allowPending:boolean){
   if(b.source==='admin'){verifyComplimentary(b.id);return}
   const detail=JSON.parse(b.details),summary=JSON.parse(b.summary);
+  expectInput(!!detail?.guestAmendment===!!amendment,denied,409);
   const standard=detail?.paymentPolicy==='standard' && detail.publicPaymentPolicy===publicStandardPaymentPolicy;
   const full=detail?.paymentPolicy==='full-payment-only';
   if(b.total===0){
@@ -188,11 +196,11 @@ function verifyPayment(b:Booking,receipts:Receipt[]){
     expectInput(!mustSettle,'Full payment is required before check-in.',409);
     const due=getPublicStandardDepositDue({publicPaymentPolicy:detail.publicPaymentPolicy,paymentPolicy:detail.paymentPolicy,
       partySize:b.guests,totalPrice:b.total/100,amountPaid:b.paid/100});
-    expectInput(due===0,'The required deposit has not been received.',409);
+    expectInput(amendment?amendment.depositDue===0||allowPending:due===0,'The required deposit has not been received.',409);
   }
 }
 
-function inspect(show:number,entry:string,staffLookup=false) {
+function inspect(show:number,entry:string,staffLookup=false,allowPending=false) {
   const store=db();
   if(staffLookup && importedTicketCode.test(entry)){
     expectInput(has('admission_tickets'),missing,404);
@@ -218,31 +226,42 @@ function inspect(show:number,entry:string,staffLookup=false) {
     WHERE a.digest=? AND a.show_id=?`).get(hash(entry),show):null;
   expectInput(!byTicket||match,missing,404);
   const booking=store.prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.source,b.status,b.payment,b.total,b.paid,b.balance,
-    b.details,b.zone,s.date,${effectivePricingSql('s')} AS pricing,o.summary,${bookingGuestSql()} AS name
+    b.details,b.zone,s.date,s.buyout,${effectivePricingSql('s')} AS pricing,o.summary,${bookingGuestSql()} AS name
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
-    JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
-    WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.source IN ('online','admin') AND b.imported=0 AND b.archived=0
-      AND b.status IN ('confirmed','checked_in') AND s.buyout=0 AND s.status IN ('active','sold_out','sold-out','inactive','blackout','special_event')
-      AND b.entitlements='[]'`).get(match?.booking_id??entry,show) as unknown as Booking|undefined;
+    LEFT JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+    WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.imported=0 AND b.archived=0
+      AND b.status IN ('confirmed','checked_in') AND s.status IN ('active','sold_out','sold-out','inactive','blackout','special_event')
+      AND (b.source='corporate-direct' OR (b.source IN ('online','admin') AND o.ref IS NOT NULL AND s.buyout=0 AND b.entitlements='[]'))`)
+    .get(match?.booking_id??entry,show) as unknown as Booking|undefined;
   expectInput(booking,missing,404);
   const b=booking;
   const receipts=store.prepare('SELECT id,amount,status,fee FROM receipts WHERE booking_id=?'+activeReceiptSql()+' ORDER BY id')
     .all(b.id) as unknown as Receipt[];
-  verifyPayment(b,receipts);
+  const amendment=b.source==='online'?verifyAmendment(b.id):null;
+  const corporate=b.source==='corporate-direct'?verifyCorporateBooking(b.id):null;
+  expectInput(refFormat.test(b.ref)||corporate?.buyout&&buyoutRef.test(b.ref),missing,404);
+  if(corporate){
+    expectInput(b.payment==='fully_paid'&&b.balance===0&&b.paid===b.total&&b.total>0&&
+      !!b.buyout===corporate.buyout&&corporate.ticketCount>0&&
+      (corporate.buyout?corporate.ticketCount<=b.guests:corporate.ticketCount===b.guests),denied,409);
+  }else verifyPayment(b,receipts,amendment,allowPending);
+  const count=corporate?.ticketCount??b.guests;
   const tickets=store.prepare(`SELECT t.id,n.name,t.status,e.created AS at,a.ticket IS NOT NULL AS issued,c.ticket IS NOT NULL AS checked
     FROM tickets t LEFT JOIN guest_ticket_names n ON n.id=t.id
     LEFT JOIN admission_tickets a ON a.ticket=t.id AND a.show_id=?
     LEFT JOIN admissions c ON c.ticket=t.id AND c.show_id=? AND c.booking_id=t.booking_id
     LEFT JOIN events e ON e.id=c.event_id
-    WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`).all(show,show,b.id,Number(b.source==='admin')) as unknown as Ticket[];
-  expectInput(tickets.length===b.guests && tickets.every(t=>t.issued && typeof t.name==='string' &&
+    WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`)
+    .all(show,show,b.id,Number(b.source==='admin'||!!amendment)) as unknown as Ticket[];
+  expectInput(!match||tickets.some(t=>t.id===match.id),missing,404);
+  expectInput(tickets.length===count && tickets.every(t=>t.issued && typeof t.name==='string' &&
     (t.checked?t.status==='checked_in' && !!t.at:t.status==='valid')),missing,409);
   const entered=tickets.filter(t=>t.checked).length;
-  expectInput((entered===b.guests)===(b.status==='checked_in'),denied,409);
+  expectInput((entered===count)===(b.status==='checked_in'),denied,409);
   const tables=store.prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code')
     .all(show,b.id).map(t=>String(t.code));
   const matched=match?Number(match.id):null;
-  const record:Inspection={ref:b.ref,name:b.name,show,zone:zones[b.zone],tables,guests:b.guests,entered,balance:b.balance,
+  const record:Inspection={ref:b.ref,name:corporate?.customer??b.name,show,zone:corporate?.buyout?'Full Show Buyout':zones[b.zone],tables,guests:count,entered,balance:b.balance,
     version:hash(JSON.stringify([b,receipts,tickets,matched])),matched,
     tickets:tickets.map(({id,name,status,at})=>({id,name,status,at}))};
   return {record,id:b.id,imported:false};
@@ -250,9 +269,9 @@ function inspect(show:number,entry:string,staffLookup=false) {
 
 // Printable tickets must pass the same checks after independent order-ownership proof.
 // Return no booking or pass data and never create an admission while validating a document.
-export function verifyTicketBooking(ref:string,show:number){
-  expectInput(refFormat.test(ref) && Number.isSafeInteger(show),missing,404);
-  inspect(show,ref);
+export function verifyTicketBooking(ref:string,show:number,options?:{allowPendingAmendment:boolean}){
+  expectInput((refFormat.test(ref)||buyoutRef.test(ref)) && Number.isSafeInteger(show),missing,404);
+  inspect(show,ref,false,options?.allowPendingAmendment===true);
 }
 
 export function processAdmission(access:Access,body:Record<string,unknown>):AdmissionResult {
@@ -261,7 +280,7 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
   const raw=typeof body.entry==='string'?body.entry.trim():'';
   const entry=issued.test(raw)?raw:raw.toUpperCase();
   expectInput((action==='inspect'||action==='admit')&&typeof show==='number'&&Number.isSafeInteger(show)&&show>0 &&
-    (issued.test(raw)||importedTicketCode.test(entry)||refFormat.test(entry)),'Choose a performance and enter the exact booking reference or ticket code.');
+    (issued.test(raw)||importedTicketCode.test(entry)||refFormat.test(entry)||buyoutRef.test(entry)),'Choose a performance and enter the exact booking reference or ticket code.');
   access.check();
   if(action==='inspect'){
     const store=db();

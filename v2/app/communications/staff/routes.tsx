@@ -31,13 +31,13 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
     finally{router.refresh();setBusy(false)}
   }
   return <>
-    <section className={s.list}>
+    {!!subscriptions.length&&<section className={s.list}>
       <div className={s.row}><div><h2>My subscriptions</h2><small>Copies require a configured route and an active primary recipient.</small></div></div>
       {subscriptions.map(item=><form className={s.row} key={item.topic} onSubmit={e=>save(e,item)}>
         <b>{item.label}</b>
         <button role="switch" aria-label={item.label} aria-checked={item.enabled} className="secondary" disabled={busy}>{item.enabled?'On':'Off'}</button>
       </form>)}
-    </section>
+    </section>}
     {!!workflows?.length&&<section className={s.list}>
       <div className={s.row}><h2>Review delivery</h2><small>Choose recipients below before enabling a notification.</small></div>
       {workflows.map(item=><form key={item.topic+item.revision} className={s.row} onSubmit={e=>save(e,item)}>

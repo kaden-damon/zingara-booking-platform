@@ -11,6 +11,7 @@ import {readPayments} from './calendar-financial';
 import {generateReport} from './calendar-report';
 import {zones,type Actor,type Venue,type Zone} from './common';
 import {verifyComplimentary} from './comp-proof';
+import {allocationCandidate,bookingDistribution} from './booking-distribution';
 import {atomic,audit,db} from './db';
 import {assertStaff,assertShow,staffVenues} from './staff';
 
@@ -55,7 +56,7 @@ function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
   if(!ids.length)return [];
   const active=activeClaim(at);
   const rows=db().prepare(`SELECT b.id,b.ref,b.show_id,b.customer_id,b.source,b.status,b.payment,b.guests,b.zone,
-    b.entitlements,b.total,b.paid,b.balance,b.imported,b.created,
+    b.entitlements,b.total,b.paid,b.balance,b.imported,b.created,${allocationCandidate} distributed,
     coalesce(json_extract(b.details,'$.bookingOrigin'),json_extract(b.details,'$.origin')) origin,
     coalesce(json_extract(b.details,'$.corporateRequestId'),json_extract(b.details,'$.corporate')) corporate
     FROM bookings b WHERE b.archived=0 AND b.show_id IN (SELECT value FROM json_each(?))
@@ -91,7 +92,10 @@ function demand(ids:string[],filters:ManagementAnalyticsFilters,at:number){
     // or reconstructed from payment rows. Native sales have independent proof.
     if(!b.imported&&managementForecastActiveBookingStatuses.has(booking.bookingStatus)){
       if(b.payment==='comp_vip')verifyComplimentary(Number(b.id));
-      else if(b.payment==='pending_payment')expectInput(b.paid===0,stale,409);
+      else if(b.payment==='pending_payment'){
+        expectInput(b.paid===0,stale,409);
+        if(b.distributed)bookingDistribution(Number(b.id));
+      }
       else{
         expectInput(Math.max(0,Number(b.total)-Number(b.paid))===b.balance&&
           (b.payment==='fully_paid'&&b.balance===0||b.payment==='deposit_paid'&&Number(b.paid)>0&&Number(b.balance)>0),stale,409);

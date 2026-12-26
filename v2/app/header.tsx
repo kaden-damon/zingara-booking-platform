@@ -8,7 +8,7 @@ import {ArrowUpRight, LogOut,Menu,MessageCircle, Moon,ShieldCheck,Sun,X} from 'l
 import type {Actor} from '../lib/common';
 import s from './shell.module.css';
 
-const navigation=[['/','Home'],['/calendar','Calendar'],['/bookings','Bookings'],['/complimentary','Complimentary'],['/enquiries','Enquiries'],['/quotes','Quotations'],['/customers','Customers'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/payments/reconciliation','Reconciliation'],['/communications','Communications'],['/operations','Platform Operations'],['/training','Academy'],['/issues','Staff issues'],['/arrivals','Arrivals']];
+const navigation=[['/','Home'],['/calendar','Calendar'],['/bookings','Bookings'],['/complimentary','Complimentary'],['/enquiries','Enquiries'],['/quotes','Quotations'],['/customers','Customers'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/payments/reconciliation','Reconciliation'],['/payments/accounts','Accounts'],['/communications','Communications'],['/operations','Platform Operations'],['/training','Academy'],['/issues','Staff issues'],['/arrivals','Arrivals']];
 const areas=[...navigation,['/audit','Audit Trail'],['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings'],['/verification','Verification'],['/scam-reports','Scam Reports'],['/report-a-scam','Report a Scam']];
 const json=(path:string,body:unknown)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 export function Header({user,permitted}:{user:Actor;permitted:string[]}){

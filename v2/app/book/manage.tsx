@@ -20,14 +20,29 @@ export function Settlement({policy:p}:{policy:BookingCancellationPolicy}){
     <div className={s.bar}><span>Refund Handling</span><strong>{p.manualRefundRequired?'Accounts review':p.refundState.replaceAll('-',' ')}</strong></div>
   </div>
 }
-export function ReviewNote({reference,version}:{reference:string;version:number}){
+export function RefundCheck({reference}:{reference:string}){
+  const [data,setData]=useState<import('../../lib/refund-review').RefundEvidence>();
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  return <div className={s.form}>
+    <button className="secondary" disabled={busy} onClick={async()=>{
+      setBusy(true);setData(undefined);setError('');
+      try{setData(await post({action:'refund-evidence',staff:true,ref:reference}))}
+      catch(e){setError((e as Error).message)}finally{setBusy(false)}
+    }}>Check refund evidence</button>
+    {error&&<p role="alert">{error}</p>}
+    {data&&<><div>Receipts {data.receipts} · Applied {money(data.paid)} · Fees {money(data.fees)}</div>
+      <div>Online gross {money(data.onlineGross)} · EFT {money(data.manual)}</div>
+      <strong>For review {money(data.review)}</strong><p role="status">{data.reason}</p></>}
+  </div>;
+}
+export function ReviewNote({reference,version,reduction=false}:{reference:string;version:number;reduction?:boolean}){
   const [note,setNote]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const request=useRef('');
   return <form className={s.form} onSubmit={async e=>{
     e.preventDefault();setBusy(true);setError('');
     try{
       request.current||=crypto.randomUUID();
-      await post({action:'review',staff:true,ref:reference,note,request:request.current,version});
+      await post({action:reduction?'review-reduction':'review',staff:true,ref:reference,note,request:request.current,version});
       location.reload();
     }catch(err){setError((err as Error).message);setBusy(false)}
   }}>
@@ -38,8 +53,8 @@ export function ReviewNote({reference,version}:{reference:string;version:number}
   </form>;
 }
 
-export function ManageBooking({reference,staff=false,guests=0,section,total=0}:{
-  reference:string;staff?:boolean;guests?:number;section?:string;total?:number;
+export function ManageBooking({reference,staff=false,register=false,guests=0,section,total=0}:{
+  reference:string;staff?:boolean;register?:boolean;guests?:number;section?:string;total?:number;
 }){
   const [mobile,setMobile]=useState(''),[reason,setReason]=useState(''),[selected,setSelected]=useState('');
   const [preview,setPreview]=useState<{revision:string;policy?:BookingCancellationPolicy;shows?:TransferOptions['shows']}>();
@@ -57,7 +72,7 @@ export function ManageBooking({reference,staff=false,guests=0,section,total=0}:{
       if(action==='cancel'||action==='move-confirm'){
         request.current||=crypto.randomUUID();
         await post({...data,request:request.current,revision:preview?.revision,reason,destination:destination?.id,signature:destination?.signature});
-        location.replace((staff?'/payments?ref=':'/book?ref=')+encodeURIComponent(reference));
+        location.replace((register?'/bookings?selected=':staff?'/payments?ref=':'/book?ref=')+encodeURIComponent(reference));
         return;
       }
       reset();
@@ -82,7 +97,7 @@ export function ManageBooking({reference,staff=false,guests=0,section,total=0}:{
         onChange={e=>{request.current='';setReason(e.target.value)}}/></label>
       <div className={s.actions}>
         <button className="secondary" disabled={busy} onClick={reset}>Keep Booking</button>
-        <button className="primary" disabled={busy||reason.trim().length<3&&(!staff||!!reason.trim())} onClick={()=>submit('cancel')}>Confirm Cancellation</button>
+        <button className="primary" disabled={busy||reason.trim().length<3} onClick={()=>submit('cancel')}>Confirm Cancellation</button>
       </div>
     </>}
     {preview?.shows&&<>
