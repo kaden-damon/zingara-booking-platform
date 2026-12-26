@@ -1907,3 +1907,15 @@ status transitions,refunds,capacity changes or unrelated development performed.
   unknown. Not every type/action/state combination has a newly exercised physical
   browser save. No claim that current source review alone proves all historical
   cases fixed. Function drift fails migration preflight; no broad migration replay.
+
+## 26 December 2026 · Zingara 2.0 isolated verification only
+
+The owner authorised admission for confirmed Standard bookings with the required deposit credited and a valid unused ticket. Staff must see an amber **Balance Due** badge and the outstanding amount for collection on the night. NYE and other full-payment agreements still require settlement. Retain cancellation, refund, ticket validity and duplicate checks. No admission alters a receipt, fee, booking obligation or payment status. See [the current authority](Z2_PROGRAMME_2026-12-26.md#owner-decision--26-december-2026--zingara-20-admission).
+
+| Operation | Local evidence | Authority still outstanding |
+| --- | --- | --- |
+| Edit a booking and reopen | Two tabs, conflict, retained draft, accepted retry and one timeline event. Booking-specific imported notes leave the source unchanged. | Real active staff identity and venue mappings, full commercial amendments and imported exceptions. |
+| Assign, move, release and transfer | Matching Studio claims, saved positions, both calendars, guest, register and ticket identity checked. Occupancy, fee and receipt invariants retained. | Verified geometry, multi-claim and permanent capacity authority. |
+| Check in and collect separately | Matched ticket, manual completion, duplicate denial and one entry per ticket. Independent local EFT after entry, replay protection and guest, register and export readback. | Legacy/contract evidence, real settlement, named permission, refund, reconciliation and accounting controls. |
+
+The local owner exercised these actions on fictional records. No commercial reason, extra commercial approval or mandatory commercial confirmation was added to ordinary staff edits. The server still requires fresh authentication for sensitive financial actions. There is no change to named grants, operational authority, 1.0 or any live record. [Full evidence and residuals](Z2_EVIDENCE_2026-12-26.md#integrated-redevelopment-checkpoint).

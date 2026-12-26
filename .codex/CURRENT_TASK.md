@@ -1,3 +1,33 @@
+# Zingara 2.0 · Full redevelopment resumed · 26 December 2026
+
+The owner approved the existing visual direction and both themes. Continue implementation and end-to-end verification on `codex/zingara-2` from `2a37de18`. Keep gallery generation, hosted management review and all releases deferred. No calls to live environments or providers, real payments, customer messages, Production migrations, pushes or changes to other worktrees. Use a separate private test copy for browser and restore checks. Local code and documentation checkpoints only. Preserve existing application state and the review package.
+
+## Owner decision · 26 December 2026 · Zingara 2.0 admission
+
+The owner chose option 2 during implementation. Allow admission for confirmed Standard bookings where the required deposit has been received and the ticket is valid and unused. Show staff a clear amber **Balance Due** badge with the outstanding amount for collection on the night. NYE and other applicable full-payment agreements still require full payment. Retain all cancellation, refund, ticket validity and duplicate admission safeguards. Cover the rule permanently at the decision, transaction and interface boundaries. This supersedes V06’s open deposit question only for the new isolated platform. Never change Zingara 1.0. An admission must not record payment or alter any financial obligation.
+
+## Latest application and verification · 26 December
+
+Local application `c79227fb` is saved on `codex/zingara-2`. The [admission acceptance and measured evidence](archive/Z2_EVIDENCE_2026-12-26.md#integrated-redevelopment-checkpoint), [functional crosswalk](archive/Z2_INDEX_2026-12-26.md#20-implementation-crosswalk--c79227fb), [security status](archive/Z2_SECURITY_2026-12-26.md) and [storage delta](archive/Z2_SCHEMA_2026-12-26.md) are current. Earlier gallery and foundation instructions below are historical. Leave the existing owner preview, the gallery, releases and management publication alone.
+
+- The approved option 2 is implemented for supported, reconciled native orders. A downloaded PDF and the corresponding digital ticket were tested in the rendered Arrivals workflow. The first entry preserved an amber R1,980 balance. A lost response, another operator and a repeated QR did not double-admit. Manual completion, daily manifest, a separate EFT, exports and post-restart readback agreed. No legacy access was inferred from a reference or incomplete evidence.
+- The local build includes time-bounded checkout holds, interrupted issue recovery, guest documents, exact wording and legal routes, booking edits, transfer, reusable Floor layouts, assignment moves and releases, arrival reporting, local messages, attendance replies, filtered CSV/Excel and venue settings. 106 tests passed twice. A clean build and type check, lint, both Chrome suites, restart, 24-table restore and all 12 PostgreSQL comparison budgets passed. The older running preview has duplicate generated type files. Retain its state and use a clean build directory.
+- Full parity, hosted security and independent operational acceptance remain open. Reconcile the isolated database and real authority model before extending protected operations. Preserve the original named grants, financial approval boundaries, legacy evidence holds, physical numbering discrepancy, supported authentication requirement and deferred publication. Follow the [remaining programme](archive/Z2_PROGRAMME_2026-12-26.md#milestones-and-acceptance). Do not treat a local owner as evidence of permission for any genuine staff member.
+
+## Change contract at the start of this checkpoint
+
+GitHub main reports `4e676c08` with successful Vercel status. Its application files and the inherited source at `0d25ca66` match. This is a comparison against the release source, without contacting the deployed service. Trace from [the existing matrix](archive/Z2_INDEX_2026-12-26.md) and the [programme](archive/Z2_PROGRAMME_2026-12-26.md).
+
+- O02/O05/O12, F03/F07 and R01. The register currently reads guest, financial and service history but has no edit or export path. Extend the existing query for filtered reports. Reuse the saved-record and receipt rules from `bookings/mark-paid` and the operational authority record. Isolate historical projections and preserve payment provenance, fee separation, commercial direct-save, repeat-request safety, conflict detection and immutable activity.
+- G01–26 and C06/C07. Check approved venue and payment wording against `guestDisclosures`, dated approvals, current templates and actual renderers. The local `outbox` records topics only. Add reviewable, durable local messages and verified schedules with no external transport. Connect guest responses to the correct order.
+- FL02/10/11. Extend the existing Studio inspector, draft, version and claim handling to supported layout and assignment operations. Retain protected inventory, manual arrangements, fit and venue rules. Apply only evidence-backed changes to local records.
+- A–D, S01–03. Verify protected API access, reauthentication, session and role revocation, factor recovery, configuration and isolated backup/restore including new state. Retain all named permissions, activation holds and unchanged PayFast safeguards.
+- Compare the same filtered records with the original SQL and set measured budgets for the new platform. Verify persistence, conflicts, errors, totals, permissions, authenticated desktop and mobile interaction and regression suites. Record unfinished functionality and withheld authority explicitly.
+
+### Additional integration checks
+
+FL15 / O11 has staff admission but lacks the selected-show arrival manifest. Reuse the daily manifest rules from Admin, keeping attendance answers, checked-in tickets, imported evidence and amounts separate. G22 uses the existing policy query. Verify exact content and links against royalDecrees. G15–16 / F09 currently confirm inside one transaction. Separate the 30-minute reservation, server-side isolated decision and retryable fulfilment, following publicPaymentHolds and SQL 20260908190000. Never accept an approval or settlement amount from a browser. Keep paid, disputed, ticketed and communicated records protected, use a server clock, and retain original evidence for interrupted approval. No external gateway, real merchant configuration or changes to 1.0.
+
 # Zingara 2.0 · Owner design review · 26 December 2026
 
 The owner requested rendered desktop/mobile comparisons, dark and light, every
