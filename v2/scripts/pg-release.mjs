@@ -1,4 +1,4 @@
-// Reconstruct release DDL in isolated, in-memory PostgreSQL. This is a test
+// Reconstruct release DDL in disposable, isolated PostgreSQL. This is a test
 // fixture, never a migration runner. Do not use the business data or repair
 // statements as seeds. No URLs, connection options or queries arrive from callers.
 import {readFileSync,readdirSync} from 'node:fs';
@@ -77,7 +77,14 @@ export function releases(){
 }
 
 export async function database(){
-  const pg=new PGlite({extensions:{pgcrypto}});
+  return initialise(new PGlite({extensions:{pgcrypto}}));
+}
+export async function nativeDatabase(){
+  const {privatePostgres}=await import('./private-postgres.mjs');
+  const pg=await privatePostgres();
+  try{return await initialise(pg)}catch(error){await pg.close();throw error}
+}
+async function initialise(pg){
   await pg.exec(`
     CREATE ROLE anon NOLOGIN;
     CREATE ROLE authenticated NOLOGIN;
@@ -106,8 +113,11 @@ function include(version,sql){
   assert.match(sql,/^(create|drop|alter|grant|revoke|comment)\b/i);
   return true;
 }
+export function assertFixture(pg){
+  assert.ok(fixtures.has(pg),'Only a new disposable release fixture may be used');
+}
 export async function install(pg,after=()=>{}){
-  assert.ok(fixtures.has(pg),'Only an in-memory release fixture may be installed');
+  assertFixture(pg);
   const counts={versions:0,statements:0,omitted:0};
   for(const {version,statements} of releases()){
     counts.versions++;

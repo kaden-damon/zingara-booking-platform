@@ -62,10 +62,10 @@ async function tables(pg) {
   // PG19 exposes NOT NULL in pg_constraint. The captured server omitted it.
   const {rows} = await pg.query(`
     select c.relname name, c.relrowsecurity rls,
-      (select array_agg(i.relname) from pg_index j join pg_class i on i.oid=j.indexrelid
+      (select array_agg(i.relname::text) from pg_index j join pg_class i on i.oid=j.indexrelid
         where j.indrelid=c.oid) indexes,
-      (select array_agg(conname) from pg_constraint k where k.conrelid=c.oid and k.contype<>'n') constraints,
-      (select array_agg(tgname) from pg_trigger t where t.tgrelid=c.oid and not t.tgisinternal) triggers,
+      (select array_agg(conname::text) from pg_constraint k where k.conrelid=c.oid and k.contype<>'n') constraints,
+      (select array_agg(tgname::text) from pg_trigger t where t.tgrelid=c.oid and not t.tgisinternal) triggers,
       (select count(*)::int from pg_policy p where p.polrelid=c.oid) policy_count,
       (select array_agg(r.rolname||':'||a.privilege)
         from pg_roles r cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) a(privilege)

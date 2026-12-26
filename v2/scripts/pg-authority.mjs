@@ -2,10 +2,13 @@
 // constraints. The static profile keys are labels from the release allowlist.
 // Every user binding, profile attribute, customer, order and receipt is synthetic.
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {require as loadTypeScript} from 'tsx/cjs/api';
-import {asRole,call} from './pg-dispatch.mjs';
+import {asRole,call,branches} from './pg-dispatch.mjs';
 import {verifyLinks} from './pg-links.mjs';
+import {verifyReinstatement} from './pg-reinstatement.mjs';
+import {verifyRefundCandidate} from './pg-refund-candidate.mjs';
 
 const {bookingOperationalStaffIds,canAmendBookingFinancials}=
   loadTypeScript('../../src/lib/bookingOperationalAuthority.ts',import.meta.url);
@@ -91,9 +94,9 @@ async function rights(pg,fixture) {
 async function seed(pg,fixture,ref,kind='standard') {
   const deposit=kind==='deposit';
   const imported=['import','invoice'].includes(kind);
-  const corporate=['corporate','buyout'].includes(kind);
+  const corporate=['corporate','corporate-expiry','buyout'].includes(kind);
   const comp=['complimentary','invoice'].includes(kind);
-  const awaiting=['unpaid','buyout'].includes(kind);
+  const awaiting=['unpaid','corporate-expiry','buyout'].includes(kind);
   const provenance={source:'standard-zone',paymentModel:'full',agreedPricePerPerson:600,depositPerPerson:300};
   const full={paymentOption:'full',pricePerPerson:600,partySize:2,totalPrice:1200};
   const data=kind==='increase' ? full
@@ -150,7 +153,8 @@ async function snapshot(pg) {
   const result=[];
   for (const table of ['bookings','payments','payment_refunds','tickets','audit_events',
     'booking_lifecycle_events','booking_payment_links','show_tables','booking_edit_locks',
-    'corporate_buyouts','legacy_booking_payment_evidence','manual_eft_payment_evidence','manual_payment_reversals']) {
+    'corporate_buyouts','legacy_booking_payment_evidence','manual_eft_payment_evidence','manual_payment_reversals',
+    'xero_documents','xero_document_versions','xero_credit_notes','xero_bulk_invoice_batches','xero_bulk_invoice_items','xero_sync_outbox']) {
     result.push((await pg.query('select to_jsonb(t)::text from '+table+' t order by id')).rows);
   }
   return JSON.stringify(result);
@@ -257,7 +261,10 @@ export async function verifyAuthority(pg) {
   await cancellation(pg,fixture);
   await correction(pg,fixture);
   const links=await verifyLinks(pg,fixture);
-  return {...links,serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
+  const restored=await verifyReinstatement(pg,fixture,{one,seed,assignment,rejects,snapshot});
+  const accounts=await verifyAccounts(pg,fixture);
+  const races=pg.connect?await concurrentChanges(pg,fixture):{};
+  return {...races,...links,...restored,...accounts,serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};
 }
@@ -568,4 +575,291 @@ async function correction(pg,base) {
     assert.deepEqual(result,{state:remaining?'deposit_paid':'pending_payment',paid:remaining.toFixed(2),
       due:(1200-remaining).toFixed(2),ticket:'valid',refunds:0});
   }
+}
+
+// Hold the original writer open until the other session really waits for it.
+// Then verify the post-wait revision check and rollback recovery in PostgreSQL.
+async function concurrentChanges(pg,fixture){
+  const peer=await pg.connect();
+  const show=await one(pg,`insert into shows(name,venue,date,time)
+    values ('Competing changes','Cape Town',current_date+135,'19:00') returning id`);
+  fixture={...fixture,show:show.id};
+  assert.notEqual(peer.pid,pg.pid);
+  const {args,sql}=branches.operational;
+  for(const rollback of [false,true]){
+    const b=await seed(pg,fixture,'QA-CONCURRENCY-'+Number(rollback));
+    const before=await evidence(pg,b);
+    const first=operational(b,fixture.staff[0]),second=operational(b,fixture.staff[1]);
+    const abort=new Error('First operator cancelled');
+    let contender;
+    try{
+      await asRole(pg,'service_role',async tx=>{
+        await tx.query(sql,args.map(k=>first[k]));
+        contender=call(peer,'operational',second).then(()=>null,error=>error);
+        let waiting=false;
+        for(let retry=0;retry<100&&!waiting;retry++){
+          const result=await one(tx,'select $1::int=ANY(pg_blocking_pids($2::int)) waiting',[pg.pid,peer.pid]);
+          waiting=result.waiting;
+          if(!waiting)await new Promise(resolve=>setTimeout(resolve,12));
+        }
+        assert.ok(waiting,'Second writer did not contend');
+        if(rollback)throw abort;
+      });
+    }catch(error){if(error!==abort)throw error}
+    const rejected=await contender;
+    if(rollback)assert.equal(rejected,null);
+    else assert.ok(rejected?.code==='P0001'&&rejected.message==='BOOKING_REVISION_CHANGED');
+    await assertActor(peer,rollback?second:first,'booking.financial-reconciliation');
+    const events=await one(peer,`select count(*) filter(where action='booking.financial-reconciliation')::int saved,
+      count(*) filter(where request_id=$2)::int rejected from audit_events where request_id in ($1,$2)`,
+      rollback?[second.p_request_id,first.p_request_id]:[first.p_request_id,second.p_request_id]);
+    assert.deepEqual(events,{saved:1,rejected:0});
+    assert.deepEqual(await balance(peer,b),{guests:2,state:'fully_paid',subtotal:'1000.01',total:'1050.01',paid:'1200.00',due:'0.00',link:'revoked'});
+    assert.deepEqual(await evidence(peer,b),before);
+  }
+  return {nativeConnections:2,observedLockWaits:2,staleAfterCommit:1,successAfterRollback:1};
+}
+
+// Offline authority boundaries only. The released checkout and Xero routes
+// load live clients and are never imported here. Use their pure predicates,
+// record SQL calls on the disposable cluster and assert genuine discrepancies.
+async function verifyAccounts(pg,base){
+  const src=file=>loadTypeScript('../../src/lib/'+file+'.ts',import.meta.url);
+  const {approvedInvoiceConversionStaffProfileIds:conversion}=src('xero/invoiceRequests');
+  const {canManageXeroCreditNotes}=src('xero/creditNotes');
+  const {canManageBulkInvoices}=src('xero/bulkInvoicing');
+  const {approvedRefundStaffProfileIds:refund,canProcessRefund}=src('refundAuthorization');
+  const allowed=Object.values(conversion),finance=Object.values(refund);
+  assert.deepEqual([allowed.length,finance.length],[3,5]);
+  const refundProfile=finance.find(id=>!allowed.includes(id));
+  assert.ok(refundProfile);
+  const superAdmin=await one(pg,"insert into roles(name) values('Super Admin') returning id");
+  const staff=new Map();
+  for(const id of new Set([...allowed,...finance])){
+    const auth=randomUUID();
+    await pg.query('insert into auth.users(id) values($1)',[auth]);
+    await pg.query(`insert into staff_profiles(id,user_id,full_name,email,active,role_id,venue_scope)
+      values($1,$2,'Fixture Accounts',$3,true,$4,'{cape-town}')`,
+      [id,auth,'accounts'+staff.size+'@example.invalid',id===refundProfile?superAdmin.id:base.roles.reconcile]);
+    staff.set(id,{id,auth});
+  }
+  for(const id of allowed){
+    assert.ok(canManageBulkInvoices(id));
+    assert.ok(canManageXeroCreditNotes({id,active:true},true));
+    assert.ok(!canManageXeroCreditNotes({id,active:false},true));
+    assert.ok(!canManageXeroCreditNotes({id,active:true},false));
+  }
+  for(const id of finance){
+    assert.ok(canProcessRefund({id,active:true},true));
+    assert.ok(!canProcessRefund({id,active:true},false));
+    assert.ok(!canProcessRefund({id,active:false},true));
+  }
+  const unknown=base.staff[11];
+  assert.ok(!canProcessRefund({...unknown,active:true},true));
+  assert.ok(!canManageBulkInvoices(unknown.id)&&!canManageXeroCreditNotes({...unknown,active:true},true));
+  const {id:show}=await one(pg,`insert into shows(name,venue,date,time)
+    values ('QA accounting','cape-town',current_date+96,'19:00') returning id`);
+  const fixture={...base,show};
+  const service=(sql,args)=>asRole(pg,'service_role',tx=>one(tx,sql,args));
+  async function directDenied(sql,args){
+    for(const role of ['anon','authenticated'])
+      await assert.rejects(asRole(pg,role,tx=>tx.query(sql,args)),{code:'42501'});
+  }
+  const context={src,service,directDenied};
+  const {refundId,...refundProof}=await checkRefund(pg,fixture,staff.get(refundProfile),context);
+  const accounts=allowed.filter(id=>id!==conversion.kadenPlatformOwner).map(id=>staff.get(id));
+  assert.equal(accounts.length,2);
+  const {invoice,row}=await checkBulk(pg,fixture,accounts[0],context);
+  const credits=await checkCredit(pg,fixture,context,{accounts,owner:staff.get(conversion.kadenPlatformOwner),refundId,invoice,row});
+  return {refundProfiles:finance.length,...refundProof,bulkDrafts:1,...credits};
+}
+
+async function checkRefund(pg,fixture,actor,{src,service,directDenied}){
+  const {buildRefundEligibilityRows}=src('refundReadiness');
+  const booking=await seed(pg,fixture,'QA-ACCOUNT-REFUND');
+  await assignment(pg,fixture,booking);
+  const saved=await one(pg,`select id,booking_reference,booking_status,payment_status,amount_paid::float8
+    from bookings where id=$1`,[booking.id]);
+  const leg=await one(pg,`select id,booking_id,amount::float8,provider_gross_amount::float8,provider_transaction_id
+    from payments where booking_id=$1`,[booking.id]);
+  const assess=(payments,refunds=[])=>buildRefundEligibilityRows({bookings:[saved],payments,refunds,ready:true,readinessReason:''})[0];
+  const result=assess([leg]);
+  assert.deepEqual([result.eligible,result.refundAmount],[true,1210]);
+  assert.equal(assess([{...leg,amount:600},{...leg,amount:600}]).eligible,false);
+  for(const refund_status of ['processing','accepted','reconciliation_required'])
+    assert.equal(assess([leg],[{booking_id:booking.id,refund_status}]).eligible,false);
+  const create=()=>service(`insert into payment_refunds(booking_id,booking_reference,payment_id,provider_payment_id,
+    refund_amount,refund_reason,refund_status,refund_type,requested_auth_user_id,requested_by)
+    values($1,$2,$3,$4,$5,'Fictional refund','processing','full',$6,$7) returning id`,
+    [booking.id,booking.ref,leg.id,leg.provider_transaction_id,result.refundAmount,actor.auth,actor.id]);
+  const {id}=await create();
+  await assert.rejects(create(),{code:'23505'});
+  const sql=`select reconcile_payfast_refund_atomic(p_refund_id=>$1,p_provider_refund_id=>'QA-only',
+    p_provider_response=>'{}',p_actor_staff_profile_id=>$2,p_actor_auth_user_id=>$3,
+    p_actor_name=>'Fixture Accounts',p_actor_role=>'Super Admin',p_actor_location_scope=>'{cape-town}',
+    p_reason=>'Fictional refund',p_request_id=>$4,p_ip_address=>null,p_user_agent=>'offline-integration') result`;
+  const args=[id,actor.id,actor.auth,randomUUID()];
+  await directDenied(sql,args);
+  const invoke=()=>service(sql,args);
+  await rejects(pg,()=>service(sql,[randomUUID(),...args.slice(1)]),'REFUND_NOT_FOUND');
+  await pg.query("update payment_refunds set refund_status='failed' where id=$1",[id]);
+  await rejects(pg,invoke,'REFUND_NOT_RECONCILABLE');
+  await pg.query(`update payment_refunds set refund_status='reconciliation_required',provider_payment_id='QA-other'
+    where id=$1`,[id]);
+  await rejects(pg,invoke,'REFUND_RELATIONSHIP_INVALID');
+  await pg.query('update payment_refunds set provider_payment_id=$2 where id=$1',[id,leg.provider_transaction_id]);
+  await assert.rejects(create(),{code:'23505'});
+
+  // Known release mismatch. The RPC writes the profile ID to changed_by,
+  // whose FK targets auth.users. Do not alias the two IDs or alter the FK.
+  assert.ok(actor.id!==actor.auth);
+  const before=await snapshot(pg);
+  await assert.rejects(invoke(),e=>e.code==='23503'&&e.constraint==='booking_lifecycle_events_changed_by_fkey');
+  assert.ok(before===await snapshot(pg),'Failed refund must roll back booking, ticket, ledger, table and audit changes');
+  const locked=await one(pg,`select refund_status state,completed_at is null pending from payment_refunds where id=$1`,[id]);
+  assert.deepEqual(locked,{state:'reconciliation_required',pending:true});
+  const candidate=await verifyRefundCandidate(pg,{sql,args,booking,other:fixture.staff[11],one,snapshot});
+  return {refundId:id,refundActorMismatch:'23503 rollback',...candidate};
+}
+
+async function checkBulk(pg,fixture,actor,{src,service,directDenied}){
+  const {bulkInvoiceBatchLimit,bulkInvoiceChunkSize,bulkInvoiceBlockers,paymentPosition,
+    bulkInvoiceEligibleBookingStatuses}=src('xero/bulkInvoicing');
+  const {getPersistedBookingFeeAmount}=src('bookingFees');
+  const {buildAuthoritativeBookingInvoiceDraft,directBookingInvoiceRevenueCategory}=src('xero/bookingInvoice');
+  const {calculateXeroDocumentTotals}=src('xero/documentMath');
+  assert.deepEqual([bulkInvoiceBatchLimit,bulkInvoiceChunkSize],[50,10]);
+  const booking=await seed(pg,fixture,'QA-ACCOUNT-BULK','deposit');
+  const dbBooking=await one(pg,`select b.*,s.date::text performance_date,s.time::text performance_time,
+    s.venue,current_date::text document_date from bookings b join shows s on s.id=b.show_id where b.id=$1`,[booking.id]);
+  assert.ok(!dbBooking.archived_at&&bulkInvoiceEligibleBookingStatuses.includes(dbBooking.booking_status));
+  const position=paymentPosition({amountPaid:Number(dbBooking.amount_paid),outstanding:Number(dbBooking.balance_outstanding),
+    total:Number(dbBooking.total_amount)});
+  assert.equal(position,'partially_paid');
+  const billing={billingAddress:'Fictional venue',customerEmail:'billing@example.invalid',customerName:'Fixture Buyer',
+    existingInvoice:false,paymentPosition:position,venue:dbBooking.venue};
+  assert.deepEqual(bulkInvoiceBlockers(billing),[]);
+  assert.equal(bulkInvoiceBlockers({...billing,billingAddress:'',customerName:'',customerEmail:'',existingInvoice:true,
+    venue:null,paymentPosition:'unreconciled'}).length,6);
+  const batch=n=>service(`insert into xero_bulk_invoice_batches(requested_by_staff_profile_id,date_from,date_to,selected_count)
+    values($1,current_date,current_date+96,$2) returning id`,[actor.id,n]);
+  for(const n of [0,51])await assert.rejects(batch(n),{code:'23514'});
+  const {id}=await batch(1);
+  const item=()=>service('insert into xero_bulk_invoice_items(batch_id,booking_id) values($1,$2) returning id',[id,booking.id]);
+  const entry=await item();
+  await assert.rejects(item(),{code:'23505'});
+  const claim=()=>asRole(pg,'service_role',tx=>tx.query(`update xero_bulk_invoice_items set status='preparing'
+    where id=$1 and status='queued' returning id`,[entry.id]));
+  assert.equal((await claim()).rows.length,1);
+  assert.equal((await claim()).rows.length,0);
+  const subtotalAmount=Number(dbBooking.subtotal_amount),addonsTotal=Number(dbBooking.addons_total);
+  const draft=buildAuthoritativeBookingInvoiceDraft({
+    bookingNotes:dbBooking.notes,bookingReference:booking.ref,subtotalAmount,addonsTotal,
+    bookingFeeAmount:getPersistedBookingFeeAmount(dbBooking.notes,subtotalAmount-addonsTotal),
+    revenueCategory:directBookingInvoiceRevenueCategory({bookingNotes:dbBooking.notes,bookingOrigin:dbBooking.booking_origin,
+      bookingSource:dbBooking.booking_source,corporateRequestId:dbBooking.corporate_request_id}),
+    totalAmount:Number(dbBooking.total_amount),discountAmount:Number(dbBooking.discount_amount),serviceFee:Number(dbBooking.service_fee),
+  });
+  const totals=calculateXeroDocumentTotals(draft.lines,draft.lineAmountType);
+  assert.equal(totals.totalCents,120000);
+  assert.equal(totals.taxCents+totals.subtotalCents,totals.totalCents);
+  const row={customer_email:billing.customerEmail,customer_name:billing.customerName,billing_address:billing.billingAddress,
+    contact_customer_id:dbBooking.customer_id,currency_code:'ZAR',document_date:dbBooking.document_date,guest_count:dbBooking.guest_count,
+    kind:'invoice',line_amount_type:draft.lineAmountType,lines:totals.lines,payment_terms:'Outstanding balance: R100.00',
+    performance_date:dbBooking.performance_date,performance_time:dbBooking.performance_time,seating_summary:dbBooking.section,
+    source_booking_id:booking.id,source_booking_reference:booking.ref,status:'draft',subtotal_cents:totals.subtotalCents,
+    tax_cents:totals.taxCents,total_cents:totals.totalCents,sync_status:'local_only',venue:dbBooking.venue};
+  const sql=`select id from public.create_xero_document_draft_atomic(p_document=>$1,p_actor_auth_user_id=>$2,
+    p_actor_staff_profile_id=>$3,p_actor_name=>'Fixture Accounts',p_actor_role=>'Accounts',p_actor_location_scope=>'{cape-town}')`;
+  const args=[row,actor.auth,actor.id];
+  await directDenied(sql,args);
+  const invoice=await service(sql,args);
+  await assert.rejects(service(sql,args),{code:'23505',constraint:'xero_documents_one_direct_invoice_per_booking_idx'});
+  const version=await one(pg,`select d.status,d.sync_status,d.total_cents,d.tax_cents,d.subtotal_cents,d.lines,
+    v.snapshot=to_jsonb(d) unchanged from xero_documents d join xero_document_versions v
+    on d.id=v.document_id where d.id=$1 and v.version=1`,[invoice.id]);
+  assert.deepEqual(version,{status:'draft',sync_status:'local_only',total_cents:totals.totalCents,tax_cents:totals.taxCents,
+    subtotal_cents:totals.subtotalCents,lines:totals.lines,unchanged:true});
+  await service(`update xero_bulk_invoice_items set document_id=$2,status='draft_ready' where id=$1
+    and status='preparing' returning id`,[entry.id,invoice.id]);
+  await service(`update xero_bulk_invoice_batches set status='drafts_ready',ready_count=1 where id=$1
+    and requested_by_staff_profile_id=$2 returning id`,[id,actor.id]);
+  assert.deepEqual(bulkInvoiceBlockers({...billing,existingInvoice:true}),['Invoice already exists']);
+  return {invoice,row};
+}
+
+async function checkCredit(pg,fixture,{src,service,directDenied},{accounts,owner,refundId,invoice,row}){
+  const {buildCreditNoteLines,remainingCreditCents}=src('xero/creditNotes');
+  const source=await seed(pg,fixture,'QA-ACCOUNT-CREDIT','deposit');
+  const invoiceLines=row.lines.map(line=>({...line,description:line.description.replace(row.source_booking_reference,source.ref)}));
+  const creditSQL=`select id,status,sync_status,subtotal_cents,tax_cents,total_cents,lines
+    from public.create_xero_credit_note_draft_atomic(
+      p_original_invoice_document_id=>$1,p_idempotency_key=>$2,p_refund_id=>$3,p_reason=>'Fictional account credit',
+      p_line_amount_type=>$4,p_lines=>$5,p_subtotal_cents=>$6,p_tax_cents=>$7,p_total_cents=>$8,
+      p_actor_auth_user_id=>$9,p_actor_staff_profile_id=>$10,p_actor_name=>'Fixture Accounts',
+      p_actor_role=>'Accounts',p_actor_location_scope=>'{cape-town}')`;
+  const creditLines=quantity=>buildCreditNoteLines({amountType:row.line_amount_type,invoiceLines,
+    selections:invoiceLines.map(({unitPrice},lineIndex)=>({lineIndex,quantity,unitPrice}))});
+  const partial=creditLines('0.50');
+  assert.equal(partial.totalCents,60000);
+  const credit=(actor,doc,totals=partial,refund=null,key=randomUUID())=>[doc,key,refund,row.line_amount_type,
+    JSON.stringify(totals.lines),totals.subtotalCents,totals.taxCents,totals.totalCents,actor.auth,actor.id];
+  const queueSQL=`select id from public.queue_xero_invoice_sync_atomic(p_document_id=>$1,p_expected_version=>1,
+    p_tenant_id=>'offline',p_idempotency_key=>'QA-only',p_payload=>'{}',p_actor_auth_user_id=>$2,
+    p_actor_staff_profile_id=>$3,p_actor_name=>'Fixture Accounts',p_actor_role=>'Accounts',p_actor_location_scope=>'{cape-town}')`;
+  const queue=actor=>[invoice.id,actor.auth,actor.id];
+  const [first,second]=accounts;
+  await directDenied(creditSQL,credit(first,invoice.id));
+  await directDenied(queueSQL,queue(first));
+  for(const staff of [owner,fixture.staff[11]]){
+    await rejects(pg,()=>service(creditSQL,credit(staff,invoice.id)),'XERO_CREDIT_NOTE_NOT_AUTHORISED');
+    await rejects(pg,()=>service(queueSQL,queue(staff)),'XERO_INVOICE_CONVERTER_NOT_AUTHORISED');
+  }
+  for(const staff of accounts){
+    await rejects(pg,()=>service(creditSQL,credit(staff,invoice.id)),'XERO_ORIGINAL_INVOICE_NOT_CREDITABLE');
+    await rejects(pg,()=>service(queueSQL,queue(staff)),'XERO_LIVE_SYNC_NOT_READY');
+  }
+  // A separate, fictional existing-invoice record is a prerequisite of the
+  // isolated credit RPC. Never promote the real local-only draft or enqueue it.
+  const original=await one(pg,`insert into xero_documents(kind,local_reference,source_booking_id,source_booking_reference,
+    venue,status,line_amount_type,customer_name,document_date,lines,subtotal_cents,tax_cents,total_cents,
+    xero_document_id,xero_status,created_by_staff_profile_id,updated_by_staff_profile_id)
+    select kind,'QA-original',$2,$3,venue,'issued',line_amount_type,
+      customer_name,document_date,$4,subtotal_cents,tax_cents,total_cents,'QA-ONLY','AUTHORISED',
+      created_by_staff_profile_id,updated_by_staff_profile_id from xero_documents where id=$1 returning id`,
+    [invoice.id,source.id,source.ref,JSON.stringify(invoiceLines)]);
+  await rejects(pg,()=>service(creditSQL,credit(first,original.id,partial,refundId)),'XERO_REFUND_EVIDENCE_INVALID');
+  const key=randomUUID();
+  const firstDraft=credit(first,original.id,partial,null,key);
+  const save=async params=>{
+    const result=await service(creditSQL,params);
+    assert.deepEqual([result.status,result.sync_status,result.total_cents,result.tax_cents,result.subtotal_cents,result.lines],
+      ['draft','local_only',60000,partial.taxCents,partial.subtotalCents,partial.lines]);
+    return result;
+  };
+  const initial=await save(firstDraft);
+  const after=await snapshot(pg);
+  assert.ok((await save(firstDraft)).id===initial.id);
+  assert.ok(after===await snapshot(pg),'Duplicate credit changed a draft or audit');
+  await rejects(pg,()=>service(creditSQL,credit(second,original.id,partial,null,key)),'XERO_CREDIT_NOTE_IDEMPOTENCY_CONFLICT');
+  await rejects(pg,()=>service(creditSQL,credit(second,original.id,creditLines('1'))),'XERO_CREDIT_EXCEEDS_REMAINING_VALUE');
+  await save(credit(second,original.id));
+  await rejects(pg,()=>service(creditSQL,credit(first,original.id)),'XERO_CREDIT_EXCEEDS_REMAINING_VALUE');
+  const evidence=await one(pg,`select count(*) credits,sum(c.total_cents)::bigint credited,
+    count(e.id) audits,(select count(*) from xero_sync_outbox) queued
+    from xero_credit_notes c left join audit_events e on e.entity_id=c.id::text
+    and e.action='xero_credit_note_draft_created' where c.original_invoice_document_id=$1`,[original.id]);
+  assert.deepEqual(evidence,{credits:2,credited:120000,audits:2,queued:0});
+  assert.equal(remainingCreditCents(row.total_cents,evidence.credited),0);
+
+  // Verify the current GET projection against the installed source DDL.
+  // The fixture owner isolates column availability from separate GRANT gaps.
+  const route=readFileSync(new URL('../../src/app/api/admin/xero/credit-notes/route.ts',import.meta.url),'utf8');
+  const projection=route.match(/from\("payments"\)\.select\("([a-z_,]+)"\)/)?.[1];
+  assert.equal(projection,'id,amount,payment_method,payment_status,transaction_id,paid_at,created_at');
+  await assert.rejects(pg.query('select '+projection+' from payments limit 0'),{code:'42703'});
+  const columns=await pg.query("select column_name from information_schema.columns where table_schema='public' and table_name='payments'");
+  const missing=projection.split(',').filter(key=>!columns.rows.some(c=>c.column_name===key));
+  assert.deepEqual(missing,['payment_method','transaction_id','paid_at']);
+  return {creditDrafts:2,queueEntries:0,creditNamedProfiles:3,creditSqlProfiles:2,missingCreditLookupFields:missing.length};
 }
