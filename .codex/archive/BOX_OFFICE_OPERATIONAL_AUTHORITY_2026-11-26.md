@@ -1929,3 +1929,13 @@ The 2.0 local application gained scope checks on booking, receipt, admission, ve
 ### Continuing 2.0 local operations · 26 December
 
 The new Corporate quotation action is distinct from recording or allocating money. A manager may request an invoice for an accepted, current offer after confirmation or the performance, subject to standing authority, account binding and cancellation constraints. It records a request only. There is no Xero call, assigned invoice number or delivery. The booking editor retains direct saves and the original actor and revision evidence. Recovering a concurrent editor is not an additional commercial approval. All 1.0 authority and payment controls remain unchanged.
+
+## 26 December 2026 · Isolated proof of conflicting financial saves
+
+Reused the operational financial reconciliation RPC and direct permission checks on a disposable native PostgreSQL 17.12 cluster. See [schema evidence](Z2_SCHEMA_2026-12-26.md#private-native-release-rehearsal--26-december-2026). Both real backend lock waits, stale denial, rollback recovery and preservation of the original receipt and ticket passed. Approved profile IDs are release policy selectors only. No local identity is promoted to one of those profiles. The same distinction applies to refunds, booking invoices, accepted quote conversion, credit notes and bulk invoices.
+
+### Extended Z2 financial evidence · 26 December
+
+The release comparison, [SQL evidence](Z2_SCHEMA_2026-12-26.md) and [operational record](Z2_OPERATIONS_2026-12-26.md) remain separate from genuine staff authority. In disposable SQL fixtures 10 named operational saves and one reconciliation-only save were exercised. Tested the unchanged refund and accounting failures as well as transaction-only candidates. No historical correction, automatic replay or authority change was made. Binding requires both identifiers, active assignment and location. The local owner and role fixtures are unsuitable for proving named refund, protected invoice conversion, bulk, credit, named dietary delivery or live Box Office identity.
+
+Ordinary reconciliation roles must supply actual evidence and confirmation to post an EFT under mark-paid. This check does not apply the ordinary staff workflow to verified named operational saves. Named direct-save policy stays in force. UI and service history record actual actor, before and after, time and effects. Production staff save/reopen from the real identity service remains unverified.
