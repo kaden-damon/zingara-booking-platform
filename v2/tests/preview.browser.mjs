@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {api,browserOptions} from './qa-browser.mjs';
+import {cameraLaunch} from './pwa-camera.mjs';
+import {api} from './qa-browser.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import {randomBytes} from 'node:crypto';
@@ -15,7 +16,8 @@ const base='http://localhost:4270';
 const folder='../local-evidence/';
 const out=folder+'qa-';
 const qa=new DatabaseSync('.state/qa.sqlite',{readOnly:true});
-const browser=await chromium.launch(browserOptions);
+const {options,dispose}=await cameraLaunch();
+const browser=await chromium.launch(options);
 const context=await browser.newContext({baseURL:base,viewport:{width:1392,height:950},timezoneId:'Africa/Johannesburg'});
 context.setDefaultTimeout(7500);
 const page=await context.newPage();
@@ -96,7 +98,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','theme'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','cases','verification','theme','imported'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -130,6 +132,17 @@ try{
       console.log('Guest → saved receipt, tickets, Admin combined search, single table assignment and Admin readback passed');
       await (await import('./floor.browser.mjs')).assignmentCheck(page,receipt.show,booked.ref);
     }
+    if(task==='restart'){
+      await (await import('./cases.browser.mjs')).caseRestart(page,qa);
+      await (await import('./imported.browser.mjs')).importedRestart(page,qa);
+    }
+    if(task==='scanner')await (await import('./scanner.browser.mjs')).scannerCheck(page,qa);
+    if(task==='cases')await (await import('./cases.browser.mjs')).caseCheck(page,qa);
+    if(task==='verification'){
+      await (await import('./verification.browser.mjs')).verificationCheck(page,qa);
+      console.log('Private code challenge, scoped access, two venues, ticket state and clearing passed');
+    }
+    if(task==='imported')await (await import('./imported.browser.mjs')).importedCheck(page,qa);
     if(task==='documents'){
       await (await import('./guest.browser.mjs')).ticketDocumentsCheck(page,qa.prepare("SELECT ref FROM bookings WHERE imported=0 AND status='confirmed' ORDER BY id DESC LIMIT 1").get().ref);
       console.log('PDF and ZIP guest downloads passed');
@@ -202,6 +215,7 @@ try{
       await page.getByRole('button',{name:'Submit feedback'}).click();
       await page.getByText('Feedback received').waitFor();
       await page.goto('/operations');await page.getByText('Calendar and seating review').first().waitFor();
+      if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='verification_grants'").get()&&qa.prepare("SELECT granted FROM verification_grants WHERE actor='owner'").get()?.granted)Object.assign(views,{verify:'/verification',intake:'/report-a-scam',cases:'/scam-reports'});
       for(const [w,h] of [[390,844],[820,1000]]){
         await page.setViewportSize({width:w,height:h});
         for(const [name,url] of Object.entries(views)){
@@ -211,7 +225,7 @@ try{
       }
       await change();
       assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-      console.log('Feedback, theme persistence and 22 responsive views passed');
+      console.log('Feedback, theme persistence and '+(Object.keys(views).length*2)+' responsive views passed');
     }
   }
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
@@ -223,4 +237,4 @@ try{
   if(!page.url().includes('/login'))await screen('failure');
   console.error('QA stopped at',new URL(page.url()).pathname,violations,error.message.slice(0,400),error.stack.split('\n').filter(l=>l.includes('.mjs:')).slice(-3));
   process.exitCode=1;
-}finally{await context.close();await browser.close();qa.close()}
+}finally{await context.close();await browser.close();await dispose();qa.close()}

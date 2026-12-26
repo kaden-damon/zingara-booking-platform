@@ -16,9 +16,11 @@ mkdirSync(folder+'/restored');
 const source=new DatabaseSync('.state/qa.sqlite',{readOnly:true});
 const operational=['environment','shows','customers','bookings','tables','receipts','tickets',
   'outbox','events','feedback','preferences','floor_changes','floor_positions','guest_orders','guest_ticket_names',
-  'booking_edits','floor_layouts','eft_evidence','message_deliveries','message_rules','admission_tickets','admissions','checkout_holds','checkout_decisions'];
+  'booking_edits','floor_layouts','eft_evidence','message_deliveries','message_rules','admission_tickets','admissions','checkout_holds','checkout_decisions',
+  'imported_admission_evidence','scam_reports','scam_evidence','scam_activity'];
 const authentication=['auth_accounts','auth_sessions','auth_challenges','auth_limits','auth_recovery',
-  'auth_passkeys','auth_passkey_requests'];
+  'auth_passkeys','auth_passkey_requests','verification_grants','scam_limits',
+  'verification_challenges','verification_sessions','verification_limits'];
 function health(store,clean){
   assert.equal(store.prepare('SELECT id FROM environment').get().id,'zingara-2-local');
   assert.equal(store.prepare('PRAGMA integrity_check').get().integrity_check,'ok');

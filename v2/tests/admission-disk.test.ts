@@ -9,13 +9,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {importedFixture,sample} from './imported-fixture';
 import {db} from '../lib/db';
 import {admissionCode,processAdmission} from '../lib/admission';
 import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
 
 // Node's test runner isolates this file in a process. Only use our newly created private dataset.
-test('key loss blocks new issuance, the matching key restores access and racing processes admit once',async()=>{
+test('key loss blocks new issuance, the matching key restores access and racing processes admit each native or imported ticket once',async()=>{
   const original=process.cwd();
   const tmp=mkdtempDisposableSync(join(tmpdir(),'z2-admission-'));
   const schema=readFileSync('lib/schema.sql','utf8');
@@ -56,35 +57,46 @@ test('key loss blocks new issuance, the matching key restores access and racing 
     renameSync(path+'.saved',path);
     assert.ok(admissionCode(id,1)===pass);
     assert.equal(order().tickets.length,2);
-    const attempts=[1,2].map(n=>{
-      const child=spawn(process.execPath,['--import','tsx','--input-type=module','-e',`
-        import {processAdmission} from './lib/admission.ts';
-        import {randomUUID} from 'node:crypto';
-        process.chdir(process.argv[1]);
-        const access={user:{id:'staff-'+process.argv[2],name:'Door',role:'owner'},check(){},checkFresh(){}};
-        const body={show:1,entry:process.argv[3]};
-        const {record}=processAdmission(access,{...body,action:'inspect'});
-        process.stdout.write('ready');
-        process.stdin.once('data',()=>{
-          try{
-            processAdmission(access,{...body,action:'admit',selection:record.tickets[0].id,version:record.version,request:randomUUID()});
-            process.exitCode=0;
-          }catch(error){process.exitCode=error.status===409?2:3;}
-        });
-      `,tmp.path,String(n),ref],{cwd:original,stdio:['pipe','pipe','ignore'],env:{PATH:process.env.PATH,Z2_QA:'1',Z2_MEMORY:'0'}});
-      children.push(child);
-      const done=once(child,'exit').then(([code])=>code);
-      const ready=Promise.race([once(child.stdout,'data').then(([data])=>String(data)),done.then(()=>'closed')]);
-      return {child,done,ready};
-    });
-    assert.deepEqual(await Promise.all(attempts.map(x=>x.ready)),['ready','ready']);
-    for(const {child} of attempts)child.stdin.end('go');
-    assert.deepEqual((await Promise.all(attempts.map(x=>x.done))).sort(),[0,2]);
+    async function race(entry:string,show:number){
+      const attempts=[1,2].map(n=>{
+        const child=spawn(process.execPath,['--import','tsx','--input-type=module','-e',`
+          import {processAdmission} from './lib/admission.ts';
+          import {randomUUID} from 'node:crypto';
+          process.chdir(process.argv[1]);
+          const access={user:{id:'staff-'+process.argv[2],name:'Door',role:'owner'},check(){},checkFresh(){}};
+          const body={show:Number(process.argv[4]),entry:process.argv[3]};
+          const {record}=processAdmission(access,{...body,action:'inspect'});
+          process.stdout.write('ready');
+          process.stdin.once('data',()=>{
+            try{
+              processAdmission(access,{...body,action:'admit',selection:record.tickets[0].id,version:record.version,request:randomUUID()});
+              process.exitCode=0;
+            }catch(error){process.exitCode=error.status===409?2:3;}
+          });
+        `,tmp.path,String(n),entry,String(show)],{cwd:original,stdio:['pipe','pipe','ignore'],env:{PATH:process.env.PATH,Z2_QA:'1',Z2_MEMORY:'0'}});
+        children.push(child);
+        const done=once(child,'exit').then(([code])=>code);
+        const ready=Promise.race([once(child.stdout,'data').then(([data])=>String(data)),done.then(()=>'closed')]);
+        return {child,done,ready};
+      });
+      assert.deepEqual(await Promise.all(attempts.map(x=>x.ready)),['ready','ready']);
+      for(const {child} of attempts)child.stdin.end('go');
+      assert.deepEqual((await Promise.all(attempts.map(x=>x.done))).sort(),[0,2]);
+    }
+    await race(ref,1);
     const result=processAdmission(access,{action:'inspect',entry:ref,show:1}).record;
     assert.equal(result.entered,1);
     assert.equal(result.balance,balance);
     assert.equal(db().prepare("SELECT count(*) n FROM events WHERE action='ticket.admitted'").get()?.n,1);
     assert.equal(db().prepare('SELECT count(*) n FROM admissions').get()?.n,1);
+    const imported=importedFixture();
+    await race(sample.codes[0],imported.show);
+    const read=processAdmission(access,{action:'inspect',entry:sample.codes[0],show:imported.show}).record;
+    assert.equal(read.entered,1);
+    assert.equal(read.balance,140000);
+    assert.equal(db().prepare("SELECT count(*) n FROM events WHERE action='ticket.admitted' AND target=?").get(sample.ref)?.n,1);
+    assert.equal(db().prepare('SELECT count(*) n FROM admissions WHERE booking_id=?').get(imported.id)?.n,1);
+    assert.equal(db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(imported.id)?.n,2);
   }finally{
     for(const child of children)if(child.exitCode===null)child.kill();
     process.chdir(original);

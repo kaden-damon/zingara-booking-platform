@@ -31,7 +31,8 @@ store.exec('PRAGMA query_only=ON');
 const pg=new PGlite();
 const migrations='../supabase/migrations/';
 const sql=file=>readFileSync(migrations+file+'.sql','utf8');
-const checks={cases:0,pages:0,rows:0,bookingAmounts:0,receipts:0,tickets:0,emptyScope:0,pairedPages:0,pairedRows:0};
+const checks={cases:0,pages:0,rows:0,bookingAmounts:0,receipts:0,tickets:0,emptyScope:0,pairedPages:0,pairedRows:0,
+  roleDenials:0,scopeChecks:0};
 const syntheticId=id=>'00000000-0000-0000-0000-'+String(id).padStart(12,'0');
 // Warm, local query budgets for the projected fixture. No network, auth,
 // rendering or cold-start allowance. The reference VM is a comparator only.
@@ -88,6 +89,62 @@ async function load(table,select,map){
     await pg.query('INSERT INTO '+table+' SELECT * FROM jsonb_populate_recordset(NULL::'+table+', $1::jsonb)',[JSON.stringify(batch)]);
   }
   assert.equal((await pg.query('SELECT count(*)::int n FROM '+table)).rows[0].n,rows.length);
+}
+const signature='public.get_admin_booking_page(text[],jsonb,integer,integer)';
+async function bookingPage(scope,filters={}){
+  const args={kind:'all',archive:'all',hideCancelled:false,...filters};
+  return (await pg.query('SELECT public.get_admin_booking_page($1::text[],$2::jsonb,1,10000) value',[scope,args])).rows[0].value;
+}
+async function verifyGrants(){
+  const {rows:[fn]}=await pg.query(`SELECT prosecdef,proconfig,pg_get_function_identity_arguments(oid) args,
+    NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(proacl,acldefault('f',proowner))) acl
+      WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE') restricted
+    FROM pg_proc WHERE oid=$1::regprocedure`,[signature]);
+  assert.ok(fn.prosecdef && fn.restricted,'Expected a restricted SECURITY DEFINER register');
+  assert.deepEqual(fn.proconfig,['search_path=public, pg_temp']);
+  assert.equal(fn.args,'p_authorized_venues text[], p_filters jsonb, p_page integer, p_page_size integer');
+  for(const role of ['anon','authenticated','service_role']){
+    const {rows:[grant]}=await pg.query("SELECT has_function_privilege($1::name,$2::regprocedure,'EXECUTE') allowed",[role,signature]);
+    assert.equal(grant.allowed,role==='service_role');
+    if(!grant.allowed){
+      await pg.exec('SET ROLE '+role);
+      try{
+        await assert.rejects(bookingPage(['all']),{code:'42501'});
+        checks.roleDenials++;
+      }finally{await pg.exec('RESET ROLE')}
+    }
+  }
+}
+async function verifyVenueScopes(){
+  assert.equal((await pg.query('SELECT current_user AS caller')).rows[0].caller,'service_role');
+  const venues=['cape-town','johannesburg'];
+  for(const scope of [null,[],['unassigned']]){
+    const result=await bookingPage(scope);
+    assert.ok(!result.ids.length&&result.total===0&&result.archivedTotal===0&&!result.addonOptions.length);
+    checks.emptyScope++;
+  }
+  for(const venue of venues){
+    const other=venues.find(key=>key!==venue);
+    const rows=store.prepare(`SELECT b.id,b.ref,b.archived,b.show_id FROM bookings b
+      JOIN shows s ON s.id=b.show_id WHERE s.venue=? ORDER BY b.id DESC`).all(venue);
+    const expected=new Set(rows.map(row=>syntheticId(row.id)));
+    const archived=rows.filter(row=>row.archived).length;
+    assert.ok(archived>0 && archived<rows.length && rows.length<=10000);
+    const own=await bookingPage([venue]);
+    assert.equal(own.total,expected.size);
+    assert.equal(own.archivedTotal,archived);
+    assert.ok(own.ids.length===expected.size && own.ids.every(id=>expected.delete(id)),'Venue scope mismatch');
+    const sample=rows.find(row=>row.archived);
+    const search=sample.ref.toLowerCase();
+    const found=await bookingPage([venue],{search});
+    assert.ok(found.total===1 && found.ids[0]===syntheticId(sample.id),'Expected a scoped historical match');
+    checks.scopeChecks+=2;
+    for(const filters of [{search},{location:venue},{show:'legacy-'+sample.show_id}]){
+      const denied=await bookingPage([other],filters);
+      assert.ok(denied.total===0 && !denied.ids.length,'Out-of-scope booking returned');
+      checks.scopeChecks++;
+    }
+  }
 }
 async function compare(filter){
   const exact=isExactBookingReferenceSearch(filter.q??'');
@@ -172,12 +229,16 @@ try{
   }
   const source=sql('20261106001500_attendance_management_integration');
   const start=source.indexOf('create or replace function public.get_admin_booking_page');
-  assert.ok(start>0);
-  await pg.exec(source.slice(start,source.indexOf('$$;',start)+3));
+  const end=source.lastIndexOf('commit;');
+  // Include the release REVOKE and GRANT. Stopping at the function body's
+  // delimiter would leave default PUBLIC execution on this reduced fixture.
+  assert.ok(start>0 && end>start);
+  await pg.exec(source.slice(start,end));
   await pg.exec(sql('20261207100000_booking_addon_filter'));
   await pg.exec(sql('20261223183000_booking_filter_identity_parity'));
-  const none=await pg.query("SELECT get_admin_booking_page(array[]::text[], $1,1,20) value",[{kind:'all',archive:'all',hideCancelled:false}]);
-  assert.equal(none.rows[0].value.total,0); checks.emptyScope++;
+  await verifyGrants();
+  await pg.exec('SET ROLE service_role');
+  await verifyVenueScopes();
   for(const archived of ['0','1']){
     await compare({archived});
     for(const kind of ['standard','corporate'])await compare({archived,kind});
@@ -207,6 +268,7 @@ try{
   // The exhaustive, untimed checks above warm both engines. Now time
   // page-for-page requests using each implementation's actual query path.
   await benchmark();
+  await pg.exec('RESET ROLE');
   console.log('PASS',checks);
 } catch(error){
   console.error('Offline PostgreSQL comparison stopped',error.code??error.name,error.name==='AssertionError'?error.message.slice(0,95):'Check the reduced schema and migration requirements.',checks);

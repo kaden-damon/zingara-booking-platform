@@ -165,7 +165,11 @@ export function lookup(reference:string){
   const {entitlements:stored,...booking}=row;
   const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);
   const receipts=db().prepare('SELECT status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(booking.id);
-  const tickets=db().prepare('SELECT status,count(*) n FROM tickets WHERE booking_id=? GROUP BY status').all(booking.id);
+  const overlay=booking.imported&&db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admissions'").get();
+  const tickets=overlay?db().prepare(`SELECT CASE WHEN t.status='valid' AND EXISTS (
+    SELECT 1 FROM admissions a WHERE a.ticket=t.id AND a.booking_id=t.booking_id AND a.show_id=?
+    ) THEN 'checked_in' ELSE t.status END AS status,count(*) n FROM tickets t WHERE t.booking_id=? GROUP BY 1`).all(booking.show_id,booking.id)
+    :db().prepare('SELECT status,count(*) n FROM tickets WHERE booking_id=? GROUP BY status').all(booking.id);
   const tables=db().prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code').all(booking.show_id,booking.id);
   return {booking,entitlements,receipts,tickets,tables};
 }

@@ -6,6 +6,7 @@
   },
   "scripts": {
     "dev": "node scripts/run.mjs dev",
+    "qa:prepare": "node scripts/qa-copy.mjs",
     "build": "node scripts/run.mjs build",
     "start": "node scripts/run.mjs start",
     "check": "tsc --noEmit",

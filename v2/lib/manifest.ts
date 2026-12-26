@@ -4,6 +4,8 @@ import {owner} from './access';
 import {zones,type Actor,type Show,type Zone} from './common';
 import {bookingGuestSql,bookingNameSql} from './register-edits';
 import {states,statuses} from './register';
+import {importedEvidenceInstalled,importedInspection} from './imported-admission';
+import {RequestError} from './access';
 
 type Booking={id:number;ref:string;name:string;purchaser:string;guests:number;status:keyof typeof statuses;
   payment:keyof typeof states;balance:number;imported:number;zone:Zone|null;entitlements:string};
@@ -56,8 +58,19 @@ export function dailyManifest(actor:Actor,id:number){
         evidence.set(key,stats);
       }
     }
+    // Only inspect the small subset with independent, immutable source evidence.
+    // The anonymous snapshot carries no pass identities or validation history.
+    const verified=new Map<number,ReturnType<typeof importedInspection>>();
+    if(importedEvidenceInstalled()){
+      for(const row of store.prepare('SELECT booking_id FROM imported_admission_evidence WHERE show_id=?').all(id)){
+        const key=Number(row.booking_id);
+        try{verified.set(key,importedInspection(key,id,null));}
+        catch(error){if(!(error instanceof RequestError))throw error;}
+      }
+    }
     const rows=bookings.map(b=>{
       const t=evidence.get(b.id);
+      const imported=b.imported?verified.get(b.id):undefined;
       const accounted=t && t.count===b.guests && t.entered+t.valid===b.guests &&
         (b.status==='checked_in')===(t.entered===b.guests);
       const open=['checked_in','confirmed'].includes(b.status)&&['fully_paid','deposit_paid'].includes(b.payment);
@@ -69,8 +82,9 @@ export function dailyManifest(actor:Actor,id:number){
         status:b.status,label:statuses[b.status]??b.status,payment:states[b.payment]??b.payment,
         imported:!!b.imported,balance:open&&b.balance>0?b.balance:0,
         rsvp:b.imported?'Unknown':replies.get(b.ref)??'Awaiting',
-        entered:accounted?t.entered:null,valid:accounted&&open?t.valid:null,
-        names:t?.names??[],tables:claims.get(b.id)??[]};
+        entered:imported?.entered??(accounted?t.entered:null),
+        valid:imported?imported.guests-imported.entered:accounted&&open?t.valid:null,
+        names:imported?imported.tickets.map(t=>t.name).filter(Boolean):t?.names??[],tables:claims.get(b.id)??[]};
     });
     store.exec('COMMIT');
     return {show:{...show},rows};

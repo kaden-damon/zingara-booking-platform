@@ -1,14 +1,14 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import Link from 'next/link';
 import {Camera,CheckCircle2,ImagePlus,Search} from 'lucide-react';
-import {issuedTicketCode,money,showDate,venues,type Show} from '../../lib/common';
+import {importedTicketCode,issuedTicketCode,money,showDate,venues,type Show} from '../../lib/common';
 import type {AdmissionResult} from '../../lib/admission';
 import s from '../desk.module.css';
 import css from './check-in.module.css';
 
 type Selection=number|'remaining';
 type Attempt={request:string;selection:Selection};
+const ticketFormat=(code:string)=>issuedTicketCode.test(code)||importedTicketCode.test(code);
 
 export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
   const [show,setShow]=useState(initial);
@@ -20,6 +20,7 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
   const [result,setResult]=useState<AdmissionResult|null>(null);
   const video=useRef<HTMLVideoElement>(null);
   const file=useRef<HTMLInputElement>(null);
+  const input=useRef<HTMLInputElement>(null);
   const last=useRef('');
   const running=useRef(false);
   const current=result?.record;
@@ -29,7 +30,7 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
   }
 
   const check=useCallback(async (entry:string,attempt?:Attempt)=>{
-    if(running.current || !show)return;
+    if(running.current || !show || !entry.trim())return;
     running.current=true;
     setBusy(true);setCamera(false);setError('');setText('');
     if(!attempt){setResult(null);last.current='';}
@@ -53,7 +54,7 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
 
   const scan=useCallback((code:string)=>{
     setCamera(false);
-    if(!issuedTicketCode.test(code)){
+    if(!ticketFormat(code)){
       setError('This QR is not a Zingara ticket. Scan the admission QR or type a booking reference.');
       return;
     }
@@ -63,35 +64,67 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
   useEffect(()=>{
     if(!camera || !video.current)return;
     let cancelled=false;
-    let stop:(()=>void)|undefined;
+    let stream:MediaStream|undefined;
+    let stopReader:(()=>void)|undefined;
     const preview=video.current;
     const end=()=>{
+      if(cancelled)return;
       cancelled=true;
-      stop?.();
-      if(preview.srcObject instanceof MediaStream)preview.srcObject.getTracks().forEach(t=>t.stop());
+      stream?.getTracks().forEach(t=>t.removeEventListener('ended',disconnect));
+      stopReader?.();
+      stream?.getTracks().forEach(t=>{if(t.readyState!=='ended')t.stop()});
+      preview.pause();
       preview.srcObject=null;
     };
-    const hide=()=>{if(document.hidden){end();setCamera(false);}};
+    const close=()=>{end();setCamera(false)};
+    const hide=()=>{if(document.hidden)close()};
+    function disconnect(){
+      if(cancelled)return;
+      close();setError('Camera disconnected. Choose a QR image or enter the ticket code.');
+    }
     document.addEventListener('visibilitychange',hide);
+    window.addEventListener('pagehide',close);
+    preview.addEventListener('error',disconnect);
     (async()=>{
       try{
-        const {TicketReader}=await import('../../lib/qr-reader');
+        if(document.hidden){close();return}
+        stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+          facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}
+        }});
+        if(cancelled){stream.getTracks().forEach(t=>t.stop());return}
+        const tracks=stream.getVideoTracks();
+        if(!tracks.some(t=>t.readyState==='live')){disconnect();return}
+        tracks.forEach(t=>t.addEventListener('ended',disconnect));
+        const {TicketReader,canRetryFrame}=await import('../../lib/qr-reader');
         if(cancelled)return;
-        const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
-        stop=()=>stream.getTracks().forEach(t=>t.stop());
-        if(cancelled){stop();return;}
-        const controls=await new TicketReader().decodeFromStream(stream,preview,(value,_,control)=>{
-          if(!value||cancelled)return;
-          control.stop();
+        const controls=await new TicketReader().decodeFromStream(stream,preview,(value,error,control)=>{
+          if(cancelled)return;
+          if(!value){
+            if(error&&!canRetryFrame(error))disconnect();
+            return;
+          }
+          // A reader can call back on the first frame, before the promise resolves.
+          stopReader=()=>control.stop();
+          end();
           void scan(value.getText());
         });
-        stop=()=>controls.stop();
-        if(cancelled)stop();
-      }catch{
-        if(!cancelled){setCamera(false);setError('Camera unavailable. Choose a QR image or enter the ticket code.');}
+        if(cancelled){if(!stopReader)controls.stop();return}
+        stopReader=()=>controls.stop();
+      }catch(error){
+        if(cancelled)return;
+        close();
+        const reason=error instanceof DOMException?error.name:'';
+        const message=reason==='NotAllowedError'||reason==='SecurityError'?'Camera permission denied.':
+          reason==='NotFoundError'||reason==='OverconstrainedError'?'No usable camera found.':'Camera unavailable.';
+        setError(message+' Choose a QR image or enter the ticket code.');
       }
     })();
-    return ()=>{document.removeEventListener('visibilitychange',hide);end();};
+    return ()=>{
+      document.removeEventListener('visibilitychange',hide);
+      window.removeEventListener('pagehide',close);
+      preview.removeEventListener('error',disconnect);
+      end();
+    };
   },[camera,scan]);
 
   async function imageTicket(input:File){
@@ -124,13 +157,23 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
           {shows.map(p=><option key={p.id} value={p.id}>{venues[p.venue]} · {showDate(p.date)} · {p.time}</option>)}
         </select></label>
         <label>Ticket code or booking reference
-          <input className="field" required disabled={!show||busy||camera} autoComplete="off" autoCapitalize="off"
-            spellCheck={false} maxLength={50} value={text} onChange={e=>{reset();setText(e.target.value);}}/>
+          <input ref={input} className="field" required disabled={!show||busy||camera} autoComplete="off" autoCapitalize="off"
+            autoCorrect="off" spellCheck={false} maxLength={50} value={text} onChange={e=>{reset();setText(e.target.value);}}
+            onKeyDown={e=>{
+              // A keyboard scanner can end with Enter or Tab. Keep normal Tab
+              // navigation for incomplete scans, manual references and Shift+Tab.
+              if(e.nativeEvent.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+              const value=e.currentTarget.value.trim();
+              if(e.key!=='Enter'&&!(e.key==='Tab'&&ticketFormat(value)))return;
+              e.preventDefault();
+              if(!e.repeat)void check(value);
+            }}/>
         </label>
         <button className="primary" disabled={busy||!show||camera||!text.trim()}><Search size={16}/>Check ticket</button>
       </form>
       <div className={s.tools}>
-        {show>0 && <Link className={s.link} href={'/arrivals/manifest?show='+show} prefetch={false}>Daily manifest</Link>}
+        {/* Leave the camera-enabled document, as in the main navigation. */}
+        {show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
         <button className="secondary" disabled={!show||busy} onClick={()=>{reset();setCamera(!camera);}}><Camera size={16}/>{camera?'Stop camera':'Scan QR'}</button>
         <button className="secondary" disabled={!show||busy} onClick={()=>{setCamera(false);file.current?.click();}}><ImagePlus size={16}/>QR image</button>
         <input hidden type="file" accept="image/png,image/jpeg,image/webp" ref={file} onChange={e=>{
@@ -155,8 +198,8 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
           (current.entered===current.guests || current.tickets.some(t=>t.status==='checked_in'&&current.matched===t.id))&&
           <p role="status">Already checked in. Duplicate admission blocked.</p>}
         <div className={s.actions}>
-          <Link className={s.link} href={'/bookings?selected='+encodeURIComponent(current.ref)} prefetch={false}>Booking details</Link>
-          {current.balance>0 && <Link className={s.link} href={'/payments?ref='+encodeURIComponent(current.ref)} prefetch={false}>Payments</Link>}
+          <a className={s.link} href={'/bookings?selected='+encodeURIComponent(current.ref)}>Booking details</a>
+          {current.balance>0 && !current.imported && <a className={s.link} href={'/payments?ref='+encodeURIComponent(current.ref)}>Payments</a>}
         </div>
       </div>
       {current.tickets.map((t,index)=>(!current.matched||t.id===current.matched)&&
@@ -168,7 +211,7 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
       <div className={s.row}>
         {!current.matched && current.guests-current.entered>1 &&
           <button className="secondary" disabled={pending} onClick={()=>admit('remaining')}>Check in all remaining ({current.guests-current.entered})</button>}
-        <button className={s.link} disabled={busy} onClick={reset}>Next booking</button>
+        <button className={s.link} disabled={busy} onClick={()=>{reset();input.current?.focus()}}>Next booking</button>
       </div>
     </section>}
   </div>;

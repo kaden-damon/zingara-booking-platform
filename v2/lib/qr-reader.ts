@@ -1,5 +1,10 @@
 import {BrowserQRCodeReader,HTMLCanvasElementLuminanceSource} from '@zxing/browser';
-import {BinaryBitmap,DecodeHintType,GlobalHistogramBinarizer,HybridBinarizer,QRCodeReader,type LuminanceSource} from '@zxing/library';
+import {BinaryBitmap,ChecksumException,DecodeHintType,FormatException,GlobalHistogramBinarizer,HybridBinarizer,NotFoundException,QRCodeReader,type LuminanceSource} from '@zxing/library';
+
+// The browser reader keeps scanning only for ordinary undecodable frames.
+export function canRetryFrame(error:unknown){
+  return error instanceof NotFoundException||error instanceof ChecksumException||error instanceof FormatException;
+}
 
 // Retain normal camera detection first. On printed tickets the JPEG edges of
 // some QR patterns can confuse local thresholding. Try uniform lighting, then

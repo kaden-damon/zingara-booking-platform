@@ -13,7 +13,7 @@ export async function POST(request:Request){
       return Response.json({theme:data.theme});
     }
     if(data?.action==='feedback' && typeof data.message==='string' && data.message.trim() && data.message.length<=2000 &&
-        ['Home','Bookings','Enquiries','Security','Guest booking','Reports','Communications','Payments','Settings','Arrivals','Floor Studio','Platform Operations'].includes(data.area) &&
+        ['Home','Bookings','Enquiries','Security','Guest booking','Reports','Communications','Payments','Settings','Arrivals','Floor Studio','Platform Operations','Verification','Scam Reports','Report a Scam'].includes(data.area) &&
         typeof data.id==='string' && /^[a-f0-9-]{36}$/.test(data.id)){
       const accepted=atomic(()=>{
         const saved=db().prepare('INSERT INTO feedback(id,actor,area,message) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING')

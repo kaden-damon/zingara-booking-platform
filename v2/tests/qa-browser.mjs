@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-const parallel=process.env.Z2_SIDE_BY_SIDE==='1';
+import {existsSync} from 'node:fs';
+const parallel=existsSync('.state/isolated-qa')||process.env.Z2_SIDE_BY_SIDE==='1';
 export const browserOptions={headless:true,channel:'chrome',
   args:parallel?['--host-resolver-rules=MAP localhost:4270 127.0.0.1:4289','--no-proxy-server']:[]};
 export async function api(context,path,options={}){

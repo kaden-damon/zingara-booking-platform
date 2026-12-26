@@ -7,9 +7,11 @@ export function proxy(request:NextRequest) {
     return new NextResponse(null,{status:404});
   if(!['GET','HEAD'].includes(request.method)){
     const bytes=Number(request.headers.get('content-length'));
+    const evidence=request.nextUrl.pathname==='/api/admin/scam-reports/submit' && request.nextUrl.searchParams.get('upload')==='true';
+    const mime=request.headers.get('content-type')?.split(';')[0].trim();
     if(request.method!=='POST' || request.headers.get('origin')!=='http://'+host ||
-       !request.headers.get('content-type')?.startsWith('application/json') ||
-       !Number.isSafeInteger(bytes) || bytes<2 || bytes>131072)
+       (evidence?!['image/jpeg','image/png','image/webp'].includes(mime??''):mime!=='application/json') ||
+       !Number.isSafeInteger(bytes) || bytes<2 || bytes>(evidence?4194304:131072))
       return new NextResponse(null,{status:403});
   }
   const nonce=Buffer.from(crypto.randomUUID()).toString('base64');

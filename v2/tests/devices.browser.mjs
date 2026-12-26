@@ -45,13 +45,15 @@ try{
   await page.waitForURL(baseURL+'/book');
   assert.equal((await api(context,'/api/floor?show=196')).status(),403);
   assert.equal((await api(context,'/api/floor/layouts?show=196')).status(),403);
-  for(const path of ['/api/communications','/api/bookings/export','/api/bookings/payment','/api/bookings','/api/settings','/api/arrivals','/api/bookings/transfer']){
+  for(const path of ['/api/communications','/api/bookings/export','/api/bookings/payment','/api/bookings','/api/settings','/api/arrivals','/api/bookings/transfer','/api/admin/scam-reports','/api/admin/scam-reports/submit','/api/admin/verification-preview']){
     assert.equal((await api(context,path,{method:'POST',data:{},headers:{Origin:baseURL}})).status(),403,path);
   }
-  for(const url of ['/bookings','/floor','/enquiries','/operations','/reports','/payments','/communications','/arrivals','/settings','/arrivals/manifest?show=196']){
+  for(const url of ['/bookings','/floor','/enquiries','/operations','/reports','/payments','/communications','/arrivals','/settings','/arrivals/manifest?show=196','/report-a-scam','/scam-reports','/verification']){
     await page.goto(url);await page.waitForURL(baseURL+'/book');
   }
-  console.log('Reviewer denial at ten workspaces and protected APIs passed');
+  for(const path of ['/api/admin/scam-reports/evidence','/api/admin/scam-reports/export'])
+    for(const method of ['GET','HEAD'])assert.equal((await api(context,path,{method})).status(),403);
+  console.log('Reviewer denial at thirteen workspaces and protected APIs passed');
   await page.goto('/security');
   await click('Add passkey');
   await page.getByRole('button',{name:'Remove passkey',exact:true}).first().waitFor();

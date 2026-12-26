@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
+import {canPreview} from '../../lib/scam-access';
 import {db} from '../../lib/db';
 import s from './operations.module.css';
 
@@ -8,7 +9,8 @@ function dateTime(value:unknown){
  return new Date(String(value).includes('T')?String(value):String(value)+'Z').toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short'});
 }
 export default async function Operations(){
-  if((await requireActor()).role!=='owner')redirect('/');
+  const user=await requireActor();
+  if(user.role!=='owner')redirect('/');
   const store=db();
   const snapshot=store.prepare('SELECT acquired FROM environment').get()!;
   const activity=store.prepare('SELECT actor,action,target,created FROM events ORDER BY id DESC LIMIT 20').all();
@@ -16,7 +18,9 @@ export default async function Operations(){
   const messages=store.prepare('SELECT topic,count(*) n FROM outbox GROUP BY topic ORDER BY topic').all();
   return <div className={s.wrap}>
     <p className="eyebrow">Private access · Owner</p><h1>Platform Operations</h1>
-    <div className={s.actions}><Link className="secondary" href="/settings">Settings</Link><Link className="secondary" href="/communications">Communications</Link><Link className="secondary" href="/communications?mine=1">My messages</Link></div>
+    <div className={s.actions}><Link className="secondary" href="/settings">Settings</Link><Link className="secondary" href="/communications">Communications</Link><Link className="secondary" href="/communications?mine=1">My messages</Link>
+      <Link className="secondary" href="/settings#scam-access">Scam Reports access</Link>
+      {canPreview(user)&&<a className="secondary" href="/scam-reports">Scam Reports</a>}</div>
     <article className={s.status}>
       <div><h2>Zingara 2.0</h2><p>{process.env.Z2_QA==='1'?'Quality assurance':'Local development'} · Independent database</p></div>
       <div><h3>Data snapshot</h3><p>{dateTime(snapshot.acquired)}</p></div>

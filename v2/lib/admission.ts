@@ -8,7 +8,8 @@ import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {atomic,audit,db} from './db';
 import {sealLocal,openLocal} from './auth-store';
 import {expectInput,owner,type Access} from './access';
-import {issuedTicketCode as issued,zones,type Zone} from './common';
+import {issuedTicketCode as issued,importedTicketCode,zones,type Zone} from './common';
+import {importedInspection,installImportedAdmissions} from './imported-admission';
 import {bookingGuestSql} from './register-edits';
 
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -37,6 +38,7 @@ export function installAdmissions(){
     WHEN NEW.ticket<>OLD.ticket OR NEW.sealed<>OLD.sealed OR NEW.digest<>OLD.digest
       OR EXISTS (SELECT 1 FROM admissions WHERE ticket=OLD.ticket)
     BEGIN SELECT RAISE(ABORT,'Issued ticket identities are retained'); END;`);
+  installImportedAdmissions();
 }
 
 // The scanner requires only a digest. The separate local key is used solely to
@@ -49,7 +51,7 @@ function displayKey(provision:boolean) {
   try{fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);}
   catch(error){
     if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;
-    if(!provision || db().prepare('SELECT 1 FROM admission_tickets LIMIT 1').get())return;
+    if(!provision || db().prepare("SELECT 1 FROM admission_tickets WHERE sealed<>'' LIMIT 1").get())return;
     writeFileSync(path,randomBytes(32),{flag:'wx',mode:0o600});
     fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);
   }
@@ -59,7 +61,7 @@ function displayKey(provision:boolean) {
     const key=readFileSync(fd);
     // Never start issuing with another key against an existing ticket population.
     if(provision){
-      const sample=db().prepare('SELECT ticket,sealed,digest FROM admission_tickets ORDER BY ticket LIMIT 1').get();
+      const sample=db().prepare("SELECT ticket,sealed,digest FROM admission_tickets WHERE sealed<>'' ORDER BY ticket LIMIT 1").get();
       if(sample){
         try{
           const payload=openLocal(key,'ticket:'+sample.ticket,String(sample.sealed));
@@ -136,7 +138,7 @@ type Booking={
 };
 type Receipt={id:number;amount:number;status:string;fee:number|null};
 type Ticket={id:number;name:string;status:string;at:string|null;issued:number;checked:number};
-type Inspection={ref:string;name:string;show:number;zone:string;tables:string[];guests:number;
+type Inspection={ref:string;name:string;show:number;zone:string;tables:string[];guests:number;imported?:boolean;
   entered:number;balance:number;version:string;matched:number|null;
   tickets:{id:number;name:string;status:string;at:string|null}[]};
 export type AdmissionResult={record:Inspection;admitted:number;replay:boolean};
@@ -162,8 +164,26 @@ function verifyPayment(b:Booking,receipts:Receipt[]){
   }
 }
 
-function inspect(show:number,entry:string) {
+function inspect(show:number,entry:string,staffLookup=false) {
   const store=db();
+  if(staffLookup && importedTicketCode.test(entry)){
+    expectInput(has('admission_tickets'),missing,404);
+    const ticket=store.prepare(`SELECT t.id,t.booking_id FROM admission_tickets a JOIN tickets t ON t.id=a.ticket
+      JOIN bookings b ON b.id=t.booking_id AND b.show_id=a.show_id
+      WHERE a.digest=? AND a.show_id=? AND a.sealed='' AND b.imported=1`).get(hash(entry),show);
+    expectInput(ticket,missing,404);
+    const id=Number(ticket.booking_id);
+    return {record:importedInspection(id,show,Number(ticket.id)),id,imported:true};
+  }
+  // An anonymous booking reference and valid-looking projected ticket rows cannot
+  // identify an issued imported pass. Imported admission is always individual.
+  if(staffLookup && refFormat.test(entry)){
+    const imported=store.prepare('SELECT id FROM bookings WHERE ref=? AND show_id=? AND imported=1 AND archived=0').get(entry,show);
+    if(imported){
+      importedInspection(Number(imported.id),show,null);
+      expectInput(false,'Scan or enter the original individual ticket code for this imported booking.',409);
+    }
+  }
   expectInput(has('guest_orders') && has('admission_tickets'),missing,404);
   const byTicket=issued.test(entry);
   const match=byTicket?store.prepare(`SELECT t.booking_id,t.id FROM admission_tickets a JOIN tickets t ON t.id=a.ticket
@@ -197,7 +217,7 @@ function inspect(show:number,entry:string) {
   const record:Inspection={ref:b.ref,name:b.name,show,zone:zones[b.zone],tables,guests:b.guests,entered,balance:b.balance,
     version:hash(JSON.stringify([b,receipts,tickets,matched])),matched,
     tickets:tickets.map(({id,name,status,at})=>({id,name,status,at}))};
-  return {record,id:b.id};
+  return {record,id:b.id,imported:false};
 }
 
 // Printable tickets must pass the same checks after independent order-ownership proof.
@@ -213,13 +233,13 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
   const raw=typeof body.entry==='string'?body.entry.trim():'';
   const entry=issued.test(raw)?raw:raw.toUpperCase();
   expectInput((action==='inspect'||action==='admit')&&typeof show==='number'&&Number.isSafeInteger(show)&&show>0 &&
-    (issued.test(raw)||refFormat.test(entry)),'Choose a performance and enter the exact booking reference or ticket code.');
+    (issued.test(raw)||importedTicketCode.test(entry)||refFormat.test(entry)),'Choose a performance and enter the exact booking reference or ticket code.');
   access.check();
   if(action==='inspect'){
     const store=db();
     store.exec('BEGIN');
     try{
-      const {record}=inspect(show,entry);
+      const {record}=inspect(show,entry,true);
       access.check();
       store.exec('COMMIT');
       return {record,admitted:0,replay:false};
@@ -236,7 +256,7 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
   const fingerprint=hash(JSON.stringify([actor,show,entry,version,selection]));
   return atomic(()=>{
     const store=db();
-    const {record,id}=inspect(show,entry);
+    const {record,id,imported}=inspect(show,entry,true);
     const previous=store.prepare('SELECT fingerprint FROM admissions WHERE request=?').all(request);
     if(previous.length){
       expectInput(previous.every(p=>p.fingerprint===fingerprint),'This check-in reference was already used.',409);
@@ -250,14 +270,16 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
     const append=store.prepare(`INSERT INTO admissions(ticket,show_id,booking_id,actor,request,fingerprint,event_id)
       VALUES(?,?,?,?,?,?,last_insert_rowid())`);
     for(const ticket of chosen){
-      expectInput(mark.run(ticket.id,id).changes===1,stale,409);
+      // Imported booking/ticket rows are immutable. The same unique admission
+      // ledger supplies their consumed state on every later lookup.
+      if(!imported)expectInput(mark.run(ticket.id,id).changes===1,stale,409);
       audit(actor,'ticket.admitted',record.ref,{ticket:ticket.id,show});
       append.run(ticket.id,show,id,actor,request,fingerprint);
     }
-    if(record.entered+chosen.length===record.guests){
+    if(!imported && record.entered+chosen.length===record.guests){
       expectInput(store.prepare("UPDATE bookings SET status='checked_in' WHERE id=? AND status='confirmed' AND archived=0")
         .run(id).changes===1,stale,409);
     }
-    return {record:inspect(show,entry).record,admitted:chosen.length,replay:false};
+    return {record:inspect(show,entry,true).record,admitted:chosen.length,replay:false};
   },access.check);
 }

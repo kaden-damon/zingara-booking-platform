@@ -4,6 +4,8 @@ import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
 
 const action=process.argv[2];
+const dedicated=existsSync('.state/isolated-qa');
+if(dedicated&&action!=='build'&&process.env.Z2_QA!=='1')throw Error('This copy requires Z2_QA=1.');
 if(!['start','dev','build'].includes(action) || process.argv.length!==3)throw Error('Choose build, start or dev.');
 if(Number(process.versions.node.split('.')[0])!==24 || !existsSync('lib/schema.sql') ||
   readdirSync('.').some(f=>/^\.env($|\.)/.test(f)) || existsSync('.vercel') || existsSync('../supabase/.temp/project-ref'))
@@ -14,7 +16,7 @@ const env={PATH:process.env.PATH, HOME:resolve('.state'), TMPDIR:process.env.TMP
   NODE_OPTIONS:'--require "' + resolve('scripts/loopback.cjs') + '"'};
 const args=[createRequire(import.meta.url).resolve('next/dist/bin/next'),action];
 if(action!=='start')args.push('--webpack');
-if(action!=='build')args.push('-H','127.0.0.1','-p',env.Z2_QA==='1'&&process.env.Z2_SIDE_BY_SIDE==='1'?'4289':'4270');
+if(action!=='build')args.push('-H','127.0.0.1','-p',env.Z2_QA==='1'&&(dedicated||process.env.Z2_SIDE_BY_SIDE==='1')?'4289':'4270');
 const proc=spawn(process.execPath,args,{stdio:'inherit',env});
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>proc.kill(signal));
 proc.on('exit',code=>{process.exitCode=code??1});

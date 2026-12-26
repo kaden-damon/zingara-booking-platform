@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import {canPreview} from '../../lib/scam-access';
 import { requireActor } from '../../lib/auth';
 import { venues, showDate } from '../../lib/common';
 import { guestInfo, guestJourneyScope, ownOrder, ownOrders, GuestError } from '../../lib/guest';
@@ -44,6 +45,9 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
     return <article className={s.document}>
       <Link className={s.back} href={venue?'/book?venue='+venue:'/book'}><ArrowLeft size={16}/> Book your evening</Link>
       <h1>My bookings</h1>
+      {canPreview(user)&&<div><a className="secondary" href="/verification">Verify a booking</a>{' '}
+        <a className="secondary" href="/report-a-scam">Report a Scam</a>{' '}
+        <a className="secondary" href="/scam-reports">Scam Reports</a></div>}
       <BookingSearch key={String(query.ref)} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
       {!orders.length && !query.ref && <p>No bookings yet.</p>}
       {orders.map(({ref,summary}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>

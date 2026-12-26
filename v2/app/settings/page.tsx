@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
+import {previewGrants,canPreview} from '../../lib/scam-access';
+import {scamRetentionProposal} from '@/lib/scamReports';
+import {PreviewGrant,VerificationCleanup} from './preview';
 import {securityActivity,venueSales} from '../../lib/settings';
 import {VenueForm,EndSessions} from './settings';
 import s from '../desk.module.css';
@@ -24,6 +27,17 @@ export default async function Settings(){
       <b>{String(u.id)} · {u.role==='owner'?'Owner':'Reviewer'}</b>
       <small>{!u.enabled?'Disabled':u.paired?'Authenticator paired':'Enrolment pending'} · {String(u.sessions)} active {u.sessions===1?'session':'sessions'}</small>
     </div>{u.id===user.id?<Link className={s.link} href="/security">Manage my devices</Link>:Number(u.sessions)>0&&<EndSessions target={String(u.id)}/>}</div>)}</div>
+    {user.id==='owner'&&<section className={s.card} id="scam-access">
+      <div className={s.top}><h2>Scam Reports · Access Management</h2>
+        {canPreview(user)&&<a className={s.link} href="/scam-reports">Scam Reports</a>}</div>
+      <p className={s.sub}>Preview Access covers fictional reports and booking verification. Genuine cases, public intake and external alerts remain off.</p>
+      <div className={s.list}>{previewGrants(user).map(u=><PreviewGrant key={u.id+'-'+u.version+'-'+u.revision} initial={{...u}}/>)}</div>
+      <details><summary>Notifications and retention</summary>
+        <p className={s.sub}>Proposed alert to Tracy and Fatima, with Kaden in copy. Approval is pending. Delivery is disabled.</p>
+        <p className={s.sub}>{scamRetentionProposal}</p>
+      </details>
+      <VerificationCleanup/>
+    </section>}
     <h2>Security activity</h2>
     <div className={s.list}>{alerts.length===0&&<p className={s.row}>No security alerts.</p>}
     {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{messages[String(a.action)]}</b>

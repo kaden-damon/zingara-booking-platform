@@ -9,7 +9,7 @@ import type {Actor} from '../lib/common';
 import s from './shell.module.css';
 
 const navigation=[['/','Home'],['/bookings','Bookings'],['/enquiries','Enquiries'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/communications','Communications'],['/operations','Platform Operations'],['/arrivals','Arrivals']];
-const areas=[...navigation,['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings']];
+const areas=[...navigation,['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings'],['/verification','Verification'],['/scam-reports','Scam Reports'],['/report-a-scam','Report a Scam']];
 const json=(path:string,body:unknown)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 export function Header({user}:{user:Actor}){
   const path=usePathname(),router=useRouter();

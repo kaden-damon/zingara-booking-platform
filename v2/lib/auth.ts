@@ -18,7 +18,7 @@ export async function requireActor():Promise<Actor> {
   const current = await actor();
   if (!current) {
     const route=returnTo((await headers()).get('x-z2-route'));
-    redirect(route.includes('?')?'/login?next='+encodeURIComponent(route):'/login');
+    redirect(route.includes('?')||route==='/arrivals'?'/login?next='+encodeURIComponent(route):'/login');
   }
   return current;
 }
