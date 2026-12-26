@@ -31,3 +31,17 @@
   .row dl {grid-template-columns:1fr}
   .row summary {grid-template-columns:1fr 1fr 14px;gap:9px;padding:14px 12px}
 }
+
+.action{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:12px 20px 18px}
+.action label{display:grid;flex:1 1 185px;gap:6px;min-width:0;font-size:13px;color:var(--muted)}
+.action input,.action select,.action textarea{font-size:16px;min-width:0;width:100%;color:var(--ink)}
+.action small{flex:1 1 165px}.error{color:var(--danger)}
+.history{padding:0 20px 20px;margin:0;list-style:none;font-size:14px}
+.history li{padding:10px 0;border-top:1px solid var(--line)}
+.history p{margin-top:6px;white-space:pre-wrap}
+.digest{margin-top:12px;border:1px solid var(--line);background:var(--panel);padding:16px;border-radius:var(--radius)}
+.digest summary{cursor:pointer;font-weight:700}.digest details,.digest a{display:block;margin-top:12px}
+.digest a{color:var(--accent-ink)}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:13px;cursor:pointer}
+.switch:before{content:"";width:46px;height:26px;border-radius:20px;background:radial-gradient(circle at 13px center,white 9px,transparent 10px),#52525b}
+.switch[aria-checked=true]:before{background:radial-gradient(circle at 33px center,white 9px,transparent 10px),#059669}

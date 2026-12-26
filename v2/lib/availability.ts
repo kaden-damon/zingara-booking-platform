@@ -6,6 +6,7 @@ import {resolveShowZonePrice, normalizeShowCustomPricing, isFullPaymentOnlyPolic
 import {resolveZoneCapacityState, type CapacityBooking} from '@/lib/capacityModel';
 import {isQualifyingTwoSeaterBooking,TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {normalizeVenueSettings,getEnabledSeatingZones,getConfiguredZoneMaxSeats,getConfiguredZonePrice} from '@/lib/zingaraDemo';
+import {effectivePricingSql,publicControlsSql} from './calendar-public';
 import {db} from './db';
 import {zones, type Show, type Venue, type Zone, type Performance} from './common';
 
@@ -37,7 +38,7 @@ function load(filter:{venue?:Venue;id?:number},now:Date):Performance[]{
   const day=today(now);
   const where=filter.id===undefined?'venue=?':'id=?';
   const value=filter.id??filter.venue!;
-  const rows=store.prepare('SELECT '+summary+',pricing,controls FROM shows WHERE '+where+' AND date>=? ORDER BY date,time,id').all(value,day) as unknown as Row[];
+  const rows=store.prepare('SELECT '+summary+','+effectivePricingSql()+' AS pricing,'+publicControlsSql+' AS controls FROM shows WHERE '+where+' AND date>=? ORDER BY date,time,id').all(value,day) as unknown as Row[];
   const claims=store.prepare("SELECT show_id,guests,zone,status,entitlements FROM bookings WHERE show_id IN (SELECT id FROM shows WHERE "+where+" AND date>=?) AND archived=0 AND status IN ('new','confirmed','pending_payment','checked_in')").all(value,day) as unknown as Claim[];
   const seats=new Map<number,CapacityBooking[]>();
   const pairs=new Map<number,number>();

@@ -9,9 +9,14 @@ export type Position = { x: number; y: number; r: number };
 export type Edit = Position & { id: number; note: string; assignment: number | null; release?: number };
 export type Unit = Edit & {
   code: string; zone: Zone; capacity: number; min: number; max: number;
+  kind?: 'temporary'|'merged'; members?: number[]; price?: number|null;
   status: string; locked: number | null; parent: number | null;
 };
+export type Area = {
+  zone:Zone; base:number; active:number; temporary:number; maxTables:number; reserved:number; unconfigured:number;
+};
 export type Plan = {
+  canSeat:boolean; editable:boolean; areas:Area[];
   show: number; revision: number; units: Unit[]; parties: Party[];
   inventory: {code: string; zone: string; status: string}[];
 };
@@ -25,6 +30,18 @@ export type LayoutCommand = {
   action:'create'|'rename'|'duplicate'|'update'; source?:LayoutRef;
 };
 export type Command = { show: number; revision: number; key: string; edits: Edit[]; layout?:LayoutRef };
+
+export type FloorAction =
+  | {action:'temporary'; id?:number; zone:Zone; code:string; capacity:number; price:number|null; disabled:boolean; note:string}
+  | {action:'merge'; parent?:number; members:number[]}
+  | {action:'unmerge'; parent:number}
+  | {action:'allocate'; snapshot:string}
+  | {action:'capacity'; confirm:true; zone:Zone; snapshot:string; capacities:number[]};
+export type FloorOperation=Pick<Command,'show'|'key'|'revision'> & FloorAction;
+
+export function mergeSource(t:Unit) {
+  return !t.kind && !t.parent && !t.locked && !t.assignment && t.max>0 && t.status==='available';
+}
 
 export const center = 445;
 export const canvas = { w: 1030, h: 890 };
@@ -57,6 +74,9 @@ export function assignmentProblem(plan:Plan, edits:Edit[]):string {
   for(const edit of edits) {
     const unit=byId.get(edit.id);
     if(!unit)return 'Table unavailable for this performance.';
+    if(unit.kind && (edit.x!==unit.x || edit.y!==unit.y || edit.r!==unit.r))
+      return 'Operational units do not have separate drawing positions.';
+    if(unit.kind==='temporary' && edit.note.length>500)return 'Temporary table notes can contain up to 500 characters.';
     if(edit.assignment===unit.assignment && edit.release===undefined)continue;
     if(unit.assignment!==null || edit.release!==undefined) {
       if(unit.assignment===null || edit.release!==unit.assignment || edit.assignment!==null ||
@@ -84,6 +104,7 @@ export function different(a: Edit, b: Edit) {
 
 // The four bands describe drawing coordinates only. Capacity always comes from inventory.
 export function placementError(unit: Unit, units: Unit[]) {
+  if(unit.kind)return '';
   const {x,y,zone} = unit;
   if(!Number.isInteger(x)||!Number.isInteger(y))return 'Enter a whole number for each position.';
   if(!Number.isInteger(unit.r)||unit.r<0||unit.r>=360)return 'Enter a rotation from 0 to 359 degrees.';
@@ -95,7 +116,7 @@ export function placementError(unit: Unit, units: Unit[]) {
       (zone === 'middle-ring' && (distance < 304 || distance > 318)) ||
       (zone === 'royal-booths' && (distance < 383 || distance > 398));
   if (outside) return 'Keep table ' + unit.code + ' inside its zone and clear of the aisles.';
-  const other = units.find(t => t.id !== unit.id && Math.hypot(t.x - x, t.y - y) < tableRadius * 2);
+  const other = units.find(t => !t.kind && t.id !== unit.id && Math.hypot(t.x - x, t.y - y) < tableRadius * 2);
   if (other) return 'Leave room for the chairs at table ' + other.code + '.';
   return '';
 }

@@ -7,6 +7,7 @@ export type GuestDraft = {
   zone: Zone | '';
   guests: number;
   kind: Intent;
+  secret?: boolean;
   first: string;
   last: string;
   email: string;
@@ -21,6 +22,7 @@ export type GuestDraft = {
 };
 export type Summary = {
   kind: Intent;
+  secret?: boolean;
   showId: number;
   date: string;
   time: string;
@@ -36,11 +38,15 @@ export type Summary = {
   balance: number;
 };
 export type GuestOrder = Summary & {
+  cancellation?:import('@/lib/bookingManagementPolicy').BookingCancellationPolicy;
+  manageable?:boolean;
+  balanceLink?:string;
   ref: string;
   status: string;
   schedule: string[][];
   notice: string;
   paymentHeading:string;
+  experience?:Pick<import('@/lib/secretPasswordResolution').ResolvedSecretPassword,'heading'|'phrase'|'instruction'>;
   inclusions:string[];
   tickets: { id: number; name: string; email:string; mobile:string; issued:boolean; revision: number; status: string }[];
 };
@@ -54,6 +60,7 @@ export type Opening = {
   sales: string;
 };
 export type GuestInfo = {
+  secretGuestList: boolean;
   venues: Record<Venue, Opening>;
   maxGuests: number;
   corporateThreshold: number;

@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+
+export async function customersCheck(page){
+  assert.equal(process.env.Z2_QA,'1');
+  const main=page.getByRole('main');
+  const button=name=>main.getByRole('button',{name,exact:true});
+  const profile=main.locator('#profile');
+  const go=async path=>{
+    const result=await page.goto(path,{waitUntil:'networkidle',timeout:20000});
+    assert.equal(result.headers()['x-z2-qa'],'1');
+    assert.equal(result.status(),200);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  };
+  const save=async (name,route='/api/customers')=>{
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith(route)&&r.request().method()==='POST',{timeout:15000}),
+      button(name).click({timeout:10000}),
+    ]);
+    assert.equal(response.status(),200);
+    if(name==='Create customer')return response.json();
+    return response.status();
+  };
+  const suffix=randomUUID().slice(0,6),company='Lake Studio '+suffix,customer='Aria Lake '+suffix,email='aria.'+suffix+'@example.invalid';
+  await go('/customers?tab=companies&id=new');
+  await profile.getByRole('combobox',{name:'Venue',exact:true}).selectOption('cape-town');
+  await profile.getByLabel('Legal company name').fill(company);
+  await profile.getByLabel('Billing email').fill('office.'+suffix+'@example.invalid');
+  await save('Create company');
+  await profile.getByRole('heading',{name:company,exact:true}).waitFor();
+  await go('/customers?id=new');
+  await profile.getByRole('combobox',{name:'Venue',exact:true}).selectOption('cape-town');
+  await profile.getByLabel('Customer name').fill(customer);
+  await profile.getByLabel('Email',{exact:true}).fill(email);
+  const {id}=await save('Create customer');
+  await profile.getByRole('heading',{name:customer,exact:true}).waitFor();
+  await profile.getByLabel('Relationship notes').fill('Fictional profile note');
+  await save('Save changes');
+  await go('/customers?id='+id+'&company='+encodeURIComponent(company));
+  assert.equal(await profile.getByLabel('Relationship notes').inputValue(),'Fictional profile note');
+  await save('Link '+company);
+  await button('Unlink').waitFor();
+  const pausePath='/api/communications/pauses';
+  const channel=paused=>profile.locator('details[data-channel="email"][data-paused="'+(paused?'yes':'no')+'"]');
+  const openEmail=async paused=>{
+    const details=channel(paused);
+    await details.waitFor({timeout:10000});
+    if(!await details.evaluate(el=>el.open))await details.locator('summary').click({timeout:10000});
+  };
+  await openEmail(false);
+  await channel(false).getByRole('combobox',{name:'Duration'}).selectOption('4-hours',{timeout:10000});
+  const paused=await save('Pause email',pausePath);
+  assert.equal(paused,200);
+  await channel(true).waitFor({timeout:10000});
+  await go('/customers?id='+id);
+  await openEmail(true);
+  assert.ok((await channel(true).locator('summary').innerText({timeout:10000})).includes('Paused until'));
+  const resumed=await save('Resume email',pausePath);
+  assert.equal(resumed,200);
+  await channel(false).waitFor({timeout:10000});
+  await go('/customers?id='+id);
+  await channel(false).waitFor({timeout:10000});
+  console.log('Customer pause and resume reloaded successfully.');
+  await go('/customers?search='+encodeURIComponent(email));
+  await main.getByRole('checkbox',{name:'Select '+customer,exact:true}).check();
+  await main.getByText('Export customers',{exact:true}).click();
+  await main.getByLabel('Export selection').selectOption('selected');
+  const result=page.waitForEvent('download');
+  await button('Download customers').click();
+  const file=await result;
+  const csv=readFileSync(await file.path(),'utf8');
+  assert.ok(csv.includes(customer)&&csv.includes(email)&&csv.includes(company));
+  assert.equal(csv.split('\r\n').length,2);
+  await file.delete();
+  const daily='/communications/daily',api='/api/communications/daily';
+  await go(daily);
+  const active=main.getByRole('checkbox',{name:'File daily in staff inboxes'});
+  assert.equal(await active.isChecked(),false);
+  const time=main.getByLabel('Time · SAST'),before=await time.inputValue();
+  const preference=main.getByRole('checkbox',{name:'Receive my daily booking review'});
+  const opted=await preference.isChecked();
+  const after=before==='08:15'?'08:45':'08:15';
+  await time.fill(after);
+  await save('Save schedule',api);
+  await go(daily);
+  assert.equal(await active.isChecked(),false);
+  assert.equal(await time.inputValue(),after);
+  await time.fill(before);
+  await save('Save schedule',api);
+  await go(daily);
+  assert.equal(await time.inputValue(),before);
+  await preference.setChecked(!opted);
+  await save('Save my preference',api);
+  await go(daily);
+  assert.equal(await preference.isChecked(),!opted);
+  await preference.setChecked(opted);
+  await save('Save my preference',api);
+  await go(daily);
+  assert.equal(await preference.isChecked(),opted);
+  await go('/enquiries/secret');
+  assert.equal(await main.getByRole('switch',{name:'The Secret Guest List'}).getAttribute('aria-checked'),'false');
+  console.log('Customer identity, notes, company, selected CSV, pause/resume, saved daily time and subscription, Secret Guest List remains off.');
+}

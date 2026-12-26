@@ -1,5 +1,6 @@
 import {isOccupyingBookingStatus,type BookingStatus} from '@/lib/zingaraDemo';
 import {db} from './db';
+import {verifyComplimentary} from './comp-proof';
 import {owner} from './access';
 import {zones,type Actor,type Show,type Zone} from './common';
 import {bookingGuestSql,bookingNameSql} from './register-edits';
@@ -7,7 +8,7 @@ import {states,statuses} from './register';
 import {importedEvidenceInstalled,importedInspection} from './imported-admission';
 import {RequestError} from './access';
 
-type Booking={id:number;ref:string;name:string;purchaser:string;guests:number;status:keyof typeof statuses;
+type Booking={id:number;source:string;ref:string;name:string;purchaser:string;guests:number;status:keyof typeof statuses;
   payment:keyof typeof states;balance:number;imported:number;zone:Zone|null;entitlements:string};
 
 // One consistent performance snapshot. Keep claims and tickets apart so neither
@@ -21,7 +22,7 @@ export function dailyManifest(actor:Actor,id:number){
     const show=store.prepare(`SELECT id,venue,date,time,status,buyout FROM shows WHERE id=? AND buyout=0
       AND status NOT IN ('archived','venue_closure')`).get(id) as unknown as Show|undefined;
     if(!show){store.exec('COMMIT');return null;}
-    const bookings=store.prepare(`SELECT b.id,b.ref,b.guests,b.status,b.payment,b.balance,b.imported,b.zone,b.entitlements,
+    const bookings=store.prepare(`SELECT b.id,b.ref,b.guests,b.source,b.status,b.payment,b.balance,b.imported,b.zone,b.entitlements,
       ${bookingGuestSql()} name,${bookingNameSql()} purchaser FROM bookings b JOIN customers c ON c.id=b.customer_id
       WHERE b.show_id=? AND b.archived=0 ORDER BY b.id`).all(id) as unknown as Booking[];
     const claims=new Map<number,string[]>();
@@ -45,7 +46,8 @@ export function dailyManifest(actor:Actor,id:number){
         JOIN tickets t ON t.booking_id=b.id LEFT JOIN guest_ticket_names n ON n.id=t.id
         LEFT JOIN admission_tickets a ON a.ticket=t.id AND a.show_id=b.show_id
         LEFT JOIN admissions d ON d.ticket=t.id AND d.show_id=b.show_id AND d.booking_id=b.id
-        WHERE b.show_id=? AND b.archived=0 AND b.imported=0 ORDER BY t.id`).all(id);
+        WHERE b.show_id=? AND b.archived=0 AND b.imported=0
+          AND NOT (b.source='admin' AND b.payment='comp_vip' AND t.status='cancelled') ORDER BY t.id`).all(id);
       for(const t of tickets){
         const key=Number(t.id);
         const stats=evidence.get(key)??{valid:0,entered:0,names:[],count:0};
@@ -73,7 +75,12 @@ export function dailyManifest(actor:Actor,id:number){
       const imported=b.imported?verified.get(b.id):undefined;
       const accounted=t && t.count===b.guests && t.entered+t.valid===b.guests &&
         (b.status==='checked_in')===(t.entered===b.guests);
-      const open=['checked_in','confirmed'].includes(b.status)&&['fully_paid','deposit_paid'].includes(b.payment);
+      let comp=false;
+      if(!b.imported&&b.payment==='comp_vip'&&b.source==='admin'&&accounted){
+        try{verifyComplimentary(b.id);comp=true}
+        catch(error){if(!(error instanceof RequestError))throw error}
+      }
+      const open=['checked_in','confirmed'].includes(b.status)&&(comp||['fully_paid','deposit_paid'].includes(b.payment));
       const allocations=JSON.parse(b.entitlements) as {zoneId:Zone}[];
       const sections=allocations.length?allocations.map(p=>p.zoneId):b.zone?[b.zone]:[];
       const area=sections.map(k=>zones[k]??'Unknown').join(' + ')||'Unallocated';

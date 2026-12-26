@@ -71,6 +71,6 @@ export function Transfer({reference,show}:{reference:string;show:number}){
       </div>
     </form>:<button className="secondary" disabled={pending||refreshing} onClick={load}>{pending?'Loading…':'Change performance'}</button>}
     {message&&<p role="status">{message}</p>}
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{error} {error==='Sign in again to continue.'&&<a href={'/login?reauth=1&next='+encodeURIComponent('/bookings?selected='+reference)}>Sign in again</a>}</p>}
   </section>;
 }

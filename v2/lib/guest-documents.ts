@@ -7,6 +7,7 @@ import { resolveTicketTableColour } from '@/lib/ticketPresentation';
 import { getAllTicketsZipFilename, getIndividualTicketPdfFilename } from '@/lib/ticketBulkDownload';
 import { createDownloadableTicketPdfBytes, formatTicketDisplayDate, type DownloadableTicketPdfInput,
   type TicketPdfRenderCanvas, type TicketPdfRenderImage, type TicketPdfRenderRuntime } from '@/lib/ticketPdf';
+import {performancePhrase} from './experience-phrase';
 import { admissionCode, verifyTicketBooking } from './admission';
 import { settings } from './availability';
 import { type Zone, zones } from './common';
@@ -56,6 +57,7 @@ function selection(actor:string,request:Record<string,unknown>) {
   const zoneId=(Object.keys(zones) as Zone[]).find(zone=>zones[zone]===order.section);
   if (!schedule || !zoneId) throw new GuestError(changed,409);
   const colour=resolveTicketTableColour({zoneId,zoneTitle:order.section});
+  const secretPassword=performancePhrase(show);
   const entries=order.tickets.flatMap((ticket,i)=>{
     if (id!==null && id!==ticket.id) return [];
     const code=ticket.status==='valid' ? admissionCode(ticket.id,show) : null;
@@ -63,7 +65,7 @@ function selection(actor:string,request:Record<string,unknown>) {
     // case-sensitive legacy pass, disclose it in a filename or create a new one.
     if (!code || code.toUpperCase()!==code) throw new GuestError(changed,409);
     const input:DownloadableTicketPdfInput={
-      ...schedule,location:order.venue,showDate:formatTicketDisplayDate(order.date),tableSeat:'Table TBC',
+      ...schedule,secretPassword,location:order.venue,showDate:formatTicketDisplayDate(order.date),tableSeat:'Table TBC',
       guestName:ticket.name.trim() || 'Guest '+(i+1),ticketIndex:i+1,ticketTotal:order.guests,ticketCode:code,
       zoneTitle:order.section,zoneBorder:colour.border,zoneBackground:colour.background,
     };

@@ -1,0 +1,8 @@
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;color:var(--muted)}
+.days b{font-size:12px;padding-bottom:8px}
+.days a,.days span{min-height:48px;display:grid;align-content:center;border-radius:12px}
+.days a{background:var(--raised);color:var(--ink);font-weight:720}
+.days a[aria-current]{background:var(--accent);color:#191a1e}
+.days a:hover{outline:1px solid var(--accent-ink)}
+.days small{font-size:10px}
+@media(max-width:450px){.days{gap:2px}.days a,.days span{min-height:44px}}

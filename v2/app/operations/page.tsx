@@ -19,6 +19,8 @@ export default async function Operations(){
   return <div className={s.wrap}>
     <p className="eyebrow">Private access · Owner</p><h1>Platform Operations</h1>
     <div className={s.actions}><Link className="secondary" href="/settings">Settings</Link><Link className="secondary" href="/communications">Communications</Link><Link className="secondary" href="/communications?mine=1">My messages</Link>
+      <Link className="secondary" href="/audit">Audit Trail</Link>
+      <Link className="secondary" href="/payments/reviews">Cancellation reviews</Link>
       <Link className="secondary" href="/settings#scam-access">Scam Reports access</Link>
       {canPreview(user)&&<a className="secondary" href="/scam-reports">Scam Reports</a>}</div>
     <article className={s.status}>

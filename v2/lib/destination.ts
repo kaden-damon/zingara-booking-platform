@@ -3,12 +3,13 @@
 export function returnTo(candidate:unknown){
   if(typeof candidate!=='string'||candidate.length>520)return '/';
   if(candidate==='security'||candidate==='operations')return '/'+candidate;
-  if(!/^\/[a-z]+(?:\/[a-z]+)?(?:\?|$)/.test(candidate))return '/';
+  if(!/^\/[a-z]+(?:\/[a-z]+){0,2}(?:\?|$)/.test(candidate))return '/';
   const target=new URL(candidate,'http://localhost:4270');
   const fields:Record<string,string[]>={
-    '/floor':['show','booking'],'/bookings':['show','selected','page','archived'],
-    '/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments':['ref'],
-    '/communications':['mine','id','page'],'/enquiries':['show'],'/reports':['show'],
+    '/training':[],'/issues':['venue','id','status','page','mine'],'/audit':['venue','older','outcome'],'/reports/financial':['show','venue','from','to'],'/customers':['id','venue','page'],'/calendar':['month','venue','show'],'/floor':['show','booking'],'/complimentary':['show','ref'],'/bookings':['show','selected','page','archived'],
+    '/book/balance':['link'],'/book':['policy','ref','show','attendance','mine','venue','date','location','expectedLocation'],'/payments':['ref'],'/payments/reviews':[],'/payments/reconciliation':['venue','id'],
+    '/communications/reviews/guest':['invitation'], '/communications/reviews':['id'], '/communications/reviews/report':['month','venue','basis'],
+    '/communications/staff':[],'/communications/compose':['ref'],'/communications/daily':[],'/communications':['mine','id','page','issues'],'/enquiries':['show'],'/enquiries/secret':[],'/reports':['show'],
     '/arrivals':['show'],'/arrivals/manifest':['show'],'/settings':[],'/operations':[],'/security':[]
   };
   if(!Object.hasOwn(fields,target.pathname))return '/';

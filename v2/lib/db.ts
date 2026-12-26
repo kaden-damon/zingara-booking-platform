@@ -42,6 +42,16 @@ export function atomic<T>(operation: () => T, checkAccess?: () => void): T {
 }
 
 export function audit(actorId: string, action: string, target: string, data: unknown = {}) {
-  db().prepare('INSERT INTO events(actor,action,target,data) VALUES(?,?,?,?)')
-    .run(actorId, action, target, JSON.stringify(data));
+  const store=db();
+  // Preserve the location at the instant of the event. A later transfer must
+  // never confer access to activity from the previous performance.
+  let venue;
+  if(/^(booking|attendance|checkout|balance|ticket|comp)\./.test(action))
+    venue=store.prepare('SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.ref=?').get(target)?.venue;
+  else if(/^(show|floor)\./.test(action)&&/^\d+$/.test(target))
+    venue=store.prepare('SELECT venue FROM shows WHERE id=?').get(Number(target))?.venue;
+  else if(action==='venue.sales')venue=target;
+  const recorded=venue&&data&&typeof data==='object'&&!Array.isArray(data)?{...data,atVenue:venue}:data;
+  store.prepare('INSERT INTO events(actor,action,target,data) VALUES(?,?,?,?)')
+    .run(actorId, action, target, JSON.stringify(recorded));
 }

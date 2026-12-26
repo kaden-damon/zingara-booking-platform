@@ -13,7 +13,7 @@ async function handle(request:Request){
       return Response.json(transferOptions(access.user,ref),{headers:{'Cache-Control':'private, no-store'}});
     }
     const body=await request.json().catch(()=>null);
-    access.check();
+    access.checkFresh();
     expectInput(body&&typeof body==='object','Choose a performance.');
     return Response.json(transferBooking(access,body),{headers:{'Cache-Control':'private, no-store'}});
   }catch(error){

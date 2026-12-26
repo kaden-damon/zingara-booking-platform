@@ -1,3 +1,9 @@
+import {Phrases} from './phrases';
+import {phraseDesk} from '../../lib/experience-phrase';
+import {cookiePrivacy} from '../../lib/privacy';
+import {PrivacyForm} from './privacy';
+import {StaffForm} from './staff';
+import {staffList,termsRegister} from '../../lib/staff';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
@@ -14,6 +20,7 @@ const messages:Record<string,string>={'auth.rate-limit':'Sign-in attempts limite
 export default async function Settings(){
   const user=await requireActor();
   if(user.role!=='owner')redirect('/');
+  const privacy=cookiePrivacy();
   const {users,alerts}=securityActivity(user);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Settings</h1></div>
@@ -22,6 +29,12 @@ export default async function Settings(){
     <h2>Public booking windows</h2>
     <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
       <VenueForm key={venue} initial={venueSales(user,venue)}/>)}</div>
+    {user.id==='owner'&&(['cape-town','johannesburg'] as const).map(venue=>{
+      const desk=phraseDesk(user,venue);
+      return <Phrases key={venue+'-'+desk.revision} desk={desk}/>;
+    })}
+    <PrivacyForm key={privacy.revision} {...privacy}/>
+    <Link href="/enquiries/secret" className={s.link}>The Secret Guest List</Link>
     <h2>Access and sessions</h2>
     <div className={s.list}>{users.map(u=><div className={s.row} key={String(u.id)}><div>
       <b>{String(u.id)} · {u.role==='owner'?'Owner':'Reviewer'}</b>
@@ -38,7 +51,14 @@ export default async function Settings(){
       </details>
       <VerificationCleanup/>
     </section>}
-    <h2>Security activity</h2>
+    {user.id==='owner'&&<section className={s.card} id="staff">
+      <h2>Staff assignments</h2>
+      <p className={s.sub}>Assign a role and venues to a paired account. Changes end active sessions.</p>
+      {staffList(user).map(person=><StaffForm key={person.id+'-'+person.version+'-'+person.revision} initial={person}/>)}
+      <details><summary>Platform terms register</summary>
+      {termsRegister(user).map((item,i)=><p key={i}>{item.actor} · {item.version} · {item.accepted} UTC</p>)}</details>
+    </section>}
+    <div className={s.top}><h2>Security activity</h2><Link href="/audit?category=auth" className={s.link}>Audit Trail</Link></div>
     <div className={s.list}>{alerts.length===0&&<p className={s.row}>No security alerts.</p>}
     {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{messages[String(a.action)]}</b>
       <small>{String(a.actor)} · {String(a.created)} UTC</small></div>)}</div>

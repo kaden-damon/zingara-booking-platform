@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {defaultVenueSettings} from '@/lib/zingaraDemo';
+import {db} from '../lib/db';
+import {installAuth} from '../lib/auth-store';
+import {staffList} from '../lib/staff';
+import {saveComp} from '../lib/comp-booking';
+import {compShow} from '../lib/comp-desk';
+import {dispatch,mailbox} from '../lib/communications';
+import {dailyReviews,updateDaily} from '../lib/communications-daily';
+import type {Access} from '../lib/access';
+
+process.env.Z2_MEMORY='1';
+const store=db();
+assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
+const owner:Access={user:{id:'owner',name:'Owner',role:'owner'},check:()=>{},checkFresh:()=>{}};
+const staff:Access={...owner,user:{id:'box',name:'Box',role:'reviewer'}};
+store.prepare("INSERT INTO environment VALUES('zingara-2-local','local',?)").run(JSON.stringify(defaultVenueSettings));
+installAuth(store);
+staffList(owner.user);
+for(const {user} of [owner,staff])store.prepare('INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?,?,?,?)')
+  .run(user.id,user.name,user.role,'fixture','unused','fiction');
+store.prepare("INSERT INTO staff_grants VALUES('box',1,'box-office','[\"cape-town\"]',1)").run();
+function create(access:Access,show:number){
+  store.prepare("INSERT INTO shows VALUES(?,?,'2099-01-15','19:30','active',0,'{}','{}','{}')").run(show,show===1?'cape-town':'johannesburg');
+  return saveComp(access,{action:'create',show,version:compShow(access.user,show).version,guests:3,category:'standard',request:randomUUID(),
+    zone:'golden-circle',first:'Local',last:'Guest',email:'staff@example.invalid',phone:'',consent:true,ageVersion:ageRestrictionPolicy.version});
+}
+test('Daily creator review claims one local digest per recipient and date with current grants, opt-out and activation protections',()=>{
+  const own=create(owner,2),box=create(staff,1);
+  const scheduled=Date.parse('2099-01-10T08:00:00+02:00'),day=86400000;
+  const initial=dailyReviews(owner.user,scheduled);
+  assert.equal(initial.enabled,false);
+  assert.equal(initial.preview.length,2);
+  assert.equal(initial.preview[0].guests,3);
+  assert.equal(dailyReviews(staff.user,scheduled).preview.length,0);
+  assert.equal(dispatch(scheduled).delivered,0);
+  const activate={action:'daily',enabled:true,revision:0,time:'08:00',subject:initial.settings!.subject};
+  assert.throws(()=>updateDaily(staff,activate,scheduled),{status:403});
+  assert.throws(()=>updateDaily(owner,{...activate,time:'24:20'},scheduled),{status:400});
+  assert.throws(()=>updateDaily(owner,{...activate,subject:'bad\r\nfields'},scheduled),{status:400});
+  updateDaily(owner,activate,scheduled);
+  assert.throws(()=>updateDaily(owner,activate,scheduled),{status:409});
+  assert.equal(dispatch(scheduled+1).delivered,0);
+  assert.equal(dispatch(scheduled+day-1).delivered,0);
+  assert.equal(dispatch(scheduled+day).delivered,2);
+  assert.equal(dispatch(scheduled+day+5000).delivered,0);
+  assert.equal(dispatch(scheduled+day*2+3600000).delivered,0);
+  const view=dailyReviews(staff.user,scheduled+day);
+  assert.equal(view.history.length,1);
+  assert.equal(view.history[0].subject,'Your Zingara bookings - 11 January');
+  assert.deepEqual(view.history[0].items.map(i=>i.ref),[box.ref]);
+  assert.equal(view.history[0].items[0].payment,'Complimentary');
+  assert.equal(view.history[0].items[0].tables,'Table needed');
+  assert.equal(dailyReviews(owner.user,scheduled+day).history[0].items[0].ref,own.ref);
+  assert.equal(mailbox(owner.user,{},true).count,0);
+  const pause={action:'subscription',enabled:false,revision:0};
+  let checks=0;
+  assert.throws(()=>updateDaily({...staff,checkFresh:()=>{if(++checks===2)throw Error('Revoked')}},pause),/Revoked/);
+  assert.equal(dailyReviews(staff.user,scheduled+day).subscription.enabled,true);
+  updateDaily(staff,pause);
+  assert.equal(dispatch(scheduled+day*3).delivered,1);
+  updateDaily(staff,{...pause,revision:1,enabled:true});
+  assert.equal(dispatch(scheduled+day*3+10).delivered,0);
+  assert.equal(dailyReviews(staff.user,scheduled+day*3).history.length,1);
+  store.prepare("UPDATE staff_grants SET venues='[\"johannesburg\"]' WHERE actor='box'").run();
+  assert.equal(dailyReviews(staff.user,scheduled+day*3).history.length,0);
+  assert.equal(dispatch(scheduled+day*4).delivered,1);
+  store.prepare("UPDATE auth_accounts SET enabled=0 WHERE id='box'").run();
+  assert.throws(()=>dailyReviews(staff.user),{status:403});
+  assert.throws(()=>store.prepare("DELETE FROM booking_digests WHERE actor='owner'").run(),/Retain/);
+  assert.equal(dispatch(scheduled+day*6).delivered,0);
+});

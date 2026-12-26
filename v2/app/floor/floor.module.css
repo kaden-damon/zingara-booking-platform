@@ -92,6 +92,7 @@
 .list > p { text-align: center; padding: 30px 12px; font-size: 14px; }
 .list details { padding-block: 13px; }
 .detail { display: flex; flex-direction: column; gap: 20px; padding: 14px 22px 28px; overflow-wrap:anywhere; }
+.form { display:flex; flex-direction:column; gap:16px; }
 .detail h2 { margin-top: 5px; font-size: 22px; }
 .detail label { font-size: 13px; font-weight: 650; }
 .detail select { display:block; text-overflow:ellipsis; }

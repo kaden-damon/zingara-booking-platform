@@ -2,9 +2,11 @@ import {randomUUID} from 'node:crypto';
 import {publicPaymentHoldMinutes} from '@/lib/workflows/publicPaymentHolds';
 import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
 import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
+import {effectivePricingSql} from './calendar-public';
 import {requiresFullPayment} from './availability';
 import {expectInput} from './access';
 import {atomic,audit,db} from './db';
+import {placeConfirmedPartyInTransaction} from './floor-automatic';
 import type {Summary} from './guest-types';
 import {issueAdmissionTicket,verifyTicketBooking} from './admission';
 
@@ -77,7 +79,7 @@ export function checkoutProgress(actor:string,key:string){
 }
 
 function pending(actor:string,key:string){
-  const row=db().prepare(`SELECT b.id,b.ref,b.total,b.guests,b.show_id,b.details,s.date,s.time,s.venue,s.pricing,s.status,s.buyout,
+  const row=db().prepare(`SELECT b.id,b.ref,b.total,b.guests,b.show_id,b.details,s.date,s.time,s.venue,${effectivePricingSql('s')} AS pricing,s.status,s.buyout,
     o.summary,h.expires,h.started,h.due,h.fee,d.outcome,d.gross,d.decided
     FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
     JOIN checkout_holds h ON h.booking_id=b.id LEFT JOIN checkout_decisions d ON d.booking_id=b.id
@@ -146,4 +148,5 @@ export function fulfilCheckout(actor:string,key:string){
   store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
     .run(row.id,JSON.stringify({...summary,ref}));
   audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,receipt:receipt.lastInsertRowid});
+  placeConfirmedPartyInTransaction(Number(row.id));
 }

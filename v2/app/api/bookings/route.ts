@@ -1,5 +1,5 @@
 import { AuthError, requestAccess } from '../../../lib/auth';
-import { owner } from '../../../lib/access';
+import {assertStaff} from '../../../lib/staff';
 import { BookingEditError, saveBookingContact } from '../../../lib/register-edits';
 
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -8,7 +8,7 @@ export async function POST(request:Request){
   const access=await requestAccess();
   if(!access)return reply({error:'Sign in again to save this booking.'},401);
   try{
-    owner(access.user);
+    assertStaff(access.user,'bookings:manage');
     if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return reply({error:'Invalid request.'},415);
     const bytes=Number(request.headers.get('content-length'));
     if(!Number.isSafeInteger(bytes)||bytes<2||bytes>32*1024)return reply({error:'Check the length of your changes.'},413);

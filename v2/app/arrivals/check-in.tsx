@@ -10,7 +10,7 @@ type Selection=number|'remaining';
 type Attempt={request:string;selection:Selection};
 const ticketFormat=(code:string)=>issuedTicketCode.test(code)||importedTicketCode.test(code);
 
-export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
+export function CheckIn({shows,initial,owner,manage}:{shows:Show[];initial:number;owner:boolean;manage:boolean}) {
   const [show,setShow]=useState(initial);
   const [text,setText]=useState('');
   const [camera,setCamera]=useState(false);
@@ -173,7 +173,7 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
       </form>
       <div className={s.tools}>
         {/* Leave the camera-enabled document, as in the main navigation. */}
-        {show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
+        {owner&&show>0 && <a className={s.link} href={'/arrivals/manifest?show='+show}>Daily manifest</a>}
         <button className="secondary" disabled={!show||busy} onClick={()=>{reset();setCamera(!camera);}}><Camera size={16}/>{camera?'Stop camera':'Scan QR'}</button>
         <button className="secondary" disabled={!show||busy} onClick={()=>{setCamera(false);file.current?.click();}}><ImagePlus size={16}/>QR image</button>
         <input hidden type="file" accept="image/png,image/jpeg,image/webp" ref={file} onChange={e=>{
@@ -198,8 +198,8 @@ export function CheckIn({shows,initial}:{shows:Show[];initial:number}) {
           (current.entered===current.guests || current.tickets.some(t=>t.status==='checked_in'&&current.matched===t.id))&&
           <p role="status">Already checked in. Duplicate admission blocked.</p>}
         <div className={s.actions}>
-          <a className={s.link} href={'/bookings?selected='+encodeURIComponent(current.ref)}>Booking details</a>
-          {current.balance>0 && !current.imported && <a className={s.link} href={'/payments?ref='+encodeURIComponent(current.ref)}>Payments</a>}
+          {manage&&<a className={s.link} href={'/bookings?selected='+encodeURIComponent(current.ref)}>Booking details</a>}
+          {owner&&current.balance>0 && !current.imported && <a className={s.link} href={'/payments?ref='+encodeURIComponent(current.ref)}>Payments</a>}
         </div>
       </div>
       {current.tickets.map((t,index)=>(!current.matched||t.id===current.matched)&&

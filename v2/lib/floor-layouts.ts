@@ -16,15 +16,16 @@ function catalogue(venue:string):Layout[]{
   return [reference,...rows.map(r=>({id:String(r.id),revision:Number(r.revision),name:String(r.name)}))];
 }
 export function layouts(staff:Actor,show:number) {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,show);
   installFloor();
   return catalogue(floorVenue(show));
 }
 
 function geometry(plan:Plan,original=false) {
-  if(!plan.units.length)throw new FloorError('This performance has no mapped tables.');
-  if(new Set(plan.units.map(identity)).size!==plan.units.length)throw new FloorError('Review duplicate table numbers first.',409);
-  return plan.units.map(table=>{
+  const physical=plan.units.filter(t=>!t.kind);
+  if(!physical.length)throw new FloorError('This performance has no mapped tables.');
+  if(new Set(physical.map(identity)).size!==physical.length)throw new FloorError('Review duplicate table numbers first.',409);
+  return physical.map(table=>{
     const {zone,code}=table;
     const {x,y,r}=original?referencePosition(code)!:table;
     return {zone,code,x,y,r};
@@ -39,7 +40,7 @@ function version(plan:Plan,source:LayoutRef):Version {
 }
 
 export function previewLayout(staff:Actor,show:number,ref:LayoutRef):LayoutPreview {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,show);
   installFloor();
   const store=db();
   store.exec('BEGIN');
@@ -52,6 +53,7 @@ export function previewLayout(staff:Actor,show:number,ref:LayoutRef):LayoutPrevi
     const entries=new Map(source.map(t=>[identity(t),t]));
     geometry(plan); // Refuse ambiguous target codes before resolving any positions.
     for(const table of plan.units){
+      if(table.kind){unmatched.push(table.code);continue;}
       const key=identity(table);
       const place=entries.get(key);
       if(!place)unmatched.push(zones[table.zone]+' '+table.code);
@@ -70,7 +72,7 @@ export function previewLayout(staff:Actor,show:number,ref:LayoutRef):LayoutPrevi
 }
 
 export function saveLayout(staff:Actor,command:LayoutCommand,checkAccess?:()=>void):Layout {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,command?.show);
   const name=typeof command?.name==='string'?command.name.trim().normalize('NFC'):'';
   if(!name || name.length>60 || !Number.isSafeInteger(command.show) || !Number.isSafeInteger(command.revision) ||
      typeof command.key!=='string' || !/^[a-f0-9-]{36}$/i.test(command.key) ||

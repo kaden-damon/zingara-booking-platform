@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
+import {canStaff} from '../../lib/staff';
 import {money,venues,showDate} from '../../lib/common';
 import {selectedAddons} from '../../lib/register';
 import {report,reportFilters,type Totals} from '../../lib/reports';
@@ -15,7 +16,8 @@ const columns=<><th>Bookings</th><th>Guests</th><th>Booking value</th><th>Paid</
 
 export default async function Reports({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const actor=await requireActor();
-  if(actor.role!=='owner')redirect('/');
+  const manage=canStaff(actor,'bookings:manage'),analytics=canStaff(actor,'analytics:read');
+  if(!manage&&!analytics)redirect('/');
   const params=await searchParams;
   const filters=reportFilters(params);
   const basis=params.basis==='created'?'created':'performance';
@@ -26,17 +28,19 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   const back='/bookings?'+new URLSearchParams(filters);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Booking report</h1></div>
-      <Link className="secondary" href={back} prefetch={false}>Edit booking filters</Link></div>
+      {analytics&&<Link className="secondary" href="/reports/financial" prefetch={false}>Box Office financials</Link>}
+      {analytics&&<Link className="secondary" href="/communications/reviews/report" prefetch={false}>Reviews</Link>}
+      {manage&&<Link className="secondary" href={back} prefetch={false}>Edit booking filters</Link>}</div>
     <div className={s.bar}><p className={s.sub}>{Object.entries(filters).map(([k,v])=>k.replace(/[A-Z]/g,c=>' '+c.toLowerCase())+' · '+(k==='addons'?selectedAddons(v).join(', '):v)).join('  /  ')||'All active records'}</p>
-      {sum.count>0&&<DownloadReport filters={filters}/>}</div>
+      {manage&&sum.count>0&&<DownloadReport filters={filters}/>}</div>
     <div className={s.tiles}>{[['Bookings',sum.count],['Guests',sum.guests],['Booking value',money(sum.total)],['Paid',money(sum.paid)],['Outstanding',money(sum.balance)]].map(([k,v])=>
       <div key={k} className={s.tile}><span>{k}</span><strong>{v}</strong></div>)}</div>
     {records.length===0?<p>No matching bookings.</p>:<>
       <h2>By booking status</h2>
       <p className={s.sub}>Totals include every matching record, including cancellations. Transaction fees are separate.</p>
       <div className={s.list+' '+s.tabular}><table><thead><tr><th>Status</th>{columns}</tr></thead>
-        <tbody>{byStatus.map(([status,v])=><tr key={status}><td><Link prefetch={false} className={s.link}
-          href={'/bookings?'+new URLSearchParams({...filters,status})}>{formatBookingExportStatus(status)}</Link></td><Cells v={v}/></tr>)}</tbody></table></div>
+        <tbody>{byStatus.map(([status,v])=><tr key={status}><td>{manage?<Link prefetch={false} className={s.link}
+          href={'/bookings?'+new URLSearchParams({...filters,status})}>{formatBookingExportStatus(status)}</Link>:formatBookingExportStatus(status)}</td><Cells v={v}/></tr>)}</tbody></table></div>
       <div className={s.bar}><h2>Breakdown</h2><div className={s.actions}>
         {(['performance','created'] as const).map(mode=><Link key={mode} href={link(1,mode)} className={basis===mode?'primary':'secondary'}
            prefetch={false}>{mode==='created'?'Booking date':'Performance date'}</Link>)}</div></div>
@@ -44,7 +48,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
         <tbody>{records.slice((page-1)*30,page*30).map(row=>{
           const date=basis==='created'?{createdFrom:row.day,createdTo:row.day}:{show:String(row.id)};
           const destination='/bookings?'+new URLSearchParams({...filters,...date,venue:row.venue,status:row.status});
-          return <tr key={[row.day,row.venue,row.id,row.status].join('/')}><td><Link className={s.link} href={destination} prefetch={false}>{showDate(row.day)} {row.time}</Link></td>
+          return <tr key={[row.day,row.venue,row.id,row.status].join('/')}><td>{manage?<Link className={s.link} href={destination} prefetch={false}>{showDate(row.day)} {row.time}</Link>:showDate(row.day)+' '+row.time}</td>
             <td>{venues[row.venue]}</td><td>{formatBookingExportStatus(row.status)}</td><Cells v={row}/></tr>
         })}</tbody></table></div>
       {pages>1&&<nav className={s.bar} aria-label="Report pages">{page>1&&<Link href={link(page-1)} className="secondary">Previous</Link>}

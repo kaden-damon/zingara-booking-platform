@@ -1,0 +1,186 @@
+import ExcelJS from 'exceljs';
+import {buildBoxOfficeFinancialReport,getBoxOfficeBookingType,type BoxOfficeBookingRow,
+  type BoxOfficePaymentRow,type BoxOfficeReportFilters} from '@/lib/boxOfficeFinancialReport';
+import {buildSuccessfulPaymentsWorkbook,successfulPaymentsFilename} from '@/lib/exports/successfulPaymentsWorkbook';
+import {expectInput,todaySA,validDate,type Access} from './access';
+import {type Actor,type Venue} from './common';
+import {db,atomic} from './db';
+import {staffVenues,assertStaff,assertShow} from './staff';
+import {bookingNameSql} from './register-edits';
+import {generateReport} from './calendar-report';
+
+const fields=['from','to','bookingType','location','showId','paymentStatus','search'];
+const paymentStatuses=['all','deposit_paid','fully_paid'] as const;
+export const coverage='Isolated checkouts and verified EFTs only. Imported receipts without dated payment evidence are excluded.';
+const stale='The payment evidence does not reconcile. Review the ledger before generating this report.';
+const parse=(actor:Actor,input:unknown)=>{
+  assertStaff(actor,'analytics:read');
+  expectInput(input&&typeof input==='object'&&!Array.isArray(input)&&Object.entries(input).every(([key,value])=>
+    fields.includes(key)&&typeof value==='string'&&value.length<=120),'Check the report filters.');
+  const today=todaySA();
+  const {from=today.slice(0,8)+'01',to=today,location='all',bookingType='all',paymentStatus='all',
+    showId='all',search=''}=input as Record<string,string>;
+  expectInput(validDate(from)&&validDate(to)&&from<=to,'Select a valid reporting date range.');
+  expectInput((location==='all'||location==='johannesburg'||location==='cape-town')&&
+    (bookingType==='all'||bookingType==='corporate'||bookingType==='standard')&&
+    paymentStatuses.some(status=>status===paymentStatus)&&!/[\p{Cc}]/u.test(search),
+    'Check the report filters.');
+  const permitted=staffVenues(actor,'analytics:read') as Venue[];
+  if(location!=='all')assertStaff(actor,'analytics:read',location);
+  const selected=location==='all'&&permitted.length===1?permitted[0]:location;
+  if(showId!=='all'){
+    expectInput(/^[1-9]\d*$/.test(showId)&&Number.isSafeInteger(Number(showId)),'Select a performance.');
+    assertShow(actor,'analytics:read',Number(showId));
+    expectInput(selected==='all'||db().prepare('SELECT venue FROM shows WHERE id=?').get(Number(showId))?.venue===selected,
+      'Choose a performance at the selected venue.');
+  }
+  const filters:Required<BoxOfficeReportFilters>={from,to,bookingType,location:selected,paymentStatus,showId,search:search.trim()};
+  return {permitted,filters,venues:selected==='all'?permitted:[selected]};
+};
+
+function readBookings({filters,venues}:ReturnType<typeof parse>){
+  const rows=db().prepare(`SELECT b.id,b.ref,b.show_id,b.customer_id,b.source,b.guests,b.zone,b.status,b.payment,
+      b.total,b.paid,b.balance,b.subtotal,b.gratuity,b.discount,b.addons,b.archived,s.venue,
+      strftime('%Y-%m-%dT%H:%M:%fZ',b.created) created,${bookingNameSql()} name,
+      json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') corporate,
+      json_extract(b.details,'$.pricingProvenance.bookingFeeAmount') booking_fee
+    FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
+    WHERE b.imported=0 AND b.source='online' AND b.paid>0 AND s.venue IN (SELECT value FROM json_each(?))
+      AND (?='all' OR b.show_id=?) AND (?='all' OR b.payment=?) ORDER BY b.id`)
+    .all(JSON.stringify(venues),filters.showId,filters.showId,filters.paymentStatus,filters.paymentStatus);
+  const bookings:BoxOfficeBookingRow[]=[];
+  for(const row of rows){
+    const name=String(row.name),ref=String(row.ref);
+    const info={bookingSource:String(row.source),bookingOrigin:row.origin?String(row.origin):null,
+      corporateRequestId:row.corporate?String(row.corporate):null};
+    if(filters.search&&!(ref+' '+name).toLowerCase().includes(filters.search.toLowerCase()))continue;
+    if(filters.bookingType!=='all'&&filters.bookingType!==getBoxOfficeBookingType(info))continue;
+    // Only native checkout captures carry a known sale split. Never substitute
+    // today's settings or the legacy embedded fee for missing original terms.
+    expectInput(row.created&&[row.total,row.paid,row.balance,row.gratuity,row.subtotal,row.addons,row.discount]
+      .every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&row.booking_fee===0&&
+      Number(row.paid)+Number(row.balance)===row.total&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
+      Number(row.subtotal)>=Number(row.addons)+Number(row.discount),stale,409);
+    bookings.push({...info,id:String(row.id),customerName:name,customerId:String(row.customer_id),bookingReference:ref,
+      showId:String(row.show_id),guestCount:Number(row.guests),location:row.venue as Venue,section:String(row.zone),
+      createdAt:String(row.created),archivedAt:row.archived?'archived':null,
+      bookingStatus:String(row.status),paymentStatus:String(row.payment),bookingFeeAmount:0,
+      amountPaid:Number(row.paid)/100,totalAmount:Number(row.total)/100,balanceOutstanding:Number(row.balance)/100,
+      subtotalAmount:Number(row.subtotal)/100,addonsTotal:Number(row.addons)/100,
+      serviceFee:Number(row.gratuity)/100,discountAmount:Number(row.discount)/100});
+  }
+  return bookings;
+}
+
+function readPayments(bookings:BoxOfficeBookingRow[]){
+  const payments:BoxOfficePaymentRow[]=[];
+  if(!bookings.length)return payments;
+  const store=db();
+  const tables=new Set(store.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>String(r.name)));
+  const eft=tables.has('eft_evidence'),link=tables.has('balance_actions');
+  expectInput(tables.has('checkout_decisions')&&tables.has('checkout_holds'),stale,409);
+  const rows=store.prepare(`WITH evidence AS (
+    SELECT target,action,json_extract(data,'$.receipt') AS receipt,json_extract(data,'$.paid') AS paid,
+      json_extract(data,'$.fee') AS fee,json_extract(data,'$.received') AS received
+    FROM events WHERE action IN ('booking.created','booking.settled')
+  )
+  SELECT r.id,r.booking_id,r.status,r.amount,r.fee,e.action,e.paid,e.received,e.fee AS saved_fee,
+    CASE WHEN e.action='booking.created' AND d.outcome='approved' AND d.gross=h.due+h.fee AND h.fee=r.fee
+      AND h.due=r.amount AND d.decided>=h.started AND d.decided<h.expires THEN d.decided
+    ${link?`WHEN e.action='booking.settled' AND a.action='pay' AND a.gross=r.amount+r.fee AND a.fee=r.fee
+      AND l.status='used' AND l.amount=r.amount AND l.booking=r.booking_id AND a.at>=l.created AND a.at<l.expires THEN a.at`:''}
+    END AS decision,
+    ${eft?'m.received AS eft,':'NULL AS eft,'}
+    ${tables.has('eft_corrections')?`(SELECT after_amount FROM eft_corrections c WHERE c.receipt=r.id
+      AND c.booking_id=r.booking_id ORDER BY c.id DESC LIMIT 1)`:'NULL'} AS corrected
+  FROM receipts r JOIN bookings b ON b.id=r.booking_id
+  LEFT JOIN evidence e ON e.target=b.ref AND e.receipt=r.id
+  LEFT JOIN checkout_holds h ON h.booking_id=b.id LEFT JOIN checkout_decisions d ON d.booking_id=b.id
+  ${link?'LEFT JOIN balance_actions a ON a.receipt=r.id LEFT JOIN balance_links l ON l.id=a.link':''}
+  ${eft?'LEFT JOIN eft_evidence m ON m.receipt=r.id':''}
+  WHERE r.booking_id IN (SELECT value FROM json_each(?)) AND r.status IN ('deposit_paid','fully_paid')
+  ORDER BY r.id`).all(JSON.stringify(bookings.map(b=>Number(b.id))));
+  const sums=new Map<string,number>();
+  const original=new Set<string>();
+  for(const row of rows){
+    const bookingId=String(row.booking_id),initial=row.action==='booking.created';
+    const amount=Number(row.amount),fee=Number(row.fee),manual=row.eft!==null;
+    expectInput(Number.isSafeInteger(row.amount)&&amount>0&&Number.isSafeInteger(row.fee)&&fee>=0&&
+      row.saved_fee===fee&&(!initial||!original.has(bookingId)),stale,409);
+    let date:string;
+    if(manual){
+      expectInput(!initial&&fee===0&&row.decision===null&&row.eft===row.received&&validDate(String(row.eft))&&
+        (row.corrected??row.paid)===amount,stale,409);
+      // EFT evidence only contains a SAST day. Use the same in-period marker
+      // as the release helper, then return the original day without a time.
+      date=String(row.eft)+'T12:00:00+02:00';
+    }else{
+      expectInput(row.paid===amount&&Number.isSafeInteger(row.decision)&&Number(row.decision)>0&&
+        Number.isFinite(new Date(Number(row.decision)).getTime()),stale,409);
+      date=new Date(Number(row.decision)).toISOString();
+    }
+    if(initial)original.add(bookingId);
+    sums.set(bookingId,(sums.get(bookingId)??0)+amount);
+    payments.push({id:String(row.id),bookingId,createdAt:date,processedAt:date,paymentStatus:String(row.status),
+      paymentType:initial?(row.status==='deposit_paid'?'deposit':'full_payment'):'balance',
+      amount:amount/100,transactionFeeAmount:fee/100,providerGrossAmount:manual?0:(amount+fee)/100,
+      providerTransactionId:null,method:manual?'eft':'isolated'});
+  }
+  for(const row of bookings)expectInput(original.has(row.id)&&sums.get(row.id)===Math.round(row.amountPaid*100),stale,409);
+  return payments;
+}
+
+function snapshot(scope:ReturnType<typeof parse>){
+  const bookings=readBookings(scope);
+  const payments=readPayments(bookings);
+  // Accepted refunds require completed provider evidence. Neither a local
+  // cancellation nor its review authorises a subtraction from receipts.
+  const report=buildBoxOfficeFinancialReport({bookings,payments,filters:scope.filters,refunds:[],audits:[]});
+  // The release treats every gateway gross as PayFast. These amounts are
+  // local decisions and must never be represented as live PayFast receipts.
+  const method=(label:string)=>label==='PayFast / Online'?'Isolated checkout':label;
+  for(const item of report.paymentMethods)item.label=method(item.label);
+  const dates=new Map<string,string>();
+  for(const row of report.receipts){
+    row.method=method(row.method);
+    if(row.method==='EFT / Manual')row.date=row.date.slice(0,10);
+    dates.set(row.id,row.date);
+  }
+  for(const item of report.successfulPayments.rows)item.paymentDate=dates.get(item.id)!;
+  return report;
+}
+
+export function financialReport(access:Access,input:unknown){
+  return atomic(()=>{
+    const scope=parse(access.user,input);
+    const shows=db().prepare(`SELECT id,date,time,venue FROM shows
+      WHERE venue IN (SELECT value FROM json_each(?)) AND EXISTS(
+        SELECT 1 FROM bookings b WHERE b.show_id=shows.id AND b.imported=0 AND b.source='online' AND b.paid>0)
+      ORDER BY date DESC,time DESC,id DESC`).all(JSON.stringify(scope.permitted)).map(row=>({
+        id:String(row.id),date:String(row.date),time:String(row.time),venue:row.venue as Venue
+      }));
+    return {report:snapshot(scope),filters:scope.filters,permitted:scope.permitted,shows,coverage};
+  },access.check);
+}
+
+export async function successfulPayments(access:Access,input:unknown){
+  const {venues,filters}=parse(access.user,input);
+  return generateReport(access,'successful-payments',{venues},()=>snapshot(parse(access.user,filters)),async report=>{
+    expectInput(!report.reconciliation.warning,stale,409);
+    const buffer=await buildSuccessfulPaymentsWorkbook(report,filters);
+    // Excel dates are timezone-free serials. Display local wall time for
+    // decisions, and only a calendar date for a day-precision EFT.
+    const workbook=new ExcelJS.Workbook();
+    await workbook.xlsx.load(new Uint8Array(buffer).buffer);
+    const sheet=workbook.getWorksheet('SUCCESSFUL PAYMENTS')!;
+    sheet.mergeCells('A5:J5');
+    sheet.getCell('A5').value=coverage;
+    report.successfulPayments.rows.forEach((payment,index)=>{
+      const cell=sheet.getCell(7+index,1);
+      const dayOnly=payment.paymentDate.length===10;
+      cell.value=new Date(Date.parse(payment.paymentDate)+(dayOnly?0:7200000));
+      if(dayOnly)cell.style={...cell.style,numFmt:'dd mmm yyyy'};
+    });
+    return {bytes:new Uint8Array(await workbook.xlsx.writeBuffer()),name:successfulPaymentsFilename(filters)};
+  });
+}

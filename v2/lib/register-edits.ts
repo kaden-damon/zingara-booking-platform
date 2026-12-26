@@ -4,6 +4,7 @@ import { normalizeBookingCustomer, validateBookingCreate, getFirstBookingCreateE
 import { getBookingGuestName, normalizeAttendingGuestName } from '@/lib/bookingGuestName';
 import { atomic, audit, db } from './db';
 import type { Actor } from './common';
+import {canStaff} from './staff';
 import { changesBetween, contactKeys, type BookingContact, type ContactSnapshot } from './register-fields';
 
 export function installBookingEdits(store:DatabaseSync) {
@@ -47,8 +48,8 @@ export class BookingEditError extends Error {
 }
 
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function allowed(actor:Actor){
-  if(actor.role!=='owner') throw new BookingEditError('Booking management access is required.',403);
+function allowed(actor:Actor,venue?:string){
+  if(!canStaff(actor,'bookings:manage',venue)) throw new BookingEditError('Booking management access is required.',403);
 }
 
 function current(ref:string){
@@ -70,7 +71,9 @@ function current(ref:string){
 
 export function readBookingContact(actor:Actor,ref:string){
   allowed(actor);
-  return current(ref).snapshot;
+  const saved=current(ref);
+  allowed(actor,String(saved.row.venue));
+  return saved.snapshot;
 }
 
 type Command=ContactSnapshot & {request:string};
@@ -120,6 +123,7 @@ export function saveBookingContact(actor:Actor,input:unknown,checkAccess:()=>voi
     const store=db();
     if(!hasBookingEdits())installBookingEdits(store);
     const {row,details,snapshot}=current(ref);
+    allowed(actor,String(row.venue));
     if(row.archived)throw new BookingEditError('Archived bookings must be restored before editing.',409);
     const existing=store.prepare('SELECT fingerprint,event_id FROM booking_edits WHERE request=?').get(request);
     if(existing){
@@ -149,10 +153,12 @@ export function saveBookingContact(actor:Actor,input:unknown,checkAccess:()=>voi
       refreshTicketLabel(Number(row.id),ref,before,values);
     }
     // Only changed field names go in the shared event. Private before/after
-    // evidence lives in the booking-specific owner-only history.
+    // evidence lives in the booking-specific staff history.
     audit(actor.id,'booking.metadata-edit',ref,{fields:changed});
     store.prepare(`INSERT INTO booking_edits(event_id,booking_id,request,fingerprint,previous,current)
       VALUES(last_insert_rowid(),?,?,?,?,?)`).run(row.id,request,fingerprint,JSON.stringify(before),JSON.stringify(values));
-    return current(ref).snapshot;
+    const saved=current(ref);
+    allowed(actor,String(saved.row.venue));
+    return saved.snapshot;
   },checkAccess);
 }

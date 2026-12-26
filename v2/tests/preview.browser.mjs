@@ -68,9 +68,16 @@ try{
     await page.getByRole('checkbox').check();
     await page.locator('button[type=submit]').click();
   }
+  if(fresh){
+    await page.waitForURL(base+'/terms');
+    assert.equal((await api(page.context(),'/api/settings',{method:'POST',headers:{origin:base},data:{action:'staff'}})).status(),401);
+    assert.equal(await page.getByRole('navigation').count(),0);
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button',{name:'Accept & Continue'}).click();
+  }
   await page.waitForURL(base+'/');
   console.log('Auth, origin, MFA and redirects passed');
-  const prior=qa.prepare("SELECT ref FROM bookings WHERE imported=0 ORDER BY id LIMIT 1").get();
+  const prior=qa.prepare("SELECT ref FROM bookings WHERE imported=0 AND source='online' AND archived=0 AND status='confirmed' ORDER BY id LIMIT 1").get();
   if(prior){
     await page.goto('/book?ref='+prior.ref);
     await page.getByRole('heading',{name:'Booking confirmed'}).waitFor();
@@ -98,7 +105,7 @@ try{
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','cases','verification','theme','imported'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','scanner','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -133,10 +140,33 @@ try{
       await (await import('./floor.browser.mjs')).assignmentCheck(page,receipt.show,booked.ref);
     }
     if(task==='restart'){
+      const cancelled=qa.prepare(`SELECT b.ref FROM bookings b JOIN cancellation_reviews c ON c.booking_id=b.id
+        WHERE b.imported=0 AND b.status='cancelled' AND b.source='online'
+        AND NOT EXISTS(SELECT 1 FROM tickets WHERE booking_id=b.id AND status<>'cancelled') LIMIT 1`).get();
+      assert.ok(cancelled);
+      await page.goto('/book?ref='+cancelled.ref);
+      await page.getByRole('heading',{name:'Booking cancelled'}).waitFor();
+      assert.equal(await page.getByAltText(/Admission QR/).count(),0);
       await (await import('./cases.browser.mjs')).caseRestart(page,qa);
       await (await import('./imported.browser.mjs')).importedRestart(page,qa);
     }
     if(task==='scanner')await (await import('./scanner.browser.mjs')).scannerCheck(page,qa);
+    if(task==='floor-operations')await (await import('./floor-operations.browser.mjs')).floorOperationsCheck(page);
+    if(task==='management')await (await import('./management.browser.mjs')).managementCheck(page,qa);
+    if(task==='reviews')await (await import('./communications.browser.mjs')).reviewsCheck(page);
+    if(task==='routing')await (await import('./staff-notices.browser.mjs')).routingCheck(page);
+    if(task==='training')console.log('Academy',await (await import('./training.browser.mjs')).trainingCheck(page));
+    if(task==='issues')await (await import('./issues.browser.mjs')).issuesCheck(page,qa);
+    if(task==='experience')await (await import('./experience.browser.mjs')).phraseCheck(page,qa);
+    if(task==='privacy')await (await import('./privacy.browser.mjs')).privacyCheck(page);
+    if(task==='audit')await (await import('./audit.browser.mjs')).auditCheck(page);
+    if(task==='financial')await (await import('./calendar-financial.browser.mjs')).financialCheck(page);
+    if(task==='automatic')console.log('Automatic placement',await (await import('./floor-automatic.browser.mjs')).floorAutomaticCheck(page));
+    if(task==='reconciliation')console.log('Reconciliation',await (await import('./reconciliation.browser.mjs')).reconciliationCheck(page));
+    if(task==='comp')console.log('Complimentary',await (await import('./comp.browser.mjs')).compCheck(page));
+    if(task==='customers')await (await import('./customer.browser.mjs')).customersCheck(page);
+    if(task==='balance')await (await import('./balance.browser.mjs')).balanceCheck(page,qa);
+    if(task==='calendar')console.log('Calendar',await (await import('./calendar.browser.mjs')).calendarCheck(page));
     if(task==='cases')await (await import('./cases.browser.mjs')).caseCheck(page,qa);
     if(task==='verification'){
       await (await import('./verification.browser.mjs')).verificationCheck(page,qa);
@@ -234,7 +264,7 @@ try{
   assert.deepEqual(violations,[]);
   console.log('Revocation, no JS errors, no external requests, no horizontal overflow');
 } catch(error) {
-  if(!page.url().includes('/login'))await screen('failure');
+  if(process.env.Z2_CAPTURE==='1'&&!page.url().includes('/login'))await screen('failure');
   console.error('QA stopped at',new URL(page.url()).pathname,violations,error.message.slice(0,400),error.stack.split('\n').filter(l=>l.includes('.mjs:')).slice(-3));
   process.exitCode=1;
 }finally{await context.close();await browser.close();await dispose();qa.close()}

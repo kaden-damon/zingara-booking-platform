@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,todaySA,validDate,type Access} from './access';
+import {activeReceiptSql} from './receipt-evidence';
+import {verifyTicketBooking} from './admission';
 import type {Actor} from './common';
 
 export function installReceipts(){
@@ -10,6 +12,15 @@ export function installReceipts(){
     bank TEXT NOT NULL, canonical TEXT NOT NULL UNIQUE, note TEXT NOT NULL,
     recorded TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+  CREATE TABLE IF NOT EXISTS eft_corrections (
+    id INTEGER PRIMARY KEY, receipt INTEGER NOT NULL REFERENCES eft_evidence,booking_id INTEGER NOT NULL REFERENCES bookings,
+    actor TEXT NOT NULL,request TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,
+    before_amount INTEGER NOT NULL,after_amount INTEGER NOT NULL CHECK(after_amount>=0 AND after_amount<before_amount),
+    before_status TEXT NOT NULL,after_status TEXT NOT NULL,recorded TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS corrections_for_booking ON eft_corrections(booking_id,receipt);
+  CREATE TRIGGER IF NOT EXISTS eft_correction_fixed BEFORE UPDATE ON eft_corrections BEGIN SELECT RAISE(ABORT,'Immutable correction'); END;
+  CREATE TRIGGER IF NOT EXISTS eft_correction_keep BEFORE DELETE ON eft_corrections BEGIN SELECT RAISE(ABORT,'Immutable correction'); END;
   CREATE TRIGGER IF NOT EXISTS eft_immutable BEFORE UPDATE ON eft_evidence BEGIN SELECT RAISE(ABORT,'Immutable receipt'); END;
   CREATE TRIGGER IF NOT EXISTS eft_retained BEFORE DELETE ON eft_evidence BEGIN SELECT RAISE(ABORT,'Immutable receipt'); END;`);
 }
@@ -24,11 +35,19 @@ export function paymentRecord(actor:Actor,ref:string){
   expectInput(b,'This payment record is unavailable.',404);
   const receipts=db().prepare(`SELECT r.id,r.amount,r.fee,r.status,e.received,e.bank,e.note,e.recorded,e.actor
     FROM receipts r LEFT JOIN eft_evidence e ON e.receipt=r.id WHERE r.booking_id=? ORDER BY r.id`).all(b.id);
-  const sum=receipts.reduce((n,r)=>n+Number(r.amount),0);
+  const corrections=db().prepare('SELECT receipt,before_amount,after_amount,recorded,actor FROM eft_corrections WHERE booking_id=? ORDER BY id').all(b.id);
+  const count=Number(db().prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(b.id)?.n);
+  const active=receipts.filter(r=>r.status==='deposit_paid'||r.status==='fully_paid');
+  const sum=active.reduce((n,r)=>n+Number(r.amount),0);
   const eligible=(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&b.payment==='deposit_paid'&&
     Number(b.balance)>0&&Number(b.total)-Number(b.paid)===b.balance&&sum===b.paid&&
-    receipts.every(r=>r.status==='deposit_paid'||r.status==='fully_paid');
-  return {booking:b,receipts,eligible,version:hash([b,receipts])};
+    active.length===count;
+  const manual=active.filter(r=>r.bank&&r.fee===0);
+  const correctable=(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
+    active.length===count&&sum===b.paid&&Number(b.total)-Number(b.paid)===b.balance&&manual.length===1?
+    {id:Number(manual[0].id),amount:Number(manual[0].amount),bank:String(manual[0].bank),status:String(manual[0].status)}:null;
+  const manageable=!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
+  return {booking:b,receipts,eligible,manageable,correctable,corrections,version:hash([b,receipts,corrections])};
 }
 
 export function recordEft(access:Access,input:Record<string,unknown>){
@@ -70,6 +89,47 @@ export function recordEft(access:Access,input:Record<string,unknown>){
       before:{paid:b.paid,balance:b.balance,payment:b.payment},after:{paid,balance,payment}});
     store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
       .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
+    return {receipt,replay:false};
+  },access.checkFresh);
+}
+
+export function correctEft(access:Access,body:Record<string,unknown>){
+  owner(access.user);
+  const {ref,version,request,receipt,amount}=body;
+  expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&typeof version==='string'&&
+    typeof request==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(request)&&
+    typeof receipt==='number'&&Number.isSafeInteger(receipt)&&receipt>0&&
+    typeof amount==='string'&&/^\d{1,10}(?:\.\d{1,2})?$/.test(amount)&&
+    Object.keys(body).every(key=>['ref','version','request','receipt','amount','action'].includes(key)),
+    'Check the entry and the corrected EFT amount.');
+  const [whole,fraction='']=amount.split('.');
+  const updated=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  const fingerprint=hash([access.user.id,ref,version,receipt,updated]);
+  return atomic(()=>{
+    installReceipts();
+    const store=db();
+    const previous=store.prepare('SELECT fingerprint FROM eft_corrections WHERE request=?').get(request);
+    if(previous){
+      expectInput(previous.fingerprint===fingerprint,'This request has already been used.',409);
+      return {receipt,replay:true};
+    }
+    const {booking:b,version:latest,correctable:entry}=paymentRecord(access.user,ref);
+    expectInput(latest===version&&entry&&entry.id===receipt,'The booking changed. Reload the payment record.',409);
+    expectInput(updated<entry.amount,'Use a lower amount to correct an EFT. Record any additional payment separately.');
+    const paid=Number(b.paid)-entry.amount+updated,balance=Number(b.total)-paid;
+    const status=updated?'deposit_paid':'cancelled';
+    expectInput(paid>0&&balance>0,'Review the payment evidence.',409);
+    verifyTicketBooking(ref,Number(b.show_id));
+    const changed=store.prepare('UPDATE receipts SET amount=?,status=? WHERE booking_id=? AND id=? AND amount=? AND fee=0')
+      .run(updated,status,b.id,receipt,entry.amount);
+    expectInput(changed.changes===1,'The payment entry changed.',409);
+    store.prepare(`INSERT INTO eft_corrections(receipt,booking_id,actor,request,fingerprint,before_amount,after_amount,before_status,after_status)
+      VALUES(?,?,?,?,?,?,?,?,?)`).run(receipt,b.id,access.user.id,request,fingerprint,entry.amount,updated,entry.status,status);
+    store.prepare("UPDATE bookings SET paid=?,balance=?,payment='deposit_paid' WHERE id=?").run(paid,balance,b.id);
+    verifyTicketBooking(ref,Number(b.show_id));
+    audit(access.user.id,'booking.manual-payment-corrected',ref,{receipt,refund:0,barCredit:0,
+      before:{amount:entry.amount,paid:b.paid,balance:b.balance,payment:b.payment},
+      after:{amount:updated,paid,balance,payment:'deposit_paid'}});
     return {receipt,replay:false};
   },access.checkFresh);
 }

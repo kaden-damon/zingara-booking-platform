@@ -4,6 +4,7 @@ import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Search} f
 import {getDisplayZoneTitle} from '@/lib/zingaraDemo';
 import {bookingSalesSourceLabels} from '@/lib/bookingSalesFilters';
 import {requireActor} from '../../lib/auth';
+import {canStaff,scopedFilters,staffVenues} from '../../lib/staff';
 import {shows} from '../../lib/availability';
 import {venues,zones,showDate,money} from '../../lib/common';
 import {register,lookup,states,statuses,bookingActivity,filtersFromParams,registerAddonOptions,selectedAddons,type Filters} from '../../lib/register';
@@ -17,15 +18,16 @@ const options=(map:Record<string,string>)=>Object.entries(map).map(([id,label])=
 const label=(value:string)=>value?.replaceAll('_',' ').replaceAll('-',' ')||'Unassigned';
 export default async function Bookings({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const actor=await requireActor();
-  if(actor.role!=='owner')redirect('/');
+  const permitted=staffVenues(actor,'bookings:manage');
+  if(!permitted.length)redirect('/');
   const params=await searchParams;
   const filter=filtersFromParams(params);
   const scope=new URLSearchParams(filter);
   scope.delete('page');scope.delete('selected');
   const addons=selectedAddons(filter.addons);
   const expanded=!!(filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
-  const {page,pages,total,rows}=register(filter);
-  const detail=filter.selected?lookup(filter.selected):undefined;
+  const {page,pages,total,rows}=register(scopedFilters(actor,'bookings:manage',filter));
+  const detail=filter.selected?lookup(filter.selected,actor):undefined;
   function href(changes:Filters={}){
     const search=new URLSearchParams({...filter,selected:'',...changes});
     if(!search.get('selected'))search.delete('selected');
@@ -42,9 +44,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
     </div>
     <form className={s.filters} key={href()} action="/bookings">
       <label className={s.search}><Search size={17}/><input className="field" name="q" aria-label="Booking reference or guest" placeholder="Reference or guest" defaultValue={filter.q} maxLength={90}/></label>
-      <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(venues)}</select>
+      <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(Object.fromEntries(Object.entries(venues).filter(([id])=>permitted.includes(id))))}</select>
       <select className="field" name="show" aria-label="Performance" defaultValue={filter.show}><option value="">All performances</option>
-        {shows().reverse().map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
+        {shows().filter(show=>permitted.includes(show.venue)).reverse().map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
       <select className="field" name="zone" aria-label="Seating" defaultValue={filter.zone}><option value="">All areas</option>{options(zones)}<option value="buyout">Buyout</option></select>
       <select className="field" name="payment" aria-label="Payment" defaultValue={filter.payment}><option value="">All payments</option>{options(states)}</select>
       <select className="field" name="kind" aria-label="Booking type" defaultValue={filter.kind??'all'}>
@@ -66,7 +68,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         </div>
         <details className={s.addons} open={!!filter.addons}>
           <summary>Add-ons{addons.length?' · '+addons.length:''}</summary>
-          <div>{registerAddonOptions().map(item=><label key={item.value} className={s.check}>
+          <div>{registerAddonOptions(actor).map(item=><label key={item.value} className={s.check}>
             <input type="checkbox" name="addon" value={item.value} defaultChecked={addons.includes(item.value)}/>{item.label}
           </label>)}</div>
           {filter.addons&&!addons.length&&<p role="alert">Choose valid add-ons or clear the filters.</p>}
@@ -112,8 +114,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         {!b.imported&&<><dt>Attendance</dt><dd>{b.attendance||'Awaiting response'}</dd></>}
         <dt>Tables</dt><dd>{detail.tables.map(t=>String(t.code)).join(', ')||'Unassigned'}</dd>
       </dl>
-      <Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>
-      {!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&
+      {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
+      {canStaff(actor,'tables:manage',b.venue)&&<Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>}
+      {actor.role==='owner'&&!b.imported&&!b.archived&&b.status==='confirmed'&&b.source==='online'&&
         detail.tickets.length===1&&detail.tickets[0].status==='valid'&&detail.tickets[0].n===b.guests&&
         <Transfer reference={b.ref} show={b.show_id}/>}
       {service&&(service.attending||service.requests||service.meals.length>0)&&<section className={s.service}>
@@ -128,7 +131,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <h3>Payment</h3><p>{states[b.payment]??label(b.payment)}</p>
       <dl><dt>Booking total</dt><dd>{money(b.total)}</dd><dt>Recorded paid</dt><dd>{money(b.paid)}</dd>
         <dt>Balance</dt><dd>{money(b.balance)}</dd></dl>
-      {!b.imported&&b.source==='online'&&b.ref.startsWith('ZNG-')&&
+      {actor.role==='owner'&&!b.imported&&b.source==='online'&&b.ref.startsWith('ZNG-')&&
         <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
       <h3>Payment entries</h3>
       {detail.receipts.length?<dl>{detail.receipts.map((r,i)=><div key={i}><dt>{label(String(r.status))}</dt><dd>{money(Number(r.amount))}</dd>
@@ -146,6 +149,14 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='checkout.failed'?'Checkout failed':
               event.action==='checkout.cancelled'?'Checkout cancelled':
               event.action==='ticket.admitted'?'Ticket admitted':
+              event.action==='comp.created'?'Complimentary booking created':
+              event.action==='comp.amended'?'Complimentary booking updated':
+              event.action==='comp.cancelled'?'Complimentary booking cancelled':
+              event.action==='balance.create'?'Balance link created':
+              event.action==='balance.revoke'?'Balance link revoked':
+              event.action==='balance.send'?'Balance link queued':
+              event.action==='booking.cancel'?'Booking cancelled':
+              event.action==='booking.refund-reviewed'?'Accounts review added':
               event.action==='booking.show-transfer'?'Performance changed':
               event.action==='attendance.confirmed'?'Attendance confirmed':
               event.action==='attendance.declined'?'Attendance declined':
@@ -153,11 +164,13 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
               event.action==='ticket.name-edited'?'Ticket name updated':
               event.action==='booking.metadata-edit'?'Booking details updated':
               event.action==='booking.settled'?'Payment recorded':
+              event.action==='booking.manual-payment-corrected'?'EFT corrected':
               event.released?'Table '+event.tableCode+' released':
               event.fromCode?'Moved from table '+event.fromCode+' to '+event.tableCode:'Table '+event.tableCode+' assigned'}</strong>
-            {event.transfer&&[event.transfer.before,event.transfer.after].map((item,i)=>
+            {event.transfer&&[event.transfer.before,event.transfer.after].map((item,i)=>item?
               <p key={i}>{i?'To':'From'} · {venues[item.venue]} · {showDate(item.date)} · {item.time}
-                {item.table?' · Table '+item.table:' · Unassigned'}</p>)}
+                {item.table?' · Table '+item.table:' · Unassigned'}</p>:
+              <p key={i}>{i?'To':'From'} · Restricted venue</p>)}
             {event.changes.length>0&&<details>
               <summary>{event.changes.map(c=>contactLabels[c.key]).join(' · ')}</summary>
               {event.changes.map(c=><div key={c.key}><b>{contactLabels[c.key]}</b>

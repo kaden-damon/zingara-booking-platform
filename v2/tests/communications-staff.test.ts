@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {defaultVenueSettings} from '@/lib/zingaraDemo';
+import {db} from '../lib/db';
+import {installAuth} from '../lib/auth-store';
+import {staffList} from '../lib/staff';
+import {dispatch,mailbox,changeRule} from '../lib/communications';
+import {staffNotices,saveNotice} from '../lib/communications-staff';
+import {changeSecret} from '../lib/enquiry-secret';
+import {reviewGuest,placeGuest} from '../lib/guest';
+import type {GuestDraft} from '../lib/guest-types';
+import type {Access} from '../lib/access';
+
+process.env.Z2_MEMORY='1';
+const store=db();
+assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
+const config=structuredClone(defaultVenueSettings);
+Object.assign(config.operationalSettings.publicBookings['cape-town'],{enabled:true,opensAt:null});
+store.prepare("INSERT INTO environment VALUES('zingara-2-local','local',?)").run(JSON.stringify(config));
+const owner:Access={user:{id:'owner',name:'Owner',role:'owner'},check:()=>{},checkFresh:()=>{}};
+const person=(id:string):Access=>({...owner,user:{id,name:id,role:'reviewer'}});
+const primary=person('box'),copy=person('copy'),foreign=person('foreign'),viewer=person('guest');
+installAuth(store);staffList(owner.user);
+for(const {user} of [owner,primary,copy,foreign]){
+  store.prepare('INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,?, ?,?,?)').run(user.id,user.name,user.role,'fixture','unused','fiction');
+  if(user.role==='reviewer')store.prepare("INSERT INTO staff_grants VALUES(?,1,'box-office',?,1)")
+    .run(user.id,JSON.stringify([user.id==='foreign'?'johannesburg':'cape-town']));
+}
+function request(showId:number,secret=false){
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-03-01','19:30','sold_out',0,'{}','{}','{}')").run(showId);
+  const draft:GuestDraft={kind:'waitlist',secret,showId,venue:'cape-town',zone:'',guests:4,first:'Amber',last:'Guest',phone:'0821234567',
+    email:'amber@example.invalid',company:'',requests:'',attending:'',callback:false,meals:{},consent:true,ageVersion:ageRestrictionPolicy.version};
+  return placeGuest('guest',draft,randomUUID(),reviewGuest(draft).version,true).ref;
+}
+test('Local staff routing validates recipient grants, TO/CC, current personal preference, event boundary and reply-to with no provider replay',()=>{
+  const options=staffNotices(owner.user);
+  assert.ok(options.subscriptions.every(item=>!item.enabled));
+  assert.ok(options.routes.every(item=>item.members.every(row=>!row.copy)));
+  assert.ok(!options.routes.find(r=>r.venue==='cape-town')!.members.some(r=>r.id===foreign.user.id));
+  assert.equal(staffNotices(copy.user).routes.length,0);
+  assert.throws(()=>staffNotices(viewer.user),{status:403});
+  const to={id:primary.user.id,copy:'to',version:1},cc={id:copy.user.id,copy:'cc',version:1};
+  const route={action:'route',topic:'waitlist-staff',revision:0,venue:'cape-town',recipients:[to,cc]};
+  assert.throws(()=>saveNotice(primary,route),{status:403});
+  assert.throws(()=>saveNotice(owner,{...route,recipients:[cc]}),{status:400});
+  assert.throws(()=>saveNotice(owner,{...route,recipients:[to,to]}),{status:400});
+  assert.throws(()=>saveNotice(owner,{...route,recipients:[{...to,id:'foreign'}]}),{status:400});
+  const earlier=request(1);
+  saveNotice(owner,route);
+  assert.throws(()=>saveNotice(owner,route),{status:409});
+  dispatch();
+  assert.equal(mailbox(owner.user,{topic:'waitlist-staff',q:earlier},false).count,1);
+  assert.equal(staffNotices(primary.user).history.length,0);
+  const first=request(2);
+  dispatch();dispatch();
+  const history=staffNotices(copy.user).history;
+  assert.equal(history.length,1);
+  assert.equal(history[0].copy,'cc');
+  assert.equal(history[0].replyTo,'amber@example.invalid');
+  assert.equal(history[0].event,first);
+  assert.equal(staffNotices(primary.user).history[0].copy,'to');
+  assert.equal(staffNotices(foreign.user).history.length,0);
+  const pause={action:'subscription',topic:route.topic,enabled:false,revision:0};
+  request(3);saveNotice(primary,pause);dispatch();
+  assert.equal(staffNotices(copy.user).history.length,1);
+  saveNotice(primary,{...pause,enabled:true,revision:1});
+  saveNotice(copy,pause);
+  request(4);dispatch();
+  assert.equal(staffNotices(copy.user).history.length,1);
+  assert.equal(staffNotices(primary.user).history.length,2);
+  saveNotice(owner,{...route,topic:'secret-staff'});
+  changeSecret(owner,{topic:'secret-guest-list',enabled:true,revision:0});
+  request(5,true);
+  changeSecret(owner,{topic:'secret-guest-list',enabled:false,revision:1});
+  dispatch();
+  assert.equal(staffNotices(copy.user).history.length,2);
+  assert.equal(staffNotices(primary.user).history.length,3);
+  saveNotice(owner,{...route,topic:'daily-waitlist'});
+  changeRule(owner,{topic:'daily-waitlist',revision:0,enabled:true});
+  const now=Date.parse('2099-02-01T08:00:00+02:00');
+  dispatch(now);dispatch(now+30_000);
+  assert.equal(staffNotices(copy.user).history[0].topic,'daily-waitlist');
+  assert.equal(staffNotices(primary.user).history.length,4);
+  request(6);
+  store.prepare("UPDATE staff_grants SET venues='[\"johannesburg\"]' WHERE actor='box'").run();
+  dispatch(now);
+  assert.equal(staffNotices(primary.user).history.length,0);
+  assert.equal(staffNotices(copy.user).history.length,3);
+  store.prepare("UPDATE auth_accounts SET enabled=0 WHERE id='copy'").run();
+  assert.throws(()=>staffNotices(copy.user),{status:403});
+  assert.throws(()=>store.prepare("DELETE FROM staff_notice_copies WHERE actor='box'").run(),/Retain/);
+  assert.deepEqual(store.prepare('PRAGMA foreign_key_check').all(),[]);
+});

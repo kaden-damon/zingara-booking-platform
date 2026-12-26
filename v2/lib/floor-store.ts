@@ -1,20 +1,23 @@
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {comparePhysicalTableCodes, getPhysicalTableDefinition, getTableBookingMaximum, physicalTableDefinitions, isLegacyPlaceholderTableCode} from '@/lib/physicalTables';
-import {resolveZoneCapacityState} from '@/lib/capacityModel';
+import {isValidCapacityMergedParent,resolveZoneCapacityState,type CapacityTable} from '@/lib/capacityModel';
 import {getInternalShowBookingDecision} from '@/lib/internalShowBookingPolicy';
-import {getConfiguredZoneMaxSeats,getEnabledSeatingZones} from '@/lib/zingaraDemo';
+import {getConfiguredZoneMaxSeats,getConfiguredZoneMaxTables,getEnabledSeatingZones} from '@/lib/zingaraDemo';
+import {canStaff,staffShow} from './staff';
+import {verifyComplimentary} from './comp-proof';
 import {settings,today} from './availability';
 import {zones, type Actor, type Zone} from './common';
 import {db, atomic, audit} from './db';
 import {bookingGuestSql} from './register-edits';
-import {assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
+import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
 
 export class FloorError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 
-export function requireFloorAccess(staff: Actor) {
-  if (staff.role !== 'owner') throw new FloorError('Floor access is restricted.',403);
+export function requireFloorAccess(staff: Actor,show:number) {
+  if(staff.role==='owner')return;
+  if (!canStaff(staff,'tables:manage') || (Number.isSafeInteger(show) && !staffShow(staff,'tables:manage',show))) throw new FloorError('Floor access is restricted.',403);
 }
 
 let installed=false;
@@ -25,6 +28,10 @@ export function installFloor() {
     CREATE TABLE IF NOT EXISTS floor_changes(
       key TEXT PRIMARY KEY, show_id INTEGER NOT NULL REFERENCES shows, revision INTEGER NOT NULL,
       actor TEXT NOT NULL, digest TEXT NOT NULL, UNIQUE(show_id,revision)
+    );
+    CREATE TABLE IF NOT EXISTS floor_operational_units(
+      table_id INTEGER PRIMARY KEY REFERENCES tables, kind TEXT NOT NULL CHECK(kind IN ('temporary','merged')),
+      members TEXT NOT NULL CHECK(json_valid(members)), retired INTEGER NOT NULL DEFAULT 0 CHECK(retired IN (0,1))
     );
     CREATE TABLE IF NOT EXISTS floor_positions(
       table_id INTEGER PRIMARY KEY REFERENCES tables, x INTEGER NOT NULL, y INTEGER NOT NULL,
@@ -49,9 +56,15 @@ export function installFloor() {
 type Row = {
   id: number; zone: Zone; code: string; capacity: number | null; status: string;
   configured: number; physical: number; override: number; parent_id: number | null; scope: string;
-  booking_id: number | null; assignment: number | null;
+  booking_id: number | null; assignment: number | null; custom_price:number|null;
+  kind: 'temporary'|'merged'|null; members:string|null;
   x: number | null; y: number | null; r: number | null; note: string | null;
 };
+
+function bounded(row:Row){
+  const def=getPhysicalTableDefinition(row.zone,row.code);
+  return !!def && !!row.configured && !!row.capacity && row.capacity>=def.minimumCapacity && row.capacity<=def.maximumCapacity;
+}
 
 const positions = new Map<string,{x:number; y:number; r:number}>();
 for (const zone of Object.keys(zones)) {
@@ -98,14 +111,16 @@ export function requireLayoutVersion(show:number,layout:LayoutRef) {
     throw new FloorError('The layout changed. Refresh layouts and review the latest version.',409);
 }
 
-function snapshot(show: number): Plan {
+function snapshot(show: number,staff:Actor,ownParty?:number): Plan {
+  const canSeat=ownParty!==undefined||staffShow(staff,'bookings:manage',show);
   const store = db();
   const performance = store.prepare('SELECT status, buyout, date FROM shows WHERE id=?').get(show);
   if (!performance) throw new FloorError('Performance unavailable.',404);
   const revision = Number(store.prepare('SELECT max(revision) AS n FROM floor_changes WHERE show_id=?').get(show)?.n ?? 0);
   const rows = store.prepare(`
-    SELECT t.*,p.x,p.y,p.r,p.note,p.assignment FROM tables t
-    LEFT JOIN floor_positions p ON p.table_id=t.id WHERE t.show_id=?
+    SELECT t.*,p.x,p.y,p.r,p.note,p.assignment,u.kind,u.members FROM tables t
+    LEFT JOIN floor_positions p ON p.table_id=t.id LEFT JOIN floor_operational_units u ON u.table_id=t.id
+    WHERE t.show_id=? AND coalesce(u.retired,0)=0
   `).all(show) as unknown as Row[];
   rows.sort((a,b)=>comparePhysicalTableCodes(a.code,b.code));
   const policy=getInternalShowBookingDecision({status:String(performance.status),hasActiveBuyout:!!performance.buyout});
@@ -131,12 +146,30 @@ function snapshot(show: number): Plan {
 
   // Recheck the same active entitlements as guest booking. A merged parent is never extra stock.
   const config = settings();
-  const temporary = rows.filter(t=>!t.physical && t.override && !t.parent_id && !parents.has(t.id))
-    .map(t=>({id:String(t.id),showId:String(show),zoneId:t.zone,availabilityScope:t.scope,
-      isOverride:true,status:t.status,seatCapacity:t.capacity,capacityConfigured:!!t.configured}));
-  const allowed = new Set(getEnabledSeatingZones(config).filter(zone=>Object.hasOwn(zones,zone.id) &&
-    !resolveZoneCapacityState({baseCapacity:getConfiguredZoneMaxSeats(config,zone),bookings,
-      showId:String(show),tables:temporary,zoneId:zone.id}).overOperationalCapacity).map(zone=>zone.id));
+  // A reversed child link alone cannot prove the original member list. Incomplete
+  // imports stay visible outside the plan and never masquerade as extra stock.
+  const temporary = (t:Row)=>!t.physical && !!t.override && t.scope==='operational' && !t.parent_id &&
+    !parents.has(t.id) && t.kind!=='merged' && !t.code.includes('+') && !t.code.startsWith('Unmapped ');
+  const capacityTables = new Map<string,CapacityTable>();
+  for(const t of rows)capacityTables.set(String(t.id),{
+    id:String(t.id),showId:String(show),zoneId:t.zone,availabilityScope:t.scope,
+    isOverride:!!t.override,physicalTable:!!t.physical,status:t.status,seatCapacity:t.capacity,
+    capacityConfigured:!!t.configured,bookingReference:t.booking_id?String(t.booking_id):null,
+    mergedInto:t.parent_id?String(t.parent_id):null,
+    mergedFrom:t.kind==='merged'?(JSON.parse(t.members!) as number[]).map(String):
+      !t.physical && !temporary(t)?['unknown']:[]
+  });
+  const areas:Plan['areas']=[];
+  const allowed = new Set<Zone>();
+  for(const zone of getEnabledSeatingZones(config)){
+    if(!Object.hasOwn(zones,zone.id))continue;
+    const state=resolveZoneCapacityState({baseCapacity:getConfiguredZoneMaxSeats(config,zone),bookings,
+      showId:String(show),tables:[...capacityTables.values()],zoneId:zone.id});
+    const id=zone.id as Zone;
+    if(!state.overOperationalCapacity)allowed.add(id);
+    areas.push({zone:id,base:state.baseCapacity,active:state.activeEntitlementPax,temporary:state.temporaryCapacity,
+      maxTables:getConfiguredZoneMaxTables(config,zone),reserved:state.reservedTableCapacity,unconfigured:state.capacityRequiredCount});
+  }
   const movable=new Map<number,Party>();
   const parties = bookings.map(row=>{
     const allocations = row.zoneEntitlements;
@@ -155,14 +188,30 @@ function snapshot(show: number): Plan {
     if (!row.physical && !row.override && (isLegacyPlaceholderTableCode(row.zone,row.code) || !Object.hasOwn(zones,row.zone))) continue;
     const def = getPhysicalTableDefinition(row.zone,row.code);
     const pos = positions.get(row.code);
+    const capacity = row.configured ? row.capacity ?? 0 : 0;
     if (!def || !pos || !row.physical || parents.has(row.id)) {
-      inventory.push({code:row.code,zone:row.zone,status:row.status});
+      const members=row.kind==='merged'?JSON.parse(row.members!) as number[]:[];
+      const children=rows.filter(t=>t.parent_id===row.id);
+      const merged=row.kind==='merged' && children.length===members.length &&
+        isValidCapacityMergedParent(capacityTables.get(String(row.id))!,capacityTables) &&
+        children.every(t=>!t.assignment && !t.override && !parents.has(t.id) && positions.has(t.code) &&
+          bounded(t)) && row.code===children.map(t=>t.code).join('+');
+      if((!merged && !temporary(row)) || !Object.hasOwn(zones,row.zone) || row.assignment!==null && row.booking_id!==row.assignment){
+        inventory.push({code:row.code,zone:row.zone,status:row.status});
+        continue;
+      }
+      const local = row.assignment;
+      const party=local!==null?movable.get(local):undefined;
+      if(party && party.zone===row.zone && row.status==='booked' && capacity>0)party.source=row.id;
+      const min=merged ? children.reduce((n,t)=>n+getPhysicalTableDefinition(t.zone,t.code)!.minimumCapacity,0):1;
+      units.push({id:row.id,zone:row.zone,code:row.code,x:0,y:0,r:0,kind:merged?'merged':'temporary',
+        members,price:row.custom_price,note:row.note??'',capacity,min,max:capacity>0?capacity:0,
+        status:row.status,parent:null,locked:local?null:row.booking_id,assignment:local});
       continue;
     }
-    const capacity = row.configured ? row.capacity ?? 0 : 0;
     const max = getTableBookingMaximum({zoneId:row.zone,tableNumber:row.code,physicalTable:true,
       seatCapacity:capacity,capacityConfigured:Boolean(row.configured),isOverride:Boolean(row.override)});
-    const usable = capacity >= def.minimumCapacity && capacity <= def.maximumCapacity && !row.override;
+    const usable = bounded(row) && !row.override && (row.assignment===null || row.assignment===row.booking_id);
     const parent = row.parent_id ? byId.get(row.parent_id) : undefined;
     const local = row.assignment === row.booking_id ? row.assignment : null;
     const party=local!==null?movable.get(local):undefined;
@@ -175,22 +224,22 @@ function snapshot(show: number): Plan {
       assignment:local
     });
   }
-  return {show,revision,units,parties,inventory};
+  return {show,revision,units,parties:ownParty!==undefined?parties.filter(p=>p.id===ownParty):canSeat?parties:[],inventory,canSeat,editable:assignable,areas};
 }
 
 export function readFloorInTransaction(staff:Actor,show:number) {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,show);
   if(!db().isTransaction)throw new FloorError('Open the booking transaction before reading the floor.',409);
-  return snapshot(show);
+  return snapshot(show,staff);
 }
 
 export function readFloor(staff: Actor, show: number) {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,show);
   installFloor();
   const store = db();
   store.exec('BEGIN');
   try {
-    const result = snapshot(show);
+    const result = snapshot(show,staff);
     store.exec('COMMIT');
     return result;
   } catch (error) {
@@ -207,14 +256,18 @@ function isValidEdit(edit: Edit) {
 }
 
 export function saveFloor(staff: Actor, request: Command, checkAccess?: () => void) {
-  requireFloorAccess(staff);
+  requireFloorAccess(staff,request?.show);
   installFloor();
   return atomic(()=>commitFloorInTransaction(staff,request),checkAccess);
 }
 
 // The caller owns the transaction and must recheck its own session and booking authority at commit.
-export function commitFloorInTransaction(staff:Actor,request:Command) {
-  requireFloorAccess(staff);
+export function commitFloorInTransaction(staff:Actor,request:Command,review?:{digest:string;snapshot:string}) {
+  requireFloorAccess(staff,request?.show);
+  return applyCommand(staff,request,review);
+}
+
+function applyCommand(staff:Actor,request:Command,review?:{digest:string;snapshot:string},ownParty?:number) {
   const store=db();
   if(!store.isTransaction)throw new FloorError('Open the booking transaction before changing the floor.',409);
   if (!request || !Number.isSafeInteger(request.show) || !Number.isSafeInteger(request.revision) ||
@@ -224,10 +277,10 @@ export function commitFloorInTransaction(staff:Actor,request:Command) {
     throw new FloorError('Check the selected tables, notes and rotation.');
   }
   const {show,key,revision,edits} = request;
-  const digest = createHash('sha256').update(JSON.stringify([staff.id,show,revision,edits,...(request.layout?[request.layout]:[])])).digest('hex');
+  const digest = review?.digest ?? createHash('sha256').update(JSON.stringify([staff.id,show,revision,edits,...(request.layout?[request.layout]:[])])).digest('hex');
   const existing = store.prepare('SELECT digest,revision FROM floor_changes WHERE key=?').get(key);
   if (existing && existing.digest!==digest) throw new FloorError('A different change used this save reference.',409);
-  const plan = snapshot(show);
+  const plan = snapshot(show,staff,ownParty);
   // A retry may acknowledge its own commit only while that revision is current.
   if (plan.revision!==(existing?.revision??revision)) throw new FloorError('The saved floor has changed. Review the latest version.',409);
   const byId = new Map(plan.units.map(t=>[t.id,t]));
@@ -238,6 +291,8 @@ export function commitFloorInTransaction(staff:Actor,request:Command) {
   }
   floorVenue(show);
   if(request.layout!==undefined)requireLayoutVersion(show,request.layout);
+  if(!plan.canSeat && edits.some(e=>e.release!==undefined || e.assignment!==byId.get(e.id)?.assignment))
+    throw new FloorError('Booking and table management access is required.',403);
   const issue=assignmentProblem(plan,edits);
   if(issue)throw new FloorError(issue,409);
   const before = [];
@@ -283,7 +338,69 @@ export function commitFloorInTransaction(staff:Actor,request:Command) {
   store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
     .run(key,show,revision+1,staff.id,digest);
   const summarize = ({id,x,y,r,note}:Edit)=>({id,x,y,r,hasNote:!!note});
-  audit(staff.id,'floor.saved',String(show),{revision:revision+1,before:before.map(summarize),after:edits.map(summarize),bookings,
-    layout:request.layout&&{id:request.layout.id,revision:request.layout.revision}});
-  return snapshot(show);
+  audit(staff.id,'floor.saved',String(show),{revision:revision+1,before:before.map(summarize),after:edits.map(summarize),
+    bookings:bookings.map(b=>({...b,code:byId.get(b.table)?.code,fromCode:b.from?byId.get(b.from)?.code:undefined})),
+    reviewedPlan:review?.snapshot,layout:request.layout&&{id:request.layout.id,revision:request.layout.revision}});
+  return snapshot(show,staff,ownParty);
+}
+
+// Internal booking lifecycle only. Never return a floor snapshot or accept a
+// client-selected seat. The caller owns ticket, payment and session checks.
+export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:number|null,move:()=>void):{table:string|null}{
+  const store=db();
+  if(!store.isTransaction)throw new FloorError('Open the booking transaction before changing the floor.',409);
+  const read=store.prepare(`SELECT b.id,b.guests,b.zone,b.show_id,b.status,b.entitlements,b.source,o.actor
+    FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+    WHERE b.ref=? AND b.imported=0 AND b.archived=0 AND (
+      (b.source='online' AND b.payment<>'comp_vip') OR
+      (b.source='admin' AND b.payment='comp_vip' AND json_extract(b.details,'$.bookingOrigin')='admin_staff')
+    )`);
+  const before=read.get(ref);
+  if(!before)throw new FloorError('Booking unavailable.',404);
+  const id=Number(before.id),show=Number(before.show_id),comp=before.source==='admin';
+  // This staff cancellation can only release the booking's existing claim.
+  // The internal COMP order identity is never a self-service privilege.
+  if(comp?!staffShow(actor,'bookings:manage',show):before.actor!==actor.id&&actor.role!=='owner')
+    throw new FloorError('Booking unavailable.',404);
+  if(comp){
+    if(destination!==null||before.status!=='confirmed'||
+      store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status='checked_in'").get(id))
+      throw new FloorError('Review this complimentary booking before cancellation.',409);
+    verifyComplimentary(id);
+  }
+  if(before.status!=='confirmed'||before.entitlements!=='[]'||destination===show||
+      destination!==null && !Number.isSafeInteger(destination))throw new FloorError('Review the booking before moving it.',409);
+  installFloor();
+  const claims=store.prepare('SELECT id,show_id FROM tables WHERE booking_id=?').all(id);
+  if(claims.length>1||claims.some(t=>t.show_id!==show))
+    throw new FloorError('Review the complete table assignment in Floor Studio.',409);
+  let code:string|undefined;
+  if(claims.length){
+    const source=snapshot(show,actor,id);
+    const table=source.units.find(t=>t.id===claims[0].id);
+    if(!table||!canRelease(table,source.parties[0]))throw new FloorError('Review the existing table in Floor Studio.',409);
+    code=table.code;
+    applyCommand(actor,{show,revision:source.revision,key:randomUUID(),edits:[
+      {...editOf(table),assignment:null,release:id}
+    ]},undefined,id);
+  }
+  const result:unknown=move();
+  if(result instanceof Promise)throw new FloorError('Complete the move in one transaction.',409);
+  const after=read.get(ref);
+  if(!after||after.id!==id||after.source!==before.source||after.actor!==before.actor||
+    (comp&&after.status!=='cancelled')||after.guests!==before.guests||after.zone!==before.zone||
+    after.entitlements!==before.entitlements||after.show_id!==(destination??show)||
+    (destination===null?!['cancelled','refunded'].includes(String(after.status)):after.status!=='confirmed')||
+    store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(id))
+    throw new FloorError('The booking changed. Review this request again.',409);
+  if(destination===null)return {table:null};
+  const target=snapshot(destination,actor,id);
+  const party=target.parties[0];
+  if(!party?.eligible)throw new FloorError('The destination has insufficient seating in this area.',409);
+  const matches=target.units.filter(t=>t.code===code && seatFits(t,party));
+  if(matches.length!==1)return {table:null};
+  applyCommand(actor,{show:destination,revision:target.revision,key:randomUUID(),edits:[
+    {...editOf(matches[0]),assignment:id}
+  ]},undefined,id);
+  return {table:matches[0].code};
 }

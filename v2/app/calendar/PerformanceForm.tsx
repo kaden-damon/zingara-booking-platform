@@ -1,0 +1,90 @@
+'use client';
+
+import {useState} from 'react';
+import {money,venues,zones,type Show,type Venue,type Zone} from '../../lib/common';
+import type {configuration} from '../../lib/calendar-configuration';
+import s from '../desk.module.css';
+
+type Current=Show & {revision:number};
+type Props={action:'create';venues:Venue[]}|{action:'schedule';show:Current}|
+  {action:'pricing';show:Current;configuration:ReturnType<typeof configuration>};
+
+export function PerformanceForm(props:Props){
+  const {action}=props;
+  const [review,setReview]=useState<{body:object;lines:string[]}|null>(null);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const show=props.action==='create'?null:props.show;
+  const prices=props.action==='pricing'?props.configuration.prices:null;
+  const title=action==='create'?'Add performance':action==='schedule'?'Schedule and status':'Prices and payment policy';
+  function prepare(form:FormData){
+    setError('');
+    const identity={action,request:crypto.randomUUID(),...(show?{show:show.id,revision:show.revision}:{venue:String(form.get('venue'))})};
+    if(prices){
+      const enabled=form.get('enabled')==='yes';
+      const paymentPolicy=form.get('paymentPolicy')??prices.paymentPolicy;
+      const zonePrices=Object.fromEntries(Object.keys(zones).filter(z=>form.get(z)).map(z=>[z,Number(form.get(z))]));
+      if(enabled&&!Object.keys(zonePrices).length){setError('Enter at least one custom price.');return;}
+      const lines=[enabled?'Custom pricing':'Venue pricing',paymentPolicy==='standard'?'Standard deposit':'Full payment only',
+        ...Object.entries(zonePrices).map(([z,price])=>zones[z as Zone]+' · '+money(Math.round(price*100)))];
+      setReview({body:{...identity,enabled,paymentPolicy,zonePrices},lines});
+    }else{
+      const date=String(form.get('date')),time=String(form.get('time')),status=String(form.get('status')??'inactive');
+      setReview({body:{...identity,date,time,status},lines:[venues[show?.venue??String(form.get('venue')) as Venue],
+        date+' · '+time,status.replaceAll('_',' ')]});
+    }
+  }
+  async function commit(){
+    if(!review||busy)return;
+    setBusy(true);setError('');
+    try{
+      const response=await fetch('/api/calendar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(review.body)});
+      const result=await response.json();
+      if(!response.ok){setError(result.error||'Refresh and review the performance.');setBusy(false);return;}
+      const target=new URL(window.location.href);
+      target.searchParams.set('show',String(result.show));
+      target.searchParams.set('month',result.date.slice(0,7));
+      target.searchParams.delete('status');
+      if(!show)target.searchParams.delete('venue');
+      window.location.assign(target);
+    }catch{setError('Save could not be confirmed. Retry or refresh.');setBusy(false);}
+  }
+  return <details className={s.card}>
+    <summary><b>{title}</b></summary>
+    <div hidden={!!review}>
+      <form className={s.form} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
+        {props.action==='create' && <label>Performance venue<select name="venue" className="field">
+          {props.venues.map(v=><option key={v} value={v}>{venues[v]}</option>)}
+        </select></label>}
+        {props.action!=='pricing'?<>
+          <label>Performance date<input name="date" required type="date" className="field" defaultValue={show?.date}/></label>
+          <label>Local time<input name="time" required type="time" className="field" defaultValue={show?.time}/></label>
+          {show?<label>Performance status<select name="status" className="field" defaultValue={show.status}>
+            <option value="active">Active</option><option value="inactive">Inactive</option>
+            <option value="sold_out">Sold out</option><option value="blackout">Blackout</option>
+          </select></label>:<p className={s.sub}>New performances start inactive.</p>}
+        </>:<>
+          <label>Pricing<select name="enabled" className="field" defaultValue={prices?.enabled?'yes':'no'}>
+            <option value="no">Venue prices</option><option value="yes">Custom prices</option>
+          </select></label>
+          {(Object.keys(zones) as Zone[]).map(zone=><label key={zone}>{zones[zone]} (R)
+            <input name={zone} className="field" type="number" min="0.01" max={1000000} step="0.01"
+              placeholder={money(props.configuration.defaults[zone])} defaultValue={prices?.zonePrices[zone]}/>
+          </label>)}
+          <label>Payment policy<select name="paymentPolicy" className="field" defaultValue={prices?.paymentPolicy}
+            disabled={!props.configuration.editablePolicy}>
+            <option value="standard">Standard deposit</option><option value="full-payment-only">Full payment only</option>
+          </select></label>
+          <p className={s.sub}>Blank prices use venue rates. Existing agreements and checkout holds retain their prices.</p>
+        </>}
+        <button className="secondary">Review changes</button>
+      </form>
+    </div>
+    {review && <div className={s.form}>
+      {review.lines.map(line=><p key={line}>{line}</p>)}
+      <div className={s.actions}><button className="primary" disabled={busy} onClick={commit}>{busy?'Saving…':'Save performance'}</button>
+        <button className="secondary" disabled={busy} onClick={()=>{setError('');setReview(null);}}>Back to edit</button></div>
+    </div>}
+    {error && <p className={s.error} role="alert">{error}</p>}
+  </details>;
+}

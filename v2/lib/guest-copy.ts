@@ -1,5 +1,6 @@
 // Local, server-only correspondence. The inherited delivery modules also initialise
 // live clients and build Production links. Reuse their pure content sources only.
+import {performancePhrase} from './experience-phrase';
 import { ageRestrictionPolicy } from '@/lib/ageRestrictionPolicy';
 import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@/lib/experienceTimes';
 import { getGuestPaymentDisclosures, getGuestVenueInclusions, isStandardPaymentDisclosure, standardPaymentAndGratuity } from '@/lib/guestDisclosures';
@@ -10,7 +11,7 @@ import { venues, zones, type Venue, type Zone } from './common';
 import { db } from './db';
 import type { Summary } from './guest-types';
 
-export type GuestMessageKind = 'booking-confirmation' | 'payment-received' | 'pre-show' | 'corporate-acknowledgement' | 'waitlist-acknowledgement';
+export type GuestMessageKind = 'waitlist-staff' | 'secret-acknowledgement' | 'secret-staff' | 'balance-link' | 'waitlist-promotion' | 'booking-transfer' | 'cancellation-refund' | 'booking-confirmation' | 'payment-received' | 'pre-show' | 'corporate-acknowledgement' | 'waitlist-acknowledgement';
 type SavedPayment = {details:string; source:string; payment:string; paid:number; balance:number; gratuity:number|null};
 type OrderRow = SavedPayment & {
   summary:string; enquiry:string|null; booking_id:number|null;
@@ -72,7 +73,7 @@ function escape(value:string) {
   return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 }
 
-function format(to:string,subject:string,body:Line[],waitlist=false) {
+export function format(to:string,subject:string,body:Line[],waitlist=false) {
   const lines = waitlist ? body : [...body,'',ageRestrictionPolicy.label.toUpperCase(),ageRestrictionPolicy.policy,ageRestrictionPolicy.explanation.split('. ')[0]+'.'];
   const message = lines.map(line=>typeof line==='string' ? line : line.label+': '+line.url).join('\n');
   const htmlLines = lines.map(line=>typeof line==='string' ? escape(line).replaceAll('\n','<br>') :
@@ -88,7 +89,34 @@ function format(to:string,subject:string,body:Line[],waitlist=false) {
   return {from:{...from},to,subject,message,html};
 }
 
-// Uses the ordinary Waitlist acknowledgement, never the separately gated Secret Guest List.
+// Approved source-specific acknowledgement and Box Office copies. No provider route is resolved here.
+function secretList(summary:Summary,customer:DemoBooking['customer']){
+  const performance=new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
+    .format(new Date(summary.date+'T'+summary.time+'+02:00'));
+  return format(customer.email,"🎪 You're on Zingara's Secret Guest List!",[
+    "YOU'RE ON THE LIST!",'A little Zingara magic might be coming your way…','',
+    'The tent may be full, but who says the show is over?','',
+    "We've received your request to join us, and our Box Office team is seeing whether we can work a little magic and find you a place at the table!",'',
+    'YOUR SECRET GUEST LIST REQUEST','Performance: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
+    'WHAT HAPPENS NEXT?','',
+    "Our Box Office team will review your request. If we can accommodate you, we'll be in touch using the contact details you provided.",'',
+    'Keep an eye on your inbox (and your phone) — you never know when a little magic might come knocking!','',
+    'Until then, stay curious. Stay extraordinary.','','The Zingara Team','','LEGAL NOTICE',
+    'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.','',
+    'This is a transactional acknowledgement sent because a Secret Guest List enquiry was submitted to Zingara.',
+  ],true);
+}
+function staffListNotice(ref:string,summary:Summary,customer:DemoBooking['customer']){
+  const label=summary.secret?'The Secret Guest List':'New Waitlist Enquiry';
+  const performance=new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
+    .format(new Date(summary.date+'T'+summary.time+'+02:00'));
+  return {...format('Box Office · '+venues[summary.venue],label+' · '+customer.name,[
+    summary.secret?'A guest has joined The Secret Guest List.':'A guest has joined the Waitlist.','',
+    'Guest: '+customer.name,'Mobile: '+customer.phone,'Email: '+customer.email,'Venue: '+summary.venue,
+    'Performance: '+performance,'Guests: '+summary.guests,'Preferred seating: '+(summary.section||'Any eligible seating section'),
+    'Enquiry source: '+label,'Reference: '+ref,
+  ],true),replyTo:customer.email};
+}
 function waitlist(summary:Summary, customer:DemoBooking['customer']) {
   const performance = new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
     .format(new Date(summary.date+'T'+summary.time+'+02:00'));
@@ -106,7 +134,7 @@ function waitlist(summary:Summary, customer:DemoBooking['customer']) {
 }
 
 // Only the local, permission-checked outbox consumer calls this server reader.
-export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:number) {
+export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:number,link?:string) {
   const row = db().prepare(`SELECT o.summary,o.booking_id,o.enquiry,o.created,b.details,b.guests,b.total,b.paid,b.balance,
       b.zone,b.status,b.source,b.payment,b.gratuity,b.imported,b.archived,b.show_id,s.date,s.time,s.venue
     FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
@@ -116,12 +144,19 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
   const customer:DemoBooking['customer'] = JSON.parse(row.enquiry??row.details).customer;
   if (!customer?.name || !customer.email || /[\r\n]/.test(customer.email)) throw new Error('Recipient unavailable.');
   const enquiry = summary.kind!=='booking';
-  if (enquiry ? row.booking_id!==null || kind!==summary.kind+'-acknowledgement' :
-    !['pre-show','booking-confirmation','payment-received'].includes(kind) ||
+  if(summary.kind==='waitlist'&&row.booking_id===null&&kind!=='waitlist-promotion'){
+    if(kind===(summary.secret?'secret-staff':'waitlist-staff'))return staffListNotice(ref,summary,customer);
+    if(kind!==(summary.secret?'secret-acknowledgement':'waitlist-acknowledgement'))throw new Error('Message unavailable.');
+    return summary.secret?secretList(summary,customer):waitlist(summary,customer);
+  }
+  const cancellation=kind==='cancellation-refund';
+  const promoted=kind==='waitlist-promotion'&&summary.kind==='waitlist';
+  if (enquiry ? row.booking_id!==null || (!promoted&&kind!==summary.kind+'-acknowledgement') :
+    !['pre-show','booking-confirmation','balance-link','payment-received','booking-transfer','cancellation-refund'].includes(kind) ||
     !row.booking_id || !row.date || row.imported || row.archived ||
-    !(row.status==='confirmed' || (kind==='payment-received' && row.status==='checked_in')) ||
-    !['deposit_paid','fully_paid','comp_vip'].includes(row.payment)) throw new Error('Message unavailable.');
-  if (summary.kind==='waitlist') return waitlist(summary,customer);
+    (cancellation ? row.status!=='cancelled' :
+      !(row.status==='confirmed' || (kind==='payment-received' && row.status==='checked_in')) ||
+      !['deposit_paid','fully_paid','comp_vip'].includes(row.payment))) throw new Error('Message unavailable.');
   const {date,venue,time,showId} = enquiry ? summary : {...row,showId:row.show_id};
   const config = settings();
   const show = {id:String(showId),date,time,location:venue,label:config.showTitle};
@@ -132,7 +167,17 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
     totalPrice:row.total/100,amountPaid:row.paid/100,balanceDue:row.balance/100,pricePerPerson:summary.price/100,
     createdAt:row.created,communicationHistory:[],status:enquiry?'new':'confirmed',
   };
-  const trigger = enquiry?'corporate-tentative-booking':kind==='payment-received'?'payment-confirmation':'reservation-confirmed';
+  if(kind==='balance-link'){
+    if(!link||!/^[a-f0-9-]{36}$/.test(link))throw Error('Payment link unavailable.');
+    return format(customer.email,'Your Zingara payment link',[
+      'Dear '+(customer.name||'guest')+',','',
+      'Your secure Zingara payment link for booking '+ref+' is ready:',
+      {label:'Payment link',url:origin+'/book/balance?link='+link},'',
+      'Amount due: R'+(row.balance/100).toFixed(2)+'.','',
+      'Payment is processed through the secure PayFast checkout.','',...savedNotices(row,date)
+    ]);
+  }
+  const trigger = promoted?'waitlist-promotion':cancellation?'cancellation-refund':enquiry?'corporate-tentative-booking':kind==='payment-received'?'payment-confirmation':'reservation-confirmed';
   const template = getCommunicationTemplate([],trigger,'email');
   if (!template) throw new Error('Template unavailable.');
   if (kind==='payment-received' && receipt!==undefined) {
@@ -141,7 +186,9 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
     booking.amountPaid=Number(credit.amount)/100;
   }
   const render = (text:string)=>renderCommunicationTemplate(text,booking,show,{ticketUrl});
-  if (enquiry) return format(customer.email,render(template.subject),[render(template.body)]);
+  if (promoted) return format(customer.email,render(template.subject),[render(template.body),'',
+    {label:'Book your evening',url:origin+'/book?venue='+venue}],true);
+  if (enquiry || cancellation) return format(customer.email,render(template.subject),[render(template.body)]);
   const times = getCustomerExperienceTimes(config,venue);
   if (!times) throw new Error('Guest schedule unavailable.');
   const notices = savedNotices(row,date);
@@ -164,12 +211,14 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:num
     ]);
   }
   const payment = kind==='payment-received';
+  const experience=payment?null:performancePhrase(showId,true);
   return format(customer.email,payment?render(template.subject):'Your Zingara Ticket · '+ref,[
     ...(payment?[]:['ZINGARA · THE ROYAL COUNTESS','YOUR TICKET','']),render(template.body),'',
     'Guest: '+customer.name,'Booking reference: '+ref,'Venue: '+location.courtName+' · '+location.city,
     'Date: '+new Intl.DateTimeFormat('en-ZA',{day:'2-digit',month:'long',year:'numeric',weekday:'long',timeZone:'Africa/Johannesburg'}).format(new Date(date+'T12:00:00+02:00')),
     formatCustomerExperienceSchedule(times),'Seating section: '+booking.zoneTitle,'Table: TBC',
     'Guest information: '+row.guests+(row.guests===1?' guest':' guests'),'','YOUR EXPERIENCE INCLUDES',...inclusions,'',
+    ...(experience?[experience.heading.toUpperCase(),experience.phrase,experience.instruction,'']:[]),
     standardPaymentAndGratuity.heading,...notices,'',{label:'Open live ticket',htmlLabel:'OPEN LIVE TICKET',url:ticketUrl},'',config.ticketBranding.footerNote,
   ]);
 }

@@ -1,0 +1,146 @@
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {reportGenerationLockTimeoutSeconds} from '@/lib/reportGenerationLock';
+import {getConfiguredZonePrice,getZoneById} from '@/lib/zingaraDemo';
+import {buildTablePlanWorkbook,type TablePlanExportInput,type TablePlanBooking,type TablePlanCustomer,
+  type TablePlanTable,type TablePlanPayment} from '@/lib/exports/tablePlan';
+import {audit,atomic,db} from './db';
+import {settings} from './availability';
+import {assertShow,assertStaff} from './staff';
+import {expectInput,type Access} from './access';
+import {installFloor} from './floor-store';
+import {bookingNameSql,hasBookingEdits} from './register-edits';
+import {venues,zones,type Zone,type Venue} from './common';
+
+const lock='analytics-heavy-report';
+function lastReport(){
+  return db().prepare(`SELECT id,action,json_extract(data,'$.expires') expires FROM events
+    WHERE target=? AND action IN ('report.started','report.failed','report.finished') ORDER BY id DESC LIMIT 1`).get(lock);
+}
+
+// The event ID is a process-independent lease. Never hold a write transaction
+// across workbook rendering. An expired worker cannot release its successor.
+type ReportScope={show:number}|{venues:Venue[]};
+function authorize(access:Access,scope:ReportScope){
+  if('show' in scope)return assertShow(access.user,'analytics:read',scope.show);
+  expectInput(scope.venues.length>0,'Select an authorised venue.',403);
+  for(const venue of scope.venues)assertStaff(access.user,'analytics:read',venue);
+}
+export async function generateReport<I,T>(access:Access,kind:string,scope:ReportScope,read:()=>I,
+  render:(input:I)=>Promise<T>,now=Date.now){
+  const actor=access.user.id;
+  const acquired=atomic(()=>{
+    authorize(access,scope);
+    const active=lastReport();
+    const busy=active?.action==='report.started';
+    if(busy && Number(active.expires)>now()){
+      audit(actor,'report.blocked',lock,{kind,scope});
+      return null;
+    }
+    audit(actor,'report.started',lock,{kind,scope,expires:now()+reportGenerationLockTimeoutSeconds*1000,recovered:busy});
+    return Number(lastReport()!.id);
+  },access.checkFresh);
+  expectInput(acquired,'A report is being generated. Try again when it finishes.',409);
+  try{
+    const snapshot=atomic(()=>{
+      authorize(access,scope);
+      return read();
+    },access.checkFresh);
+    const result=await render(snapshot);
+    atomic(()=>{
+      authorize(access,scope);
+      const active=lastReport();
+      expectInput(active?.id===acquired&&Number(active.expires)>now(),'The report expired. Generate it again.',409);
+      audit(actor,'report.finished',lock,{kind,scope,acquired});
+    },access.checkFresh);
+    return result;
+  }catch(error){
+    atomic(()=>audit(actor,lastReport()?.id===acquired?'report.failed':'report.expired',lock,{kind,scope,acquired}));
+    throw error;
+  }
+}
+
+function tablePlanInput(show:number):TablePlanExportInput{
+  const store=db();
+  installFloor();
+  const row=store.prepare('SELECT date,time,venue FROM shows WHERE id=?').get(show);
+  expectInput(row&&Object.hasOwn(venues,String(row.venue)),'Performance unavailable.',404);
+  const config=settings();
+  const configured=(zone:Zone)=>getConfiguredZonePrice(config,getZoneById(zone)!);
+  const raw=store.prepare(`SELECT t.*,p.note,u.members FROM tables t
+    LEFT JOIN floor_positions p ON p.table_id=t.id LEFT JOIN floor_operational_units u ON u.table_id=t.id
+    WHERE t.show_id=? AND coalesce(u.retired,0)=0 ORDER BY t.id`).all(show);
+  const tables:TablePlanTable[]=[];
+  const claims=new Map<string,TablePlanTable[]>();
+  for(const t of raw){
+    if(!Object.hasOwn(zones,String(t.zone))){
+      expectInput(t.booking_id===null,'Some claims need zone review before export.',409);
+      continue;
+    }
+    const table={id:String(t.id),availability_scope:t.scope===null?null:String(t.scope),booking_id:t.booking_id===null?null:String(t.booking_id),
+      capacity:t.capacity===null?null:Number(t.capacity),capacity_configured:!!t.configured,is_override:!!t.override,is_physical:!!t.physical,
+      merged_from:t.members?(JSON.parse(String(t.members)) as number[]).map(String):null,
+      merged_parent_id:t.parent_id===null?null:String(t.parent_id),override_notes:t.note?String(t.note):null,
+      section:String(t.zone),status:String(t.status),table_code:String(t.code)};
+    tables.push(table);
+    if(table.booking_id){
+      const held=claims.get(table.booking_id)??[];
+      held.push(table);
+      claims.set(table.booking_id,held);
+    }
+  }
+  const overlay=hasBookingEdits()?`(SELECT x.current FROM booking_edits x WHERE x.booking_id=b.id ORDER BY x.event_id DESC LIMIT 1)`:'NULL';
+  const records=store.prepare(`SELECT b.*, ${bookingNameSql()} AS name, ${overlay} AS edited
+    FROM bookings b JOIN customers c ON c.id=b.customer_id WHERE b.show_id=? AND b.archived=0
+    AND b.status IN ('confirmed','checked_in','pending_payment','new') ORDER BY b.id`).all(show);
+  const customers:TablePlanCustomer[]=[],bookings:TablePlanBooking[]=[];
+  for(const record of records){
+    const details=JSON.parse(String(record.details));
+    const edited=record.edited?JSON.parse(String(record.edited)):null;
+    const id=String(record.id),held=claims.get(id)??[];
+    const name=String(edited?.name??details.customer?.name??record.name);
+    const customer='booking-'+id;
+    customers.push({id:customer,first_name:name,surname:null,dietary_requirements:null,email:null,
+      mobile:edited?.phone??details.customer?.phone??null,relationship_notes:null});
+    const notes={...details,customer:{name},attendingGuestName:edited?.attending??details.attendingGuestName,
+      operationalNotes:edited?.notes??details.operationalNotes,guestNotes:edited?.requests??details.requests,
+      paymentOption:details.paymentOption??(details.paymentPolicy==='standard'?'deposit':
+        details.paymentPolicy==='full-payment-only'?'full':undefined)};
+    const parts=JSON.parse(String(record.entitlements));
+    const section=record.zone==='buyout'?'Full Show Buyout':String(record.zone??'');
+    expectInput(Object.hasOwn(zones,section)||section==='Full Show Buyout'||parts.length>0,
+      'Review missing booking sections before generating a table plan.',409);
+    bookings.push({id,customer_id:customer,guest_count:Number(record.guests),section,archived_at:null,
+      booking_origin:details.bookingOrigin??details.origin??null,booking_reference:String(record.ref),
+      company_name:details.companyName??null,corporate_request_id:details.corporateRequestId??null,
+      booking_status:String(record.status),payment_status:String(record.payment),amount_paid:Number(record.paid)/100,
+      total_amount:Number(record.total)/100,balance_outstanding:Number(record.balance)/100,zone_entitlements:parts,
+      original_price_per_person:details.pricingProvenance?.agreedPricePerPerson??null,
+      service_fee:record.gratuity===null?undefined:Number(record.gratuity)/100,
+      subtotal_amount:record.subtotal===null?undefined:Number(record.subtotal)/100,table_id:held.length===1?held[0].id:null,
+      dietary_requirements:details.dietaryRequirements??null,notes:'__zingara_booking_meta__:'+JSON.stringify(notes),
+      supplemental_operational_notes:held.filter(t=>t.override_notes).map(t=>'Table '+t.table_code+' · '+t.override_notes)});
+  }
+  const eft=store.prepare("SELECT 1 FROM sqlite_schema WHERE name='eft_evidence' AND type='table'").get()?
+    'EXISTS(SELECT 1 FROM eft_evidence e WHERE e.receipt=r.id)':'0';
+  const payments:TablePlanPayment[]=store.prepare(`SELECT r.*,${eft} AS eft FROM receipts r JOIN bookings b ON b.id=r.booking_id
+    WHERE b.show_id=? AND b.archived=0 AND r.status IN ('fully_paid','deposit_paid') ORDER BY r.id`).all(show).map(p=>({
+      booking_id:String(p.booking_id),amount:Number(p.amount)/100,payment_status:String(p.status),notes:null,
+      // Never map an isolated checkout or anonymous imported amount to card.
+      method:p.eft?'eft':null,payment_type:p.eft?'balance':'unknown',
+      transaction_fee_amount:p.fee===null?null:Number(p.fee)/100
+    }));
+  return {show:{id:String(show),name:venues[row.venue as Venue],venue:String(row.venue),date:String(row.date),time:String(row.time)},
+    configuredZonePrices:{'golden-circle':configured('golden-circle'),'middle-ring':configured('middle-ring'),
+      'private-booths':configured('royal-booths'),'royal-balcony':configured('royal-balcony')},
+    bookings,customers,tables,payments};
+}
+
+export function tablePlan(access:Access,show:number){
+  expectInput(Number.isSafeInteger(show)&&show>0,'Select a performance.');
+  return generateReport(access,'table-plan',{show},()=>tablePlanInput(show),async input=>{
+    const templateBuffer=await readFile(resolve('..','src','templates','Zingara_Table_Plan_Master_Template.xlsx'));
+    const workbook=await buildTablePlanWorkbook({...input,templateBuffer});
+    return {bytes:new Uint8Array(workbook),name:'Zingara_Table_Plan_'+input.show.venue+'_'+input.show.date+'.xlsx'};
+  });
+}

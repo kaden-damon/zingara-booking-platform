@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {api} from './qa-browser.mjs';
+
+export async function reviewsCheck(page){
+  assert.equal(process.env.Z2_QA,'1');
+  const go=async path=>{
+    const result=await page.goto(path,{waitUntil:'networkidle'});
+    assert.equal(result.headers()['x-z2-qa'],'1');
+    assert.equal(result.status(),200);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  };
+  const main=page.getByRole('main');
+  const press=async name=>main.getByRole('button',{name,exact:true}).click();
+  const endpoint='/api/communications/reviews';
+  async function save(name){
+    const status=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(endpoint));
+    await press(name);assert.equal((await status).status(),200);
+  }
+  const path='/communications/reviews';
+  await go(path);
+  const ref=execFileSync(process.execPath,['--import','tsx','tests/communications-seed.ts'],{encoding:'utf8'}).trim();
+  assert.match(ref,/^ZNG-[A-Z0-9]+$/);
+  await go('/communications/compose');
+  const field=name=>main.getByLabel(name,{exact:true});
+  const compose=async name=>{
+    const done=page.waitForResponse(r=>r.url().endsWith('/api/communications/compose')&&r.request().method()==='POST');
+    await press(name);
+    const response=await done;assert.equal(response.status(),200);
+    return response.json();
+  };
+  await main.getByRole('combobox',{name:'Message type',exact:true}).selectOption('template');
+  await field('Template name').fill('Example '+ref);
+  await field('Subject').fill('Guest update · {{bookingRef}}');
+  await field('Message').fill('Hello {{customerName}}, the performance starts at {{showTime}}.');
+  await compose('Save custom template');
+  await go('/communications/compose');
+  await main.getByRole('combobox',{name:'Template version',exact:true}).selectOption('Example '+ref+'#1');
+  await field('Booking reference').fill(ref);
+  const checked=await compose('Preview message');
+  assert.equal(checked.message,'Hello Lake Guest, the performance starts at 18:00.');
+  const filed=await compose('File in guest inbox');
+  assert.equal(filed.reason,null);
+  await go('/communications?mine=1&topic=custom-message&q='+ref);
+  await field('Message search').fill('the performance starts');
+  await press('Search');
+  await main.getByRole('link',{name:'Open',exact:true}).click();
+  await main.getByText(checked.message,{exact:true}).waitFor();
+  await go(path);
+  await main.getByText('Invite a guest',{exact:true}).click();
+  await main.getByLabel('Completed booking reference').fill(ref);
+  await save('Create invitation');
+  await main.getByText('Invitation filed',{exact:true}).waitFor();
+  await go('/communications?mine=1&topic=post-show-review&q='+ref);
+  await main.getByRole('link',{name:'Open',exact:true}).click();
+  await main.getByRole('link',{name:/RATE YOUR EXPERIENCE/}).click();
+  await main.getByRole('heading',{name:'Share your experience'}).waitFor();
+  for(const name of ['Your rating','Food','Value','Service','Ambience']){
+    await main.getByRole('combobox',{name,exact:true}).selectOption(name==='Your rating'?'3':'5');
+  }
+  await main.getByLabel('Your review',{exact:true}).fill('The show was wonderful. Service was slow during dinner.');
+  await main.getByLabel('Request Review Private').check();
+  await main.getByLabel(/Would you like a member/).selectOption('yes');
+  await press('Submit review');await press('Edit Rating');await press('Submit review');await save('Yes, Submit');
+  await main.getByRole('heading',{name:'Thank you. Your review has been received.'}).waitFor();
+  await page.reload();
+  await main.getByText('Your review is now with the Zingara team.').waitFor();
+  const admin=path+'?contact=contact_requested&privacy=private&q='+ref;
+  await go(admin);
+  await main.getByRole('link',{name:new RegExp(ref)}).click();
+  const action=main.getByLabel('Review action');
+  assert.equal(await action.locator('option[value="publish"]').count(),0);
+  await action.selectOption('publish_anonymous');
+  await save('Save action');
+  await go(path+'?status=published&q='+ref);
+  await main.getByRole('link',{name:new RegExp(ref)}).click();
+  await main.getByLabel('Reply to guest').fill('Thank you for telling us about dinner.');
+  await save('File reply in guest inbox');
+  await go('/communications?mine=1&topic=review-reply&q='+ref);
+  await main.getByRole('link',{name:'Open',exact:true}).click();
+  await main.getByText(/Thank you for telling us about dinner\./).first().waitFor();
+  await go(path+'/report?month=2025-03&venue=cape-town&stars=3');
+  const pending=page.waitForEvent('download');
+  await main.getByRole('link',{name:'Download PDF'}).click();
+  const file=await pending;
+  assert.equal(readFileSync(await file.path()).subarray(0,4).toString(),'%PDF');
+  await file.delete();
+  const feed=await api(page.context(),endpoint);
+  assert.equal(feed.status(),200);
+  const payload=await feed.json();
+  assert.ok(payload.reviews.some(r=>r.displayName==='Anonymous'&&r.rating===3));
+  assert.ok(!JSON.stringify(payload).includes(ref));
+  console.log('Review invitation, guest confirmation, anonymous moderation, reply, local feed and filtered PDF passed.');
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {api} from './qa-browser.mjs';
 export async function enquiryCheck(page,qa){
   const main=page.getByRole('main');
   const button=name=>main.getByRole('button',{name,exact:true});
@@ -39,6 +40,25 @@ export async function enquiryCheck(page,qa){
     await main.getByText(result.ref,{exact:true}).click();
     await main.getByText(kind+'@example.invalid',{exact:true}).waitFor();
     if(group)await main.getByText('Vegetarian options').waitFor();
+    const save=async (value,note)=>{
+      const action=main.getByRole('combobox',{name:'Enquiry action',exact:true});
+      await action.selectOption(value);
+      await main.getByRole('textbox',{name:'Internal note',exact:true}).fill(note);
+      const done=page.waitForResponse(r=>r.url().endsWith('/api/enquiries')&&r.request().method()==='POST');
+      await button('Save enquiry').click();
+      assert.equal((await done).status(),200);
+      await main.getByText(note,{exact:true}).waitFor();
+    };
+    const note=group?'Call back after the menu review.':'Guest informed about public availability.';
+    await save(group?'contact':'promote',note);
+    await page.reload();
+    await main.getByText(result.ref,{exact:true}).click();
+    await main.getByText(note,{exact:true}).waitFor();
+    if(!group){
+      const print=await api(page.context(),'/api/enquiries?kind=waitlist&status=promoted&q='+result.ref);
+      assert.equal(print.status(),200);
+      assert.ok((await print.text()).includes(result.ref));
+    }
   }
   assert.equal(qa.prepare('SELECT count(*) n FROM receipts').get().n,initial);
 }

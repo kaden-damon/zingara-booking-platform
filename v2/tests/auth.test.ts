@@ -91,6 +91,39 @@ test('password-based recovery burns a single code, revokes sessions and requires
   db.close();
 });
 
+test('an interrupted recovery burns the spent code, expires without changing the factor and permits a fresh recovery',async()=>{
+  const {db,store,otp,advance,enroll}=fixture();
+  const first=await enroll('reader');
+  const version=()=>Number(db.prepare('SELECT version FROM auth_accounts WHERE id=?').get(first.id)?.version);
+  const initial=version();
+  const challenge=await store.start(first.id,first.password);
+  const interrupted=store.recover(challenge.ticket,first.recoveryCodes![0]);
+  assert.ok(interrupted.secret);
+  assert.equal(store.resolve(first.session),null);
+  const password=randomBytes(24).toString('hex');
+  advance(300);
+  await assert.rejects(store.verify(interrupted.ticket,otp(first.id,interrupted.secret),password),{status:410});
+  assert.equal(version(),initial);
+  assert.equal(db.prepare('SELECT count(*) n FROM auth_sessions').get()?.n,0);
+  const fallback=await store.start(first.id,first.password);
+  const retained=await store.verify(fallback.ticket,otp(first.id,first.secret),'');
+  assert.equal(store.resolve(retained.session)?.id,first.id);
+  const retry=await store.start(first.id,first.password);
+  assert.equal(retry.secret,null);
+  assert.throws(()=>store.recover(retry.ticket,first.recoveryCodes![0]),{status:401});
+  const replacement=store.recover(retry.ticket,first.recoveryCodes![1]);
+  assert.equal(store.resolve(retained.session),null);
+  assert.ok(replacement.secret&&replacement.secret!==interrupted.secret);
+  const signed=await store.verify(replacement.ticket,otp(first.id,replacement.secret),password);
+  assert.equal(version(),initial+1);
+  assert.equal(store.resolve(signed.session)?.id,first.id);
+  assert.equal(signed.recoveryCodes?.length,8);
+  await assert.rejects(store.start(first.id,first.password),{status:401});
+  const current=await store.start(first.id,password);
+  assert.throws(()=>store.recover(current.ticket,first.recoveryCodes![2]),{status:401});
+  db.close();
+});
+
 test('challenge expiry, failed attempts, idle sessions and local recovery cannot cause permanent lockout',async()=>{
   const {db,store,enroll,advance,otp}=fixture();
   const first=await enroll();

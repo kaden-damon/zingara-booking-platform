@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {ArrowRight, ArrowUpRight, CalendarDays, MapPinned, UsersRound} from 'lucide-react';
+import {staffLinks} from '../lib/staff';
 import {requireActor} from '../lib/auth';
 import {performances} from '../lib/availability';
 import {venues,showDate,type Venue} from '../lib/common';
@@ -10,7 +11,7 @@ import s from './workspace.module.css';
 
 export default async function Home(){
   const user=await requireActor();
-  if(user.role!=='owner')redirect('/book');
+  if(user.role!=='owner')redirect(staffLinks(user)[0]??'/book');
   const next=(Object.keys(venues) as Venue[]).map(venue=>performances(venue).find(p=>['active','sold_out'].includes(p.status)));
   const recent=db().prepare(`SELECT b.ref,h.venue,h.date,${bookingNameSql()} AS name,b.guests,b.payment FROM bookings b JOIN shows h ON b.show_id=h.id
     JOIN customers c ON b.customer_id=c.id WHERE b.archived=0 ORDER BY b.id DESC LIMIT 6`).all() as unknown as {ref:string;venue:Venue;date:string;name:string;guests:number;payment:string}[];

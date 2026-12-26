@@ -1,7 +1,8 @@
 import {formatBookingExportFloorState,formatBookingExportPaymentStatus,formatBookingExportSeating,formatBookingExportSource,formatBookingExportStatus} from '@/lib/bookingsExport';
 import {db} from './db';
 import {venues,zones,type Actor,type Zone,type Venue} from './common';
-import {owner,expectInput} from './access';
+import {canStaff,scopedFilters} from './staff';
+import {expectInput} from './access';
 import {registerQuery,type Filters,type Result,filtersFromParams} from './register';
 
 export function reportFilters(params:Record<string,string|undefined|string[]>){
@@ -16,8 +17,7 @@ export type Totals={count:number;guests:number;total:number;paid:number;balance:
 type Group=Totals&{day:string;venue:Venue;id:number;time:string;status:string};
 const totals=():Totals=>({count:0,guests:0,total:0,paid:0,balance:0});
 export function report(actor:Actor,filter:Filters,basis:Basis){
-  owner(actor);
-  const {source,parameters}=registerQuery(filter);
+  const {source,parameters}=registerQuery(scopedFilters(actor,canStaff(actor,'analytics:read')?'analytics:read':'bookings:manage',filter));
   const dates=basis==='created'?"date(b.created,'+2 hours') day,0 id,'' time":'s.date day,s.id id,s.time time';
   const records=db().prepare(`SELECT ${dates},s.venue,b.status,count(*) count,sum(b.guests) guests,
     sum(b.total) total,sum(b.paid) paid,sum(b.balance) balance ${source}
@@ -34,8 +34,7 @@ export function report(actor:Actor,filter:Filters,basis:Basis){
   return {records,byStatus:[...byStatus.entries()],sum};
 }
 export function exportRows(actor:Actor,filter:Filters){
-  owner(actor);
-  const {source,parameters,fields}=registerQuery(filter);
+  const {source,parameters,fields}=registerQuery(scopedFilters(actor,canStaff(actor,'bookings:manage')?'bookings:manage':'tickets:validate',filter));
   // Keep one row per matching booking even with multiple seats, tickets and receipts.
   const rows=db().prepare(`SELECT ${fields},date(b.created,'+2 hours') created,b.entitlements,s.time,
     (SELECT json_group_array(t.code) FROM tables t WHERE t.show_id=b.show_id AND t.booking_id=b.id) codes

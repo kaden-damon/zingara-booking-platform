@@ -7,9 +7,10 @@ export function proxy(request:NextRequest) {
     return new NextResponse(null,{status:404});
   if(!['GET','HEAD'].includes(request.method)){
     const bytes=Number(request.headers.get('content-length'));
-    const evidence=request.nextUrl.pathname==='/api/admin/scam-reports/submit' && request.nextUrl.searchParams.get('upload')==='true';
+    const issues=request.nextUrl.pathname==='/api/admin/issues';
+    const evidence=(request.nextUrl.pathname==='/api/admin/scam-reports/submit'||issues&&request.method==='POST') && request.nextUrl.searchParams.get('upload')==='true';
     const mime=request.headers.get('content-type')?.split(';')[0].trim();
-    if(request.method!=='POST' || request.headers.get('origin')!=='http://'+host ||
+    if((request.method!=='POST'&&!(issues&&request.method==='PATCH')) || request.headers.get('origin')!=='http://'+host ||
        (evidence?!['image/jpeg','image/png','image/webp'].includes(mime??''):mime!=='application/json') ||
        !Number.isSafeInteger(bytes) || bytes<2 || bytes>(evidence?4194304:131072))
       return new NextResponse(null,{status:403});

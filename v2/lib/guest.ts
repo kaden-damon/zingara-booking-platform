@@ -1,3 +1,7 @@
+import {performancePhrase} from './experience-phrase';
+import {installIntakeGuard,secretConfig,secretEnabled} from './enquiry-secret';
+import {isGuestManageableStandardBooking} from '@/lib/bookingManagementPolicy';
+import {currentLink} from './balance-links';
 import {expireHolds,holdOrder,checkoutProgress,decideLocalCheckout,fulfilCheckout} from './checkout';
 import { createHash } from 'node:crypto';
 import { ageRestrictionPolicy, createAgePolicyAcknowledgement } from '@/lib/ageRestrictionPolicy';
@@ -53,6 +57,7 @@ export function guestInfo(): GuestInfo {
     };
   }
   return {
+    secretGuestList:secretEnabled(),
     venues: { 'cape-town': venueData('cape-town'), johannesburg: venueData('johannesburg') },
     maxGuests: getConfiguredVenueGuestCapacity(config), corporateThreshold: corporatePartySizeThreshold,
     policy: ageRestrictionPolicy, notices: standardPaymentAndGratuity,
@@ -61,6 +66,8 @@ export function guestInfo(): GuestInfo {
 
 function validateDraft(d: GuestDraft) {
   check(d && ['booking','corporate','waitlist'].includes(d.kind) && Number.isSafeInteger(d.showId), 'Choose a performance.');
+  check(d.secret===undefined||typeof d.secret==='boolean','Check the enquiry source.');
+  if(d.secret)check(d.kind==='waitlist'&&secretEnabled(),'The Secret Guest List is currently unavailable.',409);
   for (const key of ['first','last','email','phone','company','attending','requests'] as const) {
     check(typeof d[key] === 'string' && d[key].length <= (key === 'requests' ? 2000 : 254) &&
       !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(d[key]), 'Check your contact details and requests.');
@@ -93,6 +100,13 @@ function validateDraft(d: GuestDraft) {
     price:0, addons:0, total:0, payment:0, fee:0, balance:0,
   };
   if (d.kind === 'waitlist') {
+    check(Number.isSafeInteger(d.guests)&&d.guests>=1&&d.guests<20&&customer.name.length<=160&&d.phone.length<=30,
+      'Complete all required Waitlist details.');
+    if(d.secret){
+      check(d.first.trim().length<=80&&d.last.trim().length<=80&&!d.requests&&!d.zone&&!d.attending&&!d.company&&!d.callback,
+        'Complete all required Waitlist details.');
+      summary.secret=true;
+    }
     check(isSoldOut(show), 'Check the current availability for this performance.', 409);
   } else {
     check(d.zone && Object.hasOwn(zones,d.zone), 'Choose a seating area.');
@@ -129,7 +143,7 @@ export function reviewGuest(draft: GuestDraft) {
   return {summary, version:digest([draft,summary])};
 }
 
-function ledger() {
+export function ledger() {
   const connection = db();
   connection.exec(`CREATE TABLE IF NOT EXISTS guest_orders (
     actor TEXT NOT NULL, request TEXT NOT NULL, fingerprint TEXT NOT NULL, ref TEXT UNIQUE NOT NULL,
@@ -139,6 +153,7 @@ function ledger() {
   CREATE TABLE IF NOT EXISTS guest_ticket_names (
     id INTEGER PRIMARY KEY REFERENCES tickets, name TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
   );`);
+  installIntakeGuard();
   return connection;
 }
 
@@ -188,14 +203,24 @@ export function ownOrder(actor: string, ref: string): GuestOrder {
   const tickets = connection.prepare(`SELECT t.id, n.name, n.revision, t.status, ${hasPasses?'a.ticket IS NOT NULL':'0'} AS issued
     FROM tickets t JOIN guest_ticket_names n ON n.id=t.id
     ${hasPasses?'LEFT JOIN admission_tickets a ON a.ticket=t.id AND a.show_id=?':''}
-    WHERE t.booking_id=? ORDER BY t.id`).all(...(hasPasses?[row.showId,row.booking_id]:[row.booking_id]));
-  return {...summary, ref, status:String(row.status), payment:Number(row.paid), total:Number(row.total),
+    WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`)
+    .all(...(hasPasses?[row.showId]:[]),row.booking_id,Number(row.source==='admin'&&row.payment==='comp_vip'));
+  const cancellation=row.status==='cancelled'&&connection.prepare("SELECT 1 FROM sqlite_schema WHERE name='cancellations'").get()?
+    connection.prepare('SELECT policy FROM cancellations WHERE booking_id=?').get(row.booking_id):undefined;
+  const details=JSON.parse(String(row.details));
+  const manageable=row.status==='confirmed'&&!details.valueAllocation&&isGuestManageableStandardBooking({
+    bookingOrigin:details.bookingOrigin,bookingSource:String(row.source),bookingStatus:String(row.status),
+    paymentStatus:String(row.payment),corporateRequestId:details.corporateRequestId,
+    performanceDate:String(row.date),performanceTime:String(row.time),now:new Date()});
+  const phrase=row.status==='confirmed'?performancePhrase(Number(row.showId)):null;
+  const experience=phrase?{heading:phrase.heading,phrase:phrase.phrase,instruction:phrase.instruction}:undefined;
+  return {...summary, ref, experience, balanceLink:currentLink(actor,ref),manageable,cancellation:cancellation?JSON.parse(String(cancellation.policy)):undefined,status:String(row.status), payment:Number(row.paid), total:Number(row.total),
     showId:Number(row.showId), date:String(row.date), time:String(row.time), venue, guests:Number(row.guests),
     section:zones[row.zone as keyof typeof zones]??summary.section, fee:Number(row.fee??summary.fee),
     inclusions:getGuestVenueInclusions(venue), paymentHeading:standardPaymentAndGratuity.heading,
     balance:Number(row.balance), notice, schedule, tickets:tickets.map(ticket=>{
       const id=Number(ticket.id);
-      return {id,name:String(ticket.name),revision:Number(ticket.revision),status:String(ticket.status),issued:!!ticket.issued,
+      return {id,name:String(ticket.name),revision:Number(ticket.revision),status:String(ticket.status),issued:!!ticket.issued&&row.status!=='cancelled',
         email:contacts?.[id]?.email??'',mobile:contacts?.[id]?.mobile??''};
     })};
 }
@@ -217,8 +242,18 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     check(version === digest([draft,summary]), 'The price or details changed. Review your booking again.',409);
     const duplicate = draft.kind === 'waitlist' ? digest([actor,draft.showId,customer.email,customer.phone]) : null;
     if (duplicate) {
-      const prior = connection.prepare('SELECT ref FROM guest_orders WHERE duplicate=?').get(duplicate);
-      if (prior) return String(prior.ref);
+      const conflicts=connection.prepare(`SELECT ref,actor FROM guest_orders WHERE duplicate IS NOT NULL AND booking_id IS NULL
+        AND json_extract(summary,'$.showId')=? AND (lower(json_extract(enquiry,'$.customer.email'))=lower(?)
+          OR json_extract(enquiry,'$.customer.phone')=?) ORDER BY rowid LIMIT 2`).all(draft.showId,customer.email,customer.phone);
+      check(!conflicts.length||(conflicts.length===1&&conflicts[0].actor===actor),
+        'Please contact the Box Office about this request.',409);
+      if(conflicts.length)return String(conflicts[0].ref);
+      const limits=connection.prepare(`SELECT count(*) FILTER(WHERE actor=? AND json_extract(summary,'$.showId')=?
+          AND created>=datetime('now','-5 minutes')) actorCount,
+        count(*) FILTER(WHERE lower(json_extract(enquiry,'$.customer.email'))=lower(?) AND json_extract(enquiry,'$.customer.phone')=?) contactCount
+        FROM guest_orders WHERE booking_id IS NULL AND json_extract(summary,'$.kind')='waitlist'
+          AND created>=datetime('now','-10 minutes')`).get(actor,draft.showId,customer.email,customer.phone);
+      check(Number(limits?.actorCount)<20&&Number(limits?.contactCount)<6,'Too many requests. Please try again later.',429);
     }
     const ref = createShortBookingReference();
     const consent = createAgePolicyAcknowledgement();
@@ -245,8 +280,14 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     connection.prepare(`INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary,enquiry,duplicate)
       VALUES(?,?,?,?,?,?,?,?)`).run(actor,key,fingerprint,ref,bookingId,JSON.stringify(summary),enquiry,duplicate);
     if(bookingId===null){
-      connection.prepare('INSERT INTO outbox(booking_id,topic,payload) VALUES(NULL,?,?)')
-        .run(draft.kind+'-acknowledgement',JSON.stringify({...summary,ref}));
+      const queue=connection.prepare('INSERT INTO outbox(booking_id,topic,payload) VALUES(NULL,?,?)');
+      if(summary.secret){
+        for(const row of secretConfig())if(row.topic!=='secret-guest-list')
+          queue.run(row.topic,JSON.stringify({...summary,ref,revision:row.revision}));
+      }else{
+        queue.run(draft.kind+'-acknowledgement',JSON.stringify({...summary,ref}));
+        if(draft.kind==='waitlist')queue.run('waitlist-staff',JSON.stringify({...summary,ref}));
+      }
       audit(actor,draft.kind+'.created',ref,{show:summary.showId,guests:draft.guests,paid:summary.payment,fee:summary.fee});
     }
     return ref;
@@ -270,7 +311,11 @@ export function resumeGuest(actor:string,key:string,checkAccess?:()=>void){
 
 export function placeGuest(actor:string,draft:GuestDraft,key:string,version:string,accepted:boolean,checkAccess?:()=>void){
   const ref=reserveGuest(actor,draft,key,version,accepted,checkAccess);
-  return draft.kind==='booking'?resumeGuest(actor,key,checkAccess):ownOrder(actor,ref);
+  if(draft.kind==='booking')return resumeGuest(actor,key,checkAccess);
+  const order=ownOrder(actor,ref);
+  if(draft.secret&&!db().prepare('SELECT 1 FROM guest_orders WHERE actor=? AND request=? AND ref=?').get(actor,key,ref))
+    return {...order,duplicate:true};
+  return order;
 }
 
 // Explicit per-ticket read. Codes never ride with page data, normal order,

@@ -8,17 +8,17 @@ import {ArrowUpRight, LogOut,Menu,MessageCircle, Moon,ShieldCheck,Sun,X} from 'l
 import type {Actor} from '../lib/common';
 import s from './shell.module.css';
 
-const navigation=[['/','Home'],['/bookings','Bookings'],['/enquiries','Enquiries'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/communications','Communications'],['/operations','Platform Operations'],['/arrivals','Arrivals']];
-const areas=[...navigation,['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings'],['/verification','Verification'],['/scam-reports','Scam Reports'],['/report-a-scam','Report a Scam']];
+const navigation=[['/','Home'],['/calendar','Calendar'],['/bookings','Bookings'],['/complimentary','Complimentary'],['/enquiries','Enquiries'],['/customers','Customers'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/payments/reconciliation','Reconciliation'],['/communications','Communications'],['/operations','Platform Operations'],['/training','Academy'],['/issues','Staff issues'],['/arrivals','Arrivals']];
+const areas=[...navigation,['/audit','Audit Trail'],['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings'],['/verification','Verification'],['/scam-reports','Scam Reports'],['/report-a-scam','Report a Scam']];
 const json=(path:string,body:unknown)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-export function Header({user}:{user:Actor}){
+export function Header({user,permitted}:{user:Actor;permitted:string[]}){
   const path=usePathname(),router=useRouter();
   const [menu,setMenu]=useState(false), [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [showFeedback,setShowFeedback]=useState(false);
   const [feedback,setFeedback]=useState(''),[sent,setSent]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null), key=useRef('');
   const area=areas.find(([href])=>href===path)?.[1]??'Home';
-  const links=user.role==='owner'?navigation:[['/book','Guest booking'],['/book?mine=1','My bookings'],['/communications?mine=1','My messages']];
+  const links=user.role==='owner'?navigation:[...areas.filter(([path])=>permitted.includes(path)),['/book','Guest booking'],['/book?mine=1','My bookings'],['/communications?mine=1','My messages']];
   function openFeedback(){
     setSent(false);setMenu(false);setError('');setShowFeedback(true);dialog.current?.showModal();
   }

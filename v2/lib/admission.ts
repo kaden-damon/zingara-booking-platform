@@ -3,11 +3,15 @@ import {Secret} from 'otpauth';
 import {closeSync,constants,fstatSync,openSync,readFileSync,writeFileSync} from 'node:fs';
 import {corporatePartySizeThreshold,isAuthoritativeCorporateBooking} from '@/lib/bookingClassification';
 import {getPublicStandardDepositDue,publicStandardPaymentPolicy} from '@/lib/standardPaymentPolicy';
+import {effectivePricingSql} from './calendar-public';
 import {requiresFullPayment} from './availability';
 import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {atomic,audit,db} from './db';
 import {sealLocal,openLocal} from './auth-store';
-import {expectInput,owner,type Access} from './access';
+import {verifyComplimentary} from './comp-proof';
+import {activeReceiptSql} from './receipt-evidence';
+import {assertShow,assertStaff} from './staff';
+import {expectInput,type Access} from './access';
 import {issuedTicketCode as issued,importedTicketCode,zones,type Zone} from './common';
 import {importedInspection,installImportedAdmissions} from './imported-admission';
 import {bookingGuestSql} from './register-edits';
@@ -85,12 +89,15 @@ export function requireTicketStorage(){issuanceKey();}
 export function issueAdmissionTicket(ticket:number,show:number){
   const store=db();
   expectInput(store.isTransaction,'Issue tickets with the booking transaction.',409);
+  const booking=store.prepare('SELECT b.id,b.source FROM tickets t JOIN bookings b ON b.id=t.booking_id WHERE t.id=? AND b.show_id=?').get(ticket,show);
+  expectInput(booking,missing,409);
+  if(booking.source==='admin')verifyComplimentary(Number(booking.id));
   const key=issuanceKey();
   // Uppercase base32 survives the inherited ticket PDF's print casing unchanged.
   const pass='Z2-'+new Secret({size:20}).base32;
   const result=store.prepare(`INSERT INTO admission_tickets(ticket,show_id,digest,sealed)
     SELECT t.id,b.show_id,?,? FROM tickets t JOIN bookings b ON b.id=t.booking_id
-    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND b.source='online' AND b.imported=0
+    WHERE t.id=? AND b.show_id=? AND t.status='valid' AND (b.source='online' OR (b.source='admin' AND b.payment='comp_vip')) AND b.imported=0
       AND b.archived=0 AND b.status='confirmed'`).run(hash(pass),sealLocal(key,'ticket:'+ticket,pass),ticket,show);
   expectInput(result.changes===1,missing,409);
 }
@@ -99,13 +106,15 @@ export function issueAdmissionTicket(ticket:number,show:number){
 // Never issue missing passes, change a ticket or count an arrival on a read.
 export function admissionCode(ticket:number,show:number):string|null {
   if(!has('admission_tickets'))return null;
-  const row=db().prepare(`SELECT t.id,a.sealed,a.digest FROM tickets t JOIN admission_tickets a ON a.ticket=t.id
+  const row=db().prepare(`SELECT t.id,b.id booking,b.source,a.sealed,a.digest FROM tickets t JOIN admission_tickets a ON a.ticket=t.id
     JOIN bookings b ON b.id=t.booking_id AND b.show_id=a.show_id
     WHERE t.id=? AND a.show_id=? AND t.status='valid' AND b.status='confirmed'
-      AND b.archived=0 AND b.imported=0 AND b.payment IN ('deposit_paid','fully_paid')
+      AND b.archived=0 AND b.imported=0 AND ((b.source='online' AND b.payment IN ('deposit_paid','fully_paid'))
+        OR (b.source='admin' AND b.payment='comp_vip'))
       AND NOT EXISTS (SELECT 1 FROM admissions WHERE ticket=t.id)`).get(ticket,show);
   if(!row)return null;
   try{
+    if(row.source==='admin')verifyComplimentary(Number(row.booking));
     const key=displayKey(false);
     if(!key)return null;
     const pass=openLocal(key,'ticket:'+ticket,String(row.sealed));
@@ -133,7 +142,7 @@ export function replaceAdmissionTickets(booking:number,show:number){
 }
 
 type Booking={
-  id:number; ref:string; name:string; show_id:number; date:string; pricing:string; status:string; payment:string;
+  id:number; ref:string; name:string; show_id:number; source:string; date:string; pricing:string; status:string; payment:string;
   guests:number; total:number; paid:number; balance:number; details:string; summary:string; zone:Zone;
 };
 type Receipt={id:number;amount:number;status:string;fee:number|null};
@@ -144,6 +153,7 @@ type Inspection={ref:string;name:string;show:number;zone:string;tables:string[];
 export type AdmissionResult={record:Inspection;admitted:number;replay:boolean};
 
 function verifyPayment(b:Booking,receipts:Receipt[]){
+  if(b.source==='admin'){verifyComplimentary(b.id);return}
   const detail=JSON.parse(b.details),summary=JSON.parse(b.summary);
   const standard=detail?.paymentPolicy==='standard' && detail.publicPaymentPolicy===publicStandardPaymentPolicy;
   const full=detail?.paymentPolicy==='full-payment-only';
@@ -189,16 +199,16 @@ function inspect(show:number,entry:string,staffLookup=false) {
   const match=byTicket?store.prepare(`SELECT t.booking_id,t.id FROM admission_tickets a JOIN tickets t ON t.id=a.ticket
     WHERE a.digest=? AND a.show_id=?`).get(hash(entry),show):null;
   expectInput(!byTicket||match,missing,404);
-  const booking=store.prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.status,b.payment,b.total,b.paid,b.balance,
-    b.details,b.zone,s.date,s.pricing,o.summary,${bookingGuestSql()} AS name
+  const booking=store.prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.source,b.status,b.payment,b.total,b.paid,b.balance,
+    b.details,b.zone,s.date,${effectivePricingSql('s')} AS pricing,o.summary,${bookingGuestSql()} AS name
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
     JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
-    WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.source='online' AND b.imported=0 AND b.archived=0
+    WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.source IN ('online','admin') AND b.imported=0 AND b.archived=0
       AND b.status IN ('confirmed','checked_in') AND s.buyout=0 AND s.status IN ('active','sold_out','sold-out','inactive','blackout','special_event')
       AND b.entitlements='[]'`).get(match?.booking_id??entry,show) as unknown as Booking|undefined;
   expectInput(booking,missing,404);
   const b=booking;
-  const receipts=store.prepare('SELECT id,amount,status,fee FROM receipts WHERE booking_id=? ORDER BY id')
+  const receipts=store.prepare('SELECT id,amount,status,fee FROM receipts WHERE booking_id=?'+activeReceiptSql()+' ORDER BY id')
     .all(b.id) as unknown as Receipt[];
   verifyPayment(b,receipts);
   const tickets=store.prepare(`SELECT t.id,n.name,t.status,e.created AS at,a.ticket IS NOT NULL AS issued,c.ticket IS NOT NULL AS checked
@@ -206,7 +216,7 @@ function inspect(show:number,entry:string,staffLookup=false) {
     LEFT JOIN admission_tickets a ON a.ticket=t.id AND a.show_id=?
     LEFT JOIN admissions c ON c.ticket=t.id AND c.show_id=? AND c.booking_id=t.booking_id
     LEFT JOIN events e ON e.id=c.event_id
-    WHERE t.booking_id=? ORDER BY t.id`).all(show,show,b.id) as unknown as Ticket[];
+    WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`).all(show,show,b.id,Number(b.source==='admin')) as unknown as Ticket[];
   expectInput(tickets.length===b.guests && tickets.every(t=>t.issued && typeof t.name==='string' &&
     (t.checked?t.status==='checked_in' && !!t.at:t.status==='valid')),missing,409);
   const entered=tickets.filter(t=>t.checked).length;
@@ -228,7 +238,7 @@ export function verifyTicketBooking(ref:string,show:number){
 }
 
 export function processAdmission(access:Access,body:Record<string,unknown>):AdmissionResult {
-  owner(access.user);
+  assertStaff(access.user,'tickets:validate');
   const {action,show,version,request,selection}=body;
   const raw=typeof body.entry==='string'?body.entry.trim():'';
   const entry=issued.test(raw)?raw:raw.toUpperCase();
@@ -239,6 +249,7 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
     const store=db();
     store.exec('BEGIN');
     try{
+      if(access.user.role!=='owner')assertShow(access.user,'tickets:validate',show);
       const {record}=inspect(show,entry,true);
       access.check();
       store.exec('COMMIT');
@@ -256,6 +267,7 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
   const fingerprint=hash(JSON.stringify([actor,show,entry,version,selection]));
   return atomic(()=>{
     const store=db();
+    if(access.user.role!=='owner')assertShow(access.user,'tickets:validate',show);
     const {record,id,imported}=inspect(show,entry,true);
     const previous=store.prepare('SELECT fingerprint FROM admissions WHERE request=?').all(request);
     if(previous.length){

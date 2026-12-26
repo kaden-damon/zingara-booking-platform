@@ -143,7 +143,8 @@ async function reviewerAccess(owner,qa,id,evidence){
     assert.ok(start.ok());
     const first=await start.json();
     assert.equal(first.step,'enrol');
-    const session=await post(page,{action:'verify',code:new TOTP({secret:first.secret}).generate(),password:randomUUID()},'/api/auth');
+    const password=randomUUID(),otp=new TOTP({secret:first.secret});
+    const session=await post(page,{action:'verify',code:otp.generate(),password},'/api/auth');
     assert.ok(session.ok());
     const open=()=>post(page,{action:'open',id});
     assert.equal((await open()).status(),403);
@@ -155,6 +156,12 @@ async function reviewerAccess(owner,qa,id,evidence){
       await owner.reload();
     };
     await toggle();
+    assert.equal((await open()).status(),401);
+    await page.goto('/scam-reports');
+    await page.waitForURL(origin+'/terms');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button',{name:'Accept & Continue'}).click();
+    await page.waitForURL(origin+'/scam-reports');
     assert.equal((await open()).status(),200);
     assert.equal((await post(page,{action:'list',dataset:'live'})).status(),403);
     assert.equal((await post(page,{action:'grant',target,granted:true})).status(),403);
@@ -167,6 +174,36 @@ async function reviewerAccess(owner,qa,id,evidence){
       for(const method of ['GET','HEAD'])assert.equal((await api(context,path,{method})).status(),403);
     assert.equal(qa.prepare('SELECT role FROM auth_accounts WHERE id=?').get(target).role,'reviewer');
     assert.equal(qa.prepare("SELECT count(*) n FROM events WHERE actor='owner' AND target=? AND action IN ('verification.preview-granted','verification.preview-revoked')").get(target).n,2);
+    const permissions=async role=>{
+      await owner.goto('/settings#staff');
+      const select=owner.getByRole('combobox',{name:'Role · '+target});
+      await select.selectOption(role);
+      const form=owner.locator('form').filter({has:select});
+      if(role)await form.getByRole('checkbox',{name:'Cape Town · '+target}).check();
+      const result=owner.waitForResponse(r=>r.url()===origin+'/api/settings'&&r.request().method()==='POST');
+      await form.getByRole('button').click();
+      assert.equal((await result).status(),200);
+      await owner.reload();assert.equal(await select.inputValue(),role);
+    };
+    await permissions('box-office');
+    assert.equal((await open()).status(),401);
+    const startAgain=await post(page,{action:'start',login:target,password},'/api/auth');
+    assert.equal((await startAgain.json()).step,'challenge');
+    const signIn=await post(page,{action:'verify',code:otp.generate({timestamp:Date.now()+30000}),password:''},'/api/auth');
+    assert.equal(signIn.status(),200);
+    await page.goto('/');
+    await page.waitForURL(origin+'/bookings');
+    const foreign=qa.prepare("SELECT b.ref,b.show_id FROM bookings b JOIN shows s ON s.id=b.show_id WHERE s.venue='johannesburg' LIMIT 1").get();
+    assert.ok(foreign);
+    await page.goto('/bookings?selected='+foreign.ref+'&q='+foreign.ref);
+    await page.getByText('No matching bookings',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('dialog').count(),0);
+    assert.equal((await post(page,{action:'inspect',show:foreign.show_id,entry:foreign.ref},'/api/arrivals')).status(),403);
+    for(const path of ['/api/settings','/api/bookings/payment','/api/admin/scam-reports'])
+      assert.equal((await post(page,{},path)).status(),403);
+    await permissions('');
+    assert.equal((await post(page,{},'/api/arrivals')).status(),401);
+    console.log('Scoped role grant, session revocation, immediate venue denial, separate financial and preview restrictions passed');
     console.log('Fresh MFA reviewer, explicit grant, immutable role, grant audit and live-session revocation passed');
   }finally{
     await context.close();

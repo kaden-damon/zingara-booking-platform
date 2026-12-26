@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {api} from './qa-browser.mjs';
+export async function privacyCheck(page){
+  const response=await page.goto('/book');
+  assert.equal(response.headers()['x-z2-qa'],'1');
+  const footer=page.locator('footer').filter({has:page.getByRole('button',{name:/ALL|PREFERENCES/})});
+  const click=name=>footer.getByRole('button',{name,exact:true}).click();
+  const category=name=>footer.getByRole('checkbox',{name});
+  await click('ESSENTIAL ONLY');
+  await page.reload();await click('COOKIE PREFERENCES');
+  assert.equal(await category(/Analytics/).isChecked(),false);
+  assert.equal(await category(/Marketing/).isChecked(),false);
+  await category(/Analytics/).check();await click('SAVE PREFERENCES');
+  await page.reload();await click('COOKIE PREFERENCES');
+  assert.equal(await category(/Analytics/).isChecked(),true);
+  assert.equal(await category(/Marketing/).isChecked(),false);
+  await category(/Analytics/).uncheck();await click('SAVE PREFERENCES');
+  await page.goto('/settings');
+  const preferences=page.locator('details').filter({hasText:'Cookie & Privacy'});
+  await preferences.locator('summary').click();
+  await preferences.getByLabel('Ask visitors to choose again').check();
+  const saved=page.waitForResponse(r=>r.url().endsWith('/api/settings')&&r.request().method()==='POST');
+  await preferences.getByRole('button',{name:'Save privacy settings'}).click();
+  const result=await saved;assert.equal(result.status(),200);
+  const request=result.request().postDataJSON();
+  const stale=await api(page.context(),'/api/settings',{method:'POST',data:request,headers:{origin:'http://localhost:4270'}});
+  assert.equal(stale.status(),409);
+  await page.goto('/book');
+  await click('ACCEPT ALL');
+  await click('COOKIE PREFERENCES');
+  assert.equal(await category(/Marketing/).isChecked(),true);
+  await category(/Marketing/).uncheck();await category(/Analytics/).uncheck();
+  await click('SAVE PREFERENCES');
+  console.log('Essential-only, independent optional choices, withdrawal and server consent reset passed');
+}

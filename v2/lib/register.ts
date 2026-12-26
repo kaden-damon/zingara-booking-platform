@@ -4,6 +4,7 @@ import type {CorporateZoneEntitlement} from '@/lib/corporateZoneEntitlements';
 import {db} from './db';
 import {type Actor,type Venue,type Zone} from './common';
 import {validDate} from './access';
+import {assertStaff,assertShow,canStaff,staffVenues} from './staff';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
 import {changesBetween} from './register-fields';
 
@@ -27,10 +28,11 @@ export function selectedAddons(input?:string):string[]{
 const addonRecords=`json_each(b.details,'$.addons') item
   WHERE item.type='object' AND json_type(item.value,'$.quantity') IN ('real','integer')
     AND json_extract(item.value,'$.quantity')>0`;
-export function registerAddonOptions(){
+export function registerAddonOptions(actor?:Actor){
+  const scope=actor?staffVenues(actor,'bookings:manage'):null;
   const names=db().prepare(`SELECT DISTINCT json_extract(item.value,'$.name') name
-    FROM bookings b JOIN ${addonRecords} AND b.imported=0
-    AND json_type(item.value,'$.name')='text' AND length(json_extract(item.value,'$.name')) BETWEEN 1 AND 200`).all();
+    FROM bookings b JOIN shows s ON s.id=b.show_id JOIN ${addonRecords} AND b.imported=0 AND s.venue IN (SELECT value FROM json_each(?))
+    AND json_type(item.value,'$.name')='text' AND length(json_extract(item.value,'$.name')) BETWEEN 1 AND 200`).all(JSON.stringify(scope??['cape-town','johannesburg']));
   return getBookingAddonFilterOptions(names.map(row=>String(row.name)));
 }
 let addonKeyInstalled=false;
@@ -159,9 +161,9 @@ export function register(filter:Filters){
   return {total,rows,page,pages};
 }
 
-export function lookup(reference:string){
+export function lookup(reference:string,actor?:Actor){
   const row=db().prepare('SELECT '+columns()+',b.entitlements,b.imported,'+attendanceSql+' attendance'+join+' WHERE b.ref=?').get(reference) as unknown as (Result & {entitlements:string;imported:number;attendance:'confirmed'|'declined'|null})|undefined;
-  if(!row)return;
+  if(!row||actor&&!canStaff(actor,'bookings:manage',row.venue))return;
   const {entitlements:stored,...booking}=row;
   const entitlements:CorporateZoneEntitlement[]=JSON.parse(stored);
   const receipts=db().prepare('SELECT status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(booking.id);
@@ -175,7 +177,7 @@ export function lookup(reference:string){
 }
 
 type Entry = {
-  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.metadata-edit'|'booking.settled';
+  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'comp.created'|'comp.amended'|'comp.cancelled'|'balance.create'|'balance.send'|'balance.revoke'|'booking.cancel'|'booking.refund-reviewed'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.metadata-edit'|'booking.settled'|'booking.manual-payment-corrected';
   created:string;paid:number|null;fee:number|null;tableCode:string|null;fromCode:string|null;released:number|null;
   moved:string|null;previous:string|null;current:string|null;beforeBalance:number|null;afterBalance:number|null;
 };
@@ -184,7 +186,7 @@ type Service = {attending:string;requests:string;meals:{name:string;quantity:num
 // Keep customer notes out of the event stream. Never use a name or a show alone
 // to infer whose activity belongs to the open booking.
 export function bookingActivity(user:Actor,ref:string,older?:string){
-  if(user.role!=='owner')throw new Error('Owner access required.');
+  assertStaff(user,'bookings:manage');
   const store=db();
   const edits=hasBookingEdits();
   const booking=store.prepare(`SELECT id,show_id,imported,
@@ -193,6 +195,7 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
       json_extract(details,'$.addons') meals
     FROM bookings WHERE ref=?`).get(ref);
   if(!booking)return;
+  assertShow(user,'bookings:manage',Number(booking.show_id));
   const latest=edits&&booking.imported?store.prepare(`SELECT json_extract(current,'$.attending') attending,json_extract(current,'$.requests') requests
     FROM booking_edits WHERE booking_id=? ORDER BY event_id DESC LIMIT 1`).get(booking.id):undefined;
   const service:Service={
@@ -200,30 +203,48 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
     meals:JSON.parse(String(booking.meals??'[]')).map(({name,quantity}:Service['meals'][number])=>({name,quantity})),
   };
   const cutoff=Number.isSafeInteger(Number(older)) && Number(older)>0 ? Number(older) : Number.MAX_SAFE_INTEGER;
+  // The next transfer identifies where each earlier booking event took place.
+  // Apply venue filtering before the page limit and redact each leg independently.
+  const scope=JSON.stringify(staffVenues(user,'bookings:manage'));
   const rows=store.prepare(`
+    WITH allowed AS (SELECT id,venue FROM shows WHERE venue IN (SELECT value FROM json_each(?))),
+    moves AS (
+      SELECT tr.id,src.id AS origin,dst.id AS destination
+      FROM events tr
+      LEFT JOIN allowed src ON src.id=json_extract(tr.data,'$.before.show') AND src.venue=json_extract(tr.data,'$.before.venue')
+      LEFT JOIN allowed dst ON dst.id=json_extract(tr.data,'$.after.show') AND dst.venue=json_extract(tr.data,'$.after.venue')
+      WHERE tr.target=? AND tr.action='booking.show-transfer'
+    )
     SELECT e.id AS id,e.actor,e.action,e.created,
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.paid') END paid,
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.fee') END fee,
       NULL tableCode, NULL fromCode, NULL released,
       ${edits?'d.previous,d.current':'NULL previous,NULL current'},
-      CASE WHEN e.action='booking.settled' THEN json_extract(e.data,'$.before.balance') END beforeBalance,
-      CASE WHEN e.action='booking.settled' THEN json_extract(e.data,'$.after.balance') END afterBalance,
-      CASE WHEN e.action='booking.show-transfer' THEN json_object('before',json_extract(e.data,'$.before'),'after',json_extract(e.data,'$.after')) END moved
-    FROM events e ${edits?"LEFT JOIN booking_edits d ON d.event_id=e.id AND d.booking_id=? AND e.action='booking.metadata-edit'":''}
-    WHERE e.target=? AND e.action IN ('checkout.expired','checkout.failed','checkout.cancelled','booking.created','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.metadata-edit') AND e.id<?
+      CASE WHEN e.action IN ('booking.settled','booking.manual-payment-corrected') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.manual-payment-corrected') THEN json_extract(e.data,'$.after.balance') END afterBalance,
+      CASE WHEN e.action='booking.show-transfer' THEN json_object(
+        'before',json(CASE WHEN m.origin IS NOT NULL THEN json_extract(e.data,'$.before') END),
+        'after',json(CASE WHEN m.destination IS NOT NULL THEN json_extract(e.data,'$.after') END)) END moved
+    FROM events e LEFT JOIN moves m ON m.id=e.id ${edits?"LEFT JOIN booking_edits d ON d.event_id=e.id AND d.booking_id=? AND e.action='booking.metadata-edit'":''}
+    WHERE e.target=? AND e.action IN ('checkout.expired','checkout.failed','checkout.cancelled','booking.created','comp.created','comp.amended','comp.cancelled','balance.create','balance.send','balance.revoke','booking.cancel','booking.refund-reviewed','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.manual-payment-corrected','booking.metadata-edit') AND e.id<?
+      AND CASE WHEN e.action='booking.show-transfer' THEN m.origin IS NOT NULL OR m.destination IS NOT NULL
+          WHEN EXISTS(SELECT 1 FROM moves n WHERE n.id>e.id)
+          THEN (SELECT n.origin FROM moves n WHERE n.id>e.id ORDER BY n.id LIMIT 1) IS NOT NULL
+          ELSE 1 END
     UNION ALL
-    SELECT e.id,e.actor,e.action,e.created,NULL,NULL,t.code,p.code,json_extract(a.value,'$.released'),NULL,NULL,NULL,NULL,NULL
+    SELECT e.id,e.actor,e.action,e.created,NULL,NULL,coalesce(json_extract(a.value,'$.code'),t.code),coalesce(json_extract(a.value,'$.fromCode'),p.code),json_extract(a.value,'$.released'),NULL,NULL,NULL,NULL,NULL
     FROM events e JOIN json_each(e.data,'$.bookings') a
       JOIN tables t ON t.id=json_extract(a.value,'$.table') AND cast(t.show_id AS text)=e.target
+      JOIN allowed ON allowed.id=t.show_id
       LEFT JOIN tables p ON p.id=json_extract(a.value,'$.from') AND p.show_id=t.show_id
     WHERE e.target IN (SELECT ? UNION ALL
         SELECT CAST(json_extract(data,'$.before.show') AS text) FROM events WHERE target=? AND action='booking.show-transfer')
       AND e.action='floor.saved' AND e.id<? AND json_extract(a.value,'$.id')=?
     ORDER BY id DESC LIMIT 26
-  `).all(...(edits?[booking.id]:[]),ref,cutoff,String(booking.show_id),ref,cutoff,booking.id) as unknown as Entry[];
+  `).all(scope,ref,...(edits?[booking.id]:[]),ref,cutoff,String(booking.show_id),ref,cutoff,booking.id) as unknown as Entry[];
   type Stop={venue:Venue;date:string;time:string;table:string|null};
   const activity=rows.slice(0,25).map(({previous,current,moved,...entry})=>({
-    transfer:moved?JSON.parse(moved) as {before:Stop;after:Stop}:null,
+    transfer:moved?JSON.parse(moved) as {before:Stop|null;after:Stop|null}:null,
     ...entry,changes:previous&&current?changesBetween(JSON.parse(previous),JSON.parse(current)):[],
   }));
   return {service,activity,next:rows.length>25?String(rows[24].id):undefined};

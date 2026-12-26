@@ -1,0 +1,149 @@
+import {createHash} from 'node:crypto';
+import {resolveBookingCancellationPolicy,type BookingCancellationPolicy} from '@/lib/bookingManagementPolicy';
+import {expectInput,owner,type Access} from './access';
+import {atomic,audit,db} from './db';
+import {moveOwnPartyInTransaction} from './floor-store';
+import {managementSource,manageable,verifyCustomer,transferBooking,transferOptions} from './register-transfer';
+import type {Actor} from './common';
+
+const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
+const changed='This booking changed after the preview. Refresh and review it again.';
+const key=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+function storage(){
+  db().exec(`CREATE TABLE IF NOT EXISTS management_limits(scope TEXT PRIMARY KEY,attempts INTEGER NOT NULL,until INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS cancellations(
+      booking_id INTEGER PRIMARY KEY REFERENCES bookings,actor TEXT NOT NULL,origin TEXT NOT NULL,reason TEXT NOT NULL,
+      request TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,policy TEXT NOT NULL CHECK(json_valid(policy)),
+      created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS cancellation_reviews(
+      id INTEGER PRIMARY KEY,booking_id INTEGER NOT NULL REFERENCES cancellations,actor TEXT NOT NULL,
+      note TEXT NOT NULL,request TEXT NOT NULL UNIQUE,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS review_by_booking ON cancellation_reviews(booking_id,id);
+    CREATE TRIGGER IF NOT EXISTS cancel_keep BEFORE DELETE ON cancellations BEGIN SELECT RAISE(ABORT,'Cancellation retained'); END;
+    CREATE TRIGGER IF NOT EXISTS cancel_fixed BEFORE UPDATE ON cancellations BEGIN SELECT RAISE(ABORT,'Cancellation immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS review_keep BEFORE DELETE ON cancellation_reviews BEGIN SELECT RAISE(ABORT,'Review retained'); END;
+    CREATE TRIGGER IF NOT EXISTS review_fixed BEFORE UPDATE ON cancellation_reviews BEGIN SELECT RAISE(ABORT,'Review immutable'); END;`);
+}
+function limit(access:Access,ref:string){
+  const now=Date.now();
+  const attempts=atomic(()=>{
+    storage();
+    db().prepare('DELETE FROM management_limits WHERE until<=?').run(now);
+    const row=db().prepare(`INSERT INTO management_limits VALUES(?,1,?) ON CONFLICT(scope)
+      DO UPDATE SET attempts=attempts+1 RETURNING attempts`).get(digest([access.user.id,ref]),now+300000);
+    return Number(row?.attempts);
+  },access.check);
+  expectInput(attempts<=10,'Too many attempts. Try again in five minutes.',429);
+}
+function preview(ref:string,guest:boolean){
+  const source=managementSource(ref);
+  const {b}=source;
+  if(guest)manageable(source);
+  const details=JSON.parse(String(b.details));
+  expectInput(details.bookingOrigin==='customer_public'&&!details.valueAllocation&&!details.corporateRequestId,
+    "Please contact Guest Services to review your booking's agreed cancellation terms.",409);
+  const receipts=db().prepare('SELECT id,status,amount,fee FROM receipts WHERE booking_id=? ORDER BY id').all(b.id);
+  const unit=details.pricingProvenance?.depositPerPerson;
+  const percent=details.depositPercentage;
+  const depositAmount=Number.isFinite(unit)&&unit>=0?Math.round(unit*Number(b.guests)*100)/100:
+    Number.isFinite(percent)&&percent>=0&&percent<=100?Math.round(Number(b.total)*percent/100)/100:null;
+  // Isolated receipts have no authenticated provider ID. No provider refund can be inferred.
+  const policy=resolveBookingCancellationPolicy({
+    bookingKind:'standard',depositAmount,bookingFeeAmount:details.pricingProvenance?.bookingFeeAmount??0,
+    now:new Date(),performanceDate:String(b.date),performanceTime:String(b.time),totalAmount:Number(b.total)/100,refunds:[],
+    payments:receipts.map(r=>({id:String(r.id),method:null,paymentStatus:String(r.status),
+      amount:Number(r.amount)/100,transactionFeeAmount:Number(r.fee)/100}))
+  });
+  expectInput(!policy.automaticRefundEligible&&Math.round(policy.paidAmount*100)===b.paid,changed,409);
+  return {revision:digest([source.revision,receipts,guest,policy]),policy};
+}
+
+function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boolean,mobile:string){
+  const {revision,request}=body;
+  const reason=typeof body.reason==='string'?body.reason.trim():'';
+  expectInput((reason.length>=3||(!guest&&!reason))&&reason.length<=255&&!reason.includes(String.fromCharCode(0)),'Please provide a cancellation reason.');
+  expectInput(typeof revision==='string'&&typeof request==='string'&&key.test(request),changed,409);
+  const origin=guest?'guest-self-service':'staff';
+  const fingerprint=digest([origin,access.user.id,ref,reason,revision]);
+  return atomic(()=>{
+    storage();
+    if(guest)verifyCustomer(access.user,ref,mobile);
+    else owner(access.user);
+    const prior=db().prepare('SELECT fingerprint FROM cancellations WHERE request=?').get(request);
+    if(prior){
+      expectInput(prior.fingerprint===fingerprint,changed,409);
+      return {ref,replay:true};
+    }
+    const state=preview(ref,guest);
+    expectInput(state.revision===revision,changed,409);
+    const {policy}=state;
+    const {b}=managementSource(ref);
+    moveOwnPartyInTransaction(access.user,ref,null,()=>{
+      const cancelled=db().prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status='confirmed'").run(b.id);
+      const tickets=db().prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=? AND status='valid'").run(b.id);
+      expectInput(cancelled.changes===1&&tickets.changes===b.guests,changed,409);
+      db().prepare(`INSERT INTO cancellations(booking_id,actor,origin,reason,request,fingerprint,policy)
+        VALUES(?,?,?,?,?,?,?)`).run(b.id,access.user.id,origin,reason||'Booking cancelled.',request,fingerprint,JSON.stringify(policy));
+      db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'cancellation-refund',?)")
+        .run(b.id,JSON.stringify({ref,show:b.show_id}));
+      audit(access.user.id,'booking.cancel',ref,{origin,show:b.show_id,tickets:tickets.changes,
+        before:b.status,after:'cancelled',refundState:policy.refundState,
+        refundable:Math.round(policy.refundableAmount*100),forfeited:Math.round(policy.forfeitedAmount*100)});
+    });
+    return {ref,replay:false};
+  },guest?access.check:access.checkFresh);
+}
+
+export function manageBooking(access:Access,body:Record<string,unknown>,staff=false){
+  const {action,ref}=body;
+  if(staff)owner(access.user);
+  expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref),'Booking unavailable.',404);
+  const mobile=typeof body.mobile==='string'?body.mobile.trim():'';
+  if(!staff){
+    limit(access,ref);
+    verifyCustomer(access.user,ref,mobile);
+  }else access.checkFresh();
+  if(action==='cancellation-preview')return preview(ref,!staff);
+  if(action==='cancel')return cancel(access,ref,body,!staff,mobile);
+  if(!staff&&action==='move-options'){
+    const {shows,revision}=transferOptions(access.user,ref,mobile);
+    return {shows,revision};
+  }
+  if(!staff&&action==='move-confirm'){
+    const {revision,signature,destination,request}=body;
+    const {show,replay}=transferBooking(access,{ref,revision,signature,destination,request},mobile);
+    return {show,replay};
+  }
+  if(staff&&action==='review'){
+    const {request,version}=body;
+    const note=typeof body.note==='string'?body.note.trim():'';
+    expectInput(note.length>=3&&note.length<=500&&typeof request==='string'&&key.test(request),'Enter a review note.');
+    return atomic(()=>{
+      const found=cancellations(access.user,ref)[0];
+      expectInput(found?.policy.manualRefundRequired,'No pending review.',409);
+      const existing=db().prepare('SELECT * FROM cancellation_reviews WHERE request=?').get(request);
+      if(existing){
+        expectInput(existing.actor===access.user.id&&existing.note===note&&existing.booking_id===found.id,changed,409);
+        return {replay:true};
+      }
+      expectInput(found.version===version,'Review changed. Refresh and try again.',409);
+      db().prepare('INSERT INTO cancellation_reviews(booking_id,actor,note,request) VALUES(?,?,?,?)').run(found.id,access.user.id,note,request);
+      audit(access.user.id,'booking.refund-reviewed',ref,{version:version+1});
+      return {replay:false};
+    },access.checkFresh);
+  }
+  expectInput(false,'Unsupported booking action.');
+}
+export function cancellations(user:Actor,ref?:string){
+  owner(user);
+  storage();
+  return db().prepare(`SELECT b.id,b.ref,c.created,c.reason,c.origin,c.policy,
+    (SELECT count(*) FROM cancellation_reviews n WHERE n.booking_id=b.id) version
+    FROM cancellations c JOIN bookings b ON b.id=c.booking_id WHERE `+
+    (ref?'b.ref=?':"json_extract(c.policy,'$.manualRefundRequired')=1")+' ORDER BY c.created DESC,b.id DESC')
+    .all(...(ref?[ref]:[])).map(c=>({id:Number(c.id),ref:String(c.ref),created:String(c.created),reason:String(c.reason),
+      origin:String(c.origin),policy:JSON.parse(String(c.policy)) as BookingCancellationPolicy,version:Number(c.version),
+      notes:ref?db().prepare('SELECT actor,note,created FROM cancellation_reviews WHERE booking_id=? ORDER BY id DESC').all(c.id):[]}));
+}
