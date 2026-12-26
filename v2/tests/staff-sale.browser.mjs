@@ -219,4 +219,32 @@ export async function staffSaleRestart(page,qa){
   await panel.getByText('Golden Circle: 2 Paid + 1 Media',{exact:true}).waitFor();
   assert.equal(await panel.getByRole('link',{name:/^Ticket \d+ QR$/}).count(),0);
   console.log('Restart retained staff sale, receipt, fee, COMP breakdown and ticket withdrawal.');
+  const zero=qa.prepare(`SELECT b.ref,r.code,r.state,(SELECT count(*) FROM receipts p WHERE p.booking_id=b.id AND p.amount=0 AND p.fee=0) entries
+    FROM bookings b JOIN promo_redemptions r ON r.booking_id=b.id WHERE b.source='admin' AND b.imported=0
+      AND b.status='cancelled' AND b.total=0 AND b.payment='fully_paid' AND b.subtotal=b.discount ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(zero&&zero.entries===1&&zero.state==='confirmed');
+  await page.goto('/payments?ref='+zero.ref);
+  await page.getByRole('heading',{name:'Booking cancelled'}).waitFor();
+  await page.getByText('No payment required',{exact:true}).waitFor();
+  const comp=qa.prepare(`SELECT b.ref,b.guests,
+    (SELECT count(*) FROM tickets WHERE booking_id=b.id AND status='cancelled') retired,
+    (SELECT count(*) FROM floor_contract_claims WHERE booking_id=b.id) claims
+    FROM bookings b WHERE b.source='admin' AND b.payment='comp_vip' AND b.status='cancelled'
+      AND json_array_length(b.entitlements)=2 AND b.imported=0 ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(comp&&comp.guests===4&&comp.retired===5&&comp.claims===0);
+  await page.goto('/bookings?selected='+comp.ref);
+  await panel.getByText('Golden Circle: 2 Media / Middle Ring: 2 Tradex',{exact:true}).waitFor();
+  const fixed=qa.prepare(`SELECT b.ref,b.paid,b.balance,b.guests FROM bookings b JOIN corporate_actions a ON a.booking=b.id
+    WHERE a.action='increase' AND b.status='confirmed' AND b.imported=0 ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(fixed&&fixed.guests===5&&fixed.paid===357678&&!fixed.balance);
+  await page.goto('/corporate?ref='+fixed.ref);
+  await page.getByRole('heading',{name:'Digital tickets · 5',exact:true}).waitFor();
+  const mixed=qa.prepare(`SELECT b.ref,r.code,r.state,b.balance,b.total,b.discount FROM bookings b
+    JOIN promo_redemptions r ON r.booking_id=b.id WHERE b.source='corporate-direct' AND b.imported=0
+      AND b.status='pending_payment' ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(mixed&&mixed.state==='confirmed'&&mixed.balance===mixed.total&&mixed.discount>0);
+  await page.goto('/corporate?ref='+mixed.ref);
+  await page.getByRole('heading',{name:'Digital tickets · 0',exact:true}).waitFor();
+  await page.getByText(new RegExp('Discount '+mixed.code)).waitFor();
+  console.log('Restart retained R0 correction, two-zone COMP withdrawal, Corporate passes and the unpaid invoice redemption.');
 }
