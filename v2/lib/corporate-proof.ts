@@ -207,6 +207,16 @@ export function expiredCorporate(saved:ReturnType<typeof contract>){
   return expiredAt;
 }
 
+function verifyInvoiceReceipt({state,b,origin}:ReturnType<typeof contract>){
+  if(state.basis==='invoice-paid'){
+    const receipt=db().prepare(`SELECT 1 FROM corporate_actions a JOIN eft_evidence e ON e.request=a.request AND e.actor=a.actor
+      JOIN receipts r ON r.id=e.receipt AND r.booking_id=a.booking
+      WHERE a.booking=? AND a.revision=1 AND a.action='create' AND a.actor=? AND r.amount=? AND r.status='fully_paid'
+        AND length(trim(e.note))>=3`).get(b.id,origin.creator,b.total);
+    expectInput(!state.buyout&&b.paid===b.total&&receipt,changed,409);
+  }
+}
+
 // An explicit, irreversible staff cancellation retains the original agreement,
 // receipt statuses and ticket count. It is never a late-EFT recovery candidate.
 export function cancelledDirect(saved:ReturnType<typeof contract>){
@@ -230,6 +240,7 @@ export function cancelledDirect(saved:ReturnType<typeof contract>){
     !(exists('floor_contract_claims')&&store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(b.id))&&
     !(exists('admissions')&&store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(b.id)),changed,409);
   settlement(b,false,!!state.revisedComponents,true);
+  verifyInvoiceReceipt(saved);
   return true;
 }
 
@@ -266,13 +277,7 @@ function verifyActive(saved:ReturnType<typeof contract>){
       AND json_extract(x.details,'$.commercialModel')='fixed-buyout-package' AND json_extract(r.value,'$.ref')=?`).get(b.show_id,b.ref);
   expectInput(!state.released&&(!!b.buyout===!!state.buyout||underReview)&&state.entitlement>=0&&state.entitlement<=b.guests,changed,409);
   settlement(b,false,!!state.revisedComponents);
-  if(state.basis==='invoice-paid'){
-    const receipt=db().prepare(`SELECT 1 FROM corporate_actions a JOIN eft_evidence e ON e.request=a.request AND e.actor=a.actor
-      JOIN receipts r ON r.id=e.receipt AND r.booking_id=a.booking
-      WHERE a.booking=? AND a.revision=1 AND a.action='create' AND a.actor=? AND r.amount=? AND r.status='fully_paid'
-        AND length(trim(e.note))>=3`).get(id,origin.creator,b.total);
-    expectInput(!state.buyout&&b.paid===b.total&&receipt,changed,409);
-  }
+  verifyInvoiceReceipt(saved);
   return {buyout:!!state.buyout,ticketCount:state.buyout?state.entitlement:b.guests,
     customer:String(details.attendingGuestName||details.customer.name),actor:origin.actor};
 }

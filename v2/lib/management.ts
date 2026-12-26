@@ -278,6 +278,8 @@ export function manageBooking(access:Access,body:Record<string,unknown>,staff=fa
         CREATE INDEX IF NOT EXISTS reduction_notes ON reduction_reviews(amendment);
         CREATE TRIGGER IF NOT EXISTS reduction_keep BEFORE DELETE ON reduction_reviews BEGIN SELECT RAISE(ABORT,'Review retained'); END;
         CREATE TRIGGER IF NOT EXISTS reduction_fixed BEFORE UPDATE ON reduction_reviews BEGIN SELECT RAISE(ABORT,'Review immutable'); END;`);
+      if(!reduction&&db().prepare("SELECT 1 FROM bookings WHERE id=? AND source='corporate-direct'").get(found.id))
+        expectInput(verifyCorporateSettlement(found.id)==='cancelled',changed,409);
       const table=reduction?'reduction_reviews':'cancellation_reviews';
       const existing=db().prepare('SELECT * FROM '+table+' WHERE request=?').get(request);
       if(existing){

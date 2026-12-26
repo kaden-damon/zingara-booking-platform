@@ -40,13 +40,15 @@ changeCustomer(owner,{tab:'customers',id:person.id,action:'link',request:randomU
 
 const total=112400,partial=40951;
 const conflict={status:409},forbidden={status:403};
-function create(show:number,buyout=false){
+function create(show:number,buyout=false,settled=false){
   store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30','active',0,'{}','{}','{}')")
     .run(show,'2099-06-'+String(show).padStart(2,'0'));
   const d=corporateCreate(owner,show);
   const common={show,version:d.version,request:randomUUID(),contact:d.contacts[0].key,search:'',attending:'',requests:''};
   const {ref}=changeCorporate(owner,buyout?{...common,action:'buyout',expected:22,final:21,package:d.packages[0].id,agreed:71000001}:
-    {...common,action:'create',ageVersion:ageRestrictionPolicy.version,consent:true,guests:5,basis:'invoice-outstanding',
+    {...common,action:'create',ageVersion:ageRestrictionPolicy.version,consent:true,guests:5,basis:settled?'invoice-paid':'invoice-outstanding',
+      ...settled?{eft:{amount:(total/100).toFixed(2),received:'2026-01-01',bank:'Fiction '+randomUUID(),
+        note:'Fictional invoice settlement',confirmed:true}}:{},
       ticket:100000,gratuity:12500,discount:100,total,extras:[],seating:[{zoneId:'golden-circle',pax:2},{zoneId:'middle-ring',pax:3}]});
   assert.ok(ref);
   return ref;
@@ -253,4 +255,32 @@ test('staff cancellation cannot reuse historical recovery and a previously reins
   assert.deepEqual([restored.status,restored.cancelled,restored.cancellable,restored.tickets.length],['confirmed',false,false,5]);
   assert.throws(()=>preview(expired),conflict);
   assert.equal(cancellations(owner.user,expired).length,0);
+});
+
+test('cancelled paid invoice retains the exact creation EFT across evidence reads and Accounts review',()=>{
+  const ref=create(8,false,true);
+  const {id}=cancelOnce(preview(ref));
+  const review={ref,action:'review',request:randomUUID(),version:0,note:'Fictional cancellation paid by EFT'};
+  const receipt=paymentRecord(owner.user,ref).receipts[0];
+  // A deliberately incomplete in-memory restore. Never change a persistent
+  // table, the retained evidence or its immutability triggers.
+  assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
+  store.exec('SAVEPOINT incomplete_copy');
+  try{
+    store.exec('CREATE TEMP TABLE eft_evidence AS SELECT * FROM main.eft_evidence');
+    store.prepare('UPDATE temp.eft_evidence SET request=? WHERE receipt=?').run(randomUUID(),receipt.id);
+    assert.throws(()=>paymentRecord(owner.user,ref),conflict);
+    assert.throws(()=>corporateRecord(owner,ref),conflict);
+    assert.throws(()=>refundEvidence(owner,ref),conflict);
+  }finally{store.exec('ROLLBACK TO incomplete_copy; RELEASE incomplete_copy')}
+  store.exec('CREATE TEMP TABLE eft_evidence AS SELECT * FROM main.eft_evidence');
+  try{
+    store.prepare('UPDATE temp.eft_evidence SET note=? WHERE receipt=?').run('',receipt.id);
+    assert.throws(()=>manageBooking(owner,review,true),conflict);
+    assert.equal(store.prepare('SELECT count(*) n FROM cancellation_reviews WHERE booking_id=?').get(id)!.n,0);
+  }finally{store.exec('DROP TABLE temp.eft_evidence')}
+  assert.deepEqual(paymentRecord(owner.user,ref).receipts[0],receipt);
+  assert.equal(refundEvidence(owner,ref).review,total);
+  manageBooking(owner,review,true);
+  assert.equal(cancellations(owner.user,ref)[0].notes[0].note,review.note);
 });
