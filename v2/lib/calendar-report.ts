@@ -121,7 +121,7 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
     const id=String(record.id),held=claims.get(id)??[];
     const publicSale=!record.imported&&record.source==='online'&&
       (details.bookingOrigin==='customer_public'||!!details.promoRedemption||Number(record.discount)>0);
-    const zero=(staffSale||publicSale)&&record.total===0;
+    const zero=(staffSale||publicSale||!record.imported&&record.source==='corporate-direct')&&record.total===0;
     if(zero){
       expectInput(record.payment==='fully_paid'&&record.paid===0&&record.balance===0&&
         Number(record.discount)>0&&record.discount===record.subtotal&&details.complimentaryCategory==null&&

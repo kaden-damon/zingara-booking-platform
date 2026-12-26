@@ -79,7 +79,7 @@ function receiptLedger(ref:string){
   const count=Number(db().prepare('SELECT count(*) n FROM receipts WHERE booking_id=?'+activeReceiptSql()).get(b.id)?.n);
   const active=receipts.filter(r=>r.status==='deposit_paid'||r.status==='fully_paid');
   const sum=active.reduce((n,r)=>n+Number(r.amount),0);
-  const payable=corporate?(lateEft||b.status==='pending_payment')&&['pending_payment','deposit_paid'].includes(String(b.payment)):
+  const payable=corporate?(lateEft||b.status==='pending_payment'||b.status==='confirmed'&&b.payment==='deposit_paid')&&['pending_payment','deposit_paid'].includes(String(b.payment)):
     (b.status==='confirmed'||b.status==='checked_in')&&(b.payment==='deposit_paid'||b.payment==='pending_payment'&&!!unpaidOverride);
   const eligible=payable&&!displaced&&!b.archived&&
     Number(b.balance)>0&&Number(b.total)-Number(b.paid)===b.balance&&sum===b.paid&&

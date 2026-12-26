@@ -9,7 +9,7 @@ import {
 import {calculateReviewAnalytics,type ReviewAnalyticsShow} from '@/lib/reviews/reviewAnalytics';
 import {parseReviewRatingFilters} from '@/lib/reviews/reviewRatingFilters';
 import {expectInput,RequestError} from './access';
-import {reviewContent,reviewSelect,reviewVenues,type Review} from './communications-reviews';
+import {reviewContent,reviewDelaySql,reviewSelect,reviewVenues,type Review} from './communications-reviews';
 import type {Actor,Venue} from './common';
 import {db} from './db';
 import {staffVenues} from './staff';
@@ -107,10 +107,11 @@ export function monthlyReviews(user:Actor,query:URLSearchParams,now=Date.now()){
     AND datetime(s.date||'T'||substr(s.time,1,5)||':00+02:00')<datetime(?/1000,'unixepoch')
     AND EXISTS(SELECT 1 FROM tickets t WHERE t.booking_id=b.id AND t.status='checked_in')`)
     .all(...allowed,first,last,asOf) as unknown as {bookingId:string;showId:string}[];
-  const rule=db().prepare("SELECT enabled,activation FROM message_rules WHERE topic='post-show-review'").get();
+  const rule=db().prepare(`SELECT enabled,activation,${reviewDelaySql} days FROM message_rules WHERE topic='post-show-review'`).get();
   const analytics=calculateReviewAnalytics({reviews,shows,asOf:args.asOf,
     filters:{venue:args.venue,performanceId:'',performanceFrom:'',performanceTo:'',submittedFrom:'',submittedTo:''},
-    workflow:{enabled:!!rule?.enabled,activatedAt:rule?.activation?new Date(Number(rule.activation)).toISOString():null,timingOffsetDays:1},
+    workflow:{enabled:!!rule?.enabled,activatedAt:rule?.activation?new Date(Number(rule.activation)).toISOString():null,
+      timingOffsetDays:Number(rule?.days??1)},
     evidence:{attended,invitations:sentInvitations,sent:sentInvitations}});
   return {report,analytics,reviews,allowed};
 }

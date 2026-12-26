@@ -31,7 +31,7 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
   const left=b.guests-state.seating.reduce((n,a)=>n+a.pax,0);
   if(left)seat.push('Unallocated '+left);
   const creator=db().prepare('SELECT name FROM auth_accounts WHERE id=?').get(origin.creator);
-  const paid=b.payment==='fully_paid'&&b.paid===b.total&&!b.balance;
+  const paid=b.total>0&&b.payment==='fully_paid'&&b.paid===b.total&&!b.balance;
   // The brief uses the release layout. A contracted amount is not evidence of
   // payment or an instruction to treat an operational limit as funded credit.
   const charge=finance.addOns.map(a=>({...a,gratuityPaid:paid?a.gratuityPaid:0,

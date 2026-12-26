@@ -224,8 +224,10 @@ function paymentRows(bookings:PaymentBooking[],checked?:CheckedStaffSale){
       row.saved_fee===fee&&(!initial||!original.has(bookingId)),stale,409);
     if(initial&&(zero||row.discount||row.saved_discount!==null)){
       expectInput(Number.isSafeInteger(row.discount)&&Number(row.discount)>0&&row.saved_discount===row.discount&&
-        !manual&&tables.has('guest_orders'),stale,409);
-      promos.set(Number(row.booking_id),{id:Number(row.id),amount,fee});
+        !manual&&(corporate.has(bookingId)||tables.has('guest_orders')),stale,409);
+      // Corporate redemptions and the isolated receipt were bound to the original
+      // contract by verifyCorporateSettlement above. They have no guest order.
+      if(!corporate.has(bookingId))promos.set(Number(row.booking_id),{id:Number(row.id),amount,fee});
     }
     let date:string;
     if(zero){

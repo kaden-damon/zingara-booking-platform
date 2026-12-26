@@ -6,6 +6,10 @@ import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {db} from '../lib/db';
 import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
+import {staffPrices} from '../lib/staff-pricing';
+import {corporateShow} from '../lib/corporate-desk';
+import {readFloor} from '../lib/floor-store';
+import {manageFloor} from '../lib/floor-operations';
 import {changeStaffSale,staffTickets,staffTicketCode} from '../lib/staff-sale';
 import {processAdmission} from '../lib/admission';
 import {manageBooking,cancellations} from '../lib/management';
@@ -226,4 +230,83 @@ test('special events and the twenty-first pair require different permissions, re
   assert.throws(()=>changeStaffSale(owner,party),{status:409});
   const confirmed=changeStaffSale(owner,{...override,action:'pay',revision:changeStaffSale(owner,override).revision,request:randomUUID()});
   assert.equal(store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.two-seater-limit-override'").get(confirmed.ref!)?.n,1);
+});
+
+const normal=[{zoneId:'golden-circle',paidPax:3,complimentaryPax:0}];
+const rateOptions=(show:number,access=manager)=>staffPrices(access.user,corporateShow(access.user,show,0,true));
+test('custom price binds one selected temporary table and the whole party once, with atomic stale-price and claim rejection',()=>{
+  const show=180;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-04-01','19:30','active',0,'{}','{}','{}')").run(show);
+  const create=(price:number,id?:number)=>manageFloor(owner.user,{action:'temporary',zone:'golden-circle',capacity:4,
+    show,code:'Box 9',note:'Review fixture',key:randomUUID(),revision:readFloor(owner.user,show).revision,disabled:false,price,id});
+  create(1473.51);
+  const first=rateOptions(show)[0];
+  assert.equal(first.table!.price,147351);
+  const select={...draft,show,rateKey:first.key,allocations:normal};
+  const result=changeStaffSale(manager,select);
+  assert.deepEqual([result.total,result.payment,result.balance],[442053,165000,277053]);
+  const request=randomUUID();
+  const pay={...select,action:'pay',request,revision:result.revision};
+  assert.throws(()=>changeStaffSale(foreign,select));
+  assert.throws(()=>changeStaffSale(manager,{...select,allocations}));
+  assert.throws(()=>changeStaffSale(manager,{...select,amount:100}));
+  assert.throws(()=>changeStaffSale(manager,{...select,rateKey:first.key+'x'}));
+  create(1473.55,first.table!.id);
+  assert.throws(()=>changeStaffSale(manager,pay),{status:409});
+  const current=rateOptions(show)[0];
+  const offered={...select,rateKey:current.key};
+  const review=changeStaffSale(manager,offered);
+  const commit={...offered,request,action:'pay',revision:review.revision};
+  const competitors={...commit,request:randomUUID()};
+  store.exec("CREATE TEMP TRIGGER reject_table BEFORE INSERT ON floor_contract_claims BEGIN SELECT RAISE(ABORT,'claim rejected'); END");
+  try{assert.throws(()=>changeStaffSale(manager,commit),/claim rejected/)}
+  finally{store.exec('DROP TRIGGER reject_table')}
+  assert.equal(store.prepare('SELECT 1 FROM bookings WHERE show_id=?').get(show),undefined);
+  assert.equal(rateOptions(show)[0].key,current.key);
+  const ref=changeStaffSale(manager,commit).ref!;
+  assert.equal(changeStaffSale(manager,commit).replay,true);
+  assert.throws(()=>changeStaffSale(manager,competitors),{status:409});
+  assert.deepEqual(rateOptions(show),[]);
+  const data=store.prepare('SELECT id,total,details FROM bookings WHERE ref=?').get(ref)!;
+  assert.equal(data.total,442065);
+  assert.equal(verifyStaffSale(Number(data.id)).ticketCount,3);
+  const original=JSON.parse(String(data.details));
+  assert.deepEqual(original.checkoutTable,current.table);
+  assert.equal(original.pricingProvenance.source,'temporary-table');
+  assert.equal(store.prepare("SELECT booking_id FROM tables WHERE status='booked' AND id=?").get(current.table!.id)?.booking_id,data.id);
+  assert.equal(dailyManifest(owner.user,show)!.rows.find(r=>r.ref===ref)?.unassigned,0);
+  const preview=manageBooking(owner,{ref,action:'cancellation-preview'},true);
+  assert.ok('policy' in preview);
+  manageBooking(owner,{ref,revision:preview.revision,request:randomUUID(),action:'cancel',reason:'Event changed'},true);
+  assert.equal(rateOptions(show)[0].price,147355);
+  assert.equal(store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(data.id),undefined);
+  assert.equal(refundEvidence(owner,ref).paid,165000);
+});
+
+test('Friends & Family rechecks the venue rate and role and preserves the purchased rate across later settings changes',()=>{
+  const show=181;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-04-02','19:30','active',0,'{}','{}','{}')").run(show);
+  const input={...draft,show,allocations:normal,rateKey:'friends-family'};
+  const update=(value:number)=>store.prepare("UPDATE environment SET settings=json_set(settings,? ,json(?))")
+    .run('$.operationalSettings.friendsAndFamily."cape-town"',JSON.stringify({enabled:!!value,ratePerPerson:value}));
+  assert.throws(()=>changeStaffSale(owner,input));
+  update(922.72);
+  try{
+    assert.throws(()=>changeStaffSale(manager,input),{status:403});
+    assert.equal(rateOptions(show,manager).length,0);
+    assert.equal(rateOptions(show,owner)[0].price,92272);
+    assert.throws(()=>changeStaffSale(owner,{...input,allocations}));
+    assert.throws(()=>changeStaffSale(owner,{...input,promoCode:'SAVE'}));
+    const review=changeStaffSale(owner,input);
+    assert.equal(review.total,276816);
+    const command={...input,action:'pay',request:randomUUID(),revision:review.revision};
+    update(987.50);
+    assert.throws(()=>changeStaffSale(owner,command),{status:409});
+    const current=changeStaffSale(owner,input);
+    const ref=changeStaffSale(owner,{...command,revision:current.revision}).ref!;
+    update(0);
+    assert.equal(paymentRecord(owner.user,ref).booking.total,296250);
+    assert.equal(staffTickets(owner,ref).tickets.length,3);
+    assert.throws(()=>changeStaffSale(owner,input));
+  }finally{update(0)}
 });

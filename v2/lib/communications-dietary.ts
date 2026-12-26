@@ -66,6 +66,12 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
       throw error;
     }
   }
+  if(row.source==='corporate-direct'&&details.corporatePaymentBasis==='online'){
+    try{verifyCorporateBooking(booking)}catch(error){
+      if(error instanceof RequestError)return;
+      throw error;
+    }
+  }
   const order:Order={ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),
     addons:details.addons,name:String(details.customer?.name||row.name||''),
     company:row.source==='admin'?'':String(details.companyName||''),
@@ -90,9 +96,10 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
     WHERE e.target=? AND r.status IN ('deposit_paid','fully_paid')
       AND ((?='online' AND e.action IN ('booking.created','booking.tickets-restored'))
         OR (?='admin' AND e.action='booking.created')
+        OR (?='online' AND e.action='booking.created' AND json_extract(e.data,'$.method') IN ('isolated','platform'))
         OR (?='corporate-direct' AND e.action='booking.settled' AND json_extract(e.data,'$.after.status')='confirmed'
           AND json_extract(e.data,'$.after.balance')=0 AND r.status='fully_paid'))
-      ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source,row.source);
+      ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source,row.source==='corporate-direct'?details.corporatePaymentBasis??null:null,row.source);
   // An amended obligation can be covered by earlier, still partial receipts.
   // Require the exact signed revision that cleared the outstanding amount.
   if(!evidence&&row.source==='corporate-direct'&&details.operationalFinancialAgreement){

@@ -2,7 +2,7 @@ import {expectInput} from './access';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import type {Actor} from './common';
 import {audit,db} from './db';
-import {tableSetProblem,type FloorOperation,type Plan} from './floor-model';
+import {tableSetProblem,type FloorOperation,type Party,type Plan} from './floor-model';
 import {staffShow} from './staff';
 
 const stale='Review the complete table assignment in Floor Studio.';
@@ -71,19 +71,39 @@ export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:strin
     const problem=tableSetProblem(plan.units,p,targets);
     expectInput(!problem,problem,409);
   }
+  exchangeTableClaims(staff,plan,p,targets,key,digest);
+  const codes=(keys:number[])=>keys.map(key=>plan.units.find(t=>t.id===key)!.code).join(', ');
+  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,reviewedPlan:data.reviewedPlan,
+    bookings:[{id,manualSet:true,table:targets[0]??sources[0],from:sources[0],released:release,guests:p.guests,
+      sources,targets,code:codes(release?sources:targets),fromCode:codes(sources)}]});
+  guard();
+}
+
+// Shared write for a reviewed same-zone set or a server-priced zone move.
+// Its caller owns the editor, confirmed decision, version and audit record.
+export function exchangeTableClaims(staff:Actor,plan:Plan,p:Party,targets:number[],key:string,digest:string,destination=p.zone){
+  const store=db(),{show,revision}=plan,id=p.id;
+  expectInput(store.isTransaction&&p.tableSet,stale,409);
+  const {sources}=p.tableSet;
+  const crossZone=destination!==p.zone;
+  if(crossZone)expectInput(targets.length&&staffShow(staff,'tables:manage',show)&&staffShow(staff,'bookings:manage',show)&&
+    !tableSetProblem(plan.units,{...p,zone:destination},targets)&&
+    store.prepare('SELECT 1 FROM bookings WHERE id=? AND show_id=? AND zone=?').get(id,show,destination),stale,409);
   const current=store.prepare('SELECT id FROM tables WHERE booking_id=? ORDER BY id').all(id).map(r=>Number(r.id));
   expectInput(same(current,sources)&&!store.prepare(`SELECT 1 FROM floor_seats WHERE booking_id=?
     UNION ALL SELECT 1 FROM floor_contract_claims WHERE booking_id=?`).get(id,id),stale,409);
   const drop=store.prepare('DELETE FROM floor_table_claims WHERE booking_id=? AND show_id=?').run(id,show);
   const unlink=store.prepare('UPDATE floor_positions SET assignment=NULL WHERE assignment=? AND table_id=?').run(id,p.source??null);
   const free=store.prepare(`UPDATE tables SET booking_id=NULL,status='available'
-    WHERE booking_id=? AND show_id=? AND zone=? AND status='booked' AND parent_id IS NULL`).run(id,show,p.zone);
+    WHERE booking_id=? AND show_id=? AND zone=? AND status='booked' AND parent_id IS NULL
+    AND (?=0 OR custom_price IS NULL)`).run(id,show,p.zone,Number(crossZone));
   expectInput(drop.changes===(sources.length>1?sources.length:0)&&unlink.changes===(sources.length===1?1:0)&&
     free.changes===sources.length,stale,409);
   store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
     .run(key,show,revision+1,staff.id,digest);
   const reserve=store.prepare(`UPDATE tables SET booking_id=?,status='booked'
     WHERE id=? AND show_id=? AND zone=? AND configured=1 AND status='available' AND booking_id IS NULL AND parent_id IS NULL
+    AND (?=0 OR custom_price IS NULL)
     AND NOT EXISTS(SELECT 1 FROM floor_positions WHERE table_id=tables.id AND assignment IS NOT NULL)
     AND NOT EXISTS(SELECT 1 FROM floor_seats WHERE table_id=tables.id)
     AND NOT EXISTS(SELECT 1 FROM floor_table_claims WHERE table_id=tables.id)
@@ -92,15 +112,10 @@ export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:strin
   const unit=(key:number)=>plan.units.find(t=>t.id===key)!;
   for(const key of targets){
     const t=unit(key);
-    expectInput(reserve.run(id,key,show,p.zone).changes===1,stale,409);
+    expectInput(reserve.run(id,key,show,destination,Number(crossZone)).changes===1,stale,409);
     // Preserve the canonical single-unit representation when consolidating.
     if(targets.length===1)store.prepare(`INSERT INTO floor_positions(table_id,x,y,r,note,assignment) VALUES(?,?,?,?,?,?)
       ON CONFLICT(table_id) DO UPDATE SET assignment=excluded.assignment`).run(key,t.x,t.y,t.r,t.note,id);
-    else claim.run(key,id,show,p.zone,t.code,revision+1);
+    else claim.run(key,id,show,destination,t.code,revision+1);
   }
-  const codes=(keys:number[])=>keys.map(key=>unit(key).code).join(', ');
-  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,reviewedPlan:data.reviewedPlan,
-    bookings:[{id,manualSet:true,table:targets[0]??sources[0],from:sources[0],released:release,guests:p.guests,
-      sources,targets,code:codes(release?sources:targets),fromCode:codes(sources)}]});
-  guard();
 }

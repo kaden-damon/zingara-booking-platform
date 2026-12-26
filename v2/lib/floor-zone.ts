@@ -11,7 +11,8 @@ import {money,showDate,venues,zones,type Actor,type Zone} from './common';
 import {digest,exists} from './corporate-proof';
 import {atomic,audit,db} from './db';
 import {overrideDue} from './expired-order';
-import {canRelease,seatFits,type FloorOperation,type Plan} from './floor-model';
+import {canRelease,tableSetProblem,zoneCandidates,type FloorOperation,type Plan,type Unit} from './floor-model';
+import {exchangeTableClaims} from './floor-set';
 import {readFloorInTransaction} from './floor-store';
 import {managementSource} from './register-transfer';
 import {assertShow,staffShow} from './staff';
@@ -70,11 +71,21 @@ function priceEvidence(id:number,ref:string,show:number,guests:number,unit:numbe
   return unit===current?digest(saved):undefined;
 }
 
-function choices(actor:Actor,plan:Plan,id:number,holder:Holder){
+function selection(tables:unknown,plan:Plan){
+  if(tables===undefined)return;
+  expectInput(Array.isArray(tables)&&tables.length>1&&tables.length<=plan.units.length&&
+    tables.every(Number.isSafeInteger)&&new Set(tables).size===tables.length,stale,409);
+  return (tables as number[]).toSorted((a,b)=>a-b);
+}
+
+function choices(actor:Actor,plan:Plan,id:number,holder:Holder,tables?:number[]){
   const p=authority(actor,plan,id,holder);
-  expectInput(p.zoneReview&&p.seating&&!p.seating.seats.length&&p.seating.sources.length<=1,stale,409);
-  const from=plan.units.find(t=>t.id===p.source);
-  expectInput(from?from.price==null&&canRelease(from,p):p.eligible&&!p.seating.sources.length,stale,409);
+  expectInput(p.zoneReview&&p.tableSet&&!p.seating?.seats.length,stale,409);
+  const {sources,version}=p.tableSet;
+  const from=plan.units.filter(t=>sources.includes(t.id));
+  expectInput(from.length===sources.length&&from.every(t=>t.price==null)&&
+    (sources.length>1?!tableSetProblem(plan.units,p,sources)&&from.every(t=>t.locked===p.id):
+      sources.length?canRelease(from[0],p):p.eligible),stale,409);
   const {b,revision,issued}=managementSource(p.ref);
   const summary=JSON.parse(String(b.summary)),details=JSON.parse(String(b.details));
   const show=performanceById(plan.show);
@@ -104,21 +115,37 @@ function choices(actor:Actor,plan:Plan,id:number,holder:Holder){
   const before=financialState(agreed,p.guests,addons,paid);
   const original=staffShow(actor,'bookings:reconcile',plan.show)&&before&&
     priceEvidence(id,p.ref,show.id,p.guests,agreed,addons,summary.payment,summary.fee);
-  const targets=plan.units.flatMap(unit=>{
-    if(unit.zone===p.zone||unit.price!=null||unit.hidden||!seatFits(unit,{...p,zone:unit.zone}))return [];
-    const offer=show.offers.find(o=>o.zone===unit.zone);
-    const area=plan.areas.find(a=>a.zone===unit.zone);
+  const groups:{zone:Zone;ids:number[]}[]=[];
+  const candidates:Unit[][]=[];
+  for(const [zone,units] of zoneCandidates(plan.units,p)){
+    const offer=show.offers.find(o=>o.zone===zone);
+    const area=plan.areas.find(a=>a.zone===zone);
     if(!offer||!area||!offer.open||offer.remaining<p.guests||p.guests<offer.min||p.guests>offer.max||
       !Number.isSafeInteger(offer.price)||offer.price<=0||
       !getManualBookingMoveZoneCapacity({bookingPax:p.guests,currentBookingPaxInTargetZone:0,
-        currentShowPaxInTargetZone:area.active,targetZoneCapacity:area.base,targetZoneIsCurrentZone:false}).eligible)return [];
+        currentShowPaxInTargetZone:area.active,targetZoneCapacity:area.base,targetZoneIsCurrentZone:false}).eligible)continue;
+    if(tables){
+      const set=units.filter(t=>tables.includes(t.id)).sort((a,b)=>a.id-b.id);
+      if(set.length===tables.length&&!tableSetProblem(set,{...p,zone},tables))candidates.push(set);
+      continue;
+    }
+    for(const t of units)if(t.max>=p.guests)candidates.push([t]);
+    if(units.length>1&&units.map(t=>t.min).sort((a,b)=>a-b).slice(0,2).reduce((s,n)=>s+n,0)<=p.guests)
+      groups.push({zone,ids:units.map(t=>t.id)});
+  }
+  expectInput(!tables||candidates.length===1,stale,409);
+  const fromCode=from.map(t=>t.code).join(', ');
+  const targets=candidates.flatMap(set=>{
+    const unit=set[0],code=set.map(t=>t.code).join(', ');
+    const offer=show.offers.find(o=>o.zone===unit.zone)!;
+    const area=plan.areas.find(a=>a.zone===unit.zone)!;
     const difference=(offer.price-agreed)*p.guests;
     if(!Number.isSafeInteger(difference))return [];
     const decision:Command['decision']=difference>0?'comp-upgrade':difference<0?'retain-price':'same-price';
-    const snapshot=digest([actor.id,holder,plan.show,plan.revision,p.seating?.version,revision,receipts,from,unit,area,offer,decision]);
-    const confirmation=buildCrossZoneMoveConfirmation({bookingName:p.name,currentTable:from?.code??'Unassigned',
+    const snapshot=digest([actor.id,holder,plan.show,plan.revision,version,revision,receipts,from,set,area,offer,decision]);
+    const confirmation=buildCrossZoneMoveConfirmation({bookingName:p.name,currentTable:fromCode||'Unassigned',
       currentZone:zones[p.zone as Zone],guestCount:p.guests,showLabel:venues[show.venue]+' · '+showDate(show.date)+' · '+show.time,
-      targetTable:unit.code,targetZone:zones[unit.zone]});
+      targetTable:code,targetZone:zones[unit.zone]});
     const after=financialState(offer.price,p.guests,addons,paid);
     const choice=difference>0?'charge' as const:'reduce' as const;
     const financial=original&&before&&after&&difference&&after.total-before.total===difference?{
@@ -129,16 +156,16 @@ function choices(actor:Actor,plan:Plan,id:number,holder:Holder){
         'Paid · '+money(paid),'Balance · '+money(before.balance)+' → '+money(after.balance)
       ].join('\n')),
     }:undefined;
-    return [{id:unit.id,code:unit.code,zone:unit.zone,price:offer.price,difference,decision,snapshot,confirmation,financial}];
+    return [{id:unit.id,code,zone:unit.zone,tables,price:offer.price,difference,decision,snapshot,confirmation,financial}];
   });
-  return {targets,agreed,original:original||undefined};
+  return {targets,groups,agreed,original:original||undefined,fromCode};
 }
-export type ZoneChoices=Pick<ReturnType<typeof choices>,'targets'|'agreed'>;
+export type ZoneChoices=Pick<ReturnType<typeof choices>,'targets'|'groups'|'agreed'>;
 
 export function zoneChoices(access:Access,input:unknown){
   expectInput(input&&typeof input==='object'&&!Array.isArray(input)&&
-    Object.keys(input).every(k=>['show','revision','party','editor','lockId'].includes(k)),stale);
-  const {show,revision,party,editor,lockId}=input as Record<string,unknown>;
+    Object.keys(input).every(k=>['show','revision','party','editor','lockId','tables'].includes(k)),stale);
+  const {show,revision,party,editor,lockId,tables}=input as Record<string,unknown>;
   expectInput(Number.isSafeInteger(show)&&Number.isSafeInteger(revision)&&Number.isSafeInteger(party),stale);
   const holder=requiredHolder(editor,lockId);
   return atomic(()=>{
@@ -147,20 +174,22 @@ export function zoneChoices(access:Access,input:unknown){
     expectInput(exists('floor_changes'),stale,409);
     const plan=readFloorInTransaction(access.user,Number(show));
     expectInput(plan.revision===revision,stale,409);
-    const {targets,agreed}=choices(access.user,plan,Number(party),holder);
-    return {targets,agreed};
+    const {targets,groups,agreed}=choices(access.user,plan,Number(party),holder,selection(tables,plan));
+    return {targets,groups,agreed};
   },access.check);
 }
 
 export function moveZone(actor:Actor,plan:Plan,data:Command,fingerprint:string,replay:boolean,holder?:Holder){
   const {show,revision,key,target,party:id,decision,snapshot}=data;
   expectInput(holder&&data.confirm===true&&Number.isSafeInteger(target)&&Number.isSafeInteger(id)&&
-    Object.keys(data).every(k=>['show','revision','key','action','target','party','decision','snapshot','confirm'].includes(k)),stale);
+    Object.keys(data).every(k=>['show','revision','key','action','target','tables','party','decision','snapshot','confirm'].includes(k)),stale);
   const p=authority(actor,plan,id,holder);
+  const tables=selection(data.tables,plan),destination=tables??[target];
+  expectInput(p.tableSet&&destination[0]===target,stale,409);
   const repriced=decision==='charge'||decision==='reduce';
   if(repriced)assertShow(actor,'bookings:reconcile',show);
   if(replay){
-    expectInput(p.source===target&&p.seating?.sources.length===1,stale,409);
+    expectInput(JSON.stringify(p.tableSet.sources)===JSON.stringify(destination),stale,409);
     if(repriced){
       const {b,issued}=managementSource(p.ref);
       const history=db().prepare(`SELECT data FROM events WHERE target=? AND actor=? AND action='booking.zone-change'
@@ -172,9 +201,9 @@ export function moveZone(actor:Actor,plan:Plan,data:Command,fingerprint:string,r
     }
     return plan;
   }
-  const {targets,agreed,original}=choices(actor,plan,id,holder);
+  const {targets,agreed,original,fromCode}=choices(actor,plan,id,holder,tables);
   const to=targets.find(t=>t.id===target);
-  const from=plan.units.find(t=>t.id===p.source);
+  const sources=p.tableSet.sources;
   const selected=repriced?to?.financial:to;
   expectInput(to&&selected&&selected.snapshot===snapshot&&selected.decision===decision,stale,409);
   const store=db();
@@ -196,36 +225,22 @@ export function moveZone(actor:Actor,plan:Plan,data:Command,fingerprint:string,r
       AND json_extract(summary,'$.total')=? AND json_extract(summary,'$.price')=?`)
       .run(after.unit,after.total,after.total,id,p.ref,before.total,before.unit).changes===1,stale,409);
   }
-  if(from){
-    expectInput(store.prepare(`UPDATE tables SET status='available',booking_id=NULL WHERE id=? AND show_id=? AND zone=?
-      AND booking_id=? AND parent_id IS NULL AND status='booked'`).run(from.id,show,p.zone,id).changes===1&&
-      store.prepare('UPDATE floor_positions SET assignment=NULL WHERE table_id=? AND assignment=?').run(from.id,id).changes===1,stale,409);
-  }
   expectInput(store.prepare(`UPDATE bookings SET zone=? WHERE id=? AND show_id=? AND zone=? AND archived=0 AND imported=0
     AND status='confirmed' AND source='online' AND entitlements='[]'`).run(to.zone,id,show,p.zone).changes===1&&
     store.prepare(`UPDATE guest_orders SET summary=json_set(summary,'$.section',?)
     WHERE ref=? AND booking_id=? AND json_extract(summary,'$.section')=?`).run(zones[to.zone],p.ref,id,zones[p.zone as Zone]).changes===1,stale,409);
-  expectInput(store.prepare(`UPDATE tables SET status='booked',booking_id=? WHERE id=? AND show_id=? AND zone=?
-    AND booking_id IS NULL AND status='available' AND configured=1 AND parent_id IS NULL AND custom_price IS NULL
-    AND NOT EXISTS(SELECT 1 FROM tables WHERE booking_id=?)
-    AND NOT EXISTS(SELECT 1 FROM floor_positions WHERE table_id=? AND assignment IS NOT NULL)
-    AND NOT EXISTS(SELECT 1 FROM floor_contract_claims WHERE table_id=? OR booking_id=?)
-    AND NOT EXISTS(SELECT 1 FROM floor_seats WHERE table_id=? OR booking_id=?)`)
-    .run(id,target,show,to.zone,id,target,target,id,target,id).changes===1,stale,409);
-  const unit=plan.units.find(t=>t.id===target)!;
-  store.prepare(`INSERT INTO floor_positions(table_id,x,y,r,note,assignment) VALUES(?,?,?,?,?,?)
-    ON CONFLICT(table_id) DO UPDATE SET assignment=excluded.assignment`).run(target,unit.x,unit.y,unit.r,unit.note,id);
-  store.prepare('INSERT INTO floor_changes(key,show_id,revision,actor,digest) VALUES(?,?,?,?,?)')
-    .run(key,show,revision+1,actor.id,fingerprint);
-  audit(actor.id,'floor.saved',String(show),{revision:revision+1,bookings:[{id,table:target,from:from?.id,
-    code:to.code,fromCode:from?.code,fromZone:p.zone,zone:to.zone,guests:p.guests}]});
+  exchangeTableClaims(actor,plan,p,destination,key,fingerprint,to.zone);
+  const set=sources.length>1||tables?{manualSet:true,sources,targets:destination}:{};
+  audit(actor.id,'floor.saved',String(show),{revision:revision+1,zone:to.zone,bookings:[{id,table:target,from:sources[0],
+    code:to.code,fromCode:fromCode||undefined,fromZone:p.zone,zone:to.zone,guests:p.guests,...set}]});
   audit(actor.id,'booking.zone-change',p.ref,{show,revision:revision+1,from:p.zone,to:to.zone,decision,agreed,
-    offered:to.price,difference:to.difference,guests:p.guests,financialChange:!!change,table:to.code,fromCode:from?.code,
+    offered:to.price,difference:to.difference,guests:p.guests,financialChange:!!change,table:to.code,fromCode:fromCode||undefined,...set,
     ...(change?{original,before:change.before,after:change.after,refundIssued:false,key}:{})});
   const latest=readFloorInTransaction(actor,show);
   const saved=authority(actor,latest,id,holder);
   const {b,issued}=managementSource(p.ref);
-  expectInput(saved.source===target&&saved.zone===to.zone&&saved.seating?.sources.length===1&&issued,stale,409);
+  expectInput(saved.zone===to.zone&&issued&&JSON.stringify(saved.tableSet?.sources)===JSON.stringify(destination)&&
+    (tables?saved.source===undefined:saved.source===target),stale,409);
   if(change){
     const summary=JSON.parse(String(b.summary));
     assertShow(actor,'bookings:reconcile',show);

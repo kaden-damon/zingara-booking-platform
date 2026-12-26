@@ -3,6 +3,7 @@ import {useEffect,useState,useSyncExternalStore} from 'react';
 import type {CookieConsentConfig} from '@/lib/cookieConsentConfig';
 import {cookieConsentStorageKey,parseStoredConsent,createConsent,isConsentCurrent,cookieConsentChangedEvent,cookieConsentReadyEvent} from '@/lib/cookieConsent';
 import s from '../desk.module.css';
+import {qaChoiceSaved} from './funnel';
 
 const key='z2.'+cookieConsentStorageKey;
 function snapshot(){
@@ -25,9 +26,13 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
     try{
       const choice=createConsent(c.consentVersion,{analytics,marketing});
       localStorage.setItem(key,JSON.stringify(choice));
+      qaChoiceSaved(true,analytics&&current?.analytics===true);
       window.dispatchEvent(new CustomEvent(cookieConsentChangedEvent,{detail:choice}));
       setEdit(false);setError(false);
-    }catch{setError(true)}
+    }catch{
+      qaChoiceSaved(false);
+      setError(true);
+    }
   }
   if(value===null)return null;
   return <footer className={s.wrap}>

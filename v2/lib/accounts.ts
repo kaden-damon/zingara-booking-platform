@@ -105,7 +105,10 @@ function bookingEvidence(ref:string,allowed:Venue[]){
   const d=JSON.parse(String(b.details));
   const notes='__zingara_booking_meta__:'+b.details;
   const paid=Number(b.paid),total=Number(b.total),outstanding=Number(b.balance),id=Number(b.id);
-  if(b.source==='corporate-direct')verifyCorporateBooking(id);
+  if(b.source==='corporate-direct'){
+    verifyCorporateBooking(id);
+    expectInput(total>0,'This booking has no charge to invoice.',409);
+  }
   else if(b.source==='admin'){
     expectInput(total>0,'This booking has no charge to invoice.',409);
     verifyStaffSale(id);

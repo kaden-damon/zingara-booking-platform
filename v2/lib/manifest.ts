@@ -153,6 +153,9 @@ export function dailyManifest(actor:Actor,id:number,kind:ManifestKind='daily'){
         !parts.length&&b.zone&&Object.hasOwn(zones,b.zone)?[{zoneId:b.zone,pax:b.guests}]:[];
       const sections=allocations.map(p=>p.zoneId);
       const area=sections.map(k=>zones[k]).join(' + ')||(exclusive?'Full Show Buyout':'Unallocated');
+      // A Corporate deposit or subsequent price change can leave the reservation
+      // confirmed while the issued identities are held for full settlement.
+      const eligible=open&&(b.source!=='corporate-direct'||b.payment==='fully_paid'&&b.balance===0);
       const owing=open||entitled.has(b.id)&&b.status==='pending_payment';
       const seated=manual.get(b.id)??allocations.reduce((n,p)=>n+(claimedZones.get(b.id)?.has(p.zoneId)?p.pax:0),0);
       return {ref:b.ref,name:b.name,purchaser:kind==='daily'?b.purchaser:b.name,guests:b.guests,area,sections,
@@ -165,7 +168,7 @@ export function dailyManifest(actor:Actor,id:number,kind:ManifestKind='daily'){
         imported:!!b.imported,balance:owing&&b.balance>0?b.balance:0,
         rsvp:b.imported?'Unknown':replies.get(b.ref)??'Awaiting',
         entered:imported?.entered??(accounted?t.entered:null),
-        valid:imported?imported.guests-imported.entered:accounted&&open?t.valid:null,
+        valid:imported?imported.guests-imported.entered:accounted&&eligible?t.valid:null,
         names:kind==='floor'?[]:imported?imported.tickets.map(t=>t.name).filter(Boolean):t?.names??[],tables:claims.get(b.id)??[]};
     });
     if(!nested)store.exec('COMMIT');

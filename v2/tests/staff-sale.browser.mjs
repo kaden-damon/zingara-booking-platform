@@ -23,6 +23,19 @@ export async function staffSaleCheck(page,qa){
     choice=eligible.find(p=>available.get(p.id))??eligible[0];
   }
   assert.ok(choice,'Choose a future QA performance with three Golden Circle seats.');
+  const floor=await api(page.context(),'/api/floor?show='+choice.id);
+  assert.equal(floor.status(),200);
+  let plan=await floor.json();
+  const code='QA '+randomUUID().slice(0,8);
+  const table=async id=>{
+    const response=await api(page.context(),'/api/floor',{method:'POST',headers:{origin:'http://localhost:4270'},
+      data:{show:choice.id,key:randomUUID(),revision:plan.revision,action:'temporary',code,id,zone:'golden-circle',
+        capacity:id?0:4,price:id?null:1372.51,disabled:!!id,note:''}});
+    assert.equal(response.status(),200);
+    plan=await response.json();
+    return plan.units.find(t=>t.code===code);
+  };
+  const reserved=await table();
   const opened=await page.goto('/bookings/new?show='+choice.id);
   assert.equal(opened.headers()['x-z2-qa'],'1');
   const main=page.getByRole('main');
@@ -33,8 +46,11 @@ export async function staffSaleCheck(page,qa){
     r.request().postDataJSON().action===action);
   await main.getByRole('heading',{name:'New Standard booking'}).waitFor();
   await main.getByRole('combobox',{name:'Section',exact:true}).selectOption('golden-circle');
-  await field('Paid').fill('2');
-  await field('COMP').fill('1');
+  await field('Paid').fill('3');
+  const prices=main.getByRole('combobox',{name:'Staff pricing'});
+  const selected=await prices.locator('option').filter({hasText:code}).getAttribute('value');
+  await prices.selectOption(selected);
+  assert.equal(await field('Paid').getAttribute('max'),'4');
   await field('First name').fill('Fictional');
   await field('Last name').fill('Party');
   await field('Email (optional)').fill('staff-sale@example.invalid');
@@ -59,6 +75,24 @@ export async function staffSaleCheck(page,qa){
     await button('Pay now').waitFor();
     return values;
   }
+  const quoted=result('review');
+  await button('Review booking').click();
+  const reviewed=await quoted;
+  assert.equal(reviewed.status(),200);
+  assert.equal((await reviewed.json()).total,137251*3+20000);
+  await button('Pay now').waitFor();
+  const sales=()=>qa.prepare('SELECT count(*) n FROM bookings WHERE show_id=?').get(choice.id).n;
+  const count=sales();
+  await table(reserved.id);
+  const changed=result('pay');
+  await button('Pay now').click();
+  assert.equal((await changed).status(),409);
+  await button('Review booking').waitFor();
+  assert.equal(sales(),count);
+  await field('Paid').fill('2');
+  await field('COMP').fill('1');
+  assert.equal(await prices.count(),0);
+  console.log('Temporary price matched the selected table. Withdrawal before save prevented a stale payment.');
   const first=await review();
   assert.equal(first.addons,20000);
   await main.getByRole('combobox',{name:'COMP category',exact:true}).selectOption('media');

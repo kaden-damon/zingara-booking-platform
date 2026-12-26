@@ -107,16 +107,24 @@ function matches(invitation:Invitation,now:number){
     current.time===invitation.time&&current.venue===invitation.venue&&current.actor===invitation.actor&&
     current.email===invitation.email&&current.name===invitation.name&&(!invitation.verified||current.attended);
 }
-export function reviewSchedule(now:number,activation:number,cutoff=now){
+// The switch and immutable change event commit together. Older revisions only
+// stored the switch and used the released one-day default.
+export const reviewDelaySql=`coalesce((SELECT json_extract(e.data,'$.timingOffsetDays')
+  FROM events e WHERE e.target='post-show-review' AND e.action='notification.changed'
+    AND json_extract(e.data,'$.revision')=message_rules.revision ORDER BY e.id DESC LIMIT 1),1)`;
+export function reviewSchedule(now:number,activation:number,cutoff:number,timingOffsetDays:number){
   if(!ordersExist())return [];
-  const rows=db().prepare(candidates+` AND s.date BETWEEN date(?/1000,'unixepoch','+2 hours','-2 days')
-    AND date(?/1000,'unixepoch','+2 hours','-1 day')
+  // Match the release's elapsed 24-hour periods. Only two SAST dates can
+  // intersect the current period, even for a seven-day delay.
+  const latest=now-day*timingOffsetDays;
+  const rows=db().prepare(candidates+` AND s.date BETWEEN date(?/1000,'unixepoch','+2 hours')
+    AND date(?/1000,'unixepoch','+2 hours')
     AND NOT EXISTS(SELECT 1 FROM review_invitations i WHERE i.booking=b.id)
     AND NOT EXISTS(SELECT 1 FROM message_deliveries d WHERE d.ref=b.ref AND d.topic='post-show-review')
-    ORDER BY s.date,s.time,b.id`).all(now,now) as unknown as Candidate[];
+    ORDER BY s.date,s.time,b.id`).all(latest-day,latest) as unknown as Candidate[];
   return rows.filter(row=>{
     const show=Date.parse(row.date+'T'+row.time.slice(0,5)+':00+02:00');
-    return show>=activation&&show+day<=cutoff&&Math.floor((now-show)/day)===1&&eligible(row,now);
+    return show>=activation&&show+day*timingOffsetDays<=cutoff&&Math.floor((now-show)/day)===timingOffsetDays&&eligible(row,now);
   });
 }
 

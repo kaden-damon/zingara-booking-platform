@@ -3,6 +3,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {staffPromotion} from './staff-sale.browser.mjs';
 import {floorContractCheck} from './floor-contract.browser.mjs';
 import {api} from './qa-browser.mjs';
+import {setFamilyRate} from './family-rate.browser.mjs';
 
 export async function corporateOfficeCheck(page,qa){
   assert.equal(process.env.Z2_QA,'1');
@@ -291,10 +292,38 @@ export async function corporateOfficeCheck(page,qa){
       FROM bookings b JOIN cancellations c ON c.booking_id=b.id WHERE b.ref=? AND b.status='cancelled'`).get(paid.ref);
   assert.deepEqual([cash.paid,cash.refundable,cash.receipts,cash.retired],[328157,3281.57,1,2]);
   console.log('Corporate cancellation retained one EFT, retired both passes and reopened the Accounts review.');
+  // Only the loopback checkout may exercise non-invoice Corporate Pay Now.
+  const originalRate=JSON.parse(qa.prepare('SELECT settings FROM environment').get().settings).operationalSettings?.friendsAndFamily?.['cape-town'];
+  await setFamilyRate(page,'cape-town',654.32);
+  await choose(shows[1].id);
+  await get('Guests').fill('3');
+  await get('Middle Ring').fill('3');
+  await main.locator('select[name=basis]').selectOption('full');
+  await main.getByRole('combobox',{name:'Staff pricing'}).selectOption('friends-family');
+  await main.locator('input[name=consent]').check();
+  await click('Review allocation');
+  await main.getByText(/Transaction fee .*Outstanding/).waitFor();
+  const pay=main.getByRole('button',{name:/Pay now .*Local only/});
+  const payLabel=(await pay.textContent()).trim();
+  const online=await save(payLabel);
+  await page.waitForURL('**/corporate?ref='+online.ref);
+  await go('/corporate?ref='+online.ref);
+  await main.getByText(/Paid in full .*Local checkout/).waitFor();
+  await main.getByRole('heading',{name:'Digital tickets · 3',exact:true}).waitFor();
+  const receipt=qa.prepare(`SELECT b.total,b.paid,b.balance,r.amount,r.fee,d.gross,d.outcome FROM bookings b
+    JOIN receipts r ON r.booking_id=b.id JOIN checkout_decisions d ON d.booking_id=b.id WHERE b.ref=?`).all(online.ref);
+  assert.equal(receipt.length,1);
+  const [charge]=receipt;
+  assert.equal(charge.total,3*65432);
+  assert.deepEqual([charge.balance,charge.paid,charge.amount,charge.fee,charge.gross,charge.outcome],
+    [0,charge.total,charge.total,1000,charge.total+1000,'approved']);
+  await setFamilyRate(page,'cape-town',originalRate?.enabled?originalRate.ratePerPerson:0);
+  console.log('Corporate Pay Now reopened with saved Friends & Family pricing, one local decision, separate fee and three valid passes.');
   const original=page.viewportSize();
   try{
     await page.setViewportSize({width:390,height:844});
     await go(detail);
+    await go('/corporate?ref='+online.ref);
     await go('/corporate?mode=packages&venue=cape-town');
   }finally{if(original)await page.setViewportSize(original)}
   console.log('Corporate Direct, protected edit, briefs, EFT, paid zone update and retained QR, Buyout price and allocation, release and mobile re-open verified.');

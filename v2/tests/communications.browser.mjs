@@ -31,6 +31,29 @@ export async function reviewsCheck(page){
   const forged=await api(page.context(),'/api/communications',{method:'POST',headers:{origin:'http://localhost:4270'},
     data:{action:'dry-run',now:0}});
   assert.equal(forged.status(),400);
+  const reviewRule=scheduled.workflows[1];
+  assert.equal(reviewRule.enabled,false);
+  const original=String(reviewRule.timingOffsetDays);
+  const timing=main.getByRole('combobox',{name:'Days after show',exact:true});
+  const settings=main.locator('summary').filter({hasText:'Notification settings'});
+  await settings.click();
+  assert.equal(await timing.inputValue(),original);
+  const outside=await api(page.context(),'/api/communications',{method:'POST',headers:{origin:'http://localhost:4270'},
+    data:{action:'configure',topic:reviewRule.topic,revision:reviewRule.revision,enabled:false,timingOffsetDays:8}});
+  assert.equal(outside.status(),400);
+  for(const delay of [original==='7'?'2':'7',original]){
+    await timing.selectOption(delay);
+    const [saved]=await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith('/api/communications')&&r.request().method()==='POST'),press('Save timing'),
+    ]);
+    assert.equal(saved.status(),200);
+    assert.equal(saved.request().postDataJSON().enabled,false);
+    await go('/communications');
+    await settings.click();
+    assert.equal(await timing.inputValue(),delay);
+    await main.getByRole('button',{name:'Turn on review invitations',exact:true}).waitFor();
+    await main.getByText('Off · '+Number(delay)*24+' hours after show start · 24-hour window',{exact:true}).waitFor();
+  }
   const path='/communications/reviews';
   await go(path);
   const ref=execFileSync(process.execPath,['--import','tsx','tests/communications-seed.ts'],{encoding:'utf8'}).trim();

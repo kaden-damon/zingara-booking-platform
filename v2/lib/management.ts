@@ -130,12 +130,12 @@ function cancellationSource(ref:string,guest:boolean){
     const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(id);
     expectInput(!state.buyout&&!b.buyout&&!state.released&&!JSON.parse(b.origin).corporatePaymentExpiredAt&&
       ['confirmed','pending_payment'].includes(b.status)&&!['archived','venue_closure'].includes(String(direct.performance))&&
-      tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
+      tickets.length===(b.balance&&!state.issuedTickets?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
       !(exists('admissions')&&store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(id))&&
       !(exists('legacy_booking_payment_evidence')&&store.prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(id)),
       'Review the Corporate agreement, receipts and ticket history before cancellation.',409);
     if(!b.balance)verifyTicketBooking(ref,show);
-    return {b:direct,revision:digest([direct,b.proof,owned,tickets]),staffSale:false,corporate:b.proof};
+    return {b:direct,revision:digest([direct,b.proof,owned,tickets]),staffSale:false,corporate:b.proof,issued:tickets.length};
   }
   const staff=!guest&&store.prepare(`SELECT b.*,s.date,s.time,s.venue,s.status performance,
       (SELECT max(id) FROM events WHERE target=b.ref) event
@@ -205,13 +205,13 @@ function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boole
     const state=preview(ref,guest);
     expectInput(state.revision===revision,changed,409);
     const {policy}=state;
-    const {b,staffSale,corporate}=cancellationSource(ref,guest);
+    const {b,staffSale,corporate,issued}=cancellationSource(ref,guest);
     if(!guest)assertBookingEditor(access.user,ref,Number(b.id));
     const withdraw=()=>{
       const before=corporate?b.status:'confirmed';
       const cancelled=db().prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status=?").run(b.id,before);
       const tickets=db().prepare("UPDATE tickets SET status='cancelled' WHERE booking_id=? AND status='valid'").run(b.id);
-      expectInput(cancelled.changes===1&&tickets.changes===(corporate&&b.balance?0:b.guests),changed,409);
+      expectInput(cancelled.changes===1&&tickets.changes===(corporate?issued:b.guests),changed,409);
       if(corporate&&exists('balance_links'))
         db().prepare("UPDATE balance_links SET status='revoked' WHERE booking=? AND status='active'").run(b.id);
       const priorCycle=db().prepare('SELECT id FROM reinstatements WHERE booking_id=? ORDER BY id DESC LIMIT 1').get(b.id);

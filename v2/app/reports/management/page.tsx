@@ -19,6 +19,38 @@ function Results({title,labels,rows}:{title:string;labels:string[];rows:Cell[][]
 const currency=(n:number)=>money(Math.round(n*100));
 const percent=(n:number)=>n.toFixed(1)+'%';
 
+function Conversion({data}:{data:ReturnType<typeof managementAnalytics>['conversion']}){
+  const title='Website & Booking Conversion';
+  const {report}=data;
+  if(!report)return <section className={s.card}><h2>{title}</h2><p>{data.error}</p></section>;
+  const {totals:t,holdAbandonment:rate,denominator,daily}=report;
+  return <section className={s.card}>
+    <h2>{title}</h2>
+    <p className={s.sub}>{report.from} – {report.to} SAST · Public online bookings only. Excludes test profiles and imports.</p>
+    <dl>{([['Completed online bookings',t.completed_bookings],['Guests booked',t.completed_guests],
+      ['Online booking value',currency(t.completed_booking_value)],['Other incomplete',t.active_incomplete_bookings],
+      ['Abandoned holds',t.abandoned_holds],['Hold abandonment',rate===null?'Not available':
+        rate.toFixed(2)+'% · '+t.abandoned_holds+' / '+denominator]] as const)
+      .map(([label,value])=><div className={s.row} key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <p className={s.sub}>Completed includes deposits and full payments, even after cancellation. Hold abandonment compares expired unpaid holds with all recorded online bookings.</p>
+    {report.trafficScope==='fictional-qa'?
+      <details><summary>Anonymous booking activity · Fictional QA only</summary>
+        <p className={s.sub}>Consented events from the last 31 days in this period. No link to customers, bookings or payments.</p>
+        <p>Session starts by device · {report.devices?.map(d=>d.label+' '+d.value).join(' · ')}</p>
+        <Results title="Recorded booking events" labels={['Period','Visitors','Session starts','Views','Journey starts','Show selections','Seating selections','Validated details']}
+          rows={[['Total',t.visitors??'—',t.sessions??'—',t.site_views??'—',t.recorded_journey_starts??'—',t.performance_selected??'—',t.seating_selected??'—',t.guest_details_reached??'—'],
+            ...daily.filter(d=>d.visitors!==null).map(d=>[d.report_date,d.visitors??'—',d.sessions??'—',d.site_views??'—',
+              d.recorded_journey_starts??'—',d.performance_selected??'—',d.seating_selected??'—',d.guest_details_reached??'—'])]}/>
+      </details>:<p className={s.sub}>Visitor and session data are unavailable for this period.</p>}
+    <p className={s.sub}>Payment-start and visitor conversion are unavailable.</p>
+    <details><summary>Daily online bookings</summary>
+      <Results title="Online bookings by day" labels={['Date','Completed','Guests','Booking value','Other incomplete','Abandoned holds']}
+        rows={daily.map(d=>[d.report_date,d.completed_bookings,d.completed_guests,currency(d.completed_booking_value),
+          d.active_incomplete_bookings,d.abandoned_holds])}/>
+    </details>
+  </section>;
+}
+
 export default async function Management({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
   if(!access)redirect('/login?next=/reports/management');
@@ -37,7 +69,7 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Management Analytics</h1></div>
       <Link className="secondary" prefetch={false} href="/reports">Reports</Link></div>
-    <p className={s.sub}>Booking dates filter sales and receipts by their own dates in SAST. Performance dates filter all sections.</p>
+    <p className={s.sub}>Booking dates filter sales and receipts by their own dates in SAST. Website conversion uses booking dates and venue only.</p>
     <Filters key={JSON.stringify([selected,activity])} selected={selected} options={options} permitted={permitted} activity={activity}>
       <section className={s.card}>
         <h2>Booking activity</h2>
@@ -58,6 +90,7 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
         <p>Dated profiles · {c.newCustomers} new · {c.returningCustomers} returning · {c.completeContactCustomers} with full name, email and mobile</p>
         {report.unknown>0&&<p className={s.sub}>{report.unknown} bookings have no dated profile in this scope.</p>}
       </section>
+      <Conversion data={report.conversion}/>
       <h2>Performance demand</h2>
       <p className={s.sub}>Includes historical demand. Archived bookings are excluded. Seating groups use the primary section.</p>
       {matching.length>0&&peak&&<p>Most guests · {peak.date} · {peak.showTime} · {venues[peak.venue]} · {peak.guests} guests</p>}

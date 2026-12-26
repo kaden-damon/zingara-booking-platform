@@ -43,7 +43,7 @@ const gc='golden-circle',mr='middle-ring';
 const pricing=(price:number)=>JSON.stringify({enabled:true,paymentPolicy:'standard',zonePrices:{[gc]:1250,[mr]:price}});
 function fixture(show:number,assigned=false,price=1050,actor=manager,meals:GuestDraft['meals']={}){
   const venue=Object.keys(meals).length?'johannesburg':'cape-town';
-  store.prepare("INSERT INTO shows VALUES(?,?,?,'19:30','active',0,?,'{}','{}')").run(show,venue,'2099-02-0'+show,pricing(price));
+  store.prepare("INSERT INTO shows VALUES(?,?,?,'19:30','active',0,?,'{}','{}')").run(show,venue,'2099-02-'+String(show).padStart(2,'0'),pricing(price));
   for(const [zone,code,max] of [[gc,'401',6],[mr,'200',4]] as const)
     store.prepare("INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override) VALUES(?,?,?,?,'available',1,1,0)")
       .run(show,code,zone,max);
@@ -268,5 +268,89 @@ test('changing price requires reconciliation, a decision-specific current quote 
   const retained=zoneChoices(manager,{...f.select(),editor,lockId}).targets[0];
   assert.equal(retained.financial,undefined);
   assert.throws(()=>manageFloor(manager.user,request,manager.checkFresh,requiredHolder(editor,lockId)),{status:403});
+  assert.deepEqual(f.terms(),before);
+});
+
+test('one priced zone move can replace a complete table set atomically without assigning individual guests',()=>{
+  const show=10,f=fixture(show,true,1450,owner),ref=f.ref,party=f.party;
+  const add=(zone:typeof gc|typeof mr,code:string,capacity:number,price:number|null=null)=>{
+    const plan=manageFloor(owner.user,{action:'temporary',key:randomUUID(),show,revision:f.page().revision,
+      zone,code,capacity,price,note:'',disabled:false});
+    return plan.units.find(t=>t.code===code)!.id;
+  };
+  const a=add(mr,'A',2),b=add(mr,'B',2),c=add(mr,'C',1),d=add(mr,'D',2,1000);
+  const e=add(gc,'E',2),g=add(gc,'G',2);
+  store.prepare("UPDATE tables SET status='disabled' WHERE show_id=? AND code='200'").run(show);
+  const before=f.terms(),initial=f.page(),source=initial.parties[0].source!,code=ticketPass('guest',ref,f.tickets[0].id).code!;
+  const quote=(tables:number[])=>zoneChoices(owner,{...f.select(),tables}).targets[0];
+  const options=zoneChoices(owner,f.select());
+  assert.deepEqual(options.targets,[]);
+  assert.deepEqual(options.groups.map(group=>group.zone),[mr]);
+  assert.deepEqual(options.groups[0].ids.sort((x,y)=>x-y),[a,b,c]);
+  for(const bad of [[a,b,c,d],[a,a],[a,b,e],[a,c],[a],[a,d],[a,source],[a,b,100000]])
+    assert.throws(()=>quote(bad),{status:409});
+  const move=(tables:number[])=>{
+    const option=quote(tables);
+    const price=option.financial!;
+    return {action:'move-zone' as const,show,party,key:randomUUID(),revision:f.page().revision,confirm:true as const,
+      target:option.id,tables:option.tables!,decision:price.decision,snapshot:price.snapshot};
+  };
+  const charge=move([b,a]);
+  assert.deepEqual(charge.tables,[a,b]);
+  assert.equal(charge.decision,'charge');
+  const save=(input=charge)=>manageFloor(owner.user,input,owner.checkFresh,f.holder);
+  assert.throws(()=>save({...charge,target:b}),{status:409});
+  assert.throws(()=>save({...charge,tables:[a,b,c]}),{status:409});
+  const custom=store.prepare('UPDATE tables SET custom_price=? WHERE id=?');
+  for(const unit of [source,b]){
+    custom.run(100000,unit);
+    assert.throws(()=>save(),{status:409});
+    custom.run(null,unit);
+  }
+  store.exec(`CREATE TRIGGER reject_second BEFORE UPDATE ON tables WHEN new.id=${b} AND new.booking_id IS NOT NULL
+    BEGIN SELECT RAISE(ABORT,'Second table unavailable'); END`);
+  try{assert.throws(()=>save(),/Second table unavailable/)}finally{store.exec('DROP TRIGGER reject_second')}
+  assert.deepEqual(f.page(),initial);
+  assert.deepEqual(f.terms(),before);
+  const saved=save();
+  assert.deepEqual(saved,save());
+  assert.equal(saved.revision,initial.revision+1);
+  assert.equal(saved.parties[0].zone,mr);
+  assert.deepEqual(saved.parties[0].tableSet?.sources,[a,b]);
+  assert.equal(saved.parties[0].seating,undefined);
+  assert.equal(ownOrder('guest',ref).total,580000);
+  assert.deepEqual(processAdmission(owner,{action:'inspect',entry:code,show}).record.tables,['A','B']);
+  assert.equal(dailyManifest(owner.user,show)!.rows[0].balance,360000);
+  const timeline=bookingActivity(owner.user,ref)!.activity.find(a=>a.action==='floor.saved');
+  assert.deepEqual([timeline?.tableCode,timeline?.fromCode],['A, B','401']);
+  const reduce=move([e,g]);
+  assert.equal(reduce.decision,'reduce');
+  const newer=save(reduce);
+  assert.deepEqual(newer.parties[0].tableSet?.sources,[e,g]);
+  assert.equal(ownOrder('guest',ref).total,500000);
+  assert.deepEqual(f.terms().slice(1),before.slice(1));
+  assert.throws(()=>save(),{status:409});
+  const last=move([a,b]);
+  store.prepare('DELETE FROM floor_table_claims WHERE table_id=?').run(e);
+  assert.throws(()=>save(last),{status:409});
+});
+
+test('retained-rate zone moves can consolidate a manual set, and editor and capacity evidence remain mandatory',()=>{
+  const show=11,f=fixture(show,false,1050),party=f.party;
+  const plan=manageFloor(manager.user,{action:'temporary',key:randomUUID(),show,revision:f.page().revision,zone:gc,
+    code:'Extra',capacity:2,price:null,note:'',disabled:false});
+  const original=plan.parties[0],tables=plan.units.filter(t=>t.zone===gc).map(t=>t.id);
+  const grouped=manageFloor(manager.user,{action:'table-set',key:randomUUID(),show,revision:plan.revision,party,tables,
+    ...original.tableSet!},manager.check,f.holder);
+  const before=f.terms(),{input,choice}=f.review();
+  assert.match(choice.confirmation,/Extra/);
+  assert.equal(choice.financial,undefined);
+  assert.throws(()=>manageFloor(manager.user,input),{status:400});
+  assert.throws(()=>manageFloor(manager.user,input,manager.check,requiredHolder(randomUUID(),randomUUID())),{status:409});
+  assert.deepEqual(f.page(),grouped);
+  const moved=manageFloor(manager.user,input,manager.check,f.holder);
+  assert.deepEqual(moved.parties[0].claims,['200']);
+  assert.equal(moved.parties[0].source,input.target);
+  assert.equal(store.prepare('SELECT 1 FROM floor_table_claims WHERE booking_id=?').get(party),undefined);
   assert.deepEqual(f.terms(),before);
 });

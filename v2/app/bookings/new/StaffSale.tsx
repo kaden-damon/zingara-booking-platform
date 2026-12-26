@@ -3,6 +3,8 @@
 import {Extras} from './Extras';
 import {Customer} from './Customer';
 import type {StaffExtraChoice} from '../../../lib/staff-sale-extras';
+import {saleSection,StaffPricing} from './StaffPricing';
+import type {StaffPrice} from '../../../lib/staff-pricing';
 import {StaffAgreement} from '../../book/agreement';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import Link from 'next/link';
@@ -17,11 +19,14 @@ type Seating=BookingGuestAllocationDraft&{zoneId:Zone};
 const initial=(zoneId:Zone):Seating=>({zoneId,paidPax:'1',complimentaryPax:'0',complimentaryCategory:'standard'});
 type Review={revision:string;guests:number;paidGuests:number;compGuests:number;total:number;subtotal:number;discount:number;promoCode?:string;
   payment:number;balance:number;fee:number;addons:number;fullOnly:boolean;duplicates:string[]};
-type Props={choices:CompDesk['choices'];show:NonNullable<CompDesk['selected']>;fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean;choicesOfExtras:StaffExtraChoice[]};
+type Selection=NonNullable<CompDesk['selected']>;
+type Props={rates:StaffPrice[];choices:CompDesk['choices'];show:Omit<Selection,'sections'>&{sections:(Selection['sections'][number]&{base:number})[]};fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean;choicesOfExtras:StaffExtraChoice[]};
 
-export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,choicesOfExtras}:Props){
+export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverride,choicesOfExtras}:Props){
   const router=useRouter();
-  const available=show.sections.filter(a=>a.remaining>0);
+  const [rateKey,setRate]=useState('');
+  const sections=show.sections.map(a=>saleSection(a,rates,rateKey));
+  const available=sections.filter(a=>a.remaining>0);
   const [rows,setRows]=useState<Seating[]>(()=>available.length?[initial(available[0].zone)]:[]);
   const [extras,setExtras]=useState<Record<string,number>>({});
   const [review,setReview]=useState<Review>();
@@ -43,7 +48,7 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,ch
     setReview(undefined);warn('');request.current='';checked.current='';
   }
   function change(index:number,patch:Partial<Seating>){
-    clear();
+    clear();setRate('');
     setRows(rows.map((row,i)=>index===i?{...row,...patch}:row));
   }
   async function post(event:FormEvent<HTMLFormElement>){
@@ -51,7 +56,7 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,ch
     if(sending.current||busy||reauth)return;
     const fields=new FormData(event.currentTarget);
     const text=(name:string)=>String(fields.get(name)??'').trim();
-    const body={show:show.id,guests,allocations,first:text('first'),last:text('last'),email:text('email'),
+    const body={show:show.id,guests,allocations,...(rateKey?{rateKey}:{}),first:text('first'),last:text('last'),email:text('email'),
       ...(text('customerId')?{customerId:Number(text('customerId')),customerStamp:text('customerStamp')}:{}),
       ...(text('promoCode')?{promoCode:text('promoCode')}:{}),
       ...(Object.keys(extras).length?{extras}:{}),
@@ -120,11 +125,11 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,ch
           const area=available.find(a=>a.zone===row.zoneId)!;
           return <div key={row.zoneId} className={s.form}>
             <label>Section<select className="field" value={row.zoneId} onChange={e=>change(index,{zoneId:e.target.value as Zone})}>
-              {show.sections.map(a=><option key={a.zone} value={a.zone}
-                disabled={!a.remaining||rows.some((r,i)=>index!==i&&r.zoneId===a.zone)}>{zones[a.zone]} · {a.remaining} available</option>)}
+              {sections.map(a=><option key={a.zone} value={a.zone}
+                disabled={!a.remaining||rows.some((r,i)=>index!==i&&r.zoneId===a.zone)}>{zones[a.zone]} · {a.limit} available{a.hint}</option>)}
             </select></label>
             <div className={s.tiles}>
-              <label>Paid<input type="number" className="field" required min="0" max={Math.min(19,area.remaining)}
+              <label>Paid<input type="number" className="field" required min="0" max={Math.min(19,area.limit)}
                 value={row.paidPax} onChange={e=>change(index,{paidPax:e.target.value})}/></label>
               <label>COMP<input type="number" className="field" required min="0" max={Math.min(19,area.remaining)}
                 value={row.complimentaryPax} onChange={e=>change(index,{complimentaryPax:e.target.value})}/></label>
@@ -136,14 +141,16 @@ export function StaffSale({choices,show,fresh,fullOnly,restricted,canOverride,ch
             {rows.length>1&&<button className={s.link} type="button" onClick={()=>{clear();setRows(rows.filter(r=>r!==row))}}>Remove {zones[row.zoneId]}</button>}
           </div>;
         })}
-        {next&&guests<19&&<div><button className="secondary" type="button" onClick={()=>{clear();setRows([...rows,initial(next.zone)])}}>Add section</button></div>}
+        {rows.length===1&&guests===paid&&guests>0&&<StaffPricing choices={rates} zone={rows[0].zoneId} guests={guests}
+          value={rateKey} change={key=>{clear();setRate(key)}}/>}
+        {next&&guests<19&&<div><button className="secondary" type="button" onClick={()=>{clear();setRate('');setRows([...rows,initial(next.zone)])}}>Add section</button></div>}
       </section>
       <section className={s.card}>
         <div className={s.form} inert={busy||uncertain}>
           <h2>Guest details</h2>
           <Customer show={show.id} clear={clear}/>
           <Extras choices={choicesOfExtras} value={extras} onChange={value=>{clear();setExtras(value)}} disabled={busy||uncertain}/>
-          <label>Promo code<input className="field" name="promoCode" maxLength={80} autoComplete="off"/></label>
+          {rateKey!=='friends-family'&&<label>Promo code<input className="field" name="promoCode" maxLength={80} autoComplete="off"/></label>}
           <label>Payment<select className="field" name="option" defaultValue={fullOnly?'full':'deposit'}>
             {!fullOnly&&<option value="deposit">Deposit</option>}<option value="full">Full payment</option>
           </select></label>

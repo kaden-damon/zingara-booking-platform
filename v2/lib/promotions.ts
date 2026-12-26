@@ -137,7 +137,7 @@ export function authorisePromo(bookingId:number){
   expectInput(!b.archived&&b.status==='pending_payment'&&b.payment==='pending_payment'&&b.paid===0&&b.balance===b.total,unavailable,409);
   currentTerms(b,true);
 }
-function finish(bookingId:number,state:'confirmed'|'expired',source:'guest'|'staff'='guest'){
+function finish(bookingId:number,state:'confirmed'|'expired',source:Source='guest'){
   const b=redemption(bookingId,'reserved',source);
   if(!b)return;
   if(zero(b)){
@@ -205,6 +205,16 @@ export function confirmCorporatePromo(id:number){
   const store=db();
   expectInput(store.isTransaction&&promotionsInstalled(),unavailable,409);
   const b=booking(id,'corporate');
+  if(zero(b)){
+    expectInput(!b.archived&&b.status==='confirmed'&&b.payment==='fully_paid'&&noCheckout(id)&&
+      store.prepare(`SELECT 1 FROM corporate_actions WHERE booking=? AND revision=1 AND action='create'
+        AND json_extract(state,'$.basis')='online' AND json_extract(state,'$.checkout.payment')=0
+        AND json_extract(state,'$.checkout.fullOnly')=0`).get(id),unavailable,409);
+    const promo=currentTerms(b,false);
+    insertRedemption(id,b,promo,promo.revision);
+    finish(id,'confirmed','corporate');
+    return;
+  }
   expectInput(!b.archived&&b.status==='pending_payment'&&b.payment==='pending_payment'&&b.paid===0&&
     Number(b.total)>0&&b.balance===b.total&&noCheckout(id)&&
     !store.prepare("SELECT 1 FROM receipts WHERE booking_id=?").get(id),unavailable,409);
@@ -221,9 +231,9 @@ export function confirmCorporatePromo(id:number){
   verifyCorporatePromo(id);
 }
 
-export function verifyCorporatePromo(id:number){
+export function verifyCorporatePromo(id:number,checkout=false){
   const saved=redemption(id,'confirmed','corporate');
-  expectInput(saved&&Number(saved.total)>0&&!saved.archived&&noCheckout(id),unavailable,409);
+  expectInput(saved&&(Number(saved.total)>0||checkout&&zero(saved))&&!saved.archived&&noCheckout(id)===(!checkout||zero(saved)),unavailable,409);
 }
 
 export function verifyZeroPromo(bookingId:number){

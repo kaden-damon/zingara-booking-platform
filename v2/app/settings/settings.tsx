@@ -2,7 +2,7 @@
 import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {venues} from '../../lib/common';
-import type {venueSales} from '../../lib/settings';
+import type {venueSales,familyRate} from '../../lib/settings';
 import s from '../desk.module.css';
 
 function useSave(){
@@ -16,7 +16,7 @@ function useSave(){
       if([401,403].includes(response.status)){setError('reauth');return}
       const result=await response.json();
       if(!response.ok){setError(result.error);return}
-      setNotice(body.action==='sales'?'Changes saved.':'Sessions ended.');
+      setNotice(body.action==='sign-out'?'Sessions ended.':'Changes saved.');
       router.refresh();
       return result;
     }catch{setError('Couldn’t confirm this change. Reload to check it.')}
@@ -45,6 +45,28 @@ export function VenueForm({initial}:{initial:ReturnType<typeof venueSales>}){
     <label><span><input name="sameDay" type="checkbox" defaultChecked={initial.sameDay}/> Close on the day of the show</span></label>
     <label>Cutoff time (SAST)<input type="time" name="cutoff" className="field" required defaultValue={initial.cutoff}/></label>
     {feedback}<button className="primary" disabled={busy}>{busy?'Saving…':'Save changes'}</button>
+  </form>
+}
+
+export function FamilyRateForm({initial}:{initial:ReturnType<typeof familyRate>}){
+  const {save,busy,feedback,clear}=useSave();
+  const [version,setVersion]=useState(initial.version);
+  const [enabled,setEnabled]=useState(initial.enabled);
+  const [rate,setRate]=useState(initial.ratePerPerson?String(initial.ratePerPerson):'');
+  const submit=async(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();
+    const saved=await save({action:'family-rate',venue:initial.venue,enabled,version,ratePerPerson:enabled?rate:'0'});
+    if(saved){
+      setVersion(saved.version);
+      setRate(saved.ratePerPerson?String(saved.ratePerPerson):'');
+    }
+  };
+  return <form role="group" aria-label={'Friends & Family · '+venues[initial.venue]} className={s.form+' '+s.card} onSubmit={submit} onChange={clear}>
+    <b>{venues[initial.venue]}</b>
+    <label><span><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Enabled</span></label>
+    <label>Rate per person (R)<input className="field" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01"
+      disabled={busy||!enabled} required value={rate} onChange={e=>setRate(e.target.value)}/></label>
+    {feedback}<button className="primary" disabled={busy}>{busy?'Saving…':'Save rate'}</button>
   </form>
 }
 

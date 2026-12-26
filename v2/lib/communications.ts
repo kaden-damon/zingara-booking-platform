@@ -14,7 +14,7 @@ import {guestInboxSql,reminderDue,renderGuestMessage,type GuestMessageKind} from
 import {installMessageRules} from './enquiry-secret';
 import {dailyWaitlist} from './enquiry-actions';
 import {staffVenues} from './staff';
-import {installReviews,inviteDue,reviewSchedule,reviewDisposition} from './communications-reviews';
+import {installReviews,inviteDue,reviewDelaySql,reviewSchedule,reviewDisposition} from './communications-reviews';
 
 export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply'|'ticket-resend'|'confirmation-resend';
 export const topics:Record<MessageKind,string>={
@@ -54,10 +54,12 @@ export function rules(){
 }
 function readRules(){
   const saved=db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='message_rules'").get()
-    ? db().prepare('SELECT * FROM message_rules').all():[];
+    ? db().prepare(`SELECT *,CASE WHEN topic='post-show-review' THEN ${reviewDelaySql} END days FROM message_rules`).all():[];
   return (Object.keys(topics) as MessageKind[]).filter(t=>!['review-reply','ticket-resend','confirmation-resend'].includes(t)).map(topic=>{
     const r=saved.find(v=>v.topic===topic);
-    return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),revision:Number(r?.revision??0),activation:Number(r?.activation??0)};
+    return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),
+      revision:Number(r?.revision??0),activation:Number(r?.activation??0),
+      timingOffsetDays:topic==='post-show-review'?Number(r?.days??1):topic==='pre-show'?1:undefined};
   });
 }
 export function changeRule(access:Access,body:Record<string,unknown>){
@@ -67,12 +69,19 @@ export function changeRule(access:Access,body:Record<string,unknown>){
     const enabled=body.enabled;
     expectInput(current&&!current.topic.startsWith('secret-')&&typeof enabled==='boolean','Choose a notification.');
     expectInput(current.revision===body.revision,'Settings changed. Refresh before saving.',409);
-    if(enabled===current.enabled)return;
-    const at=Date.now();
+    const review=current.topic==='post-show-review';
+    const days=body.timingOffsetDays===undefined?current.timingOffsetDays:body.timingOffsetDays;
+    if(review)expectInput(typeof days==='number'&&Number.isInteger(days)&&days>=1&&days<=7,'Choose 1 to 7 days after the show.');
+    else expectInput(days===current.timingOffsetDays,'Only review invitations have an adjustable delay.');
+    if(enabled===current.enabled&&days===current.timingOffsetDays)return;
+    // Saving timing alone must neither activate invitations nor move the
+    // current activation boundary. Re-enabling starts a new cohort.
+    const at=review?(!enabled?0:current.enabled?current.activation:Date.now()):Date.now();
     db().prepare(`INSERT INTO message_rules VALUES(?,?,?,?,?) ON CONFLICT(topic) DO UPDATE SET
       enabled=excluded.enabled,activation=excluded.activation,revision=excluded.revision,actor=excluded.actor`)
       .run(current.topic,Number(enabled),at,current.revision+1,access.user.id);
-    audit(access.user.id,'notification.changed',current.topic,{before:current.enabled,after:enabled,revision:current.revision+1});
+    audit(access.user.id,'notification.changed',current.topic,{before:current.enabled,after:enabled,revision:current.revision+1,
+      ...(review?{previousTimingOffsetDays:current.timingOffsetDays,timingOffsetDays:days,activation:at}:{})});
   },access.checkFresh);
 }
 const ready=()=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='guest_orders' AND type='table'").get();
@@ -99,7 +108,8 @@ export function schedulePreview(user:Actor,now=Date.now()){
   const rule=config.find(r=>r.topic==='pre-show')!;
   const next=schedules(now,rule.enabled?rule.activation:now);
   const review=config.find(r=>r.topic==='post-show-review')!;
-  return {reviews:review.enabled?reviewSchedule(now,review.activation).length:0,count:next.length,due:next.filter(r=>r.due<=now).length,next:next.length?Math.min(...next.map(r=>r.due)):null};
+  const reviews=review.enabled&&review.activation>0?reviewSchedule(now,review.activation,now,review.timingOffsetDays!).length:0;
+  return {config,reviews,count:next.length,due:next.filter(r=>r.due<=now).length,next:next[0]?.due??null};
 }
 
 // Production's wall-clock boundaries. Delayed polls can continue a current
@@ -118,7 +128,7 @@ function scheduledBatch(now:number,config:Rule[],worker:boolean){
   const pre=config.find(r=>r.topic==='pre-show')!,review=config.find(r=>r.topic==='post-show-review')!;
   const available=(rule:Rule)=>rule.enabled&&rule.activation>0&&rule.activation<=now;
   const reminders=available(pre)?schedules(now,pre.activation).filter(row=>row.due<=(worker?tick.pre:now)):[];
-  const aftercare=available(review)?reviewSchedule(now,review.activation,worker?tick.review:now):[];
+  const aftercare=available(review)?reviewSchedule(now,review.activation,worker?tick.review:now,review.timingOffsetDays!):[];
   return {tick,pre,review,reminders,aftercare};
 }
 type Reminder={ref:string;booking:number|null;show:number;due:number;revision?:number};
@@ -149,7 +159,7 @@ export function dryRunSchedule(access:Access,now=Date.now()){
   return atomic(()=>{
     const config=readRules();
     const {tick,pre,review,reminders,aftercare}=scheduledBatch(now,config,true);
-    const summary=(rule:Rule,total:number,slot:number)=>({topic:rule.topic,enabled:rule.enabled,revision:rule.revision,
+    const summary=(rule:Rule,total:number,slot:number)=>({topic:rule.topic,enabled:rule.enabled,revision:rule.revision,timingOffsetDays:rule.timingOffsetDays,
       slot,next:slot+quarter,total,pending:Math.max(0,total-batchSize),eligible:0,suppressed:0,failed:0,reasons:{} as Record<string,number>});
     const before=summary(pre,reminders.length,tick.pre),after=summary(review,aftercare.length,tick.review);
     for(const item of reminders.slice(0,batchSize)){

@@ -6,7 +6,7 @@ import {venues,showDate} from '../../lib/common';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
-import {mailbox,rules,schedulePreview,topics,type MessageKind} from '../../lib/communications';
+import {mailbox,schedulePreview,topics,type MessageKind} from '../../lib/communications';
 import {canStaff,staffAuthority} from '../../lib/staff';
 import {MessageAction,ScheduleCheck} from './action';
 import s from '../desk.module.css';
@@ -55,11 +55,12 @@ export default async function Communications({searchParams}:{searchParams:Promis
         <div className={s.tile}><span>Reminders due</span><strong>{schedule.due}</strong></div>
         <div className={s.tile}><span>Next three calendar days</span><strong>{schedule.count} eligible</strong></div>
         <div className={s.tile}><span>Review invitations due</span><strong>{schedule.reviews}</strong></div></div>
-      <ScheduleCheck/>
+      <ScheduleCheck key={schedule.config.filter(r=>r.timingOffsetDays).map(r=>r.revision).join('-')}/>
       <details className={s.list}><summary className={s.row}><b>Notification settings</b><span className={s.link}>Manage ⌄</span></summary>
-        {rules().filter(r=>!r.topic.startsWith('secret-')).map(r=><div key={r.topic} className={s.row}><div><b>{r.label}</b><small>{r.enabled?'On':'Off'}
-          {r.topic==='pre-show'?' · 24 hours before show start · 20-minute window':r.topic==='post-show-review'?' · 24 hours after show start · 24-hour window':r.topic==='daily-waitlist'?' · 08:00–09:00 SAST':''}</small></div>
-          <MessageAction label={(r.enabled?'Turn off ':'Turn on ')+r.label.toLowerCase()} body={{action:'configure',topic:r.topic,enabled:!r.enabled,revision:r.revision}}/></div>)}
+        {schedule.config.filter(r=>!r.topic.startsWith('secret-')).map(r=><div key={r.topic} className={s.row}><div><b>{r.label}</b><small>{r.enabled?'On':'Off'}
+          {r.topic==='pre-show'?' · 24 hours before show start · 20-minute window':r.topic==='post-show-review'?' · '+r.timingOffsetDays! * 24+' hours after show start · 24-hour window':r.topic==='daily-waitlist'?' · 08:00–09:00 SAST':''}</small></div>
+          <MessageAction key={r.topic==='post-show-review'?r.revision:r.topic} review={r.topic==='post-show-review'?{days:r.timingOffsetDays!,enabled:r.enabled}:undefined}
+            label={(r.enabled?'Turn off ':'Turn on ')+r.label.toLowerCase()} body={{action:'configure',topic:r.topic,enabled:!r.enabled,revision:r.revision}}/></div>)}
       </details>
     </>}
     <form className={s.tools} action="/communications">

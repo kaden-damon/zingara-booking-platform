@@ -1,6 +1,7 @@
 'use client';
 
 import {EftFields} from '../payments/eft-fields';
+import {saleSection,StaffPricing} from '../bookings/new/StaffPricing';
 import {StaffAgreement} from '../book/agreement';
 import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
@@ -12,7 +13,7 @@ import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {corporateChecklistItems,getChecklistStatusLabel,type CorporateBookingOperations} from '@/lib/corporateBookingOperations';
 import {corporateTerms,showPreference} from '../../lib/corporate-request';
 import type {corporateCreate,corporateRecord} from '../../lib/corporate-desk';
-import type {Split} from '../../lib/corporate-proof';
+import type {Split,Terms} from '../../lib/corporate-proof';
 import {money,showDate,venues,zones,type Venue,type Zone} from '../../lib/common';
 import {useEditorAccess} from '../bookings/editor-access';
 import s from '../desk.module.css';
@@ -31,7 +32,7 @@ function useSave(lock?:ReturnType<typeof useEditorAccess>){
   const router=useRouter();
   const [busy,wait]=useState(false),[error,setError]=useState(''),[reauth,recheck]=useState(false);
   const active=useRef(false);
-  const key=useRef<{fingerprint:string;request:string}|null>(null);
+  const key=useRef<{fingerprint:string;request:string;duplicateReview?:string}|null>(null);
   async function save(data:Record<string,unknown>){
     if(active.current||lock&&!lock.enabled)return;
     const payload={...data,...lock?.identity()};
@@ -39,9 +40,22 @@ function useSave(lock?:ReturnType<typeof useEditorAccess>){
     if(key.current?.fingerprint!==fingerprint)key.current={fingerprint,request:crypto.randomUUID()};
     active.current=true;wait(true);setError('');recheck(false);
     try{
-      const response=await fetch('/api/corporate',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...payload,request:key.current.request})});
-      const result=await response.json().catch(()=>null);
+      const attempt=key.current;
+      async function post(){
+        const response=await fetch('/api/corporate',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...payload,request:attempt.request,duplicateReview:attempt.duplicateReview})});
+        return {response,result:await response.json().catch(()=>null)};
+      }
+      let {response,result}=await post();
+      if(data.action==='create'&&response.status===409&&result?.duplicateReview&&Array.isArray(result.duplicates)&&!attempt.duplicateReview){
+        if(!window.confirm('Potential duplicate booking found.\n\nA '+data.guests+'-guest booking already exists for this customer and performance ('+
+          result.duplicates.join(', ')+').\n\nReview the existing booking before continuing. Select OK only if this is a legitimate separate booking.')){
+          setError('Booking creation stopped for duplicate review.');
+          return;
+        }
+        attempt.duplicateReview=result.duplicateReview;
+        ({response,result}=await post());
+      }
       if(!response.ok||!result){
         if(result?.lockLost)lock?.lost();
         if(response.status===401||response.status===403)recheck(true);
@@ -76,8 +90,8 @@ export function PackageEditor({venue,item}:{venue:Venue;item:CorporateBuyoutPack
   </form>;
 }
 
-type SeatingProps={show:Pick<NewData['show'],'sections'>;seating:Split[];set:(value:Split[])=>void;assigned?:string[]};
-function Seating({show,seating,set,assigned}:SeatingProps){
+type SeatingProps={show:Pick<NewData['show'],'sections'>;seating:Split[];set:(value:Split[])=>void;assigned?:string[];rates?:NewData['rates'];rateKey?:string};
+function Seating({show,seating,set,assigned,rates=[],rateKey=''}:SeatingProps){
   function update(zoneId:Zone,pax:number){
     const kept=seating.filter(a=>a.zoneId!==zoneId);
     if(!pax)set(kept);
@@ -85,8 +99,8 @@ function Seating({show,seating,set,assigned}:SeatingProps){
     else set(seating.map(a=>a.zoneId===zoneId?{zoneId,pax}:a));
   }
   return <><h3>Seating · {seating.reduce((n,a)=>n+a.pax,0)} allocated</h3>
-    <div className={s.grid}>{show.sections.map(({zone,remaining})=><label key={zone}>{zones[zone]} · {remaining} available
-      <input className="field" type="number" min={0} max={remaining} readOnly={assigned?.includes(zone)} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
+    <div className={s.grid}>{show.sections.map(a=>saleSection(a,rates,rateKey)).map(({zone,limit,hint})=><label key={zone}>{zones[zone]} · {limit} available{hint}
+      <input className="field" type="number" min={0} max={limit} readOnly={assigned?.includes(zone)} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
         onChange={e=>update(zone,Number(e.target.value))}/></label>)}</div>
     {seating.length>1&&<label>Primary seating<select className="field" value={seating[0].zoneId}
       onChange={e=>set([...seating].sort((a,b)=>Number(b.zoneId===e.target.value)-Number(a.zoneId===e.target.value)))}>
@@ -143,17 +157,22 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
   const addonTotal=extras.reduce((sum,a)=>sum+Math.round((a.unitPrice??0)*100)*(a.quantity??1),0);
   const [mixed,enable]=useState(false),[count,setCount]=useState(String(state?.guests??source?.guests??''));
   const [basis,selectBasis]=useState('unpaid');
+  const online=basis==='deposit'||basis==='full';
+  const [rateKey,setRate]=useState('');
+  const priced=mixed||online||!!rateKey;
+  const limited=show.pairLimit&&Number(count)===2&&record?.state.guests!==2;
+  const pairOverride=!record&&show.pairOverride;
   const [promoCode,setPromoCode]=useState('');
-  const promo=promoCode.trim()?{promoCode:promoCode.trim()}:{};
+  const promo={...(promoCode.trim()?{promoCode:promoCode.trim()}:{}),...(rateKey?{rateKey}:{})};
   const [counts,assign]=useState<Record<string,{comp:number;category:string}>>({});
   const [checking,wait]=useState(false),[message,warn]=useState('');
-  const [checked,review]=useState<{selection:string;ticket:number;gratuity:number;total:number;discount:number;promoCode?:string;proof:string}>();
+  const [checked,review]=useState<{selection:string;ticket:number;gratuity:number;total:number;discount:number;promoCode?:string;checkout?:Terms['checkout'];proof:string}>();
   const allocations=seating.map(({zoneId,pax})=>{
-    const {comp=0,category='standard'}=counts[zoneId]??{};
+    const {comp=0,category='standard'}=mixed?counts[zoneId]??{}:{};
     return {zoneId,paidPax:pax-comp,complimentaryPax:comp,complimentaryCategory:category};
   });
-  const selection=JSON.stringify({action:'review-allocation',show:show.id,version:data?.version,guests:Number(count),allocations,extras,...promo});
-  const result=mixed&&selection===checked?.selection?checked:undefined;
+  const selection=JSON.stringify({action:'review-allocation',show:show.id,version:data?.version,guests:Number(count),allocations,extras,...promo,...online?{option:basis}:{}});
+  const result=priced&&selection===checked?.selection?checked:undefined;
   async function check(){
     if(checking)return;
     wait(true);warn('');review(undefined);
@@ -165,21 +184,24 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     }catch{warn('Unable to check the current amounts. Try again.')}
     finally{wait(false)}
   }
-  const total=mixed?(result?.total??0):toCents(ticket)+toCents(gratuity)-toCents(discount)+addonTotal;
+  const total=priced?(result?.total??0):toCents(ticket)+toCents(gratuity)-toCents(discount)+addonTotal;
   function submit(e:Form){
     const v=form(e);
-    if(mixed&&!result)return;
+    if(priced&&!result)return;
     save({guests:Number(v.guests),ticket:result?.ticket??toCents(ticket),discount:result?.discount??toCents(discount),
-      gratuity:result?.gratuity??toCents(gratuity),extras,total,seating,...mixed?{allocations,allocationProof:result?.proof,...promo}:{},
-      ...record?{action:'amend'}:{action:'create',attending:v.attending,requests:v.requests,contact:v.contact,basis:v.basis,
+      gratuity:result?.gratuity??toCents(gratuity),extras,total,seating,...priced?{allocations,allocationProof:result?.proof,...promo}:{},
+      ...record?{action:'amend'}:{action:'create',attending:v.attending,requests:v.requests,contact:v.contact,basis:online?'online':v.basis,
+        ...(online?{option:basis}:{}),...(limited?{twoSeaterOverrideReason:v.override}:{}),
         ...(v.basis==='invoice-paid'?{eft:{amount:v.amount,received:v.received,bank:v.bank,note:v.note,confirmed:!!v.confirmed}}:{}),
         approval:v.approval,ageVersion:ageRestrictionPolicy.version,consent:!!v.consent}});
   }
   return <form className={fields} onSubmit={submit}>
     {data&&<Contact data={data}/>}
-    <label>Guests<input className="field" type="number" min="1" required name="guests" value={count} onChange={e=>setCount(e.target.value)} readOnly={!!source?.quote}/></label>
-    <Seating show={show} seating={seating} set={set}/>
-    {!record&&!source&&<label><span><input type="checkbox" checked={mixed} onChange={e=>{enable(e.target.checked);warn('');review(undefined)}}/> Split Zones / Paid + COMP</span></label>}
+    <label>Guests<input className="field" type="number" min="1" required name="guests" value={count} onChange={e=>{setCount(e.target.value);setRate('')}} readOnly={!!source?.quote}/></label>
+    <Seating show={show} seating={seating} rates={!mixed&&seating.length<=1?data?.rates:undefined} rateKey={rateKey} set={value=>{set(value);setRate('')}}/>
+    {data&&!source&&!mixed&&seating.length===1&&Number(count)===seating[0].pax&&<StaffPricing choices={data.rates} guests={Number(count)}
+      zone={seating[0].zoneId} value={rateKey} change={key=>{setRate(key);setPromoCode('');warn('')}}/>}
+    {!record&&!source&&<label><span><input type="checkbox" checked={mixed} onChange={e=>{enable(e.target.checked);setRate('');warn('');review(undefined)}}/> Split Zones / Paid + COMP</span></label>}
     {mixed&&seating.map(({zoneId,pax})=>{
       const {comp=0,category='standard'}=counts[zoneId]??{};
       return <div className={s.grid} key={zoneId}>
@@ -193,27 +215,32 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
       </div>;
     })}
     <h3>Reviewed amounts</h3>
-    <div className={s.grid}>{!mixed&&<><label>Ticket total (R)<input className="field" type="number" min="0.01" step="0.01" required value={ticket}
+    <div className={s.grid}>{!priced&&<><label>Ticket total (R)<input className="field" type="number" min="0.01" step="0.01" required value={ticket}
       onChange={e=>price(e.target.value)}/></label>
       <label>Gratuity (R)<input className="field" type="number" min={0} step="0.01" required value={gratuity} onChange={e=>service(e.target.value)}/></label>
       {show.prices&&<label>Discount (R)<input className="field" type="number" min={0} step="0.01" required value={discount}
         onChange={e=>reduce(e.target.value)}/></label>}
       </>}
-      {!record&&<label>Payment agreement<select className="field" name="basis" value={basis} onChange={e=>selectBasis(e.target.value)}>
+      {!record&&<label>Payment agreement<select className="field" name="basis" value={basis} onChange={e=>{selectBasis(e.target.value);warn('');if(!mixed)setPromoCode('')}}>
         <option value="unpaid">Unpaid</option>
+        {!source&&<option value="full">Pay In Full Today</option>}
+        {!source&&!show.fullOnly&&<option value="deposit">Deposit Only</option>}
         <option value="invoice-outstanding">Invoice outstanding</option>
         {show.prices&&<option value="invoice-paid">Invoiced – Paid In Full</option>}</select></label>}
     </div>
     <Extras show={show} items={extras} change={change} fromEnquiry={!!source}/>
     <p>Meals and add-ons · {money(addonTotal)}</p>
-    {mixed&&<label>Promo code<input className="field" maxLength={80} autoComplete="off"
+    {limited&&(pairOverride?<label>Two-guest limit override reason<input className="field" required minLength={3} maxLength={500} name="override"/></label>:
+      <p role="alert">The two-guest booking limit has been reached.</p>)}
+    {priced&&rateKey!=='friends-family'&&<label>Promo code<input className="field" maxLength={80} autoComplete="off"
       value={promoCode} onChange={e=>{setPromoCode(e.target.value);warn('')}}/></label>}
-    {mixed&&!result&&<button type="button" className="secondary" disabled={busy||checking} onClick={check}>
+    {priced&&!result&&<button type="button" className="secondary" disabled={busy||checking} onClick={check}>
       {checking?'Checking…':'Review allocation'}</button>}
-    {mixed&&message&&<p role="alert">{message}</p>}
+    {priced&&message&&<p role="alert">{message}</p>}
     {result?.promoCode&&<p>Discount · {result.promoCode} · {money(result.discount)}</p>}
     {result&&<p>Tickets {money(result.ticket)} · Gratuity {money(result.gratuity)}</p>}
-    {(!mixed||result)&&<h2>Agreed total · {money(total)}</h2>}
+    {(!priced||result)&&<h2>Agreed total · {money(total)}</h2>}
+    {result?.checkout&&<p>Payment {money(result.checkout.payment)} · Transaction fee {money(result.checkout.fee)} · Outstanding {money(total-result.checkout.payment)}</p>}
     {!!record?.paid&&<p className={s.sub}>Received {money(record.paid)} · {total<record.paid?'Review excess payment':('Outstanding '+money(total-record.paid))}</p>}
     {!record&&data&&show.prices&&basis==='invoice-paid'&&<EftFields today={data.today} key={total}/>}
     {!record&&<>
@@ -221,7 +248,8 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
       <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
       <details><summary>Corporate payment terms</summary>{corporateTerms.map(line=><p key={line}>{line}</p>)}</details>
     </>}
-    <button className="primary" disabled={busy||mixed&&!result}>{record?'Save agreement':source?'Convert enquiry':'Create Corporate booking'}</button>
+    <button className="primary" disabled={busy||priced&&!result||limited&&!pairOverride}>{record?'Save agreement':source?'Convert enquiry':
+      online&&result?.checkout?.payment===0?'Create booking':online?'Pay now · '+(result?.checkout?money(result.checkout.payment+result.checkout.fee)+' · ':'')+'Local only':'Create Corporate booking'}</button>
   </form>;
 }
 

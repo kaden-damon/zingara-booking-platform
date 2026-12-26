@@ -1,3 +1,4 @@
+import {dailyManifest} from '../lib/manifest';
 import {heldDietary} from '../lib/communications-dietary';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
@@ -27,7 +28,7 @@ import {reassignCustomer,type CustomerChoices} from '../lib/reassign-customer';
 import {customerDetail,changeCustomer} from '../lib/customers';
 import {personFields,companyFields} from '../lib/customer-fields';
 import {activeBuyouts,corporateCreate,corporateRecord} from '../lib/corporate-desk';
-import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
+import {CorporateDuplicate,changeCorporate,reviewAllocation} from '../lib/corporate-office';
 import {changePromotion,promotionsDesk} from '../lib/promotions-settings';
 import {lookup} from '../lib/register';
 import {report,exportRows} from '../lib/reports';
@@ -378,6 +379,15 @@ test('concurrent enquiry conversion and package version edits admit a single win
 });
 
 
+function duplicateNotice(input:Record<string,unknown>,existing:string){
+  try{changeCorporate(owner,input)}catch(error){
+    assert.ok(error instanceof CorporateDuplicate);
+    assert.deepEqual(error.references,[existing]);
+    return error;
+  }
+  assert.fail('Expected a duplicate review.');
+}
+
 test('prospective Corporate dates, automatic follow-up, partial-payment exclusion and daily review preserve contracts without expiry',t=>{
   const venue='cape-town',day=86400000;
   const current=()=>operationalDesk(owner.user).configurations.find(c=>c.venue===venue)!.corporate;
@@ -395,7 +405,9 @@ test('prospective Corporate dates, automatic follow-up, partial-payment exclusio
   const paid=changeCorporate(owner,direct(10)).ref!;
   receive(paid,10000);
   saveOperationalSettings(owner,{...changed,enabled:false,revision:current().revision});
-  const disabled=changeCorporate(owner,direct(10)).ref!;
+  const attempt=direct(10);
+  const duplicate=duplicateNotice(attempt,paid);
+  const disabled=changeCorporate(owner,{...attempt,duplicateReview:duplicate.review}).ref!;
   assert.equal(corporateRecord(owner,disabled).followup,null);
   assert.deepEqual(corporateRecord(owner,ref!).followup,scheduled);
   const list=()=>operationalDesk(owner.user).history.filter(n=>n.topic==='corporate-payment-reminder');
@@ -1233,6 +1245,73 @@ test('fixed-total Direct increase excludes multiple zones and a reinstated histo
   }
 });
 
+function fillDirectPairs(show:number){
+  const add=store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,imported)
+    VALUES(?,?,?,'online',2,'pending_payment','pending_payment','middle-ring',100,0,100,1)`);
+  for(let i=0;i<TWO_SEATER_BOOKING_LIMIT;i++)add.run('PAIR-'+show+'-'+i,show,person.id);
+  assert.equal(corporateCreate(owner,show).show.pairLimit,true);
+}
+
+for(const [index,basis] of ['unpaid','invoice-outstanding','invoice-paid'].entries()){
+  test('Corporate Direct '+basis+' protects the twenty-first pair across zones and records one authorised exception',()=>{
+    const show=6501+index;
+    store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-17','19:30','active',0,'{}','{}','{}')").run(show);
+    const access=basis==='invoice-paid'?owner:staff;
+    const terms={guests:2,extras:[],allocations:[{zoneId:'golden-circle',paidPax:2,complimentaryPax:0}]};
+    const reason='Fictional pair authorised by Box Office';
+    const request=()=>{
+      const draft=direct(show);
+      const prices=reviewAllocation(access,{action:'review-allocation',show,version:draft.version,...terms});
+      const {ticket,gratuity,discount,total,proof}=prices;
+      return {...draft,...terms,basis,seating:oneZone(2),ticket,gratuity,discount,total,allocationProof:proof,
+        ...(basis==='invoice-paid'?{eft:{confirmed:true,amount:(total/100).toFixed(2),
+          received:todaySA(),bank:'Fiction '+randomUUID(),note:'Checked fictional invoice'}}:{})};
+    };
+    const first=request();
+    assert.throws(()=>changeCorporate(access,{...first,twoSeaterOverrideReason:reason}),{status:400});
+    fillDirectPairs(show);
+    assert.throws(()=>changeCorporate(access,first),denied);
+    const current=request(),approved={...current,twoSeaterOverrideReason:'  '+reason+'  '};
+    assert.equal(corporateCreate(manager,show).show.pairOverride,false);
+    assert.throws(()=>changeCorporate(manager,approved),{status:403});
+    assert.throws(()=>changeCorporate(other,approved),denied);
+    assert.throws(()=>changeCorporate(access,current),{status:400});
+    for(const twoSeaterOverrideReason of ['  ',' ab ','incorrect\nreason','x'.repeat(501),true])
+      assert.throws(()=>changeCorporate(access,{...current,twoSeaterOverrideReason}),{status:400});
+    assert.equal(store.prepare('SELECT count(*) n FROM bookings WHERE show_id=?').get(show)?.n,TWO_SEATER_BOOKING_LIMIT);
+    const ref=changeCorporate(access,approved).ref!;
+    assert.deepEqual(changeCorporate(access,approved),{ref,replay:true});
+    assert.throws(()=>changeCorporate(access,{...approved,twoSeaterOverrideReason:'Another reason'}),denied);
+    const reopened=corporateRecord(access,ref);
+    assert.deepEqual([reopened.state.guests,reopened.state.basis,reopened.paid,reopened.tickets.length],
+      [2,basis,basis==='invoice-paid'?approved.total:0,basis==='invoice-paid'?2:0]);
+    const evidence=store.prepare(`SELECT actor,target,data FROM events WHERE action='booking.two-seater-limit-override'
+      AND json_extract(data,'$.show')=?`).all(show);
+    assert.equal(evidence.length,1);
+    assert.deepEqual([evidence[0].actor,evidence[0].target,JSON.parse(String(evidence[0].data)).reason],[access.user.id,ref,reason]);
+  });
+}
+
+test('Corporate Direct amendment cannot create another pair at the limit but can retain an existing pair',()=>{
+  for(const [show,guests] of [[6504,3],[6505,2]]){
+    const ref=fixedAgreement(show,guests),editor=lock(ref);
+    fillDirectPairs(show);
+    const before=corporateRecord(owner,ref);
+    const edit=editor.update('amend',{guests:2,seating:oneZone(2),ticket:ticket+100,gratuity,discount,total:total+100,extras:[bar,meal]});
+    assert.throws(()=>changeCorporate(owner,{...edit,twoSeaterOverrideReason:'Fictional override'}),{status:400});
+    if(guests===3){
+      assert.throws(()=>changeCorporate(owner,edit),denied);
+      assert.deepEqual(corporateRecord(owner,ref).state,before.state);
+    }else{
+      assert.equal(changeCorporate(owner,edit).ref,ref);
+      const updated=corporateRecord(owner,ref);
+      assert.deepEqual([updated.state.guests,updated.state.total],[2,total+100]);
+    }
+    assert.equal(store.prepare("SELECT 1 FROM events WHERE action='booking.two-seater-limit-override' AND target=?").get(ref),undefined);
+    editor.release();
+  }
+});
+
 test('fixed-total Direct increase rechecks two-seater limits across zones and cannot override them through a reason',()=>{
   const show=2107,ref=fixedAgreement(show,1),editor=lock(ref);
   const pending=editor.update('increase',{count:2,reason:extraReason});
@@ -1451,8 +1530,12 @@ test('Corporate invoiced and paid in full requires a single verified EFT in the 
   const once=counts();
   assert.deepEqual(changeCorporate(owner,request),{ref,replay:true});
   assert.throws(()=>changeCorporate(owner,{...request,eft:{...eft,note:'Changed evidence'}}),denied);
-  assert.throws(()=>changeCorporate(owner,{...direct(show),basis:'invoice-paid',eft:{...eft,bank:eft.bank.toUpperCase()}}),denied);
-  assert.deepEqual(counts(),once);
+  const duplicate={...direct(show),basis:'invoice-paid',eft:{...eft,bank:eft.bank.toUpperCase()}};
+  const warning=duplicateNotice(duplicate,ref);
+  assert.throws(()=>changeCorporate(owner,{...duplicate,duplicateReview:warning.review}),/bank reference has already been recorded/);
+  const withWarning=[...once];
+  withWarning[withWarning.length-1]=Number(once.at(-1))+1;
+  assert.deepEqual(counts(),withWarning);
   const record=corporateRecord(owner,ref);
   assert.deepEqual([record.state.basis,record.status,record.payment,record.balance,record.paid],
     ['invoice-paid','confirmed','fully_paid',0,total]);
@@ -1521,7 +1604,18 @@ test('a negotiated agreement changes the obligation and can close the balance wi
   function admissionFingerprint(ticket:number){return createHash('sha256').update(corporateCode(owner,ref,ticket)).digest('hex')}
   changeCorporate(owner,amend(42500,12600));
   assert.deepEqual(corporateRecord(owner,ref).tickets.map(t=>admissionFingerprint(t.id)),codes);
-  assert.throws(()=>changeCorporate(owner,amend(ticket)),denied);
+  const held=amend(ticket);
+  changeCorporate(owner,held);
+  assert.equal(changeCorporate(owner,held).replay,true);
+  const pending=corporateRecord(owner,ref);
+  assert.deepEqual([pending.balance,pending.paid,pending.status,pending.payment],[57400,110000,'confirmed','deposit_paid']);
+  assert.deepEqual(pending.tickets,closed.tickets);
+  assert.throws(()=>processAdmission(owner,{action:'inspect',show,entry:ref}));
+  assert.throws(()=>corporateCode(owner,ref,closed.tickets[0].id));
+  assert.equal(accountsDesk(owner,{booking:ref}).source?.outstanding,57400);
+  assert.deepEqual(receipts(),original);
+  changeCorporate(owner,amend(42500,12600));
+  assert.deepEqual(corporateRecord(owner,ref).tickets.map(t=>admissionFingerprint(t.id)),codes);
   assert.equal(processAdmission(owner,{action:'inspect',show,entry:ref}).record.balance,0);
   assert.deepEqual(receipts(),original);
   edit.release();
@@ -1558,4 +1652,120 @@ test('Corporate receipt classification follows filing order even for a later par
   const sheet=workbook.getWorksheet('SUCCESSFUL PAYMENTS')!;
   assert.equal(sheet.rowCount,7);
   assert.deepEqual(['C7','H7','I7','J7'].map(cell=>sheet.getCell(cell).value),[ref,0,'Balance Payment',200.02]);
+});
+
+test('Direct paid invoice retains the original receipt and every ticket when an agreed increase is settled by another EFT',()=>{
+  const show=6401;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-14','19:30','active',0,'{}','{}','{}')").run(show);
+  const eft={confirmed:true,amount:(total/100).toFixed(2),received:todaySA(),bank:'Fiction '+randomUUID(),note:'Original invoice bank proof'};
+  const ref=changeCorporate(owner,{...direct(show),basis:'invoice-paid',eft}).ref!;
+  const before=corporateRecord(owner,ref);
+  const original=paymentRecord(owner.user,ref).receipts;
+  const code=corporateCode(owner,ref,before.tickets[0].id);
+  const edit=lock(ref);
+  const command=edit.update('amend',{guests:5,seating,ticket:ticket+21111,gratuity,discount,extras:[bar,meal],total:total+21111});
+  assert.throws(()=>changeCorporate(other,command));
+  changeCorporate(owner,command);
+  edit.release();
+  assert.deepEqual(paymentRecord(owner.user,ref).receipts,original);
+  const due=corporateRecord(owner,ref);
+  assert.deepEqual([due.paid,due.balance,due.status],[total,21111,'confirmed']);
+  const manifest=()=>dailyManifest(owner.user,show)!.rows.find(row=>row.ref===ref)!;
+  const held=manifest();
+  assert.deepEqual([held.valid,held.balance,held.collect,held.active],[null,21111,false,true]);
+  assert.equal(due.cancellable,true);
+  assert.throws(()=>processAdmission(owner,{action:'inspect',entry:code,show}));
+  assert.throws(()=>corporateCode(owner,ref,before.tickets[0].id));
+  receive(ref,10000);
+  assert.throws(()=>processAdmission(owner,{action:'inspect',entry:code,show}));
+  const id=before.tickets[0].id;
+  store.prepare("UPDATE tickets SET status='cancelled' WHERE id=?").run(id);
+  try{
+    assert.throws(()=>corporateRecord(owner,ref),denied);
+    assert.throws(()=>receive(ref,11111),denied);
+  }finally{store.prepare("UPDATE tickets SET status='valid' WHERE id=?").run(id)}
+  receive(ref,11111);
+  const after=corporateRecord(owner,ref);
+  assert.deepEqual([after.paid,after.balance,after.status],[total+21111,0,'confirmed']);
+  assert.equal(manifest().valid,5);
+  assert.deepEqual(after.tickets,before.tickets);
+  assert.equal(corporateCode(owner,ref,id),code);
+  assert.equal(processAdmission(owner,{action:'inspect',entry:code,show}).record.balance,0);
+  const payments=readPayments([{id:String(after.id),amountPaid:after.paid/100}]);
+  assert.deepEqual(payments.map(p=>[p.paymentType,p.amount]),[['full_payment',total/100],['balance',100],['balance',111.11]]);
+  assert.deepEqual(paymentRecord(owner.user,ref).receipts.slice(0,1),original);
+});
+
+test('a second Direct reservation requires the current duplicate review and cannot silently reuse an override',()=>{
+  const show=6402;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-12-15','19:30','active',0,'{}','{}','{}')").run(show);
+  const original=changeCorporate(owner,direct(show)).ref!;
+  const request=direct(show);
+  assert.throws(()=>changeCorporate(owner,{...request,duplicateReview:'invented'}),denied);
+  const warning=duplicateNotice(request,original);
+  const override={...request,duplicateReview:warning.review};
+  assert.throws(()=>changeCorporate(owner,{...override,attending:'Other Guest'}),denied);
+  assert.throws(()=>changeCorporate(owner,{...override,request:randomUUID()}),denied);
+  assert.throws(()=>changeCorporate(other,override));
+  assert.equal(store.prepare('SELECT count(*) n FROM bookings WHERE show_id=?').get(show)!.n,1);
+  const second=changeCorporate(owner,override).ref!;
+  assert.notEqual(second,original);
+  assert.deepEqual(changeCorporate(owner,override),{ref:second,replay:true});
+  const changes=store.prepare("SELECT target,action FROM events WHERE action LIKE 'booking.%duplicate%' AND target IN (?,?) ORDER BY id").all(original,second);
+  assert.deepEqual(changes.map(c=>[c.target,c.action]),[[original,'booking.potential-duplicate-prevented'],[second,'booking.duplicate-warning-overridden']]);
+  assert.equal(store.prepare('SELECT count(*) n FROM bookings WHERE show_id=?').get(show)!.n,2);
+});
+
+test('priced Corporate checkout redeems one promotion on the discounted subtotal and settles only applied amounts',()=>{
+  const {preview,quote,usage}=mixedInvoice(6403);
+  const priced=reviewAllocation(owner,{...preview(),option:'deposit'});
+  const command={...quote(),option:'deposit',basis:'online',allocationProof:priced.proof};
+  const ref=changeCorporate(owner,command).ref!;
+  assert.equal(changeCorporate(owner,command).replay,true);
+  const before=corporateRecord(owner,ref);
+  assert.deepEqual([before.state.total,before.paid,before.balance,before.state.discount,usage().redemptionCount],
+    [561938,220000,341938,55500,1]);
+  assert.equal(readPayments([{id:String(before.id),amountPaid:2200}])[0].amount,2200);
+  receive(ref,before.balance);
+  assert.equal(corporateRecord(owner,ref).tickets.length,6);
+  assert.equal(usage().redemptionCount,1);
+});
+
+test('a fully discounted unsplit Corporate staff order with priced add-ons records platform completion only',()=>{
+  const show=6404,{preview,usage}=mixedInvoice(show,100);
+  const input={...preview(),guests:4,allocations:[{zoneId:'golden-circle',paidPax:4,complimentaryPax:0}],
+    option:'full',extras:[meal]};
+  assert.throws(()=>reviewAllocation(owner,{...preview(),option:'full'}),denied);
+  assert.throws(()=>reviewAllocation(owner,{...input,option:undefined}),denied);
+  const priced=reviewAllocation(owner,input);
+  assert.equal(priced.total,0);
+  assert.deepEqual(priced.checkout,{option:'full',payment:0,fee:0,fullOnly:false});
+  const command={...direct(show),...input,action:'create',basis:'online',seating:[{zoneId:'golden-circle',pax:4}],
+    total:0,gratuity:0,ticket:priced.ticket,discount:priced.discount,allocationProof:priced.proof};
+  assert.throws(()=>changeCorporate(owner,{...command,basis:'invoice-outstanding'}));
+  assert.throws(()=>changeCorporate(owner,{...command,basis:'invoice-paid'}));
+  assert.throws(()=>changeCorporate(owner,{...command,discount:priced.discount-1}));
+  assert.equal(usage().redemptionCount,0);
+  const ref=changeCorporate(owner,command).ref!;
+  assert.equal(changeCorporate(owner,command).replay,true);
+  const b=corporateRecord(owner,ref);
+  assert.equal(usage().redemptionCount,1);
+  assert.deepEqual([b.state.total,b.balance,b.paid,b.tickets.length],[0,0,0,4]);
+  assert.equal(store.prepare('SELECT 1 FROM checkout_holds WHERE booking_id=?').get(b.id),undefined);
+  assert.equal(store.prepare('SELECT 1 FROM checkout_decisions WHERE booking_id=?').get(b.id),undefined);
+  const receipt=readPayments([{id:String(b.id),amountPaid:0}]);
+  assert.deepEqual(receipt.map(r=>[r.method,r.amount,r.providerGrossAmount,r.transactionFeeAmount]),[['platform',0,0,0]]);
+  assert.equal(paymentRecord(owner.user,ref).eligible,false);
+  assert.throws(()=>accountsDesk(owner,{booking:ref}),denied);
+  assert.equal(corporateBrief(owner,ref).snapshot.totalAmount,0);
+  assert.equal(corporateBrief(owner,ref).snapshot.barTabAmount,0);
+  const entry=corporateCode(owner,ref,b.tickets[0].id);
+  const inspection=processAdmission(owner,{action:'inspect',entry,show});
+  assert.equal(inspection.record.balance,0);
+  store.prepare("UPDATE receipts SET fee=1 WHERE booking_id=?").run(b.id);
+  try{
+    assert.throws(()=>processAdmission(owner,{action:'inspect',entry,show}));
+    assert.throws(()=>corporateRecord(owner,ref),denied);
+  }finally{store.prepare("UPDATE receipts SET fee=0 WHERE booking_id=?").run(b.id)}
+  assert.equal(heldDietary(owner.user).filter(r=>r.event===b.id+':booking-confirmed').length,1);
 });

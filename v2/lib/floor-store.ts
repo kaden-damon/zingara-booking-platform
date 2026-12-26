@@ -11,7 +11,7 @@ import {db, atomic, audit} from './db';
 import {bookingGuestSql} from './register-edits';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import {expectInput} from './access';
-import {attendee,contractSetProblem,chairProblem,tableSetProblem,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
+import {attendee,contractSetProblem,chairProblem,tableSetProblem,zoneCandidates,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
 import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
 import {contractPlan,staffSaleClaims,contractClaims,directCancellationClaims} from './floor-contract';
@@ -337,6 +337,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   }
   if(assignable&&canSeat){
     const stored=new Map<number,Seat[]>(),unsafe=new Set<number>();
+    const alternateZones=new Map<string,boolean>();
     const manual=readSetEvidence(show);
     for(const row of rows)if(row.setOwner!==null&&row.setOwner!==row.booking_id){
       unsafe.add(row.setOwner);
@@ -377,14 +378,17 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
       if(!seats.length){
         p.tableSet={sources,version};
         if(sources.length&&tableSetProblem(units,p,sources))delete p.tableSet;
+        if(booking.zoneReview&&p.tableSet&&ownParty===undefined&&sources.every(id=>byId.get(id)?.custom_price===null)){
+          const key=p.zone+'/'+p.guests;
+          if(!alternateZones.has(key))alternateZones.set(key,zoneCandidates(units,p).size>0);
+          if(alternateZones.get(key))p.zoneReview=true;
+        }
         if(set)continue;
       }
       p.seating={sources,seats,version};
       if(seats.length&&(p.source!==undefined||chairProblem(units,p,seats)||
         sources.some(id=>!seats.some(s=>s.table===id))))delete p.seating;
       if(p.seating&&notes.has(p.id))p.chairNotes=notes.get(p.id);
-      if(booking.zoneReview&&p.seating&&!seats.length&&ownParty===undefined&&
-        units.some(t=>t.zone!==p.zone&&t.price==null&&seatFits(t,{...p,zone:t.zone})))p.zoneReview=true;
     }
   }
   if(canSeat&&ownParty===undefined&&(assignable||performance.buyout&&String(performance.date)>=today()&&
@@ -759,7 +763,7 @@ export function releaseDirectOnCancellation(actor:Actor,show:number,id:number,mo
   const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id');
   const before=booking.get(id),issued=tickets.all(id);
   expectInput(before&&(b.status==='pending_payment'?!issued.length:
-    b.status==='confirmed'&&issued.length===ticketCount&&issued.every(t=>t.status==='valid')),seatingChanged,409);
+    b.status==='confirmed'&&issued.length===(state.checkout&&b.balance?0:ticketCount)&&issued.every(t=>t.status==='valid')),seatingChanged,409);
   if(owned.length){
     const {revision,units,parties}=snapshot(show,actor,id);
     const zones=state.seating.map(z=>({zone:z.zoneId,guests:z.pax,

@@ -15,6 +15,7 @@ import {
 import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
 import {CorporateFields,Preference} from './corporate';
 import {ManageBooking,Settlement} from './manage';
+import {useBookingFunnel} from './funnel';
 import {CancellationTerms,CheckoutPayment,Evening,PaymentTerms} from './disclosures';
 import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
@@ -339,8 +340,9 @@ function SalesClock({observed,opensAt}:{observed:number;opensAt:string|null}) {
   </div>:null;
 }
 
-export function Journey({info,initial,scope,brands,agreement,maintenance}:{maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode}) {
+export function Journey({info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
   const router = useRouter();
+  const funnel=useBookingFunnel(funnelVersion,initial);
   const [step,setStep] = useState(0);
   const [draft,set] = useState<GuestDraft>({
     showId:0, venue:initial??'cape-town', zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
@@ -431,6 +433,8 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
     requestAnimationFrame(() => heading.current?.focus({preventScroll:false}));
   }
   function choose(show:Performance,secret=false) {
+    if(!secret&&!isSoldOut(show)&&draft.guests<info.corporateThreshold)
+      funnel('show_selected',show.venue,String(show.id));
     if (draft.showId===show.id && isSoldOut(show)===waitingList && !!draft.secret===secret) {
       move(waitingList ? 2 : 1);
       return;
@@ -452,6 +456,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
     setError(''); busy(true);
     try {
       const response = await post<{summary:Summary;version:string;corporate?:CorporatePreference}>({action:'review',draft});
+      if(response.summary.kind==='booking')funnel('guest_details_completed',draft.venue);
       key.current ||= crypto.randomUUID();
       setQuote(response); move(3);
     } catch (err) {
@@ -562,7 +567,10 @@ export function Journey({info,initial,scope,brands,agreement,maintenance}:{maint
           </>}
           <div className={s.list}>{show?.offers.map(offer => {
             const allowed = group || fits(show,offer.zone,draft.guests);
-            return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={() => update({zone:offer.zone})}>
+            return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={() => {
+              if(purchase)funnel('seating_selected',draft.venue,offer.zone);
+              update({zone:offer.zone});
+            }}>
               <span><b>{offer.name}</b><small>{group ? 'Seating preference' : !offer.open || offer.remaining<offer.min ? 'Sold out' :
                 offer.min+'–'+offer.max+' guests · '+offer.remaining+' available'}</small></span>
               <span>{!group && money(offer.price)} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>

@@ -11,7 +11,7 @@ import {db} from '../lib/db';
 import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
 import {reminderDue} from '../lib/guest-copy';
-import {changeRule,dispatch,dispatchScheduled,dryRunSchedule,rules,scheduleTicks} from '../lib/communications';
+import {changeRule,dispatch,dispatchScheduled,dryRunSchedule,rules,schedulePreview,scheduleTicks} from '../lib/communications';
 
 process.env.Z2_MEMORY='1';
 const store=db();
@@ -42,6 +42,15 @@ const changes=()=>store.prepare('SELECT total_changes() AS n').get()?.n;
 function toggle(topic:string,enabled:boolean){
   const current=rules().find(r=>r.topic===topic)!;
   changeRule(owner,{topic,enabled,revision:current.revision});
+}
+function restart(now:number){
+  // A separate in-memory worker restores both the switches and their audited
+  // timing revisions. No preview database or persistent files are used.
+  const tables=['environment','shows','customers','bookings','guest_orders','outbox','message_rules','message_deliveries','events','review_preferences'];
+  const rows=tables.map(table=>store.prepare('SELECT * FROM '+table).all().map(row=>Object.values(row)));
+  const fresh=execFileSync(process.execPath,['--import','tsx','tests/communications-restart.mjs'],{
+    input:JSON.stringify({rows,now}),encoding:'utf8',env:{...process.env,Z2_MEMORY:'1'}});
+  return JSON.parse(fresh);
 }
 
 test('read-only dry run requires a fresh owner and respects both release schedules including midnight rollover',()=>{
@@ -117,13 +126,7 @@ test('a bounded cohort resumes after rollback and later polls without duplicate 
   assert.equal(refs.filter(ref=>state(ref,pre)).length,0);
   assert.equal(dispatchScheduled(now+30_000).delivered,50);
   assert.equal(dryRunSchedule(owner,now+minute).workflows[0].total,3);
-  // Reopen an independent in-memory copy in a new Node process. The complete
-  // fixture stays in private pipes and no preview or persistent files are used.
-  const tables=['environment','shows','customers','bookings','guest_orders','outbox','message_rules','message_deliveries'];
-  const rows=tables.map(table=>store.prepare('SELECT * FROM '+table).all().map(row=>Object.values(row)));
-  const fresh=execFileSync(process.execPath,['--import','tsx','tests/communications-restart.mjs'],{
-    input:JSON.stringify({rows,now:now+minute}),encoding:'utf8',env:{...process.env,Z2_MEMORY:'1'}});
-  assert.deepEqual(JSON.parse(fresh),[3,0]);
+  assert.deepEqual(restart(now+minute),[3,0]);
   assert.equal(dispatchScheduled(now+minute).delivered,3);
   assert.equal(dispatchScheduled(now+minute).delivered,0);
   assert.ok(refs.every(ref=>state(ref,pre)?.attempts===1));
@@ -151,4 +154,96 @@ test('invalid contacts are forecast without claims and failed reminders must sat
   assert.match(String(state(second.ref,pre)?.reason),/schedule/);
   assert.equal(state(second.ref,pre)?.attempts,2);
   assert.deepEqual(store.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+const reviewRule=()=>rules().find(r=>r.topic===review)!;
+test('only the current owner can adjust review timing, without activating a disabled rule or changing the pre-show lead',()=>{
+  toggle(review,false);
+  const before=reviewRule();
+  assert.equal(before.timingOffsetDays,1);
+  const valid={topic:review,enabled:false,revision:before.revision,timingOffsetDays:7};
+  assert.throws(()=>changeRule(reviewer,valid),{status:403});
+  for(const invalid of [null,false,0,-1,1.5,8,'2',[1],NaN,Infinity])
+    assert.throws(()=>changeRule(owner,{...valid,timingOffsetDays:invalid}),{status:400});
+  const reminder=rules().find(r=>r.topic===pre)!;
+  assert.throws(()=>changeRule(owner,{...reminder,timingOffsetDays:2}),{status:400});
+  const unrelated=rules().find(r=>r.topic==='booking-confirmation')!;
+  assert.throws(()=>changeRule(owner,{...unrelated,timingOffsetDays:1}),{status:400});
+  let checks=0;
+  assert.throws(()=>changeRule({...owner,checkFresh(){if(++checks===2)throw Error('revoked')}},valid),/revoked/);
+  assert.deepEqual(reviewRule(),before);
+  changeRule(owner,valid);
+  assert.throws(()=>changeRule(owner,valid),{status:409});
+  const saved=reviewRule();
+  assert.deepEqual([saved.enabled,saved.activation,saved.revision,saved.timingOffsetDays],[false,0,before.revision+1,7]);
+  const changesBefore=changes();
+  changeRule(owner,{...valid,revision:saved.revision});
+  assert.equal(changes(),changesBefore);
+  assert.deepEqual(rules().find(r=>r.topic===pre),reminder);
+  assert.equal(dryRunSchedule(owner).workflows[1].timingOffsetDays,7);
+  changeRule(owner,{...valid,revision:saved.revision,timingOffsetDays:1});
+});
+
+test('saved delay follows the exact performance boundary, not the edit time, and a restarted worker cannot duplicate or backfill',t=>{
+  toggle(pre,false);toggle(review,false);
+  const prior=buy('2099-04-13'),live=buy('2099-04-14','johannesburg'),optedOut=buy('2099-04-14','cape-town','skip-review');
+  store.exec("INSERT INTO review_preferences VALUES('skip-review',0,1)");
+  const activation=slot('2099-04-13')+1;
+  t.mock.timers.enable({apis:['Date'],now:activation});
+  toggle(review,true);
+  const before=reviewRule();
+  assert.equal(before.activation,activation);
+  assert.equal(dispatchScheduled(activation).delivered,6);
+  // Save after the performance, while still inside the original first day.
+  const showTime=slot(live.date);
+  t.mock.timers.setTime(showTime+minute);
+  changeRule(owner,{topic:review,revision:before.revision,enabled:true,timingOffsetDays:7});
+  const saved=reviewRule();
+  assert.deepEqual([saved.enabled,saved.activation,saved.timingOffsetDays],[true,activation,7]);
+  const history=store.prepare("SELECT actor,data FROM events WHERE target=? AND action='notification.changed' ORDER BY id DESC LIMIT 1").get(review)!;
+  const event=JSON.parse(String(history.data));
+  assert.deepEqual([history.actor,event.activation,event.revision,event.previousTimingOffsetDays,event.timingOffsetDays],
+    [owner.user.id,activation,saved.revision,1,7]);
+  const due=showTime+7*day;
+  for(const when of [showTime+day+6*minute,due-day+6*minute,due-1]){
+    assert.equal(schedulePreview(owner.user,when).reviews,0);
+    assert.equal(dispatchScheduled(when).delivered,0);
+  }
+  assert.equal(schedulePreview(owner.user,due).reviews,2);
+  assert.equal(schedulePreview(owner.user,due+day-1).reviews,2);
+  assert.equal(schedulePreview(owner.user,due+day).reviews,0);
+  const tick=due+6*minute; // 19:31 SAST is first eligible on the 19:37 review run.
+  assert.equal(dispatchScheduled(tick-1).delivered,0);
+  const changed=changes();
+  const summary=dryRunSchedule(owner,tick).workflows[1];
+  assert.deepEqual([summary.timingOffsetDays,summary.total,summary.eligible,summary.suppressed],[7,2,1,1]);
+  assert.equal(changes(),changed);
+  assert.deepEqual(restart(tick),[1,0]);
+  assert.deepEqual(dispatchScheduled(tick),{delivered:1,suppressed:1,failed:0});
+  assert.equal(state(live.ref,review)?.state,'delivered');
+  assert.equal(state(optedOut.ref,review)?.state,'suppressed');
+  assert.equal(state(prior.ref,review),undefined);
+  assert.equal(dispatchScheduled(tick).delivered,0);
+  assert.equal(store.prepare('SELECT count(*) n FROM review_invitations WHERE ref=?').get(live.ref)?.n,1);
+  changeRule(owner,{topic:review,revision:saved.revision,enabled:true,timingOffsetDays:1});
+  changeRule(owner,{topic:review,revision:reviewRule().revision,enabled:true,timingOffsetDays:7});
+  assert.equal(dryRunSchedule(owner,tick+minute).workflows[1].total,0);
+  toggle(review,false);
+});
+
+test('disabling and re-enabling keeps the selected delay and excludes shows before the new activation',t=>{
+  const prior=buy('2099-05-01'),next=buy('2099-05-02');
+  t.mock.timers.enable({apis:['Date'],now:slot(prior.date)-day});
+  changeRule(owner,{topic:review,revision:reviewRule().revision,enabled:true,timingOffsetDays:3});
+  dispatchScheduled(Date.now());
+  t.mock.timers.setTime(slot(prior.date)+1);
+  toggle(review,false);
+  assert.equal(reviewRule().activation,0);
+  toggle(review,true);
+  const current=reviewRule();
+  assert.deepEqual([current.activation,current.timingOffsetDays],[Date.now(),3]);
+  assert.equal(dispatchScheduled(slot(prior.date)+3*day+6*minute).delivered,0);
+  assert.equal(dispatchScheduled(slot(next.date)+3*day+6*minute).delivered,1);
+  assert.equal(state(prior.ref,review),undefined);
+  assert.equal(state(next.ref,review)?.state,'delivered');
 });

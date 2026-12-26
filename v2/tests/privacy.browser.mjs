@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {api} from './qa-browser.mjs';
 export async function privacyCheck(page){
+  let events=0;
+  const observed=request=>{if(new URL(request.url()).pathname==='/api/book/funnel')events++};
+  page.on('request',observed);
   const response=await page.goto('/book');
   assert.equal(response.headers()['x-z2-qa'],'1');
   const footer=page.locator('footer').filter({has:page.getByRole('button',{name:/ALL|PREFERENCES/})});
@@ -31,5 +34,9 @@ export async function privacyCheck(page){
   assert.equal(await category(/Marketing/).isChecked(),true);
   await category(/Marketing/).uncheck();await category(/Analytics/).uncheck();
   await click('SAVE PREFERENCES');
-  console.log('Essential-only, independent optional choices, withdrawal and server consent reset passed');
+  page.off('request',observed);
+  assert.equal(events,0,'Owner QA must never emit optional activity');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('z2.qa.anonymous-visit')===null&&
+    sessionStorage.getItem('z2.qa.anonymous-journey')===null),true);
+  console.log('Essential-only, independent choices, withdrawal, consent reset and owner traffic exclusion passed');
 }

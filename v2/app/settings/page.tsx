@@ -10,8 +10,8 @@ import {requireActor} from '../../lib/auth';
 import {previewGrants,canPreview} from '../../lib/scam-access';
 import {scamRetentionProposal} from '@/lib/scamReports';
 import {PreviewGrant,VerificationCleanup} from './preview';
-import {securityActivity,venueSales} from '../../lib/settings';
-import {VenueForm,EndSessions} from './settings';
+import {securityActivity,venueSales,familyRate} from '../../lib/settings';
+import {VenueForm,EndSessions,FamilyRateForm} from './settings';
 import s from '../desk.module.css';
 
 export default async function Settings(){
@@ -26,6 +26,12 @@ export default async function Settings(){
     <h2>Public booking windows</h2>
     <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
       <VenueForm key={venue} initial={venueSales(user,venue)}/>)}</div>
+    {user.id==='owner'&&<section id="family-rate">
+      <h2>Friends &amp; Family</h2>
+      <p className={s.sub}>Optional staff-only rate for future manual bookings. Existing bookings keep their agreed price.</p>
+      <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
+        <FamilyRateForm key={venue} initial={familyRate(user,venue)}/>)}</div>
+    </section>}
     {user.id==='owner'&&(['cape-town','johannesburg'] as const).map(venue=>{
       const desk=phraseDesk(user,venue);
       return <Phrases key={venue+'-'+desk.revision} desk={desk}/>;

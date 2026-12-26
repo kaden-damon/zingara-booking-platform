@@ -27,7 +27,10 @@ function health(store,clean){
   assert.equal(store.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   assert.equal(store.prepare('PRAGMA foreign_key_check').all().length,0);
   const known=store.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r=>r.name);
-  assert.deepEqual(known.sort(),[...operational,...authentication].sort(),'Review new tables before backing up');
+  // Consented local QA traffic is optional. Preserve only its empty schema.
+  const excluded=known.includes('website_events')?['website_events']:[];
+  assert.deepEqual(known.sort(),[...operational,...authentication,...excluded].sort(),'Review new tables before backing up');
+  if(clean)for(const name of excluded)assert.equal(store.prepare('SELECT count(*) n FROM '+name).get().n,0);
   if(clean)for(const name of authentication)assert.equal(store.prepare('SELECT count(*) n FROM '+name).get().n,0);
   const data={};
   for(const table of operational){

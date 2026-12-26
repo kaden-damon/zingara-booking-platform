@@ -10,11 +10,14 @@ import {db} from './db';
 import {directTableFit} from './floor-store';
 import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {expectInput,todaySA,type Access} from './access';
-import {settings} from './availability';
+import {settings,requiresFullPayment} from './availability';
+import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
+import {canOverrideTwoSeaterLimit} from '@/lib/twoSeaterOverrideServer';
 import {activeClaim} from './checkout-holds';
-import {calendarRevisionSql} from './calendar-public';
-import {assertStaff,canStaff,staffVenues} from './staff';
+import {calendarRevisionSql,effectivePricingSql} from './calendar-public';
+import {assertStaff,canStaff,staffVenues,staffAuthority} from './staff';
 import {quoteDesk} from './quotes';
+import {staffPrices} from './staff-pricing';
 import {packagesFor} from './buyout-packages';
 import type {CorporatePreference} from './corporate-request';
 import {cancelledDirect,changed,contract,digest,exists,expiredCorporate,verifyCorporateBooking,type Split} from './corporate-proof';
@@ -46,9 +49,10 @@ function contacts(venue:Venue,search:string){
 }
 
 export function corporateShow(user:Actor,id:number,exclude=0,operational=false,retained:Split[]=[]){
-  const show=db().prepare(`SELECT id,venue,date,time,status,buyout,${calendarRevisionSql} revision FROM shows WHERE id=?`)
-    .get(id) as unknown as Show;
-  expectInput(show,changed,404);
+  const row=db().prepare(`SELECT id,venue,date,time,status,buyout,${calendarRevisionSql} revision,${effectivePricingSql()} pricing FROM shows WHERE id=?`)
+    .get(id) as unknown as Show&{pricing:string};
+  expectInput(row,changed,404);
+  const {pricing,...show}=row;
   assertStaff(user,'bookings:manage',show.venue);
   const policy=getInternalShowBookingDecision({status:show.status,hasActiveBuyout:!!show.buyout});
   const future=Date.parse(show.date+'T'+show.time+'+02:00')>Date.now();
@@ -64,12 +68,14 @@ export function corporateShow(user:Actor,id:number,exclude=0,operational=false,r
     if(!operational)return false;
     return parts.some((part:{pax:number})=>!Number.isSafeInteger(part?.pax))||!!validateCorporateZoneEntitlements(parts,c.partySize);
   });
-  const tables=operational?recoveryUnits(id):[];
+  const sale=operational&&!exclude;
+  const tables=operational?recoveryUnits(id,sale):[];
   const config=settings();
   function section(zone:Zone){
     const capacity=getConfiguredZoneMaxSeats(config,{id:zone});
     const {baseSellableRemaining,operationalRemaining}=resolveZoneCapacityState({bookings:claims,showId:String(show.id),zoneId:zone,tables,baseCapacity:capacity});
-    return {zone,capacity,remaining:unknown?0:baseSellableRemaining,operational:unknown?0:operationalRemaining};
+    return {zone,capacity,remaining:unknown?0:sale?operationalRemaining:baseSellableRemaining,
+      operational:unknown?0:operationalRemaining,base:unknown?0:baseSellableRemaining};
   }
   const sections=getEnabledSeatingZones(config).filter(z=>Object.hasOwn(zones,z.id)).map(z=>section(z.id as Zone));
   // The existing Corporate editor can keep or remove an already-held disabled
@@ -78,7 +84,10 @@ export function corporateShow(user:Actor,id:number,exclude=0,operational=false,r
   const allocationSections=retained.length?[...sections,...carried.map(a=>section(a.zoneId))]
     .map(s=>({...s,remaining:s.operational})):[];
   const prices=canStaff(user,'bookings:reconcile',show.venue),manage=canStaff(user,'settings:manage',show.venue);
-  return {...show,sections,allocationSections,prices,manage,plan:canStaff(user,'tables:manage',show.venue),future,
+  const fullOnly=requiresFullPayment(show.date,normalizeShowCustomPricing(JSON.parse(pricing)));
+  const pairLimit=claims.filter(r=>r.partySize===2).length>=TWO_SEATER_BOOKING_LIMIT;
+  return {...show,sections,allocationSections,prices,manage,fullOnly,pairLimit,
+    pairOverride:pairLimit&&canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),plan:canStaff(user,'tables:manage',show.venue),future,
     direct:future&&!show.buyout&&policy.allowed&&(!policy.requiresManagementApproval||prices),
     restricted:policy.requiresManagementApproval,
     buyoutAllowed:future&&!show.buyout&&manage&&isCorporateBuyoutShowEligible(show.status,user.role==='owner'),
@@ -118,7 +127,7 @@ export function corporateCreate(access:Access,showId?:number,enquiry?:string,sea
     .all(JSON.stringify(scope),todaySA()).map(row=>({...row})) as unknown as Show[];
   const selected=showId??source?.show??choices.find(c=>c.status==='active'&&!c.buyout&&Date.parse(c.date+'T'+c.time+'+02:00')>Date.now())?.id;
   expectInput(selected&&choices.some(c=>c.id===selected),'Choose an available performance.',409);
-  const show=corporateShow(user,selected);
+  const show=corporateShow(user,selected,0,!source);
   const query=source?.email??search.trim().slice(0,160);
   const directory=contacts(show.venue,query);
   const matches=directory.filter(c=>!source||(c.name===source.name&&c.email.toLowerCase()===source.email.toLowerCase()&&
@@ -126,7 +135,7 @@ export function corporateCreate(access:Access,showId?:number,enquiry?:string,sea
   const packages=show.manage?packagesFor(show.venue):[];
   const version=digest([show.version,source?.signature]);
   access.check();
-  return {show,choices,source,today:todaySA(),search:query,contacts:matches.slice(0,50),more:matches.length>50,packages,version};
+  return {show,choices,source,rates:!source&&show.direct?staffPrices(user,show):[],today:todaySA(),search:query,contacts:matches.slice(0,50),more:matches.length>50,packages,version};
 }
 
 export function readCorporate(access:Access,ref:string,desk=false){
@@ -175,7 +184,7 @@ export function corporateRecord(access:Access,ref:string){
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
   const cancellable=active&&!state.buyout&&!show.buyout&&!origin.corporatePaymentExpiredAt&&!details.valueAllocation&&
-    !['archived','venue_closure'].includes(show.status)&&tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid');
+    !['archived','venue_closure'].includes(show.status)&&tickets.length===(b.balance&&!state.issuedTickets?0:b.guests)&&tickets.every(t=>t.status==='valid');
   return {ref,show,version,cancelled,cancellable,recovery,canReseat,increase,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,

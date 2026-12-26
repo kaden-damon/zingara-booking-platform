@@ -257,7 +257,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
   const corporate=b.source==='corporate-direct'?verifyCorporateBooking(b.id):null;
   expectInput(refFormat.test(b.ref)||corporate?.buyout&&buyoutRef.test(b.ref),missing,404);
   if(corporate){
-    expectInput(b.payment==='fully_paid'&&b.balance===0&&b.paid===b.total&&b.total>0&&
+    expectInput(b.payment==='fully_paid'&&b.balance===0&&b.paid===b.total&&(b.total>0||corporate.zeroPromo)&&
       !!b.buyout===corporate.buyout&&corporate.ticketCount>0&&
       (corporate.buyout?corporate.ticketCount<=b.guests:corporate.ticketCount===b.guests),denied,409);
   }else verifyPayment(b,receipts,amendment,allowPending);

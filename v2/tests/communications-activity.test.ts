@@ -6,6 +6,10 @@ import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {db} from '../lib/db';
 import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
+import {personFields,companyFields} from '../lib/customer-fields';
+import {changeCustomer} from '../lib/customers';
+import {corporateCreate} from '../lib/corporate-desk';
+import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
 import {activityDesk,updateActivity} from '../lib/communications-activity';
 import {placeGuest,reviewGuest} from '../lib/guest';
 import type {GuestDraft} from '../lib/guest-types';
@@ -123,4 +127,62 @@ test('mark one, mark visible and trigger visibility are private to the current g
   store.prepare("UPDATE auth_accounts SET version=version+1 WHERE id='office'").run();
   assert.equal(activityDesk(office.user),null);
   assert.throws(()=>updateActivity(office,mark),{status:403});
+});
+
+test('verified Corporate checkout alerts are local, venue and preference scoped, and separate from later bank receipts',()=>{
+  const clerk=staff('clerk','box-office-staff');
+  updateActivity(clerk,{action:'activity-preference',topic:'payment-received',enabled:false,revision:feed(clerk).revision});
+  const blank=(fields:Record<string,string>)=>Object.fromEntries(Object.keys(fields).map(k=>[k,'']));
+  const base={action:'create',id:null,revision:0,venue};
+  const firm=changeCustomer(owner,{...base,tab:'companies',request:randomUUID(),
+    values:{...blank(companyFields),legalName:'Fictional Media'}});
+  const person=changeCustomer(owner,{...base,tab:'customers',request:randomUUID(),
+    values:{...blank(personFields),name:'Lia Snow',email:'lia@example.invalid',mobile:'+27824445555'}});
+  changeCustomer(owner,{tab:'customers',id:person.id,action:'link',request:randomUUID(),revision:1,companyRevision:1,company:firm.id});
+  for(const option of ['full','deposit'] as const){
+    const show=option==='full'?3:4;
+    store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30','active',0,'{}','{}','{}')").run(show,'2099-11-0'+show);
+    const d=corporateCreate(owner,show,undefined,'lia@example.invalid');
+    const selection={show,version:d.version,guests:4,option,extras:[],
+      allocations:[{zoneId:'golden-circle',paidPax:3,complimentaryPax:1,complimentaryCategory:'media'}]};
+    const review=reviewAllocation(owner,{...selection,action:'review-allocation'});
+    const {ticket,discount,gratuity,total}=review;
+    const command={...selection,ticket,discount,gratuity,total,action:'create',request:randomUUID(),allocationProof:review.proof,
+      contact:d.contacts[0].key,search:d.search,attending:'',requests:'',ageVersion:ageRestrictionPolicy.version,
+      consent:true,basis:'online',seating:[{zoneId:'golden-circle',pax:4}]};
+    const {ref}=changeCorporate(owner,command);
+    assert.ok(ref);
+    assert.equal(changeCorporate(owner,command).replay,true);
+    const notices=(who=manager)=>feed(who).items.filter(item=>item.link==='/bookings?selected='+ref);
+    assert.deepEqual(notices().map(i=>i.topic),['payment-received','new-booking']);
+    assert.deepEqual(notices(clerk).map(i=>i.topic),['new-booking']);
+    assert.deepEqual(notices(other),[]);
+    assert.deepEqual(notices(floor),[]);
+    assert.equal(JSON.stringify(notices()).includes('example.invalid'),false);
+    const id=notices()[1].id;
+    updateActivity(manager,{action:'mark-read',id});
+    if(option==='deposit'){
+      const due=paymentRecord(owner.user,ref);
+      const receipt={confirmed:true,note:'Fictional deposit balance',ref,version:due.version,
+        amount:(Number(due.booking.balance)/100).toFixed(2),bank:randomUUID(),request:randomUUID(),received:'2026-01-01'};
+      recordEft(owner,receipt);
+      recordEft(owner,receipt);
+      assert.deepEqual(notices().map(i=>i.topic),['payment-received','payment-received','new-booking']);
+      assert.deepEqual(notices(clerk).map(i=>i.topic),['new-booking']);
+    }
+    const saved=notices();
+    assert.ok(saved.find(i=>i.id===id)?.read);
+    store.exec('SAVEPOINT broken_receipt');
+    try{
+      store.prepare('UPDATE receipts SET fee=fee+1 WHERE id=(SELECT min(r.id) FROM receipts r JOIN bookings b ON b.id=r.booking_id WHERE b.ref=?)').run(ref);
+      assert.deepEqual(notices(clerk),[]);
+      assert.deepEqual(notices(),[]);
+    }finally{store.exec('ROLLBACK TO broken_receipt; RELEASE broken_receipt')}
+    assert.deepEqual(notices(),saved);
+    const preview=manageBooking(owner,{ref,action:'cancellation-preview'},true);
+    assert.ok('revision' in preview);
+    manageBooking(owner,{ref,action:'cancel',reason:'Fictional activity check',revision:preview.revision,request:randomUUID()},true);
+    assert.equal(notices()[0].topic,'booking-cancelled');
+    assert.deepEqual(notices().slice(1),saved);
+  }
 });

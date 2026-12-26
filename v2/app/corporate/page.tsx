@@ -60,7 +60,8 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
         <div className={s.tile}><span>Received</span><strong>{money(paid)}</strong></div>
         {!state.released&&<div className={s.tile}><span>{record.cancelled?'Original balance':'Outstanding'}</span><strong>{money(balance)}</strong></div>}
       </div>
-      <p>{record.cancelled?'Cancelled':state.basis!=='unpaid'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
+      <p>{record.cancelled?'Cancelled':state.checkout?(balance?'Deposit received':!state.total?'Promotion applied':'Paid in full'):state.basis!=='unpaid'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
+        {!!state.checkout?.payment&&<> · Local checkout {money(state.checkout.payment)} · Transaction fee {money(state.checkout.fee)}</>}
         {' · '}Tickets {money(state.ticket)} · Discount {state.promotion?.code} {money(state.discount)} · Gratuity {money(state.gratuity)}</p>
       {!state.released&&!record.recovery&&!record.cancelled&&record.followup&&<details>
         <summary>{record.paymentStatus==='payment-received'?'Payment received':

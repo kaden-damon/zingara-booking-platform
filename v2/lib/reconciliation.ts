@@ -1,3 +1,4 @@
+import {verifyCorporateSettlement} from './corporate-proof';
 import {verifyStaffSale} from './staff-sale-proof';
 import {assertStaff,staffVenues} from './staff';
 import {expectInput,type Access} from './access';
@@ -69,10 +70,13 @@ function sources(venue:Venue,refs:string[]|null){
     LEFT JOIN events e ON e.target=b.ref AND e.action=${links?"CASE WHEN a.link IS NULL THEN 'booking.created' ELSE 'booking.settled' END":"'booking.created'"} AND json_extract(e.data,'$.receipt')=r.id
     WHERE s.venue=? AND b.imported=0 AND (
       (b.source='online' AND json_extract(b.details,'$.bookingOrigin')='customer_public') OR
+      (b.source='corporate-direct' AND b.total>0 AND json_extract(b.details,'$.corporatePaymentBasis')='online'
+        AND json_extract(b.details,'$.bookingOrigin')='admin_staff') OR
       (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid') AND json_extract(b.details,'$.bookingOrigin')='admin_staff'))
     ${reference} ORDER BY b.id DESC,r.id ${refs?'':'LIMIT 50'}`)
     .all(venue,...(refs?[JSON.stringify(refs)]:[]));
   return rows.map(row=>{
+    if(row.source==='corporate-direct')verifyCorporateSettlement(Number(row.booking));
     if(row.source==='admin')verifyStaffSale(Number(row.booking),true);
     // Use the separate transaction identity. Never export a link or guest request key.
     const r=row.link_gross!==null?{...row,transaction_id:row.settlement,gross:row.link_gross,decided:row.paid_at,outcome:'approved'}:row;

@@ -4,15 +4,17 @@ import {useRouter} from 'next/navigation';
 import type {dryRunSchedule} from '../../lib/communications';
 import s from '../desk.module.css';
 
-export function MessageAction({body,label}:{body:Record<string,unknown>,label:string}){
+export function MessageAction({body,label,review}:{body:Record<string,unknown>,label:string,review?:{days:number;enabled:boolean}}){
   const router=useRouter();
+  const [days,setDays]=useState(review?.days);
   const [refreshing,transition]=useTransition();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
-  async function run(){
+  async function run(timingOnly=false){
     if(busy||refreshing)return;
     setBusy(true);setError('');setMessage('');
     try{
-      const response=await fetch('/api/communications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const payload=review?{...body,timingOffsetDays:days,enabled:timingOnly?review.enabled:body.enabled}:body;
+      const response=await fetch('/api/communications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       if([401,403].includes(response.status)){setError('reauth');return}
       const result=await response.json();
       if(!response.ok)setError(result.error);
@@ -22,7 +24,15 @@ export function MessageAction({body,label}:{body:Record<string,unknown>,label:st
     finally{setBusy(false)}
   }
   return <div className={s.actions}>
-    <button className={body.action==='dispatch'?'primary':'secondary'} onClick={run} disabled={busy||refreshing}>{busy||refreshing?'Updating…':label}</button>
+    {review&&<label className={s.sub}>Days after show
+      <select className="field" value={days} disabled={busy||refreshing} onChange={e=>setDays(Number(e.target.value))}>
+        {[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n}</option>)}
+      </select>
+    </label>}
+    {review&&days!==review.days&&<button className="secondary" onClick={()=>run(true)}
+      disabled={busy||refreshing}>Save timing</button>}
+    <button className={body.action==='dispatch'?'primary':'secondary'} onClick={()=>run()}
+      disabled={busy||refreshing}>{busy||refreshing?'Updating…':label}</button>
     {message&&<span role="status" className={s.sub}>{message}</span>}
     {error==='reauth'?<a href="/login?reauth=1" className={s.link} target="_blank" rel="noopener">Sign in again before continuing ↗</a>:
       error&&<span role="alert" className={s.error}>{error}</span>}
@@ -60,7 +70,8 @@ export function ScheduleCheck(){
       {report.workflows.map(row=><div className={s.row} key={row.topic}>
         <div>
           <b>{row.topic==='pre-show'?'Pre-show reminders':'Review invitations'}</b>
-          <small>{row.enabled?'Next scheduled check at '+clock(row.next)+' SAST':'Off'}</small>
+          <small>{row.enabled?'Next scheduled check at '+clock(row.next)+' SAST':'Off'}
+            {row.topic==='post-show-review'&&' · '+row.timingOffsetDays+(row.timingOffsetDays===1?' day':' days')+' after show'}</small>
           {Object.entries(row.reasons).map(([reason,count])=><small key={reason}>{reason} · {count}</small>)}
         </div>
         {row.enabled&&<p>{row.eligible} eligible · {row.suppressed} suppressed · {row.failed} failed · {row.pending} remaining</p>}

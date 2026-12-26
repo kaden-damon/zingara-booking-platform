@@ -5,6 +5,7 @@ import {type Access,expectInput,validDate} from './access';
 import type {Venue} from './common';
 import {db} from './db';
 import {parseForecast,reportBookings} from './forecast';
+import {managementConversion} from './website-conversion';
 
 type Dataset=ManagementAnalyticsDataset;
 
@@ -66,6 +67,7 @@ export function managementAnalytics(access:Access,input:unknown){
     const asOf=new Date();
     const bookings=reportBookings(shows.map(s=>s.id),filters,asOf.getTime(),evidence);
     const customers=profiles(bookings,locations);
+    const conversion=managementConversion(access,{from:bookingCreatedFrom,to:bookingCreatedTo,venue:selected.venue},evidence.payments);
     store.exec('COMMIT');
     const dataset:Dataset={asOf:asOf.toISOString(),shows,bookings,customers,payments:evidence.payments,
       capacityByVenue:{'cape-town':capacity,johannesburg:capacity}};
@@ -75,7 +77,7 @@ export function managementAnalytics(access:Access,input:unknown){
     const unknown=activityBookings.filter(b=>!known.has(b.customerId)).length;
     const snapshot=activityBookings.filter(b=>evidence.snapshot.has(b.id)).length;
     access.check();
-    return {activity,selected,permitted,options,core,dayOfWeek,highlights,leadTime,midweekVsWeekend,
+    return {activity,selected,permitted,options,core,dayOfWeek,highlights,leadTime,midweekVsWeekend,conversion,
       payments,performanceDemand,performanceMonths,seatingDemand,sourceAnalysis,unknown,snapshot};
   }catch(error){
     if(store.isTransaction)store.exec('ROLLBACK');

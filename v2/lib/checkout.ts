@@ -34,11 +34,24 @@ export function installCheckout(){
   CREATE TRIGGER IF NOT EXISTS decision_fixed BEFORE UPDATE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision immutable'); END;`);
   installOverrides();
 }
-export function holdOrder(id:number,summary:Summary,now=Date.now()){
+export function holdOrder(id:number,summary:Pick<Summary,'payment'|'fee'>,now=Date.now()){
   expectInput(db().isTransaction,unavailable,409);
   installCheckout();
   db().prepare('INSERT INTO checkout_holds VALUES(?,?,?,?,?)')
     .run(id,now,now+publicPaymentHoldMinutes*60_000,summary.payment,summary.fee);
+}
+
+// Immediate in-process settlement is available only on the isolated staff path.
+// Its transaction identity is for local reconciliation only.
+export function settleStaffCheckout(id:number,amounts:Pick<Summary,'payment'|'fee'>,now:number){
+  expectInput(process.env.Z2_LOCAL==='1'||process.env.Z2_QA==='1'||process.env.Z2_MEMORY==='1','Local checkout only.',403);
+  const {payment,fee}=amounts;
+  expectInput(db().isTransaction&&Number.isSafeInteger(payment)&&payment>0&&Number.isSafeInteger(payment+fee)&&
+    Math.round(calculatePayFastTransactionAmounts(payment/100).transactionFeeAmount*100)===fee,unavailable,409);
+  holdOrder(id,amounts,now);
+  const transaction=randomUUID();
+  db().prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)").run(id,transaction,payment+fee,now);
+  return transaction;
 }
 
 function release(id:number,ref:string,reason:'expired'|'failed'|'cancelled',now:number){

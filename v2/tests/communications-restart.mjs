@@ -8,7 +8,7 @@ const db=ledger();
 assert.equal(db.prepare('PRAGMA database_list').get()?.file,'');
 installCommunications();
 const {rows,now}=JSON.parse(readFileSync(0,'utf8'));
-for(const [index,table] of ['environment','shows','customers','bookings','guest_orders','outbox','message_rules','message_deliveries'].entries()){
+for(const [index,table] of ['environment','shows','customers','bookings','guest_orders','outbox','message_rules','message_deliveries','events','review_preferences'].entries()){
   const width=db.prepare('PRAGMA table_info('+table+')').all().length;
   const add=db.prepare('INSERT INTO '+table+' VALUES('+Array(width).fill('?').join(',')+')');
   for(const values of rows[index])add.run(...values);

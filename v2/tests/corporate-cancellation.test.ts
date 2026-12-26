@@ -8,7 +8,10 @@ import {installAuth} from '../lib/auth-store';
 import {changeStaff} from '../lib/staff';
 import {personFields,companyFields} from '../lib/customer-fields';
 import {changeCustomer} from '../lib/customers';
-import {changeCorporate} from '../lib/corporate-office';
+import {importHistory,reconciliationDesk,sampleHistory} from '../lib/reconciliation';
+import {readPayments} from '../lib/calendar-financial';
+import {heldDietary} from '../lib/communications-dietary';
+import {changeCorporate,reviewAllocation} from '../lib/corporate-office';
 import {corporateCreate,corporateRecord} from '../lib/corporate-desk';
 import {corporateCode} from '../lib/corporate-brief';
 import {changeBookingLock} from '../lib/booking-locks';
@@ -283,4 +286,127 @@ test('cancelled paid invoice retains the exact creation EFT across evidence read
   assert.equal(refundEvidence(owner,ref).review,total);
   manageBooking(owner,review,true);
   assert.equal(cancellations(owner.user,ref)[0].notes[0].note,review.note);
+});
+
+function pricedOrder(show:number,option:'full'|'deposit',date='2099-10-10',pricing={}){
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'19:30','active',0,?,'{}','{}')").run(show,date,JSON.stringify(pricing));
+  const d=corporateCreate(desk,show);
+  const selection={show,version:d.version,guests:5,option,extras:[{id:'dietary-kosher',name:'Kosher',quantity:1,unitPrice:500}],
+    allocations:[{zoneId:'golden-circle',paidPax:2,complimentaryPax:0},
+      {zoneId:'middle-ring',paidPax:2,complimentaryPax:1,complimentaryCategory:'media'}]};
+  const review=reviewAllocation(desk,{...selection,action:'review-allocation'});
+  assert.ok(review.checkout);
+  const {ticket,discount,gratuity,total}=review;
+  return {payment:review.checkout.payment,command:{...selection,ticket,discount,gratuity,total,action:'create',
+    request:randomUUID(),allocationProof:review.proof,contact:d.contacts[0].key,search:'',attending:'',requests:'',
+    ageVersion:ageRestrictionPolicy.version,consent:true,basis:'online',seating:[{zoneId:'golden-circle',pax:2},{zoneId:'middle-ring',pax:3}]}};
+}
+
+test('Direct calendar deposit reserves five places, keeps fee separate, reconciles once and waits for the final EFT',async()=>{
+  const {command,payment}=pricedOrder(81,'deposit');
+  assert.equal(payment,4*55000);
+  for(const patch of [{option:'full'},{basis:'unpaid'},{option:undefined},{amount:1},{paid:payment},{fee:0},{eft:{}},
+    {total:command.total-1},{allocationProof:'other'},{twoSeaterOverrideReason:'not needed'}])
+    assert.throws(()=>changeCorporate(desk,{...command,...patch}));
+  assert.throws(()=>changeCorporate(other,command));
+  assert.throws(()=>changeCorporate({...desk,checkFresh(){throw Error('stale session')}},command),/stale session/);
+  const {ref}=changeCorporate(desk,command);
+  assert.ok(ref);
+  assert.equal(changeCorporate(desk,command).replay,true);
+  assert.throws(()=>changeCorporate(other,command));
+  assert.throws(()=>changeCorporate(desk,{...command,request:randomUUID()}),conflict);
+  const b=corporateRecord(desk,ref);
+  assert.deepEqual([b.paid,b.balance,b.payment,b.status,b.tickets.length],[payment,command.total-payment,'deposit_paid','confirmed',0]);
+  assert.equal(heldDietary(owner.user).filter(r=>r.event===b.id+':booking-confirmed').length,1);
+  const details=JSON.parse(String(store.prepare('SELECT details FROM bookings WHERE id=?').get(b.id)!.details));
+  assert.deepEqual([details.paymentOption,details.paymentPolicy,details.pricingProvenance.paymentModel],['deposit','standard','deposit']);
+  assert.throws(()=>processAdmission(desk,{action:'inspect',entry:ref,show:81}));
+  const rows=()=>readPayments([{id:String(b.id),amountPaid:corporateRecord(owner,ref).paid/100}]);
+  assert.deepEqual(rows().map(r=>[r.method,r.paymentType,r.amount,r.transactionFeeAmount,r.providerGrossAmount]),
+    [['isolated','deposit',payment/100,10,payment/100+10]]);
+  assert.equal(paymentRecord(owner.user,ref).correctable,null);
+  const venue='cape-town',csv=sampleHistory(owner,venue);
+  const {id}=await importHistory(owner,{venue,csv,fictional:true});
+  const match=reconciliationDesk(owner,{venue,id:String(id)}).rows.find(r=>r.ref===ref)!;
+  assert.deepEqual([match.result,match.applied,match.fee,match.gross],['matched',payment,1000,payment+1000]);
+  assert.throws(()=>recordEft(owner,eft(ref,b.balance+1)),conflict);
+  recordEft(owner,eft(ref,b.balance));
+  const settled=corporateRecord(desk,ref);
+  assert.deepEqual([settled.tickets.length,settled.balance,settled.paid],[5,0,command.total]);
+  assert.deepEqual(rows().map(r=>[r.method,r.paymentType]),[['isolated','deposit'],['eft','balance']]);
+  assert.equal(heldDietary(owner.user).filter(r=>r.event===b.id+':booking-confirmed').length,1);
+  const entry=corporateCode(desk,ref,settled.tickets[0].id);
+  assert.equal(processAdmission(desk,{action:'inspect',show:81,entry}).record.balance,0);
+  cancelOnce(preview(ref));
+  const evidence=refundEvidence(owner,ref);
+  assert.deepEqual([evidence.paid,evidence.review,evidence.fees,evidence.manual,evidence.receipts],
+    [command.total,command.total,1000,b.balance,2]);
+  assert.equal(changeCorporate(desk,command).replay,true);
+  assert.throws(()=>processAdmission(desk,{action:'inspect',show:81,entry}));
+  assert.ok(!sampleHistory(owner,venue).includes(ref));
+});
+test('Direct full checkout rolls back on ticket failure and protects the original receipt during cancellation and review',()=>{
+  const {command}=pricedOrder(82,'full','2099-10-11');
+  store.exec("CREATE TEMP TRIGGER ticket_failure BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT,'issuance unavailable'); END");
+  try{assert.throws(()=>changeCorporate(desk,command),/issuance unavailable/)}
+  finally{store.exec('DROP TRIGGER ticket_failure')}
+  assert.equal(store.prepare('SELECT 1 FROM bookings WHERE show_id=82').get(),undefined);
+  assert.equal(store.prepare('SELECT 1 FROM corporate_actions WHERE request=?').get(command.request),undefined);
+  const {ref}=changeCorporate(desk,command);
+  assert.ok(ref);
+  const b=corporateRecord(desk,ref);
+  assert.deepEqual([b.tickets.length,b.paid,b.balance,b.status],[5,command.total,0,'confirmed']);
+  assert.equal(heldDietary(owner.user).filter(r=>r.event===b.id+':booking-confirmed').length,1);
+  assert.equal(store.prepare('SELECT 1 FROM guest_orders WHERE booking_id=?').get(b.id),undefined);
+  assert.equal(paymentRecord(owner.user,ref).eligible,false);
+  const original=store.prepare('SELECT id,fee FROM receipts WHERE booking_id=?').get(b.id)!;
+  store.prepare('UPDATE receipts SET fee=0 WHERE id=?').run(original.id);
+  assert.throws(()=>corporateRecord(owner,ref),conflict);
+  assert.throws(()=>changeCorporate(desk,command),conflict);
+  store.prepare('UPDATE receipts SET fee=? WHERE id=?').run(original.fee,original.id);
+  cancelOnce(preview(ref));
+  const evidence=refundEvidence(owner,ref);
+  assert.equal(evidence.fees,1000);
+  assert.equal(evidence.manual,0);
+  store.prepare('UPDATE receipts SET fee=0 WHERE id=?').run(original.id);
+  try{assert.throws(()=>refundEvidence(owner,ref),conflict)}
+  finally{store.prepare('UPDATE receipts SET fee=? WHERE id=?').run(original.fee,original.id)}
+});
+test('Corporate checkout never accepts a deposit on NYE or a performance restricted to full payment',()=>{
+  assert.throws(()=>pricedOrder(83,'deposit','2099-12-31'),/Full payment is required/);
+  assert.throws(()=>pricedOrder(84,'deposit','2099-10-12',{enabled:true,paymentPolicy:'full-payment-only'}),/Full payment is required/);
+  const {command}=pricedOrder(85,'full','2098-12-31');
+  assert.throws(()=>changeCorporate(desk,{...command,option:'deposit'}));
+  const {ref}=changeCorporate(desk,command);
+  assert.ok(ref);
+  assert.equal(corporateRecord(owner,ref).tickets.length,5);
+});
+
+test('a new charge with existing passes preserves full collection and withdraws every identity on cancellation',()=>{
+  const ref=create(26,false,true);
+  const b=corporateRecord(owner,ref),entry=corporateCode(owner,ref,b.tickets[0].id);
+  const editor=randomUUID();
+  const lockId=changeBookingLock(owner,{action:'acquire',ref,editor}).lock!.id;
+  changeCorporate(owner,{ref,editor,lockId,request:randomUUID(),action:'amend',version:b.version,
+    ticket:101000,total:total+1000,gratuity:12500,discount:100,guests:5,seating:b.state.seating,extras:[]});
+  changeBookingLock(owner,{action:'release',ref,editor,lockId});
+  assert.throws(()=>processAdmission(owner,{action:'inspect',show:26,entry}));
+  const decision=preview(ref);
+  assert.equal(decision.policy.paidAmount,total/100);
+  const saved=cancelOnce(decision);
+  assert.deepEqual(saved.tickets,b.tickets.map(t=>({...t,status:'cancelled'})));
+  assert.equal(refundEvidence(owner,ref).review,total);
+  assert.throws(()=>processAdmission(owner,{action:'inspect',show:26,entry}));
+});
+
+test('confirmed calendar deposit cancels with no issued passes and the applied value only in manual review',()=>{
+  const {command,payment}=pricedOrder(90,'deposit','2099-11-06');
+  const ref=changeCorporate(desk,command).ref!;
+  const decision=preview(ref,desk);
+  assert.equal(decision.policy.transactionFeeAmount,10);
+  assert.equal(decision.policy.refundableAmount,payment/100);
+  const saved=cancelOnce(decision,desk);
+  assert.deepEqual([saved.tickets.length,saved.paid,saved.balance],[0,payment,command.total-payment]);
+  assert.equal(refundEvidence(owner,ref).review,payment);
+  assert.throws(()=>processAdmission(desk,{action:'inspect',entry:ref,show:90}));
 });

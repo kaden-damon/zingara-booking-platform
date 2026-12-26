@@ -49,7 +49,7 @@ export type LayoutCommand = {
 export type Command = { show: number; revision: number; key: string; edits: Edit[]; layout?:LayoutRef };
 
 export type FloorAction =
-  | {action:'move-zone';party:number;target:number;decision:'comp-upgrade'|'retain-price'|'same-price'|'charge'|'reduce';snapshot:string;confirm:true}
+  | {action:'move-zone';party:number;target:number;tables?:number[];decision:'comp-upgrade'|'retain-price'|'same-price'|'charge'|'reduce';snapshot:string;confirm:true}
   | ({action:'seats'; party:number} & Seating)
   | ({action:'table-set'|'release-set';party:number;tables:number[];reviewedPlan?:string} & TableSet)
   | ({action:'seat-note';party:number;version:string;note:string}&Seat)
@@ -88,6 +88,22 @@ function fitsBooking(t:Unit,p:Party,sources?:number[]){
 
 export const eligibleChairTable=(t:Unit,p:Party)=>fitsBooking(t,p,p.seating?.sources);
 export const eligibleSetTable=(t:Unit,p:Party)=>fitsBooking(t,p,p.tableSet?.sources);
+
+// Cross-zone moves have one destination rate. A temporary table with a
+// separate agreed price must never silently inherit the section's offer.
+export function zoneCandidates(units:Unit[],p:Party){
+  const byZone=new Map<Zone,Unit[]>();
+  for(const t of units){
+    if(t.zone===p.zone||t.price!=null||t.hidden||t.min>p.guests||t.parent||t.max<1||
+      t.capacity<1||t.status!=='available'||t.assignment!==null||t.locked!==null)continue;
+    const group=byZone.get(t.zone)??[];
+    group.push(t);
+    byZone.set(t.zone,group);
+  }
+  for(const [area,group] of byZone)
+    if(group.reduce((n,t)=>n+t.max,0)<p.guests)byZone.delete(area);
+  return byZone;
+}
 
 // An explicit set reserves complete units. Never manufacture a distribution
 // of guests or accept a set requiring an occupancy exception.

@@ -1,5 +1,6 @@
-import {randomUUID} from 'node:crypto';
 import {getGuestAllocationTotals} from '@/lib/bookingGuestAllocations';
+import {getSeatingBookingLimit} from '@/lib/seatingBookingLimits';
+import {isStandardBookingZoneGuestCountAllowed} from '@/lib/bookingSeatingAvailability';
 import {ageRestrictionPolicy,createAgePolicyAcknowledgement} from '@/lib/ageRestrictionPolicy';
 import {normalizeBookingCustomer,validateBookingCreate,getFirstBookingCreateError} from '@/lib/bookingCreateValidation';
 import {getConfiguredVenueGuestCapacity,corporatePartySizeThreshold} from '@/lib/bookingClassification';
@@ -12,19 +13,20 @@ import {captureDietaryConfirmation} from './communications-dietary';
 import {validatedPromo,confirmStaffPromo} from './promotions';
 import {staffExtraInput,staffSaleExtras} from './staff-sale-extras';
 import {resolveSaleCustomer,freezeSaleCustomer} from './staff-sale-customer';
-import {activeClaim} from './checkout-holds';
-import {readBookingContact} from './register-edits';
+import {duplicateReferences} from './staff-duplicates';
 import {TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {db,atomic,audit} from './db';
 import {expectInput,type Access} from './access';
 import {verifyTicketBooking,issueAdmissionTicket,requireTicketStorage,admissionCode} from './admission';
-import {holdOrder,installCheckout} from './checkout';
+import {settleStaffCheckout,installCheckout} from './checkout';
 import {ledger} from './guest';
 import type {Summary} from './guest-types';
 import {effectivePricingSql} from './calendar-public';
 import {settings,requiresFullPayment} from './availability';
 import {zones,type Zone} from './common';
 import {corporateShow} from './corporate-desk';
+import {resolveStaffPrice} from './staff-pricing';
+import {assignCheckoutTable} from './floor-checkout';
 import {staffDistribution} from './guest-allocations';
 import {assertPublicAvailable,assertStaffAvailable} from './maintenance';
 import {assertShow,assertStaff,staffAuthority} from './staff';
@@ -32,31 +34,12 @@ import {saleActor,saleDigest,verifyStaffSale} from './staff-sale-proof';
 
 const stale='The booking or performance changed. Review it again.';
 const check='Check the guest details, seating and payment choice.';
-function duplicateReferences(user:Access['user'],show:number,guests:number,zone:Zone,total:number,
-  customer:ReturnType<typeof normalizeBookingCustomer>){
-  const email=customer.email?.trim().toLowerCase();
-  const mobile=customer.phone?.replace(/\D/g,'').slice(-9);
-  if(!email&&!mobile)return [];
-  const active=activeClaim(Date.now());
-  const candidates=db().prepare(`SELECT b.ref FROM bookings b WHERE b.show_id=? AND b.guests=? AND b.zone=?
-    AND b.total=? AND b.archived=0 AND b.status IN ('new','confirmed','pending_payment','checked_in')${active.sql}
-    ORDER BY b.created DESC,b.id DESC`).all(show,guests,zone,total,...active.args);
-  const refs:string[]=[];
-  for(const candidate of candidates){
-    const ref=String(candidate.ref);
-    const current=readBookingContact(user,ref).values;
-    if(email?current.email.trim().toLowerCase()===email:current.phone.replace(/\D/g,'').endsWith(mobile!))refs.push(ref);
-    if(refs.length===10)break;
-  }
-  return refs;
-}
-
 export function changeStaffSale(access:Access,value:unknown){
   expectInput(value&&typeof value==='object'&&!Array.isArray(value),check);
   const {user}=access;
-  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate,customerId,customerStamp,extras,promoCode}=value as Record<string,unknown>;
+  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate,customerId,customerStamp,extras,promoCode,rateKey}=value as Record<string,unknown>;
   const pay=action==='pay';
-  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason','customerId','customerStamp','extras','promoCode',...(pay?['request','revision','allowPotentialDuplicate']:[])];
+  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason','customerId','customerStamp','extras','promoCode','rateKey',...(pay?['request','revision','allowPotentialDuplicate']:[])];
   expectInput((action==='review'||pay)&&Object.keys(value).every(k=>keys.includes(k))&&typeof show==='number'&&
     Number.isSafeInteger(show)&&show>0&&typeof guests==='number'&&Number.isSafeInteger(guests)&&guests>=1&&guests<corporatePartySizeThreshold&&
     typeof first==='string'&&typeof last==='string'&&typeof email==='string'&&typeof phone==='string'&&
@@ -87,7 +70,7 @@ export function changeStaffSale(access:Access,value:unknown){
     const creatorVersion=Number(account.version);
     const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override,
       ...(customerId!==undefined||customerStamp!==undefined?[{customerId,customerStamp}]:[]),
-      ...(Object.keys(extraInput).length?[{extras:extraInput}]:[]),...(code?[{code}]:[])];
+      ...(Object.keys(extraInput).length?[{extras:extraInput}]:[]),...(code?[{code}]:[]),...(rateKey!==undefined?[{rateKey}]:[])];
     const fingerprint=saleDigest([input,revision,!!allowPotentialDuplicate]);
     if(pay){
       expectInput(process.env.Z2_LOCAL==='1'||process.env.Z2_QA==='1'||process.env.Z2_MEMORY==='1','Local checkout only.',403);
@@ -104,22 +87,26 @@ export function changeStaffSale(access:Access,value:unknown){
       }
     }
     const linked=resolveSaleCustomer(user,show,customer,customerId,customerStamp);
-    const performance=corporateShow(user,show);
+    const performance=corporateShow(user,show,0,true);
+    const rate=resolveStaffPrice(user,performance,rateKey,allocations,guests,code);
     expectInput(performance.direct,'Select an eligible future performance.',409);
     expectInput(performance.restricted===!!approval,'Check the management approval reason for this performance.',409);
-    expectInput(performance.review.reduce((n,r)=>n+r.guests,0)+guests<=getConfiguredVenueGuestCapacity(settings()),'Not enough seats remain.',409);
+    const config=settings();
+    expectInput(performance.review.reduce((n,r)=>n+r.guests,0)+guests<=getConfiguredVenueGuestCapacity(config),'Not enough seats remain.',409);
     const limited=guests===2&&performance.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;
     if(limited)expectInput(canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),
       'You are not authorised to override the two-guest booking limit.',403);
     expectInput(limited===!!override,'Review the two-guest limit and override reason.',409);
     const {items,amount:addons}=staffSaleExtras(performance,extraInput);
-    let distribution=staffDistribution(performance,allocations,guests,addons,'standard');
+    let distribution=staffDistribution(performance,allocations,guests,addons,'standard',0,rate);
     const zone=distribution.allocations[0].zoneId as Zone;
+    if(rate)expectInput(isStandardBookingZoneGuestCountAllowed(zone,guests,
+      getSeatingBookingLimit(config,performance.venue,zone)),'Check the guest count for this seating option.',409);
     let promoRedemption;
     if(code){
       const promo=validatedPromo(code,show,zone,distribution.pricing.subtotal);
       expectInput(promo.status==='valid'&&promo.discountAmount>0,'Promo code is not valid for this booking.',409);
-      distribution=staffDistribution(performance,allocations,guests,addons,'standard',promo.discountAmount);
+      distribution=staffDistribution(performance,allocations,guests,addons,'standard',promo.discountAmount,rate);
       promoRedemption={promoCodeId:promo.promoCodeId,code:promo.code,revision:promo.revision,
         subtotalAmount:distribution.pricing.subtotal,discountAmount:distribution.pricing.discountAmount};
     }
@@ -148,11 +135,11 @@ export function changeStaffSale(access:Access,value:unknown){
     const paymentState=balance?'deposit_paid':'fully_paid';
     const provenance={agreedPricePerPerson:pricing.effectivePaidPricePerPerson,authorizedByStaffId:user.id,bookingFeeAmount:0,
       depositPerPerson:pricing.depositAmount/guests,feePolicyVersion:'payment-method-v2',paymentModel:balance?'deposit':'full',
-      source:'standard-zone'};
+      source:rate?.source??'standard-zone'};
     const policy=fullOnly?'full-payment-only':'standard';
     const customerMatch=linked?.match??'new';
     const details={bookingOrigin:'admin_staff',createdByStaffId:user.id,customer,customerMatch,promoRedemption,addons:items,pricingProvenance:provenance,
-      staffSale:distribution,guestAllocations:distribution.allocations,paymentPolicy:policy,
+      ...(rate?.table?{checkoutTable:rate.table}:{}),staffSale:distribution,guestAllocations:distribution.allocations,paymentPolicy:policy,
       agePolicyAcknowledgement:createAgePolicyAcknowledgement(at),termsAcceptedAt:at};
     const summary:Summary={kind:'booking',showId:show,venue:performance.venue,date:performance.date,time:performance.time,
       guests,section:zones[zone],fullOnly,...(promoRedemption?{discount,promoCode:promoRedemption.code}:{}),price:Math.round(pricing.effectivePaidPricePerPerson*100),addons,total,payment,fee,balance};
@@ -164,10 +151,8 @@ export function changeStaffSale(access:Access,value:unknown){
     freezeSaleCustomer(user,show,idCustomer);
     store.prepare('INSERT INTO guest_orders(actor,request,fingerprint,ref,booking_id,summary) VALUES(?,?,?,?,?,?)')
       .run(saleActor(ref),request,fingerprint,ref,id,order);
-    if(payment){
-      holdOrder(id,summary,now);
-      store.prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)").run(id,randomUUID(),payment+fee,now);
-    }else installCheckout();
+    if(payment)settleStaffCheckout(id,summary,now);
+    else installCheckout();
     const receipt=Number(store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
       .run(id,payment,fee,paymentState).lastInsertRowid);
     if(promoRedemption)confirmStaffPromo(id);
@@ -184,6 +169,7 @@ export function changeStaffSale(access:Access,value:unknown){
     if(override)audit(user.id,'booking.two-seater-limit-override',ref,{show,reason:override});
     for(const ticket of tickets)issueAdmissionTicket(ticket,show);
     verifyTicketBooking(ref,show);
+    if(rate?.table)assignCheckoutTable(user,show,id,rate.table);
     captureDietaryConfirmation(id);
     return {ref,replay:false};
   },guard);

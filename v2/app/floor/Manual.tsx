@@ -27,42 +27,70 @@ export function MoveZone({plan,party,busy,submit}:Props){
   const identity=editor.enabled?editor.identity():undefined,lease=identity?.lockId;
   const [review,show]=useState<{lease:string;data?:ZoneChoices;error?:string}>();
   const [target,select]=useState(0);
+  const [tables,chooseTables]=useState<number[]>([]);
+  const [checking,checkSet]=useState<number[]>();
+  const [quoted,quoteSet]=useState<{lease:string;data?:ZoneChoices;error?:string}>();
   const [adjust,adjustPrice]=useState(false);
   const [confirm,ask]=useState(false);
   const current=lease&&review?.lease===lease?review:undefined;
   const data=current?.data;
-  const selected=data?.targets.find(t=>t.id===target);
+  const group=target<0?data?.groups[-target-1]:undefined;
+  const available=group?plan.units.filter(t=>group.ids.includes(t.id)):[];
+  const problem=group&&tableSetProblem(available,{...party,zone:group.zone},tables);
+  const reviewed=lease&&group&&quoted?.lease===lease?quoted:undefined;
+  const selected=group?reviewed?.data?.targets[0]:data?.targets.find(t=>t.id===target);
   const choice=adjust&&selected?.financial?selected.financial:selected;
   const nonce=identity?.editor;
+  const initialLease=review?.lease;
   useEffect(()=>{
-    if(!lease||!nonce)return;
+    if(!lease||!nonce||(!checking&&initialLease===lease))return;
     const controller=new AbortController();
     async function load(lockId:string){
+      const tables=initialLease===lockId?checking:undefined;
+      const update=tables?quoteSet:show;
       try{
         const response=await fetch('/api/floor/zone',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({editor:nonce,lockId,show:plan.show,party:party.id,revision:plan.revision}),signal:controller.signal});
+          body:JSON.stringify({editor:nonce,lockId,show:plan.show,party:party.id,revision:plan.revision,tables}),signal:controller.signal});
         const result=await response.json();
         if(controller.signal.aborted)return;
-        select(0);adjustPrice(false);ask(false);
-        show(response.ok?{lease:lockId,data:result}:{lease:lockId,error:result.error||'Review the current booking.'});
-      }catch{if(!controller.signal.aborted)show({lease:lockId,error:'Reopen to check available tables.'});}
+        if(!tables){select(0);chooseTables([]);checkSet(undefined);quoteSet(undefined);adjustPrice(false);ask(false);}
+        update(response.ok?{lease:lockId,data:result}:{lease:lockId,error:result.error||'Review the current booking.'});
+      }catch{if(!controller.signal.aborted)update({lease:lockId,error:'Reopen to check available tables.'});}
     }
     void load(lease);
     return ()=>controller.abort();
-  },[lease,nonce,party.id,plan.revision,plan.show]);
+  },[lease,nonce,party.id,plan.revision,plan.show,checking,initialLease]);
   return <>
     <div><b>{party.name}</b><p>{party.ref} · {zones[party.zone as Zone]} · {party.guests} guests</p></div>
     {editor.controls}
     {current?.error&&<p role="alert">{current.error}</p>}
     {editor.enabled&&!current&&<p role="status">Checking available tables…</p>}
-    {data&&(data.targets.length?<><label>New table<select value={target} disabled={!editor.enabled||busy||confirm}
-      onChange={e=>{select(Number(e.target.value));adjustPrice(false)}}>
+    {data&&(data.targets.length||data.groups.length?<><label>New table<select value={target} disabled={!editor.enabled||busy||confirm||!!checking}
+      onChange={e=>{select(Number(e.target.value));chooseTables([]);adjustPrice(false)}}>
       <option value={0} disabled>Choose another zone</option>
       {data.targets.map(t=><option value={t.id} key={t.id}>{zones[t.zone]} · Table {t.code}</option>)}
+      {data.groups.map((group,i)=><option value={-i-1} key={group.zone}>{zones[group.zone]} · Multiple tables</option>)}
     </select></label>
+    {group&&!checking&&<>
+      <label>Destination tables<select multiple disabled={busy||!editor.enabled} value={tables.map(String)}
+        size={Math.min(8,available.length+1)} onChange={e=>chooseTables(Array.from(e.target.selectedOptions,t=>Number(t.value)))}>
+        {available.map(t=><option value={t.id} key={t.id}>{t.code} · Fits {t.min}–{t.max}</option>)}
+      </select></label>
+      {tables.length<2?<p>Choose at least two tables.</p>:problem&&<p>{problem}</p>}
+      <button className="secondary" disabled={!editor.enabled||busy||tables.length<2||!!problem}
+        onClick={()=>checkSet(tables)}>Check selected tables</button>
+    </>}
+    {group&&checking&&!confirm&&<>
+      {!reviewed&&<p role="status">Checking available tables…</p>}
+      {reviewed?.error&&<p role="alert">{reviewed.error}</p>}
+      {selected&&<strong>{zones[group.zone]} · {selected.code}</strong>}
+      <button className="secondary" disabled={busy} onClick={()=>{
+        checkSet(undefined);quoteSet(undefined);adjustPrice(false);
+      }}>Back to selection</button>
+    </>}
     {selected&&choice&&<>
       <div className={style.card}>
-        <p>Agreed price · {money(data.agreed)} per guest</p>
+        <p>Agreed price · {money(reviewed?.data?.agreed??data.agreed)} per guest</p>
         <p>New section · {money(selected.price)} per guest</p>
         {selected.financial?<label>Financial decision<select value={adjust?'adjust':'retain'} disabled={!editor.enabled||busy||confirm}
           onChange={e=>adjustPrice(e.target.value==='adjust')}>
@@ -73,7 +101,7 @@ export function MoveZone({plan,party,busy,submit}:Props){
       </div>
       {confirm?<><div className={style.card} style={{whiteSpace:'pre-line'}}>{choice.confirmation}</div>
         <button disabled={busy||!editor.enabled} className="primary" onClick={()=>{
-          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,decision:choice.decision,
+          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,tables:selected.tables,decision:choice.decision,
             snapshot:choice.snapshot,confirm:true},identity);
         }}>Confirm move</button>
         <button disabled={busy} className="secondary" onClick={()=>ask(false)}>Cancel move</button>

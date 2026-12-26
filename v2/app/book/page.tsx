@@ -11,6 +11,7 @@ import PaymentBrandMarks from '@/app/components/PaymentBrandMarks';
 import { attendanceFor } from '../../lib/attendance';
 import { normalizeShowLocation } from '@/lib/zingaraDemo';
 import { Journey, Confirmation, Attendance, BookingSearch } from './journey';
+import {qaFunnelVersion} from '../../lib/website-events';
 import s from './book.module.css';
 
 export const metadata = { title: 'Book your evening · Zingara' };
@@ -75,5 +76,5 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
     </article>;
   }
   const scope = guestJourneyScope(user.id);
-  return <Journey maintenance={publicMaintenance()} agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
+  return <Journey funnelVersion={qaFunnelVersion(user)} maintenance={publicMaintenance()} agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
 }

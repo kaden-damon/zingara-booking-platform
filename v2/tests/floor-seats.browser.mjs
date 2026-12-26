@@ -109,7 +109,6 @@ export async function floorSeatsCheck(page,show,ref){
   assert.equal((await clearing).status(),200);
   plan=await read();
   assert.ok(party().eligible);
-  await temporary(first.code,first.id);await temporary(second.code,second.id);
   await page.goto(url);
   await side.getByRole('button',{name:new RegExp('^Assign to '+originalCode+' ·')}).click();
   const pending=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
@@ -117,11 +116,13 @@ export async function floorSeatsCheck(page,show,ref){
   assert.equal((await pending).status(),200);
   plan=await read();
   assert.equal(party().source,original);
-  await floorZoneCheck(page,show,ref);
-  return {partial:true,split:true,wholeTableSet:true,reviewedChoice:true,release:true,restored:true};
+  await floorZoneCheck(page,show,ref,[first,second]);
+  plan=await read();
+  await temporary(first.code,first.id);await temporary(second.code,second.id);
+  return {partial:true,split:true,wholeTableSet:true,zoneTableSet:true,reviewedChoice:true,release:true,restored:true};
 }
 
-export async function floorZoneCheck(page,show,ref){
+export async function floorZoneCheck(page,show,ref,units){
   assert.equal(process.env.Z2_QA,'1');
   const ctx=page.context(),url='/floor?show='+show+'&booking='+encodeURIComponent(ref);
   const read=async()=>{
@@ -131,7 +132,7 @@ export async function floorZoneCheck(page,show,ref){
   };
   const original=await read();
   assert.ok(original.source&&original.zoneReview);
-  async function move(restore,adjust=false){
+  async function move(restore,adjust=false,set){
     const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
     const response=await page.goto(url);
     assert.equal(response.headers()['x-z2-qa'],'1');
@@ -139,10 +140,25 @@ export async function floorZoneCheck(page,show,ref){
     await button('Change zone').click();
     const result=await review;
     assert.equal(result.status(),200);
-    const {targets}=await result.json();
-    const selected=restore?targets.find(t=>t.id===original.source):adjust?targets.find(t=>t.financial):targets[0];
-    assert.ok(selected,'A second eligible price zone is required.');
-    await side.getByRole('combobox',{name:'New table',exact:true}).selectOption(String(selected.id));
+    const {targets,groups}=await result.json();
+    const choose=side.getByRole('combobox',{name:'New table',exact:true});
+    let selected;
+    if(set){
+      const group=groups.findIndex(g=>g.zone===original.zone&&set.every(t=>g.ids.includes(t.id)));
+      assert.ok(group>=0);
+      await choose.selectOption(String(-group-1));
+      await side.getByRole('listbox',{name:'Destination tables',exact:true}).selectOption(set.map(t=>String(t.id)));
+      const reviewed=page.waitForResponse(r=>r.url().endsWith('/api/floor/zone')&&r.request().method()==='POST');
+      await button('Check selected tables').click();
+      const inspected=await reviewed;
+      assert.equal(inspected.status(),200);
+      selected=(await inspected.json()).targets[0];
+      assert.deepEqual(selected.tables,set.map(t=>t.id));
+    }else{
+      selected=restore?targets.find(t=>t.id===original.source):adjust?targets.find(t=>t.financial):targets[0];
+      assert.ok(selected,'A second eligible price zone is required.');
+      await choose.selectOption(String(selected.id));
+    }
     if(adjust){
       assert.ok(selected.financial);
       await side.getByRole('combobox',{name:'Financial decision',exact:true}).selectOption('adjust');
@@ -158,8 +174,14 @@ export async function floorZoneCheck(page,show,ref){
     assert.equal((await commit).status(),200);
     assert.equal((await unlock).status(),200);
     const latest=await read();
-    assert.equal(latest.source,selected.id);
     assert.equal(latest.zone,selected.zone);
+    if(set){
+      assert.deepEqual(latest.tableSet.sources,selected.tables);
+      assert.deepEqual(latest.claims.sort(),set.map(t=>t.code).sort());
+      assert.equal(latest.seating,undefined);
+      return;
+    }
+    assert.equal(latest.source,selected.id);
     assert.deepEqual(latest.claims,[selected.code]);
     if(adjust){
       await page.goto('/bookings?selected='+encodeURIComponent(ref));
@@ -170,7 +192,7 @@ export async function floorZoneCheck(page,show,ref){
     }
   }
   await move(false);
-  await move(true);
+  await move(true,false,units);
   const first=await move(false,true),back=await move(true,true);
   assert.notEqual(first.decision,back.decision);
   assert.deepEqual(back.after,first.before);

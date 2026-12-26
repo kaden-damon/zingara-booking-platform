@@ -6,6 +6,7 @@ import {
 import {expectInput,RequestError,todaySA,validDate,type Access} from './access';
 import {generateReport} from './calendar-report';
 import {readPayments} from './calendar-financial';
+import {syntheticCustomer} from './acquisition';
 import {verifyStaffSale} from './staff-sale-proof';
 import {assertStaff,staffVenues} from './staff';
 import {db,atomic,audit} from './db';
@@ -115,8 +116,7 @@ function addBooking(input:DailyAnalyticsInput,b:Order,events:Event[],cutoff:stri
   const candidate:DailyAnalyticsBookingCandidate={
     bookingOrigin:'customer_public',bookingSource:'online',createdAt:created,customerCreatedAt:created,
     customerHasCompleteContact:name.split(/\s+/).length>=2&&!!email&&!!String(b.phone??'').trim(),
-    customerIsSynthetic:/^(test|demo|qa)(\s+(test|demo|qa))?$/i.test(name)||
-      /(^|[.+_-])(test|demo|qa)([.+_@-]|$)/.test(email)||email.endsWith('@example.com'),
+    customerIsSynthetic:syntheticCustomer(name,email),
     customerId:String(b.customer_id),bookingReference:ref,id,showId:String(b.show_id),section:String(b.zone),
     guestCount:Number(b.guests),totalAmount:Number(b.total)/100,archivedAt:null,
   };

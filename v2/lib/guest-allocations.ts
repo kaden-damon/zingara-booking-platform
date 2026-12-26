@@ -7,11 +7,12 @@ import {settings} from './availability';
 import {effectivePricingSql} from './calendar-public';
 import {db} from './db';
 import {expectInput} from './access';
+import type {StaffPrice} from './staff-pricing';
 import type {corporateShow} from './corporate-desk';
 
 type Show=ReturnType<typeof corporateShow>;
 const invalid='Check the Paid and COMP quantities and categories.';
-export function staffDistribution(show:Show,input:unknown,guests:number,addons:number,kind:'corporate'|'standard'='corporate',discountAmount=0){
+export function staffDistribution(show:Show,input:unknown,guests:number,addons:number,kind:'corporate'|'standard'='corporate',discountAmount=0,staffPrice?:StaffPrice){
   expectInput(Array.isArray(input)&&input.length>0&&input.length<=show.sections.length,invalid);
   const drafts:BookingGuestAllocationDraft[]=input.map(row=>{
     expectInput(row&&typeof row==='object'&&!Array.isArray(row)&&
@@ -34,7 +35,7 @@ export function staffDistribution(show:Show,input:unknown,guests:number,addons:n
     const section=show.sections.find(z=>z.zone===a.zoneId);
     const partySize=a.paidPax+a.complimentaryPax;
     expectInput(section&&section.remaining>=partySize,'The seating allocation exceeds available capacity.',409);
-    const authoritativePricePerPerson=getShowSpecificZonePrice({customPricing},a.zoneId)??undefined;
+    const authoritativePricePerPerson=staffPrice?staffPrice.price/100:getShowSpecificZonePrice({customPricing},a.zoneId)??undefined;
     const {pricePerPerson}=calculatePublicBookingPricing({zoneId:a.zoneId,addons:[],authoritativePricePerPerson,
       includeGratuity:false,paymentOption:'full',remainingSeats:section.remaining,settings:config,partySize});
     expectInput(Number.isFinite(pricePerPerson)&&pricePerPerson>0,'Review the current show pricing.',409);
@@ -43,5 +44,5 @@ export function staffDistribution(show:Show,input:unknown,guests:number,addons:n
   const pricing=calculateGuestAllocationFinancials({allocations,addonsTotal:addons/100,discountAmount,includeGratuity:kind==='corporate',
     serviceFeeGuestThreshold,serviceFeeRate,totalPax:guests,zonePrice:id=>rates.find(r=>r.zoneId===id)!.pricePerPerson,
     depositForZone:(id,total,count)=>calculateConfiguredDeposit(config,seatingZones.find(z=>z.id===id)!,total,count)});
-  return {allocations,rates,pricing,seating:deriveZoneEntitlements(allocations)};
+  return {allocations,rates,pricing,...staffPrice?{staffPrice}:{},seating:deriveZoneEntitlements(allocations)};
 }

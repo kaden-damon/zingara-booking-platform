@@ -81,7 +81,10 @@ export function staffSaleTerms(id:number,historyOnly=false){
     b.date===summary.date&&b.time===summary.time&&summary.venue===b.venue&&summary.total===b.total&&
     ids.length===b.guests&&ids.every(t=>cancelled?t.status==='cancelled':t.status==='valid'||t.status==='checked_in'),stale,409);
   const distribution=d.staffSale as ReturnType<typeof staffDistribution>;
-  const {pricing,allocations}=distribution;
+  const {pricing,allocations,staffPrice}=distribution;
+  expectInput(JSON.stringify(staffPrice?.table)===JSON.stringify(d.checkoutTable)&&(!staffPrice||
+    d.pricingProvenance.source===staffPrice.source&&distribution.rates.length===1&&
+    Math.round(distribution.rates[0].pricePerPerson*100)===staffPrice.price),stale,409);
   const seating=deriveZoneEntitlements(allocations) as {zoneId:Zone;pax:number}[];
   const totals=getGuestAllocationTotals(allocations);
   const fee=calculatePayFastTransactionAmounts(summary.payment/100);

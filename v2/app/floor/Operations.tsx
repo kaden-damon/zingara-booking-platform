@@ -123,7 +123,8 @@ export function Operations({plan,panel,busy,lock,back,saved,selection,preview,op
   return <div className={style.detail}>
     <button className={style.back} disabled={busy} onClick={back}><ArrowLeft size={16}/> Back</button>
     <h2>{view==='move-zone'?'Change zone':view==='zone-tables'?panel.party?.tableSet?'Manual table set':'Zone tables':view==='configure'?'Configure table':view==='seats'?'Individual seating':view==='review'?'Seating plan':view==='temporary'?unit?'Edit temporary table':'Add temporary table':parent?'Manage merged table':'Merge tables'}</h2>
-    {view==='move-zone'&&panel.party&&<MoveZone plan={plan} party={panel.party} busy={busy} submit={submit}/>}
+    {view==='move-zone'&&panel.party&&<MoveZone key={[plan.show,plan.revision,panel.party.id].join(':')}
+      plan={plan} party={panel.party} busy={busy} submit={submit}/>}
     {view==='zone-tables'&&panel.party&&<ZoneTables plan={plan} party={panel.party} busy={busy} submit={submit}/>}
     {view==='configure'&&unit?.configuration&&<Inventory unit={unit} busy={busy} submit={submit}/>}
     {view==='seats'&&panel.party&&<Manual plan={plan} party={panel.party} busy={busy} submit={submit} selection={selection} preview={preview}/>}

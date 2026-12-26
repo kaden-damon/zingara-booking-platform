@@ -6,6 +6,39 @@ import type {Actor,Venue} from './common';
 import {atomic,audit,db} from './db';
 import {idleTtl,validLogin} from './auth-store';
 import {securityAlertLabel,securityAlertSql} from './security-alerts';
+import {requireGrantOwner} from './scam-access';
+
+export function familyRate(actor:Actor,venue:Venue){
+  requireGrantOwner(actor);
+  const {enabled,ratePerPerson}=settings().operationalSettings.friendsAndFamily[venue];
+  const row=db().prepare("SELECT max(id) version FROM events WHERE action='venue.family-rate' AND target=?").get(venue);
+  return {venue,enabled,ratePerPerson,version:Number(row?.version??0)};
+}
+
+export function saveFamilyRate(access:Access,body:Record<string,unknown>){
+  requireGrantOwner(access.user);
+  const {venue,enabled,version,ratePerPerson:rate}=body;
+  // Match the released cent step and numeric(10,2) booking amounts. Never
+  // round a submitted rate or leave an old price active after disabling it.
+  expectInput(body.action==='family-rate'&&Object.keys(body).every(k=>['action','venue','enabled','version','ratePerPerson'].includes(k))&&
+    (venue==='cape-town'||venue==='johannesburg')&&typeof enabled==='boolean'&&Number.isSafeInteger(version)&&
+    typeof rate==='string'&&/^\d{1,8}(?:\.\d{1,2})?$/.test(rate)&&(enabled?Number(rate)>0:Number(rate)===0),
+    'Enter a positive Friends & Family rate with up to two decimal places.');
+  const ratePerPerson=Number(rate);
+  return atomic(()=>{
+    const current=familyRate(access.user,venue);
+    expectInput(version===current.version,'Another operator saved changes. Reload these settings first.',409);
+    if(current.enabled===enabled&&current.ratePerPerson===ratePerPerson)return current;
+    const path='$.operationalSettings.friendsAndFamily."'+venue+'"';
+    const result=db().prepare(`UPDATE environment SET settings=json_set(settings,?,json(?),?,?)
+      WHERE id='zingara-2-local'`).run(path+'.enabled',JSON.stringify(enabled),path+'.ratePerPerson',ratePerPerson);
+    expectInput(result.changes===1,'Venue settings are unavailable.',409);
+    audit(access.user.id,'venue.family-rate',venue,{atVenue:venue,before:current,after:{enabled,ratePerPerson}});
+    const saved=familyRate(access.user,venue);
+    expectInput(saved.enabled===enabled&&saved.ratePerPerson===ratePerPerson,'Venue settings are unavailable.',409);
+    return saved;
+  },access.checkFresh);
+}
 
 export function venueSales(actor:Actor,venue:Venue){
   owner(actor);
