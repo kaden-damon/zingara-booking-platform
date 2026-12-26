@@ -1,3 +1,127 @@
+# Zingara 2.0 · 26 December 2026 · January target
+
+**In progress. Local redevelopment only.** The 26 December owner brief governs
+this branch. Keep the complete dated handoff below. Start with AGENTS.md,
+.codex/README.md, the November baseline map, this entry and the Z2_* archives.
+Retain earlier worktrees untouched. No push, release, Production write, live
+integrations, legacy preview change or DNS modification. No existing access grant
+or earlier QA waiver authorises the new preview.
+
+## Latest local checkpoint · 26 December 2026
+
+Continue in `.worktrees/zingara-2` on `codex/zingara-2`. This branch is separate
+from the primary checkout and its existing changes. Application `73105b26` and
+register `8e4517b2` are local commits only. No push or hosted deployment.
+
+- [Programme and walkthrough](archive/Z2_PROGRAMME_2026-12-26.md)
+  and [verification, measured performance, restore and resume](archive/Z2_EVIDENCE_2026-12-26.md).
+- [Source and route inventory](archive/Z2_INDEX_2026-12-26.md),
+  [guest and verification](archive/Z2_GUEST_2026-12-26.md),
+  [operations, access and money](archive/Z2_OPERATIONS_2026-12-26.md),
+  [Floor and arrivals](archive/Z2_FLOOR_2026-12-26.md),
+  [schema crosswalk](archive/Z2_SCHEMA_2026-12-26.md) and
+  [owner-authorised security](archive/Z2_SECURITY_2026-12-26.md).
+- The dedicated Next entrypoint under `v2/` shares guest, register, enquiry,
+  seating, access and Operations state. Start it only from there with
+  `npm run start` at [localhost](http://localhost:4270/login). Private first-use
+  instructions are in the walkthrough. No live connections or original credentials.
+  The preview and QA database, offline fixture and measurements are private,
+  excluded from the repository and never to be uploaded.
+- Read-only source projection matched 11,597 bookings, 14,934 customer slots,
+  305 shows, 40,840 table rows, 15,227 receipts, 35,956 ticket states and selected
+  aggregates. Remains a limited data projection. The reference suites and 38
+  new tests passed. All 66 reduced PostgreSQL comparisons passed after correcting
+  type, secondary seating and archive filtering. Chromium exercised both venues,
+  protected pages, actual local checkout, duplicate prevention, lost-response
+  recovery, Admin readback, saving one table, conflict recovery and feedback.
+  The local restore verified 15 operational tables and seven empty auth tables.
+- Continue with the PostgreSQL transaction and grant fixture, supported identity
+  integration, payment-hold and receipt recovery scenarios and approved physical
+  layout reconciliation. No guessing on admission, exclusive grants, retired
+  features, public verification or financial decisions. The remaining product,
+  independent security and disaster recovery, complete migration rehearsal,
+  private online review and both approval gates are open. Keep 1.0 unchanged.
+
+## Recovery follow-up · 26 December
+
+The guest review in `v2/app/book/journey.tsx` replaced the submission key on
+every review. Keep it across back, retry and reload until the original result
+is known. Only the submitting actor may recover the order. Verify one receipt,
+fee, ticket set, outbox record and capacity debit after a lost response.
+In `v2/lib/floor-store.ts` a replay after a later save returned the newer plan
+as success, losing sight of the first editor's draft. Check the original revision
+and preserve both versions for explicit recovery. Cover both cases in QA.
+`v2/scripts/recovery.mjs` needs full operational row comparison and verification
+of every empty authentication table. Record distinct calendar, register and Floor
+reads alongside browser timings for the new performance baseline.
+
+The first register plan sorted all archived-status matches into a temporary tree
+and joined shows and customers just to count unfiltered rows. The new
+`v2/app/bookings` detail did not connect dietary requests or actor changes to
+the original record. Follow O02/O12 in the operations matrix and the Phase 53
+timeline. Add covering order and activity indexes, filter before counting, show
+only matching local events, actual times, captured fee and payments and committed
+table IDs. Keep personal requests separate from the audit payload. Verify data
+scope, pagination, query plan and guest-to-Admin readback. Recheck permission
+at commit after asynchronous body reads for revoked or disabled staff.
+
+## O02 and O10 · independent query comparison
+
+The first v2 register filtered on the primary zone only, missing ten secondary
+zone entries in the isolated snapshot. It also applied archive selection to an
+exact reference and did not offer Standard or Corporate selection. Reuse the
+approved normalisation in `src/lib/adminBookingList.ts` and compare with
+`get_admin_booking_page` plus the December add-on and identity migrations.
+Preserve the active archive default, no implicit cancellation filtering in the
+new all-types view, exact reference override, primary and entitlement matches
+without duplication, and combined venue, performance and payment filters.
+Use an in-process PostgreSQL projection of the private offline fixture, comparing
+all-page ordering, monetary readback and role denials. No external services.
+
+## Superseding security authority
+
+Kaden confirmed the 21 December four-phase programme in this conversation on
+26 December. [Owner-authorised requirements and gates](archive/Z2_SECURITY_2026-12-26.md)
+cover A mandatory authenticator TOTP, B session hardening and reauthentication,
+C passkeys, FIDO2 and WebAuthn with secure alternatives, and D infrastructure,
+storage, monitoring and independently verified recovery. Build all four into
+the isolated architecture using supported authentication infrastructure.
+PayFast rotation and recovery stay separate and protected. No Production changes.
+
+## Change contract
+
+- Base codex/zingara-2 at 0d25ca66 is 4e676c08 plus the two Markdown verification
+  updates. Remote main, GitHub Vercel success, current book alias READY
+  dpl_13ujzNJ3EDQwpyRuQFrazWdsdVfY confirmed on 26 Dec. Primary checkout
+  8dd00861 with user changes is not the release baseline. Local Phase 51.0's
+  choice to avoid redevelopment is superseded for this branch only.
+- Existing 41,227-line Admin shell, 7,152-line booking page, 172 route handlers,
+  289 migrations, verification management release, isolated Frontend, FP1–3
+  and 17 Dec unified worktree are references. Existing GETs can mutate roles,
+  holds and tickets. Avoid HTTP cloning and never run the legacy app with live
+  configuration. Use an allowlisted read-only transaction, anonymous keys,
+  independently generated authentication, private state and no outbound adapters.
+- Current gaps include 33 bytes of cloud gzip headroom, fragmented role checks,
+  single-page availability truncation risk, floor revision and draft loss after
+  refresh, unsupported assumptions about empty backup storage, and stale
+  security/feature handoffs. Design the new Next entrypoint under v2/ as a
+  single permissioned surface sharing booking, show, floor and local event state.
+  Keep existing pure calculations, financial gates and protected copy. Isolate
+  the new build from legacy routes, cron and public assets. New design language
+  supersedes gold on v2 only. Preserve exclusive identity rules, no extra capacity,
+  no automatic split, grandfathered finances and all approval holds.
+- Read-only schema check on 26 Dec confirms 146/146 public tables RLS enabled,
+  318 functions, 516 indexes, 288 migration versions through 20261225100000.
+  Missing 20261112100000 persists. Never repair automatically. Verify anonymous
+  counts and foreign keys, both venues, real authentication, denial/revocation,
+  concurrent edits, replay and financial evidence, both themes, responsive
+  interactions, backup restore and resource budgets. Evidence is incremental.
+- preview.zingara.co.za returned NXDOMAIN. No hosting claim, rollout or licence
+  to alter DNS. Release requires the owner's explicit approval after management
+  approval, complete regression, migration, restore and rollback proof.
+
+---
+
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
 STATUS: MANAGEMENT REVIEW COMPLETE / PRODUCTION VERIFIED / PUBLIC OFF
