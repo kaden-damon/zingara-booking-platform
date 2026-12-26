@@ -13,6 +13,10 @@ const summary = 'id,venue,date,time,status,buyout';
 type Row = Show & {pricing:string; controls:string};
 type Claim = {show_id:number;guests:number;zone:Zone;status:string;entitlements:string};
 
+// NYE requires settlement even when the performance has no custom price.
+export function requiresFullPayment(date:string,pricing:ReturnType<typeof normalizeShowCustomPricing>){
+  return date.endsWith('-12-31') || isFullPaymentOnlyPolicy(pricing);
+}
 export function settings(){
   const row=db().prepare('SELECT settings FROM environment').get();
   if(!row) throw new Error('Venue settings are missing');
@@ -64,7 +68,7 @@ function load(filter:{venue?:Venue;id?:number},now:Date):Performance[]{
       return {zone,name:zones[zone],min,max,price:Math.round(rate*100),remaining,open:open && sales[zone]!==false && remaining>=min};
     });
     return {...show,eligible:open,bookable:offers.some(o=>o.open),twoLimit:(pairs.get(id)??0)>=TWO_SEATER_BOOKING_LIMIT,
-      fullOnly:isFullPaymentOnlyPolicy(customPricing),offers};
+      fullOnly:requiresFullPayment(date,customPricing),offers};
   });
 }
 export function performances(venue:Venue,now=new Date()){return load({venue},now)}

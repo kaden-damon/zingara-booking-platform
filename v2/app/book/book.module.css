@@ -201,3 +201,22 @@
   .panel button:not(:disabled),.document button {transition:none}
   .panel button:enabled:active {transform:none}
 }
+.fold p {margin:0 0 12px;color:var(--muted)}
+.fold a.legal {margin:8px 0 12px;text-decoration:underline}
+.brands {margin:20px 0 16px;color:var(--muted);font-size:12px;text-align:center}
+.brands>div>div {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:14px;background:#191a1e;border-radius:12px;margin-bottom:10px}
+.brands img {height:22px;width:auto;max-width:100%;object-fit:contain}
+.brands img:last-child {height:32px}
+.answers {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));margin:20px 0}
+.answers [aria-pressed=true] {border-color:var(--accent-ink);color:var(--accent-ink)}
+.answers+p {padding-bottom:14px}
+.pass {display:grid;justify-items:center;gap:10px;margin:12px 0 18px}
+.pass img {width:min(100%,192px);height:auto;border-radius:10px}
+.pass code {max-width:100%;overflow-wrap:anywhere;user-select:all}
+.decree header {margin:16px 0 24px}
+.decree header h1 {margin:6px 0 12px}
+.decree section p,.decree li {white-space:pre-line;line-height:1.65}
+.decree ul {padding-inline-start:20px}
+.decree li+li {margin-top:6px}
+.decree .choice svg {flex:none}
+.decree .brands>b {display:block;margin:20px 0 10px;color:var(--ink)}

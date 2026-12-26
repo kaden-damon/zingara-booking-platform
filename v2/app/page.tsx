@@ -3,6 +3,7 @@ import {ArrowRight, ArrowUpRight, CalendarDays, MapPinned, UsersRound} from 'luc
 import {requireActor} from '../lib/auth';
 import {performances} from '../lib/availability';
 import {venues,showDate,type Venue} from '../lib/common';
+import {bookingNameSql} from '../lib/register-edits';
 import {db} from '../lib/db';
 import {redirect} from 'next/navigation';
 import s from './workspace.module.css';
@@ -11,7 +12,7 @@ export default async function Home(){
   const user=await requireActor();
   if(user.role!=='owner')redirect('/book');
   const next=(Object.keys(venues) as Venue[]).map(venue=>performances(venue).find(p=>['active','sold_out'].includes(p.status)));
-  const recent=db().prepare(`SELECT ref,venue,date,name,guests,payment FROM bookings b JOIN shows h ON b.show_id=h.id
+  const recent=db().prepare(`SELECT b.ref,h.venue,h.date,${bookingNameSql()} AS name,b.guests,b.payment FROM bookings b JOIN shows h ON b.show_id=h.id
     JOIN customers c ON b.customer_id=c.id WHERE b.archived=0 ORDER BY b.id DESC LIMIT 6`).all() as unknown as {ref:string;venue:Venue;date:string;name:string;guests:number;payment:string}[];
   return <div className={s.wrap}>
     <div className={s.heading}><div><p className="eyebrow">Box Office</p><h1>Next performances</h1></div>
@@ -28,7 +29,7 @@ export default async function Home(){
         <div className={s.zones}>{offers.map(o=><div key={o.zone}>
           <div className={s.strip}/><span>{o.name}</span><b>{o.open?o.remaining:'Closed'}</b>
         </div>)}</div>
-        <Link className={s.forward} prefetch={false} href={'/bookings?show='+id}>View bookings <ArrowRight size={16}/></Link>
+        <div className={s.row}><Link className={s.forward} prefetch={false} href={'/bookings?show='+id}>View bookings <ArrowRight size={16}/></Link><a className={s.forward} href={'/arrivals?show='+id}>Arrivals <ArrowRight size={16}/></a></div>
       </section>;
     })}</div>
     <div className={s.heading}><h2>Recent bookings</h2><Link href="/bookings" className={s.forward} prefetch={false}>All bookings <ArrowRight size={16}/></Link></div>

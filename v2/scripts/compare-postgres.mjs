@@ -1,20 +1,24 @@
 // Read the isolated, pre-enrolment fixture only. Run the actual filter function
 // against in-memory PostgreSQL. No provider, credentials, real IDs or storage.
 import assert from 'node:assert/strict';
-import {readFileSync,lstatSync} from 'node:fs';
+import {readFileSync,lstatSync,existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {performance} from 'node:perf_hooks';
 import {db} from '../lib/db.ts';
 import {register} from '../lib/register.ts';
+import {installBookingEdits} from '../lib/register-edits.ts';
 import {isExactBookingReferenceSearch} from '@/lib/adminBookingList';
 
 const {PGlite}=createRequire(import.meta.url)(process.env.PGLITE_MODULE || '@electric-sql/pglite');
 const fixture='.state/fixture.sqlite';
 assert.equal(process.env.Z2_QA,'1');
+assert.ok(lstatSync('.state').isDirectory() && !(lstatSync('.state').mode&0o077));
 assert.ok(lstatSync(fixture).isFile() && !(lstatSync(fixture).mode&0o077));
+for(const suffix of ['-wal','-shm','-journal'])assert.ok(!existsSync(fixture+suffix));
 process.env.Z2_MEMORY='1';
 const store=db();
 assert.equal(store.prepare('PRAGMA database_list').get().file,'');
-store.prepare('ATTACH DATABASE ? AS original').run('file:'+fixture+'?mode=ro');
+store.prepare('ATTACH DATABASE ? AS original').run('file:'+fixture+'?mode=ro&immutable=1');
 assert.equal(store.prepare('SELECT id FROM original.environment').get().id,'zingara-2-local');
 assert.equal(store.prepare("SELECT 1 FROM original.sqlite_schema WHERE name LIKE 'auth_%'").get(),undefined);
 assert.equal(store.prepare('SELECT 1 FROM original.bookings WHERE imported<>1').get(),undefined);
@@ -22,12 +26,61 @@ store.exec('BEGIN');
 for(const table of ['shows','customers','bookings','receipts','tickets'])store.exec('INSERT INTO main.'+table+' SELECT * FROM original.'+table);
 store.exec('COMMIT; DETACH DATABASE original');
 store.exec(readFileSync('lib/indexes.sql','utf8'));
+installBookingEdits(store);
 store.exec('PRAGMA query_only=ON');
 const pg=new PGlite();
 const migrations='../supabase/migrations/';
 const sql=file=>readFileSync(migrations+file+'.sql','utf8');
-const checks={cases:0,pages:0,rows:0,bookingAmounts:0,receipts:0,tickets:0,emptyScope:0};
+const checks={cases:0,pages:0,rows:0,bookingAmounts:0,receipts:0,tickets:0,emptyScope:0,pairedPages:0,pairedRows:0};
 const syntheticId=id=>'00000000-0000-0000-0000-'+String(id).padStart(12,'0');
+// Warm, local query budgets for the projected fixture. No network, auth,
+// rendering or cold-start allowance. The reference VM is a comparator only.
+const limits={register:20,kind:20,venue:20,zone:30,payment:20,show:10,reference:15,
+  source:30,status:20,performance:20,created:25,search:90};
+const groups=new Map();
+function family(filter,exact){
+  if(exact)return 'reference';
+  if(filter.q)return 'search';
+  if(filter.createdFrom)return 'created';
+  if(filter.performanceFrom)return 'performance';
+  return ['show','zone','payment','status','source','kind','venue'].find(key=>filter[key])??'register';
+}
+function percentile(samples,p){
+  const ordered=[...samples].sort((a,b)=>a-b);
+  return ordered[Math.ceil(p*ordered.length)-1];
+}
+const summary=values=>({p50:+percentile(values,0.50).toFixed(3),p95:+percentile(values,0.95).toFixed(3)});
+async function benchmark(){
+  const result={};
+  const failed=[];
+  assert.equal(groups.size,Object.keys(limits).length);
+  for(const [key,cases] of groups){
+    const postgres=[],sqlite=[];
+    const samples=Math.max(20,cases.length);
+    for(let i=0;i<samples;i++){
+      const {filter,args,pages,index}=cases[i%cases.length];
+      const page=[1,Math.ceil(pages/2),pages][(i%cases.length+Math.floor(i/cases.length))%3];
+      const params={...filter,page:String(page)};
+      const start=performance.now();
+      const legacy=(await pg.query("SELECT get_admin_booking_page(array['all'],$1,$2,20) value",[args,page])).rows[0].value;
+      const split=performance.now();
+      const next=register(params);
+      const end=performance.now();
+      postgres.push(split-start);
+      sqlite.push(end-split);
+      assert.equal(next.total,legacy.total,'Paired total mismatch in case '+index);
+      assert.equal(next.rows.length,legacy.ids.length,'Paired row count mismatch in case '+index);
+      assert.ok(next.rows.length<=20 && next.rows.every((row,j)=>syntheticId(row.id)===legacy.ids[j]),
+        'Paired order mismatch in case '+index);
+      checks.pairedPages++;
+      checks.pairedRows+=next.rows.length;
+    }
+    result[key]={cases:cases.length,samples,postgresMs:summary(postgres),registerMs:summary(sqlite),limitP95ms:limits[key]};
+    if(percentile(sqlite,0.95)>limits[key])failed.push(key);
+  }
+  console.log(JSON.stringify(result,null,2));
+  assert.ok(!failed.length,'Register p95 above budget for '+failed.join(', '));
+}
 async function load(table,select,map){
   const rows=store.prepare(select).all();
   for(let i=0;i<rows.length;i+=2000){
@@ -40,6 +93,10 @@ async function compare(filter){
   const exact=isExactBookingReferenceSearch(filter.q??'');
   const args={kind:filter.kind??'all',location:filter.venue??'all',archive:exact?'all':filter.archived==='1'?'archived':'active',
     show:filter.show?'legacy-'+filter.show:'all',paymentStatus:filter.payment?.replaceAll('_','-')??'all',
+    bookingStatus:filter.status?.replaceAll('_','-')??'all',source:filter.source??'all',
+    performanceFrom:filter.performanceFrom,performanceTo:filter.performanceTo,
+    createdFrom:filter.createdFrom?filter.createdFrom+'T00:00:00+02:00':undefined,
+    createdToExclusive:filter.createdTo?new Date(Date.parse(filter.createdTo+'T00:00:00+02:00')+86400000).toISOString():undefined,
     seatingZone:filter.zone??'all',hideCancelled:false,search:filter.q??''};
   const expected=[];
   let total=0;
@@ -62,6 +119,9 @@ async function compare(filter){
   assert.equal(new Set(actual).size,total,'Repeated or missing IDs in case '+index);
   assert.equal(actual.length,total,'Length mismatch in case '+index);
   assert.ok(actual.every((id,i)=>id===expected[i]),'Order mismatch in case '+index);
+  const key=family(filter,exact);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push({filter,args,pages:first.pages,index});
   checks.cases++; checks.rows+=total;
 }
 try{
@@ -87,6 +147,7 @@ try{
     id:syntheticId(r.id),show_id:syntheticId(r.show_id),customer_id:syntheticId(r.customer_id),booking_reference:r.ref,
     created_at:r.created,guest_count:r.guests,amount_paid:r.paid/100,balance_outstanding:r.balance/100,total_amount:r.total/100,
     payment_status:r.payment,section:r.zone,booking_source:r.source,booking_origin:JSON.parse(r.details).origin,
+    corporate_request_id:JSON.parse(r.details).corporate?syntheticId(r.id):null,
     archived_at:r.archived?r.created:null,booking_status:r.status,zone_entitlements:JSON.parse(r.entitlements),
   }));
   await load('payments','SELECT * FROM receipts',r=>({...r,booking_id:syntheticId(r.booking_id),amount:r.amount/100,fee:r.fee===null?null:r.fee/100}));
@@ -120,19 +181,32 @@ try{
   for(const archived of ['0','1']){
     await compare({archived});
     for(const kind of ['standard','corporate'])await compare({archived,kind});
+    for(const source of ['customer_public','staff_internal','data_import','corporate_conversion','legacy_unknown','other'])
+      await compare({archived,source});
+    for(const {status} of store.prepare('SELECT DISTINCT status FROM bookings ORDER BY status').all())
+      await compare({archived,status});
     for(const venue of ['cape-town','johannesburg']){
       await compare({archived,venue});
       for(const zone of ['golden-circle','middle-ring','royal-booths','royal-balcony','buyout'])await compare({archived,venue,zone});
       for(const payment of ['deposit_paid','fully_paid','pending_payment','comp_vip','cancelled','refunded'])await compare({archived,venue,payment});
-      const sample=store.prepare(`SELECT b.ref,b.show_id,b.payment FROM bookings b JOIN shows s ON s.id=b.show_id
+      const sample=store.prepare(`SELECT b.ref,b.show_id,b.payment,c.name,s.date,date(b.created,'+2 hours') created
+        FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
         WHERE s.venue=? AND b.archived=? ORDER BY b.id DESC LIMIT 1`).get(venue,Number(archived));
       if(sample){
+        await compare({archived,venue,performanceFrom:sample.date,performanceTo:sample.date});
+        await compare({archived,venue,createdFrom:sample.created,createdTo:sample.created});
+        await compare({archived,q:sample.name});
+        await compare({archived,venue,q:sample.name});
+        await compare({q:sample.ref.toLowerCase()});
         await compare({archived,venue,show:String(sample.show_id),payment:sample.payment});
         await compare({archived:archived==='0'?'1':'0',venue,show:String(sample.show_id),payment:sample.payment,q:sample.ref.toLowerCase()});
         await compare({archived,venue:venue==='cape-town'?'johannesburg':'cape-town',show:String(sample.show_id)});
       }
     }
   }
+  // The exhaustive, untimed checks above warm both engines. Now time
+  // page-for-page requests using each implementation's actual query path.
+  await benchmark();
   console.log('PASS',checks);
 } catch(error){
   console.error('Offline PostgreSQL comparison stopped',error.code??error.name,error.name==='AssertionError'?error.message.slice(0,95):'Check the reduced schema and migration requirements.',checks);

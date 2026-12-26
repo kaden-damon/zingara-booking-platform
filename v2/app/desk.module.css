@@ -1,0 +1,28 @@
+.wrap{width:min(92%,1130px);margin:auto;padding:32px 0 72px;display:grid;gap:18px}
+.wrap>*{min-width:0}
+.top,.row,.tools,.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top h1{margin-top:4px}.wrap h2{font-size:20px}.wrap h3{font-size:16px}
+.card,.list,.tile{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);overflow:hidden}
+.card{padding:clamp(16px,2.5vw,26px);display:grid;gap:18px;align-content:start}
+.grid,.tiles,.form{display:grid;gap:14px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
+.tile{padding:18px}.tile strong{display:block;font-size:clamp(19px,2vw,26px);letter-spacing:-.035em;margin-top:6px;overflow-wrap:anywhere}
+.tile span,.sub,.row small,.form label{font-size:13px;color:var(--muted)}
+.wrap small,.wrap p,.wrap b{overflow-wrap:anywhere}
+.row{padding:15px 20px}.row+.row{border-top:1px solid var(--line)}.row small{display:block}
+a.row:hover{background:var(--raised)}
+.link{color:var(--accent-ink);font-weight:750;display:inline-flex;gap:6px;align-items:center;min-height:42px}
+.link:hover{text-decoration:underline}
+.form label{display:grid;gap:6px;min-width:0}.form label>input,.form label>select,.form label>textarea{font-size:16px;color:var(--ink);background:var(--bg)}
+.actions,.tools{justify-content:flex-start;gap:10px}
+.actions a[aria-current],.pill{color:var(--accent-ink)}
+.tools>*{min-width:0;flex:1 1 140px}.tools button,.tools a{flex:0 0 auto}
+.notice,.error,.ok{font-size:14px}.error{color:var(--danger)}.ok{color:var(--success)}
+.pill{padding:6px 12px;background:var(--raised);border-radius:20px;font-weight:700;font-size:12px}
+.tabular{overflow-x:auto}.tabular table{width:100%;border-collapse:collapse;white-space:nowrap}
+.tabular th,.tabular td{text-align:right;padding:12px 15px;border-bottom:1px solid var(--line)}
+.tabular th{font-weight:600;color:var(--muted);font-size:12px}.tabular :is(th,td):first-child{text-align:left}
+.tabular tbody tr:hover{background:var(--raised)}
+.copy{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.72}
+@media(max-width:740px){.grid{grid-template-columns:1fr}.wrap{padding:20px 0 42px;gap:12px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row,.tile{padding:13px}.row{gap:8px}.actions{gap:7px}.actions a{font-size:13px;padding-inline:14px}}

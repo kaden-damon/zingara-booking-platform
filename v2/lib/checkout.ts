@@ -1,0 +1,149 @@
+import {randomUUID} from 'node:crypto';
+import {publicPaymentHoldMinutes} from '@/lib/workflows/publicPaymentHolds';
+import {calculatePayFastTransactionAmounts} from '@/lib/payfast/transactionFee';
+import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
+import {requiresFullPayment} from './availability';
+import {expectInput} from './access';
+import {atomic,audit,db} from './db';
+import type {Summary} from './guest-types';
+import {issueAdmissionTicket,verifyTicketBooking} from './admission';
+
+const unavailable='This checkout has changed. Check My bookings before retrying.';
+export function installCheckout(){
+  db().exec(`CREATE TABLE IF NOT EXISTS checkout_holds(
+    booking_id INTEGER PRIMARY KEY REFERENCES bookings, started INTEGER NOT NULL,
+    expires INTEGER NOT NULL, due INTEGER NOT NULL CHECK(due>0), fee INTEGER NOT NULL CHECK(fee>=0),
+    CHECK(expires>started)
+  );
+  CREATE INDEX IF NOT EXISTS hold_deadline ON checkout_holds(expires);
+  CREATE TABLE IF NOT EXISTS checkout_decisions(
+    booking_id INTEGER PRIMARY KEY REFERENCES checkout_holds, transaction_id TEXT UNIQUE NOT NULL,
+    outcome TEXT NOT NULL CHECK(outcome IN ('approved','expired','cancelled','failed')),
+    gross INTEGER NOT NULL, decided INTEGER NOT NULL
+  );
+  CREATE TRIGGER IF NOT EXISTS hold_keep BEFORE DELETE ON checkout_holds BEGIN SELECT RAISE(ABORT,'Hold retained'); END;
+  CREATE TRIGGER IF NOT EXISTS hold_fixed BEFORE UPDATE ON checkout_holds BEGIN SELECT RAISE(ABORT,'Hold immutable'); END;
+  CREATE TRIGGER IF NOT EXISTS decision_keep BEFORE DELETE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision retained'); END;
+  CREATE TRIGGER IF NOT EXISTS decision_fixed BEFORE UPDATE ON checkout_decisions BEGIN SELECT RAISE(ABORT,'Decision immutable'); END;`);
+}
+const installed=()=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='checkout_holds' AND type='table'").get();
+export function holdOrder(id:number,summary:Summary,now=Date.now()){
+  expectInput(db().isTransaction,unavailable,409);
+  installCheckout();
+  db().prepare('INSERT INTO checkout_holds VALUES(?,?,?,?,?)')
+    .run(id,now,now+publicPaymentHoldMinutes*60_000,summary.payment,summary.fee);
+}
+
+// Never release an unrelated, paid, ticketed, communicated or seated reservation.
+// Public checkout cannot assign a table. Unexpected claims need review.
+const untouched=`b.imported=0 AND b.source='online' AND b.archived=0 AND b.status='pending_payment'
+  AND b.payment='pending_payment' AND b.paid=0 AND b.total=b.balance AND b.total>0
+  AND json_extract(b.details,'$.bookingOrigin')='customer_public'
+  AND NOT EXISTS(SELECT 1 FROM receipts WHERE booking_id=b.id)
+  AND NOT EXISTS(SELECT 1 FROM tickets WHERE booking_id=b.id)
+  AND NOT EXISTS(SELECT 1 FROM outbox WHERE booking_id=b.id)
+  AND NOT EXISTS(SELECT 1 FROM tables WHERE booking_id=b.id)`;
+
+function release(id:number,ref:string,reason:'expired'|'failed'|'cancelled',now:number){
+  const store=db();
+  store.prepare('INSERT INTO checkout_decisions VALUES(?,?,?,0,?)').run(id,randomUUID(),reason,now);
+  const changed=store.prepare(`UPDATE bookings AS b SET status='cancelled',payment='cancelled',archived=1
+    WHERE b.id=? AND ${untouched}`).run(id);
+  expectInput(changed.changes===1,unavailable,409);
+  audit('local-checkout','checkout.'+reason,ref,{booking:id});
+}
+export function expireHolds(now=Date.now()){
+  if(!installed())return 0;
+  return atomic(()=>{
+    const rows=db().prepare(`SELECT b.id,b.ref FROM checkout_holds h JOIN bookings b ON b.id=h.booking_id
+      JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+      LEFT JOIN checkout_decisions d ON d.booking_id=b.id
+      WHERE h.expires<=? AND d.booking_id IS NULL AND ${untouched} ORDER BY h.expires,b.id LIMIT 500`).all(now);
+    for(const row of rows)release(Number(row.id),String(row.ref),'expired',now);
+    return rows.length;
+  });
+}
+
+export function checkoutProgress(actor:string,key:string){
+  if(!installed())return;
+  const row=db().prepare(`SELECT h.due+h.fee gross,h.expires,d.outcome,b.status,b.archived
+    FROM guest_orders o JOIN checkout_holds h ON h.booking_id=o.booking_id
+    JOIN bookings b ON b.id=h.booking_id AND b.ref=o.ref LEFT JOIN checkout_decisions d ON d.booking_id=b.id
+    WHERE o.actor=? AND o.request=?`).get(actor,key);
+  if(!row)return;
+  if(['expired','failed','cancelled'].includes(String(row.outcome)))return {closed:true as const};
+  if(row.status==='pending_payment' && !row.archived)
+    return {closed:false as const,approved:row.outcome==='approved',gross:Number(row.gross),expires:Number(row.expires)};
+}
+
+function pending(actor:string,key:string){
+  const row=db().prepare(`SELECT b.id,b.ref,b.total,b.guests,b.show_id,b.details,s.date,s.time,s.venue,s.pricing,s.status,s.buyout,
+    o.summary,h.expires,h.started,h.due,h.fee,d.outcome,d.gross,d.decided
+    FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref JOIN shows s ON s.id=b.show_id
+    JOIN checkout_holds h ON h.booking_id=b.id LEFT JOIN checkout_decisions d ON d.booking_id=b.id
+    WHERE o.actor=? AND o.request=? AND ${untouched}`).get(actor,key);
+  if(!row)return;
+  const summary=JSON.parse(String(row.summary)) as Summary;
+  const pricing=normalizeShowCustomPricing(JSON.parse(String(row.pricing)));
+  const amounts=calculatePayFastTransactionAmounts(summary.payment/100);
+  expectInput(summary.kind==='booking'&&row.total===summary.total&&row.guests===summary.guests&&
+    row.show_id===summary.showId&&row.date===summary.date&&row.time===summary.time&&row.venue===summary.venue&&
+    !row.buyout&&!['archived','venue_closure'].includes(String(row.status))&&
+    row.due===summary.payment&&row.fee===summary.fee&&
+    Math.round(amounts.transactionFeeAmount*100)===row.fee&&summary.balance>=0&&summary.total===summary.balance+summary.payment&&
+    (!(summary.fullOnly||requiresFullPayment(summary.date,pricing))||summary.balance===0),unavailable,409);
+  return {row,summary};
+}
+
+// Isolated, server-only decision. No merchant transport, provider callback,
+// card data or browser-supplied payment status in this build.
+export function decideLocalCheckout(actor:string,key:string,outcome:'approved'|'failed'|'cancelled',check?:()=>void){
+  expectInput(process.env.Z2_LOCAL==='1'||process.env.Z2_QA==='1'||process.env.Z2_MEMORY==='1','Local checkout only.',403);
+  return atomic(()=>{
+    const item=pending(actor,key);
+    if(!item)return;
+    const {row,summary}=item;
+    if(row.outcome){
+      expectInput(row.outcome===outcome,unavailable,409);
+      return;
+    }
+    const now=Date.now();
+    if(Number(row.expires)<=now || outcome!=='approved'){
+      release(Number(row.id),String(row.ref),outcome==='approved'?'expired':outcome,now);
+      return;
+    }
+    db().prepare("INSERT INTO checkout_decisions VALUES(?,?,'approved',?,?)")
+      .run(row.id,randomUUID(),summary.payment+summary.fee,now);
+  },check);
+}
+
+// Retry from the original timely decision. A failure rolls back the receipt,
+// passes, status, activity and message together, keeping the approval.
+export function fulfilCheckout(actor:string,key:string){
+  const store=db();
+  expectInput(store.isTransaction,unavailable,409);
+  const item=pending(actor,key);
+  if(!item)return;
+  const {row,summary}=item;
+  expectInput(row.outcome==='approved'&&row.gross===summary.payment+summary.fee&&
+    Number(row.decided)>=Number(row.started)&&Number(row.decided)<Number(row.expires),unavailable,409);
+  const payment=summary.balance?'deposit_paid':'fully_paid';
+  const result=store.prepare(`UPDATE bookings AS b SET status='confirmed',payment=?,paid=?,balance=?
+    WHERE b.id=? AND ${untouched}`).run(payment,summary.payment,summary.balance,row.id);
+  expectInput(result.changes===1,unavailable,409);
+  const details=JSON.parse(String(row.details));
+  const receipt=store.prepare('INSERT INTO receipts(booking_id,amount,fee,status) VALUES(?,?,?,?)')
+    .run(row.id,summary.payment,summary.fee,payment);
+  const issue=store.prepare("INSERT INTO tickets(booking_id,status) VALUES(?,'valid')");
+  const name=store.prepare('INSERT INTO guest_ticket_names(id,name) VALUES(?,?)');
+  for(let i=0;i<summary.guests;i++){
+    const id=issue.run(row.id).lastInsertRowid;
+    name.run(id,i?'':details.attendingGuestName||details.customer.name);
+    issueAdmissionTicket(Number(id),summary.showId);
+  }
+  const ref=String(row.ref);
+  verifyTicketBooking(ref,summary.showId);
+  store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'booking-confirmation',?)")
+    .run(row.id,JSON.stringify({...summary,ref}));
+  audit(actor,'booking.created',ref,{show:summary.showId,guests:summary.guests,paid:summary.payment,fee:summary.fee,receipt:receipt.lastInsertRowid});
+}

@@ -1,4 +1,5 @@
-import { cookies } from 'next/headers';
+import {returnTo} from './destination';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Actor } from './common';
 import { localAuth, sessionCookie } from './auth-local';
@@ -15,6 +16,9 @@ export async function actor():Promise<Actor|null> {
 
 export async function requireActor():Promise<Actor> {
   const current = await actor();
-  if (!current) redirect('/login');
+  if (!current) {
+    const route=returnTo((await headers()).get('x-z2-route'));
+    redirect(route.includes('?')?'/login?next='+encodeURIComponent(route):'/login');
+  }
   return current;
 }

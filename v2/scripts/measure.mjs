@@ -53,3 +53,8 @@ for (const [name,values] of times){
 }
 console.log(JSON.stringify({results,tables,unmapped,peakProcessMiB:round(process.resourceUsage().maxRSS/1024)},null,2));
 store.close();
+// Warm isolated reads on the fixed anonymised snapshot, including result materialisation.
+const budgets={availability:2,'venue, show, deposit':3,'reference search':8,details:1.5,floor:12};
+for(const [name,ms] of Object.entries(budgets)){
+  assert.ok(results[name]?.p95ms<=ms,name+' p95 exceeded '+ms+' ms or yielded too few records');
+}

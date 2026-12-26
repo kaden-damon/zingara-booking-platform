@@ -15,7 +15,8 @@ const restored=folder+'/restored/database.sqlite';
 mkdirSync(folder+'/restored');
 const source=new DatabaseSync('.state/qa.sqlite',{readOnly:true});
 const operational=['environment','shows','customers','bookings','tables','receipts','tickets',
-  'outbox','events','feedback','preferences','floor_changes','floor_positions','guest_orders','guest_ticket_names'];
+  'outbox','events','feedback','preferences','floor_changes','floor_positions','guest_orders','guest_ticket_names',
+  'booking_edits','floor_layouts','eft_evidence','message_deliveries','message_rules','admission_tickets','admissions','checkout_holds','checkout_decisions'];
 const authentication=['auth_accounts','auth_sessions','auth_challenges','auth_limits','auth_recovery',
   'auth_passkeys','auth_passkey_requests'];
 function health(store,clean){

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
 import {db} from '../../lib/db';
@@ -15,6 +16,7 @@ export default async function Operations(){
   const messages=store.prepare('SELECT topic,count(*) n FROM outbox GROUP BY topic ORDER BY topic').all();
   return <div className={s.wrap}>
     <p className="eyebrow">Private access · Owner</p><h1>Platform Operations</h1>
+    <div className={s.actions}><Link className="secondary" href="/settings">Settings</Link><Link className="secondary" href="/communications">Communications</Link><Link className="secondary" href="/communications?mine=1">My messages</Link></div>
     <article className={s.status}>
       <div><h2>Zingara 2.0</h2><p>{process.env.Z2_QA==='1'?'Quality assurance':'Local development'} · Independent database</p></div>
       <div><h3>Data snapshot</h3><p>{dateTime(snapshot.acquired)}</p></div>

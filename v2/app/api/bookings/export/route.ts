@@ -1,0 +1,19 @@
+import {requestAccess} from '../../../../lib/auth';
+import {failure,owner,todaySA} from '../../../../lib/access';
+import {exportParameters,exportRows,csv} from '../../../../lib/reports';
+import {atomic,audit} from '../../../../lib/db';
+
+export async function POST(request:Request){
+  const access=await requestAccess();
+  if(!access)return new Response(null,{status:401});
+  try{
+    owner(access.user);
+    const {filters,format}=exportParameters(await request.json().catch(()=>null));
+    access.checkFresh();
+    const rows=exportRows(access.user,filters);
+    const data=format==='csv'?csv(rows):await (await import('../../../../lib/report-workbook')).ledgerWorkbook(rows,filters,access.user.name);
+    atomic(()=>audit(access.user.id,'bookings.export','register',{count:rows.length,format,filters:Object.keys(filters)}),access.checkFresh);
+    return new Response(data,{headers:{'Content-Type':format==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv;charset=utf-8',
+      'Content-Disposition':'attachment; filename="Zingara_Bookings_'+todaySA()+'.'+format+'"','Cache-Control':'private, no-store'}});
+  }catch(error){return failure(error)}
+}

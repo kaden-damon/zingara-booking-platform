@@ -6,7 +6,7 @@ import type { Actor } from './common';
 const minute = 60_000;
 const challengeTtl = 5 * minute;
 export const sessionTtl = 8 * 60 * minute;
-const idleTtl = 30 * minute;
+export const idleTtl = 30 * minute;
 
 type Account = Actor & { salt:string; verifier:string; factor:string|null; last_step:number|null; version:number; enabled:number };
 type Challenge = Account & { pending:string|null; ticket:string; expires:number };
@@ -123,6 +123,7 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
       db().prepare('DELETE FROM auth_limits WHERE until<=?').run(now);
       const row=db().prepare(`INSERT INTO auth_limits(scope,attempts,until) VALUES (?,1,?)
         ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1 RETURNING attempts`).get(scope,now+minute);
+      if (Number(row?.attempts)===maximum+1) audit('access-control','auth.rate-limit','sign-in');
       return Number(row?.attempts)<=maximum;
     });
     if (!allowed) throw new AuthError(429,'Too many attempts. Try again in a minute.');
@@ -253,7 +254,11 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
       if (!current || current.id!==id) throw new AuthError(401,'Sign in again to continue.');
       if (current.role!==role) throw new AuthError(403,'Access has changed. Sign in again.');
     }
-    return {user,check};
+    function checkFresh() {
+      check();
+      if(!fresh(session))throw new AuthError(403,'Sign in again to continue.');
+    }
+    return {user,check,checkFresh};
   }
 
   function logout(session:string,ticket:string) {
@@ -283,3 +288,5 @@ export function authStore({db,atomic,audit,key,clock=Date.now}:Operations) {
 
   return {provision,disable,start,verify,recover,resolve,access,logout,limit,fresh,passkeyChallenge,revokeOthers};
 }
+
+export {seal as sealLocal,open as openLocal};

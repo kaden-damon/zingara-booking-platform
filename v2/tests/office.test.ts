@@ -1,0 +1,211 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import ExcelJS from 'exceljs';
+import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
+import {defaultVenueSettings} from '@/lib/zingaraDemo';
+import {db} from '../lib/db';
+import {placeGuest,reviewGuest,ownOrder,guestInfo} from '../lib/guest';
+import type {GuestDraft} from '../lib/guest-types';
+import {recordEft,paymentRecord} from '../lib/payments';
+import {report,exportRows,csv,exportParameters} from '../lib/reports';
+import {ledgerWorkbook} from '../lib/report-workbook';
+import {saveVenue,venueSales,securityActivity,revokeSessions} from '../lib/settings';
+import {installAuth} from '../lib/auth-store';
+import {dispatch,mailbox,rules,changeRule,schedulePreview} from '../lib/communications';
+import {reminderDue} from '../lib/guest-copy';
+import {saveAttendance} from '../lib/attendance';
+import {processAdmission} from '../lib/admission';
+import {returnTo} from '../lib/destination';
+
+process.env.Z2_MEMORY='1';
+const store=db();
+assert.equal(store.prepare('PRAGMA database_list').get()?.file,'');
+const config=structuredClone(defaultVenueSettings);
+for(const venue of ['cape-town','johannesburg'] as const)
+  Object.assign(config.operationalSettings.publicBookings[venue],{enabled:true,opensAt:null});
+store.prepare("INSERT INTO environment VALUES('zingara-2-local','local',?)").run(JSON.stringify(config));
+const owner={id:'owner',role:'owner',name:'Owner'} as const;
+const guest={id:'booker',role:'reviewer',name:'Guest'} as const;
+const access={user:owner,check:()=>{},checkFresh:()=>{}};
+const limited={...access,user:guest};
+const denied={...access,checkFresh:()=>{throw Error('fresh proof required')}};
+let showId=0;
+function purchase(day='2099-02-10'){
+  const draft:GuestDraft={kind:'booking',showId:++showId,venue:'cape-town',guests:2,zone:'golden-circle',first:'Lake',last:'Day',
+    email:'booker@example.invalid',phone:'+27 82 123 4567',company:'',requests:'',attending:'',callback:false,meals:{},consent:true,
+    ageVersion:ageRestrictionPolicy.version};
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town',?,'18:00','active',0,?,'{}','{}')")
+    .run(showId,day,JSON.stringify({enabled:true,paymentPolicy:'standard',zonePrices:{'golden-circle':1250}}));
+  return placeGuest(guest.id,draft,randomUUID(),reviewGuest(draft).version,true);
+}
+function input(ref:string,amount='100.01'){
+  const {version}=paymentRecord(owner,ref);
+  return {ref,amount,version,bank:randomUUID(),received:'2026-01-05',request:randomUUID()};
+}
+test('a scheduled queue before the first booking never makes an unknown attendance link valid',()=>{
+  dispatch();
+  assert.throws(()=>saveAttendance('guest',{ref:'ZNG-000000',show:1,version:0,answer:'confirmed'},()=>{}),{status:404});
+  const choices=JSON.stringify(['A'.repeat(65),'B'.repeat(65)]);
+  assert.equal(JSON.parse(exportParameters({format:'csv',filters:{addons:choices}}).filters.addons!).length,2);
+});
+
+test('EFT entry is evidence-bound, single use, fee-free and visible to the guest and report',()=>{
+  const purchase1=purchase();
+  const first=input(purchase1.ref);
+  assert.throws(()=>recordEft(limited,first),{status:403});
+  assert.throws(()=>recordEft(denied,first),/fresh proof/);
+  for(const patch of [{amount:'1e3'},{amount:'0.009'},{amount:'-1'},{amount:'0'},{amount:'999999'},{received:'2026-02-30'},{received:'2999-01-01'},{bank:'  '}])
+    assert.throws(()=>recordEft(access,{...first,...patch}));
+  let checks=0;
+  assert.throws(()=>recordEft({...access,checkFresh(){if(++checks===2)throw Error('revoked')}},first),/revoked/);
+  assert.equal(paymentRecord(owner,purchase1.ref).receipts.length,1);
+  const applied=recordEft(access,first);
+  assert.equal(applied.replay,false);
+  assert.deepEqual(recordEft(access,first),{receipt:applied.receipt,replay:true});
+  assert.throws(()=>recordEft(access,{...first,amount:'150'}),{status:409});
+  assert.throws(()=>recordEft(access,{...first,request:randomUUID(),bank:'New reference'}),{status:409});
+  assert.throws(()=>recordEft(access,{...input(purchase1.ref),bank:' '+first.bank.toUpperCase()+' '}),{status:409});
+  const saved=ownOrder(guest.id,purchase1.ref);
+  assert.equal(saved.balance,purchase1.balance-10001);
+  assert.equal(saved.payment,purchase1.payment+10001);
+  const record=paymentRecord(owner,saved.ref);
+  assert.deepEqual(record.receipts.map(r=>r.fee),[1000,0]);
+  assert.equal(report(owner,{q:saved.ref},'performance').sum.balance,saved.balance);
+  assert.equal(saved.tickets.length,2);
+  assert.equal(store.prepare("SELECT count(*) n FROM events WHERE action='booking.settled'").get()?.n,1);
+  assert.equal(store.prepare("SELECT count(*) n FROM outbox WHERE topic='payment-received'").get()?.n,1);
+  assert.throws(()=>store.exec('DELETE FROM eft_evidence'),/Immutable/);
+});
+test('new admission rule preserves the outstanding money until a separate balance receipt',()=>{
+  const order=purchase();
+  const query={action:'inspect',show:order.showId,entry:order.ref};
+  const {record}=processAdmission(access,query);
+  assert.equal(record.balance,order.balance);
+  const cmd={...query,action:'admit',version:record.version,selection:'remaining',request:randomUUID()};
+  const admitted=processAdmission(access,cmd);
+  assert.equal(admitted.admitted,2);
+  assert.equal(ownOrder(guest.id,order.ref).balance,order.balance);
+  assert.throws(()=>processAdmission(access,{...cmd,request:randomUUID()}),{status:409});
+  const before=paymentRecord(owner,order.ref);
+  recordEft(access,input(order.ref,(order.balance/100).toFixed(2)));
+  const after=paymentRecord(owner,order.ref);
+  assert.equal(after.booking.status,'checked_in');
+  assert.equal(after.booking.paid,order.total);
+  assert.equal(after.booking.payment,'fully_paid');
+  assert.equal(after.booking.balance,0);
+  assert.equal(after.receipts.length,before.receipts.length+1);
+  assert.throws(()=>recordEft(access,input(order.ref)),{status:409});
+  assert.equal(ownOrder(guest.id,order.ref).tickets.every(t=>t.status==='checked_in'),true);
+  const delivery=dispatch();
+  assert.equal(delivery.failed,0);
+  assert.equal(delivery.suppressed,1);
+  assert.equal(mailbox(guest,{q:order.ref,topic:'payment-received'},true).count,1);
+});
+test('the workbook, filtered ledger and CSV preserve all saved amounts and protect spreadsheet cells',async()=>{
+  const order=purchase();
+  const filter={show:String(order.showId),venue:'cape-town',status:'confirmed',q:order.ref};
+  const rows=exportRows(owner,filter);
+  assert.equal(rows.length,1);
+  assert.equal(report(owner,filter,'created').sum.total,order.total);
+  assert.deepEqual(rows[0].slice(11,14),[order.total/100,order.payment/100,order.balance/100]);
+  assert.equal(exportRows(owner,{...filter,venue:'johannesburg'}).length,0);
+  assert.throws(()=>report(guest,filter,'created'),{status:403});
+  assert.throws(()=>exportRows(guest,{}),{status:403});
+  assert.throws(()=>exportParameters({filters:{ignored:'true'},format:'csv'}));
+  const workbook=new ExcelJS.Workbook();
+  rows[0][1]=' =2+1';
+  await workbook.xlsx.load(Buffer.from(await ledgerWorkbook(rows,filter,'Owner')));
+  const sheet=workbook.getWorksheet('Bookings')!;
+  assert.equal(sheet.rowCount,2);
+  assert.equal(sheet.getCell('B2').value,' =2+1');
+  assert.equal(sheet.getCell('N2').value,order.balance/100);
+  assert.equal(workbook.getWorksheet('Scope')!.lastRow!.getCell(2).value,order.balance/100);
+  assert.ok(csv(rows).includes("\"' =2+1\""));
+});
+test('notifications honour current settings, recipient ownership, the timing window and exactly-once recovery',()=>{
+  const order=purchase('2099-02-14');
+  const due=reminderDue(order.date,order.venue);
+  assert.ok(Number.isFinite(due));
+  const previous=rules().find(r=>r.topic==='pre-show')!;
+  assert.equal(previous.enabled,false);
+  const cmd={topic:previous.topic,revision:previous.revision,enabled:true};
+  assert.throws(()=>changeRule(limited,cmd),{status:403});
+  assert.throws(()=>changeRule(denied,cmd));
+  changeRule(access,cmd);
+  assert.throws(()=>changeRule(access,cmd),{status:409});
+  assert.equal(dispatch(due-1).failed,0);
+  assert.equal(schedulePreview(owner,due).due,1);
+  const check=()=>mailbox(guest,{q:order.ref,topic:'pre-show'},true);
+  assert.equal(check().count,0);
+  assert.equal(dispatch(due).delivered,1);
+  assert.equal(dispatch(due).delivered,0);
+  const id=String(check().rows[0].id);
+  const message=mailbox(guest,{q:order.ref,id,topic:'pre-show'},true).body!;
+  assert.equal(message.to,'booker@example.invalid');
+  assert.match(message.message,/YES - ATTENDING/);
+  assert.equal(mailbox({...guest,id:'other'},{id},true).count,0);
+  assert.throws(()=>mailbox(guest,{},false),{status:403});
+  assert.throws(()=>dispatch(due,access,Number(id)),{status:409});
+  assert.throws(()=>store.prepare("UPDATE message_deliveries SET body=null WHERE outbox_id=?").run(Number(id)));
+  assert.equal(saveAttendance(guest.id,{ref:order.ref,show:order.showId,answer:'confirmed',version:0},access.check).answer,'confirmed');
+  assert.equal(check().rows[0].attendance,'attendance.confirmed');
+  const late=purchase('2099-02-15');
+  dispatch(reminderDue(late.date,late.venue)+1200000);
+  assert.equal(mailbox(owner,{q:late.ref,topic:'pre-show'},false).count,0);
+});
+test('render failure does not credit delivery and only an authorised retry can file it',()=>{
+  const order=purchase();
+  const row=store.prepare('SELECT details FROM bookings WHERE ref=?').get(order.ref)!;
+  store.prepare("UPDATE bookings SET details=json_remove(details,'$.customer.email') WHERE ref=?").run(order.ref);
+  assert.equal(dispatch().failed,1);
+  const failure=mailbox(owner,{q:order.ref},false).rows[0];
+  assert.equal(failure.state,'failed');
+  store.prepare('UPDATE bookings SET details=? WHERE ref=?').run(row.details,order.ref);
+  assert.throws(()=>dispatch(Date.now(),limited,Number(failure.id)),{status:403});
+  assert.equal(dispatch().delivered,0);
+  assert.equal(dispatch(Date.now(),access,Number(failure.id)).delivered,1);
+  assert.equal(mailbox(owner,{q:order.ref},false).rows[0].attempts,2);
+  const rule=rules().find(r=>r.topic==='booking-confirmation')!;
+  changeRule(access,{...rule,enabled:false});
+  const blocked=purchase();
+  assert.equal(dispatch().suppressed,1);
+  assert.equal(mailbox(guest,{q:blocked.ref},true).count,0);
+});
+test('venue-specific sales configuration rejects stale state and privilege loss, preserves all other settings',()=>{
+  const before=venueSales(owner,'cape-town'),other=venueSales(owner,'johannesburg');
+  const cmd={...before,enabled:false};
+  assert.throws(()=>saveVenue(limited,cmd),{status:403});
+  assert.throws(()=>saveVenue(denied,cmd));
+  assert.throws(()=>saveVenue(access,{...cmd,cutoff:'27:00'}));
+  assert.throws(()=>saveVenue(access,{...cmd,opensAt:'2027-02-31T12:00'}));
+  const next=saveVenue(access,cmd);
+  assert.equal(next.enabled,false);
+  assert.throws(()=>saveVenue(access,cmd),{status:409});
+  assert.equal(guestInfo().venues['cape-town'].shows.length,0);
+  assert.deepEqual(venueSales(owner,'johannesburg'),other);
+  const updated=saveVenue(access,{...before,version:next.version,opensAt:'2098-01-01T23:45'});
+  assert.equal(updated.opensAt,'2098-01-01T23:45');
+  saveVenue(access,{...before,version:updated.version});
+  assert.ok(guestInfo().venues['cape-town'].shows.length>0);
+});
+test('another account can be disconnected without granting access, exposing tokens or disabling the owner',()=>{
+  installAuth(store);
+  store.exec(`INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES('guest','Guest','reviewer','x','y','z');
+    INSERT INTO auth_sessions VALUES('dummy','guest',9000000000000,9000000000000);`);
+  assert.throws(()=>revokeSessions(limited,'guest'),{status:403});
+  assert.throws(()=>revokeSessions(access,'owner'));
+  assert.throws(()=>revokeSessions(denied,'guest'));
+  const data=securityActivity(owner);
+  assert.equal(data.users[0].sessions,1);
+  assert.ok(!JSON.stringify(data).includes('dummy'));
+  assert.equal(revokeSessions(access,'guest').ended,1);
+  assert.equal(securityActivity(owner).users[0].sessions,0);
+});
+test('sign-in destinations cannot escape the local allowlist or forward sensitive queries',()=>{
+  assert.equal(returnTo('/book?ref=ZNG-ABCDEF&token=hidden&show=24&attendance=confirmed'),'/book?ref=ZNG-ABCDEF&show=24&attendance=confirmed');
+  assert.equal(returnTo('/arrivals/manifest?show=196&ignore=hidden'),'/arrivals/manifest?show=196');
+  assert.equal(returnTo('/book?policy=payment-terms'),'/book?policy=payment-terms');
+  assert.equal(returnTo('/bookings?selected=ZNG-ABCDEF&q=contact'),'/bookings?selected=ZNG-ABCDEF');
+  for(const target of ['//outside.invalid','/book/../login','/api/auth','https://outside.invalid',null,'/login','/book%2fexample'])assert.equal(returnTo(target),'/');
+});

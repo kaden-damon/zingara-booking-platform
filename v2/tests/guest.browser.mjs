@@ -1,8 +1,10 @@
+import {DatabaseSync} from 'node:sqlite';
+import {forward} from './qa-browser.mjs';
 import assert from 'node:assert/strict';
 
 // Requires an already authenticated QA-only browser context and the 26 December snapshot.
 async function prepareGuest(page) {
-  const target = new URL('/book',page.url());
+  const target = new URL('/book?location=cape-town',page.url());
   assert.equal(target.origin,'http://localhost:4270');
   const main = page.getByRole('main');
   const button = name=>main.getByRole('button',{name,exact:true});
@@ -23,6 +25,7 @@ async function prepareGuest(page) {
   // On subsequent runs prove the suggested alternative can actually be purchased.
   const golden = main.getByRole('button',{name:/Golden Circle/});
   if(await golden.isDisabled()) await main.getByRole('button',{name:/^Try /}).click();
+  await main.getByText('Your ticket includes: A welcome drink and canapés on arrival. A decadent 3-course dinner and a 2½-hour performance experience.',{exact:true}).waitFor();
   await golden.click();
   await button('Continue').click();
   await main.getByLabel('First name').fill('Pat');
@@ -33,6 +36,23 @@ async function prepareGuest(page) {
   const quote=await api(button('Review booking'));
   assert.equal(quote.qa,true,'Guest writes are permitted only on the QA server');
   assert.deepEqual([quote.summary.payment,quote.summary.fee,quote.summary.balance],[110000,1000,198000]);
+  for(const text of [
+    'Payment and gratuity:',
+    'A deposit of R550 per guest is required to secure your booking. The remaining ticket balance, plus additional drinks and a discretional gratuity on dinner and drinks, is payable on the night',
+    'Should you wish to settle your booking in full upfront, please contact our Box Office directly.',
+    'Box Office: boxoffice@zingara.co.za · 021 891 0448',
+    'No children under 13 will be admitted. Guests aged 13–18 require parental guidance.',
+  ])await main.getByText(text,{exact:true}).waitFor();
+  const agreement=main.locator('label').filter({has:page.getByRole('checkbox')});
+  assert.equal((await agreement.textContent()).trim(),'I have read and agree to the Terms & Conditions, Booking Terms and Booking & Cancellation Policy.');
+  assert.deepEqual(await agreement.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),
+    ['/book?policy=terms-and-conditions','/book?policy=booking-terms','/book?policy=booking-and-cancellation-policy']);
+  await main.getByText('Your evening',{exact:true}).click();
+  await main.getByText('Canapés served: 17:30 to 18:30',{exact:true}).waitFor();
+  await main.getByText('Accepted Secure Payment Methods',{exact:true}).click();
+  const logos=main.locator('img[src^="/brand/payment/"]');
+  assert.equal(await logos.count(),7);
+  await logos.evaluateAll(nodes=>Promise.all(nodes.map(node=>node.decode())));
   await button('Back').click();
   assert.equal(await main.getByLabel('Email address').inputValue(),'pat@example.invalid');
   await api(button('Review booking'));
@@ -48,18 +68,67 @@ export async function guestCheck(page) {
   await page.waitForURL(url=>url.searchParams.get('ref')===order.ref);
   await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
   await main.getByText('Canapés served: 17:30 to 18:30').waitFor();
+  await main.getByText('Your deposit of R550 per person secures your booking, the balance of your ticket price plus additional drinks and gratuity on dinner and drinks is payable on the night.',{exact:true}).waitFor();
+  await main.getByText('A welcome drink and canapés on arrival.',{exact:true}).waitFor();
   await main.getByText(/Ticket 2 of 2/).click();
+  const qr=main.getByRole('img',{name:'Admission QR for ticket 2'});
+  await qr.waitFor();
+  assert.equal(await qr.evaluate(async img=>{await img.decode();return img.naturalWidth>=192}),true);
+  assert.equal(await main.locator('code').count(),0);
+  await button('Show ticket code').click();
+  assert.equal(await main.locator('code').evaluate(node=>node.textContent.startsWith('Z2-')),true);
+  await button('Hide ticket code').click();
+  assert.equal(await main.locator('code').count(),0);
   await main.getByRole('textbox',{name:'Guest name'}).fill('Alex Guest');
-  const updated=await api(button('Save name'));
+  await main.getByRole('textbox',{name:'Guest email (optional)'}).fill('alex@example.invalid');
+  await main.getByRole('textbox',{name:'Guest mobile (optional)'}).fill('+27 82 123 4567');
+  const updated=await api(button('Save ticket'));
   assert.equal(updated.tickets[1].id,order.tickets[1].id);
+  await main.getByText('Ticket saved.',{exact:true}).waitFor();
+  await qr.waitFor({state:'detached'});
   await page.reload();
-  await main.getByText('Ticket 2 of 2 · Alex Guest').waitFor();
+  await main.getByText('Ticket 2 of 2 · Alex Guest').click();
+  assert.equal(await main.getByRole('textbox',{name:'Guest email (optional)'}).inputValue(),'alex@example.invalid');
+  assert.equal(await main.getByRole('textbox',{name:'Guest mobile (optional)'}).inputValue(),'+27821234567');
   await main.getByRole('link',{name:'My bookings'}).click();
-  await main.getByLabel('Booking reference').fill(order.ref);
+  await main.getByLabel('Booking reference').fill('INVALID');
+  await button('Find booking').click();
+  await main.getByRole('alert').filter({hasText:'No matching booking found.'}).waitFor();
+  await main.getByLabel('Booking reference').fill(order.ref.toLowerCase());
+  await main.getByRole('alert').filter({hasText:'No matching booking found.'}).waitFor({state:'hidden'});
   await button('Find booking').click();
   await main.getByText('Ticket 1 of 2 · Pat Guest').waitFor();
   await main.getByText('Ticket 2 of 2 · Alex Guest').waitFor();
   return {ref:order.ref,show:quote.summary.showId,guests:2,total:order.total,paid:order.payment,fee:order.fee,balance:order.balance};
+}
+
+// Inject a ticket failure only into the dedicated QA copy. No browser switch
+// or public API accepts test outcomes or bypasses checkout.
+export async function issuanceRecoveryCheck(page,qa){
+  assert.equal(process.env.Z2_QA,'1');
+  const file=qa.prepare('PRAGMA database_list').get().file;
+  assert.match(file,/\/\.state\/qa\.sqlite$/);
+  const {main,button}=await prepareGuest(page);
+  const evidence=()=>['checkout_holds','checkout_decisions','receipts','tickets','outbox'].map(t=>qa.prepare('SELECT count(*) n FROM '+t).get().n);
+  const before=evidence();
+  const change=()=>evidence().map((n,i)=>n-before[i]);
+  const inject=new DatabaseSync(file);
+  try{
+    inject.exec("CREATE TRIGGER qa_ticket_failure BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT,'QA interrupted issue'); END;");
+    try{
+      await main.getByRole('button',{name:/^Pay /}).click();
+      await button('Finish booking').waitFor();
+      assert.deepEqual(change(),[1,1,0,0,0]);
+    }finally{inject.exec("DROP TRIGGER qa_ticket_failure");}
+  }finally{inject.close()}
+  await page.reload();
+  await button('Finish booking').click();
+  await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
+  await main.getByText('Ticket 1 of 2 · Pat Guest').waitFor();
+  assert.deepEqual(change(),[1,1,1,2,1]);
+  await page.reload();
+  await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
+  assert.deepEqual(change(),[1,1,1,2,1]);
 }
 
 export async function guestRecoveryCheck(page,qa) {
@@ -74,7 +143,7 @@ export async function guestRecoveryCheck(page,qa) {
     if(body.action==='place'){
       keys.push(body.key);
       // First attempt never reaches the server. The second commits but loses its reply.
-      if(keys.length===2) placed=await (await route.fetch({maxRedirects:0})).json();
+      if(keys.length===2) placed=await (await forward(route)).json();
       return route.abort('failed');
     }
     if(body.action==='recover' && keys.length===2)return route.abort('failed');
@@ -111,4 +180,40 @@ export async function guestRecoveryCheck(page,qa) {
   await main.getByRole('link',{name:'Book another evening'}).click();
   await main.getByRole('heading',{name:'Book your evening'}).waitFor();
   assert.deepEqual(counts(),before.map((n,i)=>n+[1,1,2,1][i]));
+}
+
+// Requires a fresh, isolated two-ticket booking owned by this authenticated actor.
+export async function ticketDocumentsCheck(page,ref) {
+  assert.equal(process.env.Z2_QA,'1');
+  assert.match(ref,/^ZNG-[A-Z0-9]{6}$/);
+  assert.equal(new URL(page.url()).origin,'http://localhost:4270');
+  const main=page.getByRole('main');
+  await page.goto('/book?ref='+ref);
+  await main.getByText(/Ticket 2 of 2/).click();
+  const download=async(name,filename,mime,prefix)=>{
+    const [file,response]=await Promise.all([
+      page.waitForEvent('download'),
+      page.waitForResponse(r=>r.url().endsWith('/api/book') && r.request().method()==='POST' && r.request().postDataJSON().action==='download'),
+      main.getByRole('button',{name,exact:true}).click(),
+    ]);
+    try {
+      assert.equal(response.status(),200);
+      assert.equal(response.headers()['content-type'],mime);
+      assert.match(response.headers()['cache-control'],/private/);
+      assert.match(response.headers()['cache-control'],/no-store/);
+      assert.equal(file.suggestedFilename(),filename);
+      const stream=await file.createReadStream();
+      let length=0,magic='';
+      for await(const chunk of stream) {
+        if(!length)magic=chunk.subarray(0,prefix.length).toString('ascii');
+        length+=chunk.length;
+      }
+      assert.equal(magic,prefix);
+      assert.ok(length>10_000);
+    } finally {await file.delete();}
+  };
+  await download('Download Ticket',ref+'-02.pdf','application/pdf','%PDF-');
+  await download('Download All Tickets',ref+'-All-Tickets.zip','application/zip','PK');
+  await main.getByText(/Ticket 2 of 2/).click();
+  await main.getByRole('img',{name:'Admission QR for ticket 2'}).waitFor({state:'detached'});
 }

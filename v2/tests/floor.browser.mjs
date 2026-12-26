@@ -1,3 +1,4 @@
+import {forward} from './qa-browser.mjs';
 import assert from 'node:assert/strict';
 
 export async function floorCheck(page) {
@@ -32,7 +33,7 @@ export async function floorCheck(page) {
     let committed,request;
     await page.route(target.origin+'/api/floor',async route=>{
       request=route.request().postDataJSON();
-      committed=await route.fetch({maxRedirects:0});
+      committed=await forward(route);
       await route.abort('failed');
     },{times:1});
     await page.getByRole('button',{name:'Save',exact:true}).click();
@@ -66,6 +67,126 @@ export async function floorCheck(page) {
     await notes(page).fill(original);
     const restored=await save(page,200);
     assert.equal(restored.units.find(t=>t.code==='404').r,(table.r+345)%360);
-    return {show:196,tables:saved.units.length,revision:restored.revision,stale:409,lostResponseRetry:409,draftRetained:true,restored:true};
+    const finished=await checkLayouts(page,save,select,restored);
+    return {layouts:true,show:196,tables:saved.units.length,revision:finished.revision,stale:409,lostResponseRetry:409,draftRetained:true,restored:true};
   } finally { await second.close(); }
+}
+
+// Exercise the same owner session and booking just saved through the guest journey.
+export async function assignmentCheck(page,show,ref) {
+  const target=new URL('/floor?show='+show+'&booking='+encodeURIComponent(ref),page.url());
+  assert.equal(target.hostname,'localhost');
+  const opened=await page.goto(target.href);
+  assert.equal(opened.headers()['x-z2-qa'],'1');
+  const side=page.locator('aside');
+  const button=(name)=>page.getByRole('button',{name,exact:true});
+  const save=async()=>{
+    const pending=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+    await button('Save').click();
+    const res=await pending;
+    assert.equal(res.status(),200);
+    await page.getByText('Saved',{exact:true}).waitFor({state:'attached'});
+    return res.json();
+  };
+  const firstTable=async()=>{
+    await side.getByRole('link').filter({hasText:ref}).waitFor();
+    return (await side.getByRole('heading').innerText()).replace(/^Table /,'');
+  };
+  const initial=await firstTable();
+  const select=side.getByRole('combobox',{name:'Move booking'});
+  let current=initial;
+  const previous=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try{
+    if(await select.count()){
+      await select.selectOption({index:1});
+      await button('Cancel move from '+initial).click();
+      assert.equal(await button('Save').isDisabled(),true);
+      await select.selectOption({index:1});
+      const moved=await save();
+      const party=moved.parties.find(p=>p.ref===ref);
+      const claims=moved.units.filter(u=>u.assignment===party.id);
+      assert.equal(claims.length,1);
+      current=claims[0].code;
+      assert.notEqual(current,initial);
+      await page.reload();
+      assert.equal(await firstTable(),current);
+    }
+    await button('Release table').click();
+    await side.getByText(/Release pending/).waitFor();
+    await button('Undo').click();
+    assert.equal(await button('Save').isDisabled(),true);
+    await button('Redo').click();
+    const released=await save();
+    assert.ok(released.parties.some(p=>p.ref===ref&&p.eligible));
+    await page.goto('/bookings?selected='+encodeURIComponent(ref));
+    const timeline=page.getByRole('region',{name:'Booking activity'});
+    await timeline.getByText('Table '+current+' released',{exact:true}).first().waitFor();
+    if(current!==initial)await timeline.getByText('Moved from table '+initial+' to '+current,{exact:true}).first().waitFor();
+    await page.getByRole('dialog').getByRole('link',{name:'Floor Studio'}).click();
+    await side.getByText(ref,{exact:true}).first().waitFor();
+    await side.getByRole('button',{name:new RegExp('^Assign to '+initial+' ·')}).click();
+    const restored=await save();
+    assert.equal(restored.units.find(u=>u.code===initial).assignment,restored.parties.find(p=>p.ref===ref).id);
+    await page.reload();
+    assert.equal(await firstTable(),initial);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    console.log('Saved assignment, move, release, timeline and reload',{moved:initial!==current,released:true,restored:true});
+  }finally{await page.setViewportSize(previous);}
+}
+
+async function checkLayouts(page,save,select,original) {
+  const button=(name)=>page.getByRole('button',{name,exact:true});
+  const heading=page.getByRole('heading',{name:'Venue layouts'});
+  const choice=page.getByRole('combobox',{name:'Layout',exact:true});
+  const field=page.getByLabel('Layout name');
+  const label='Aisle '+Date.now();
+  const operate=async(action,name)=>{
+    if(name)await field.fill(name);
+    const pending=page.waitForResponse(r=>r.url().endsWith('/api/floor/layouts')&&r.request().method()==='POST');
+    await button(action).click();
+    const res=await pending;
+    assert.equal(res.status(),200);
+    const result=await res.json();
+    await page.getByText(result.name+' saved · Version '+result.revision,{exact:true}).waitFor();
+    await page.getByText(/matched tables/).waitFor();
+    return result;
+  };
+  const back=()=>page.getByRole('button',{name:/^Back to /}).click();
+  await back();
+  await button('Layouts').click();
+  await heading.waitFor();
+  const created=await operate('Save current floor as new',label);
+  const copy=await operate('Duplicate',label+' copy');
+  assert.notEqual(copy.id,created.id);
+  const renamed=await operate('Rename',label+' spare');
+  assert.equal(renamed.id,copy.id);
+  assert.equal(renamed.revision,2);
+  await select(page);
+  await button('Rotate right').click();
+  const changed=await save(page,200);
+  await back();
+  await choice.selectOption(created.id);
+  const update=await operate('Update from current floor');
+  assert.equal(update.revision,2);
+  assert.equal(update.id,created.id);
+  const apply=button('Apply to this performance');
+  await choice.selectOption(renamed.id);
+  await apply.click();
+  await button('Undo').click();
+  assert.equal(await button('Save').isDisabled(),true);
+  await button('Redo').click();
+  const restored=await save(page,200);
+  assert.deepEqual(restored.units,original.units);
+  await page.reload();
+  await button('Layouts').click();
+  await choice.selectOption(created.id);
+  await apply.click();
+  const updated=await save(page,200);
+  assert.deepEqual(updated.units,changed.units);
+  await choice.selectOption(renamed.id);
+  await apply.click();
+  const finished=await save(page,200);
+  assert.deepEqual(finished.units,original.units);
+  return finished;
 }

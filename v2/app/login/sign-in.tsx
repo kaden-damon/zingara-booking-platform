@@ -1,5 +1,6 @@
 'use client';
 
+import {returnTo} from '../../lib/destination';
 import Image from 'next/image';
 import { useState, useRef, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
@@ -13,7 +14,7 @@ const heading:Record<Step,string>={
 };
 
 export function SignIn({next='/'}:{next?:string}) {
-  const destination=next==='/security'||next==='/operations'?next:'/';
+  const destination=returnTo(next);
   const [step,setStep]=useState<Step>('start');
   const [enrollment,setEnrollment]=useState<{secret:string;qr:string}>();
   const [recoveryCodes,setRecoveryCodes]=useState<string[]>([]);

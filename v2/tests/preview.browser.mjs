@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {api,browserOptions} from './qa-browser.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import {randomBytes} from 'node:crypto';
@@ -14,7 +15,7 @@ const base='http://localhost:4270';
 const folder='../local-evidence/';
 const out=folder+'qa-';
 const qa=new DatabaseSync('.state/qa.sqlite',{readOnly:true});
-const browser=await chromium.launch({headless:true,channel:'chrome'});
+const browser=await chromium.launch(browserOptions);
 const context=await browser.newContext({baseURL:base,viewport:{width:1392,height:950},timezoneId:'Africa/Johannesburg'});
 context.setDefaultTimeout(7500);
 const page=await context.newPage();
@@ -33,14 +34,14 @@ async function screen(name){
   });
   const width=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
   if(width>1)violations.push(name+' overflow '+width);
-  await page.screenshot({path:out+name+'.png'});
+  if(process.env.Z2_CAPTURE==='1')await page.screenshot({path:out+name+'.png'});
 }
 const submit=async(skipBody=false)=>{const result=page.waitForResponse(r=>r.url()===base+'/api/auth'&&r.request().method()==='POST');await page.locator('button[type=submit]').click();const res=await result;assert.equal(res.status(),200);return skipBody?null:res.json()};
 try{
-  const gate=await context.request.get('/api/floor?show=196');
+  const gate=await api(context,'/api/floor?show=196');
   assert.equal(gate.status(),401);
   assert.equal(gate.headers()['x-z2-qa'],'1','Require QA server before any browser writes');
-  assert.equal((await context.request.post('/api/profile',{data:{action:'theme',theme:'light'}})).status(),403);
+  assert.equal((await api(context,'/api/profile',{method:'POST',data:{action:'theme',theme:'light'}})).status(),403);
   await page.goto('/bookings');await page.waitForURL(base+'/login');
   await screen('login');
   const fresh=!fs.existsSync('.state/qa-login.json');
@@ -74,7 +75,8 @@ try{
     console.log('Confirmed existing order after server restart');
   }
   const metrics={};
-  for(const [name,url] of Object.entries({home:'/',book:'/book',bookings:'/bookings',enquiries:'/enquiries',floor:'/floor?show=196',operations:'/operations'})){
+  const views={home:'/',book:'/book',bookings:'/bookings',enquiries:'/enquiries',floor:'/floor?show=196',operations:'/operations',reports:'/reports',communications:'/communications',settings:'/settings',arrivals:'/arrivals',security:'/security'};
+  for(const [name,url] of Object.entries(views)){
     const res=await page.goto(url);
     assert.equal(res.status(),200);
     await page.locator('main h1').first().waitFor({state:'visible'});
@@ -90,10 +92,11 @@ try{
     metrics[name]={...info,raw:sizes.reduce((a,b)=>a+b.length,0),gzip:zipped.reduce((a,b)=>a+b,0),largest:Math.max(...zipped)};
   }
   for(const view of Object.values(metrics)){
+    assert.ok(view.DCL<=500 && view.load<=1000 && view.requests<=32,'Local navigation exceeded its time or request budget');
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
   fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
-  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','recovery','enquiries','register','floor','theme'])){
+  for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','documents','legal','register','edit','recovery','enquiries','transfer','admission','manifest','office','issuance','floor','theme'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
@@ -105,7 +108,7 @@ try{
       await page.getByText(booked.ref,{exact:true}).click();
       await page.getByRole('dialog').getByText('Pat Guest').waitFor();
       await screen('detail');
-      const floor=await context.request.get('/api/floor?show='+receipt.show);
+      const floor=await api(context,'/api/floor?show='+receipt.show);
       assert.equal(floor.status(),200);
       assert.ok((await floor.text()).includes(booked.ref));
       await page.getByRole('dialog').getByRole('link',{name:'Floor Studio'}).click();
@@ -125,10 +128,60 @@ try{
       await timeline.getByText('Booking confirmed',{exact:true}).waitFor();
       assert.deepEqual(qa.prepare('SELECT total,paid,balance FROM bookings WHERE id=?').all(booked.id).map(b=>[b.total,b.paid,b.balance]),[[308000,110000,198000]]);
       console.log('Guest → saved receipt, tickets, Admin combined search, single table assignment and Admin readback passed');
+      await (await import('./floor.browser.mjs')).assignmentCheck(page,receipt.show,booked.ref);
+    }
+    if(task==='documents'){
+      await (await import('./guest.browser.mjs')).ticketDocumentsCheck(page,qa.prepare("SELECT ref FROM bookings WHERE imported=0 AND status='confirmed' ORDER BY id DESC LIMIT 1").get().ref);
+      console.log('PDF and ZIP guest downloads passed');
+    }
+    if(task==='edit'){
+      await (await import('./register.browser.mjs')).registerEditCheck(page,qa);
+      console.log('Two-tab register edit, safe retry, history, imported notes and filtered report passed');
+    }
+    if(task==='followup')await (await import('./office.browser.mjs')).followupCheck(page,qa,qa.prepare("SELECT ref FROM message_deliveries WHERE topic='payment-received' ORDER BY outbox_id DESC LIMIT 1").get().ref);
+    if(task==='office')await (await import('./office.browser.mjs')).officeCheck(page,qa);
+    if(task==='restart'){
+      const saved=qa.prepare("SELECT ref,show_id FROM bookings WHERE imported=0 AND status='checked_in' AND balance=0 ORDER BY id DESC LIMIT 1").get();
+      assert.ok(saved);
+      await page.goto('/arrivals?show='+saved.show_id,{waitUntil:'networkidle'});
+      await page.getByLabel('Ticket code or booking reference').fill(saved.ref);
+      await page.getByRole('button',{name:'Check ticket',exact:true}).click();
+      const details=page.getByRole('region',{name:'Ticket details'});
+      await details.getByText('Paid in full',{exact:true}).waitFor();
+      await details.getByText('2 of 2 checked in',{exact:true}).waitFor();
+      await details.getByText(/Duplicate admission blocked/).waitFor();
+      assert.equal(await details.getByText(/^Balance Due/).count(),0);
+      await page.goto('/payments?ref='+saved.ref);
+      await page.getByRole('main').getByText('Paid in full',{exact:true}).waitFor();
+      assert.equal(await page.getByRole('heading',{name:'Record an EFT'}).count(),0);
+      const open=qa.prepare("SELECT ref FROM bookings WHERE imported=0 AND status='confirmed' ORDER BY id DESC LIMIT 1").get();
+      await page.goto('/book?ref='+open.ref);
+      await page.locator('summary').filter({hasText:'Ticket 1 of 2'}).click();
+      const qr=page.getByAltText('Admission QR for ticket 1');
+      await qr.waitFor();
+      assert.ok(await qr.evaluate(async img=>{await img.decode();return img.naturalWidth>=192}));
+      console.log('Restart passed. Original ticket available, duplicate entry denied, settlement preserved and no stale balance badge.');
+    }
+    if(task==='legal'){
+      await (await import('./legal.browser.mjs')).legalCheck(page);
+      console.log('Legal Centre and all nine policies passed');
+    }
+    if(task==='manifest'){
+      await (await import('./manifest.browser.mjs')).manifestCheck(page,qa);
+      console.log('Daily manifest, arrival counts, balance and print passed');
+    }
+    if(task==='admission')await (await import('./admission.browser.mjs')).admissionCheck(page,qa);
+    if(task==='transfer'){
+      await (await import('./register.browser.mjs')).registerTransferCheck(page,qa);
+      console.log('Show transfer, seating, guest and financial readback passed');
     }
     if(task==='register'){
       await (await import('./register.browser.mjs')).registerCheck(page,qa);
       console.log('Corporate secondary seating, combined filters, excluded Standard and exact archived search passed');
+    }
+    if(task==='issuance'){
+      await (await import('./guest.browser.mjs')).issuanceRecoveryCheck(page,qa);
+      console.log('Interrupted ticket issuance, reload and single settlement passed');
     }
     if(task==='recovery'){
       await (await import('./guest.browser.mjs')).guestRecoveryCheck(page,qa);
@@ -151,23 +204,23 @@ try{
       await page.goto('/operations');await page.getByText('Calendar and seating review').first().waitFor();
       for(const [w,h] of [[390,844],[820,1000]]){
         await page.setViewportSize({width:w,height:h});
-        for(const [name,url] of Object.entries({home:'/',book:'/book',bookings:'/bookings',enquiries:'/enquiries',floor:'/floor?show=196',operations:'/operations'})){
+        for(const [name,url] of Object.entries(views)){
           await page.goto(url);await page.locator('main h1').first().waitFor({state:'visible'});
-    assert.equal(await page.getByText('We couldn’t open this page.').count(),0);await screen(name+'-'+w);
+          assert.equal(await page.getByText('We couldn’t open this page.').count(),0);await screen(name+'-'+w);
         }
       }
       await change();
       assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-      console.log('Feedback, theme persistence and 12 responsive views passed');
+      console.log('Feedback, theme persistence and 22 responsive views passed');
     }
   }
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await page.waitForURL(base+'/login');
-  assert.equal((await context.request.get('/api/floor?show=196')).status(),401);
+  assert.equal((await api(context,'/api/floor?show=196')).status(),401);
   assert.deepEqual(violations,[]);
   console.log('Revocation, no JS errors, no external requests, no horizontal overflow');
 } catch(error) {
   if(!page.url().includes('/login'))await screen('failure');
   console.error('QA stopped at',new URL(page.url()).pathname,violations,error.message.slice(0,400),error.stack.split('\n').filter(l=>l.includes('.mjs:')).slice(-3));
   process.exitCode=1;
-}finally{await browser.close();qa.close()}
+}finally{await context.close();await browser.close();qa.close()}

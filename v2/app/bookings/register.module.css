@@ -26,7 +26,7 @@
 .pager{justify-content:center;margin:18px 0}
 .drawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(100%,460px);max-width:100%;padding:0;border-radius:20px 0 0 20px;animation:slide .2s ease-out}
 .drawer>div{min-height:100%;padding:32px}
-.drawer button{float:right}
+.drawer>div>button{float:right}
 .drawer h2{margin:10px 0 6px;font-size:26px;overflow-wrap:anywhere}
 .drawer h3{font-size:18px;margin:26px 0 8px}
 .drawer p,.drawer dt{color:var(--muted)}
@@ -48,3 +48,37 @@
 .activity article::before{content:'';position:absolute;left:0;top:12px;border-radius:50%;background:var(--accent-ink);width:7px;height:7px}
 .activity p{font-size:13px;margin-top:3px}
 .activity a{margin:8px 6px 0 0}
+.heading a{margin-left:auto}
+.more{min-width:0;font-weight:650;font-size:13px}
+.more[open]{flex-basis:100%;order:1;padding-bottom:8px}
+.more summary,.activity summary{color:var(--accent-ink);padding:11px 4px;font-weight:700}
+.more>div{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(178px,1fr))}
+.more select,.more input{min-width:0;max-width:100%;width:100%;display:block;margin-top:5px}
+.more label{min-width:0}
+.addons>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:4px}
+.addons .check{overflow-wrap:anywhere;gap:8px}
+.addons input{width:17px;height:17px;flex:none;margin:0}
+.editor fieldset{display:grid;border:none;margin:0;padding:0;gap:14px;min-width:0}
+.editor label{font-size:13px;font-weight:700}
+.editor input,.editor textarea{font-weight:500;margin-top:5px;background:var(--bg)}
+.editor textarea{resize:vertical}
+.editor .actions,.editButton{display:flex;align-items:center;gap:10px;justify-content:flex-start;margin-top:14px;flex-wrap:wrap}
+.editButton span{font-size:13px;color:var(--success);font-weight:650}
+.editor [role=alert]{color:var(--danger);margin:12px 0}
+.conflict,.activity details{padding:12px;background:var(--raised);border-radius:12px;overflow-wrap:anywhere;font-size:13px}
+.conflict>div,.activity details>div{margin-bottom:10px}
+.activity details{margin-top:8px;padding:0 10px}
+.activity details[open]{padding-bottom:6px}
+.activity details p{white-space:pre-wrap}
+@media(max-width:940px){
+ .heading{gap:9px;flex-wrap:wrap}.heading span{font-size:12px}.heading a{padding:8px 12px}
+ .more{flex:1 1 100%}.more>div{grid-template-columns:1fr 1fr}
+ .more select{font-size:16px}.more input{padding-inline:6px}
+ .more[open]{order:0}.filters>.actions{flex-basis:100%}
+}
+@media(max-width:370px){.more>div{grid-template-columns:1fr}}
+.transfer{margin-top:12px}
+.transfer select{margin-top:5px}
+.transfer p{font-size:13px;margin-top:8px}
+.transfer [role=alert]{color:var(--danger)}
+.transfer [role=status]{color:var(--success)}

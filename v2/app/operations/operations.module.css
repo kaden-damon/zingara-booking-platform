@@ -1,5 +1,6 @@
 .wrap{width:min(92%,1100px);margin:36px auto}
 .wrap h1{margin:6px 0 24px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
 .wrap h2{font-size:19px}
 .wrap h3,.wrap b{font-size:14px}
 .wrap b{display:block;margin-bottom:3px}

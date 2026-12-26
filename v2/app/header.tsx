@@ -8,7 +8,8 @@ import {ArrowUpRight, LogOut,Menu,MessageCircle, Moon,ShieldCheck,Sun,X} from 'l
 import type {Actor} from '../lib/common';
 import s from './shell.module.css';
 
-const navigation=[['/','Home'],['/bookings','Bookings'],['/enquiries','Enquiries'],['/floor','Floor Studio'],['/book','Guest booking'],['/operations','Platform Operations'],['/security','Security']];
+const navigation=[['/','Home'],['/bookings','Bookings'],['/enquiries','Enquiries'],['/floor','Floor Studio'],['/book','Guest booking'],['/reports','Reports'],['/communications','Communications'],['/operations','Platform Operations'],['/arrivals','Arrivals']];
+const areas=[...navigation,['/arrivals/manifest','Arrivals'],['/security','Security'],['/payments','Payments'],['/settings','Settings']];
 const json=(path:string,body:unknown)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 export function Header({user}:{user:Actor}){
   const path=usePathname(),router=useRouter();
@@ -16,8 +17,8 @@ export function Header({user}:{user:Actor}){
   const [showFeedback,setShowFeedback]=useState(false);
   const [feedback,setFeedback]=useState(''),[sent,setSent]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null), key=useRef('');
-  const area=navigation.find(([href])=>href===path)?.[1]??'Home';
-  const links=user.role==='owner'?navigation.slice(0,-1):[['/book','Guest booking'],['/book?mine=1','My bookings']];
+  const area=areas.find(([href])=>href===path)?.[1]??'Home';
+  const links=user.role==='owner'?navigation:[['/book','Guest booking'],['/book?mine=1','My bookings'],['/communications?mine=1','My messages']];
   function openFeedback(){
     setSent(false);setMenu(false);setError('');setShowFeedback(true);dialog.current?.showModal();
   }
@@ -41,7 +42,7 @@ export function Header({user}:{user:Actor}){
         <Image width={100} height={100} alt="Zingara" src="/brand/zingara-logo-landing.svg" priority/>
       </Link>
       <nav className={s.nav} data-open={menu} aria-label="Main" id="main-navigation">
-        {links.map(([href,title])=><Link prefetch={false} key={href} href={href} onClick={()=>setMenu(false)} aria-current={path===href?'page':undefined}>{title}{href==='/book'&&<ArrowUpRight size={14}/>}</Link>)}
+        {links.map(([href,title])=>href==='/arrivals'||path==='/arrivals'?<a key={href} href={href} aria-current={path===href?'page':undefined}>{title}</a>:<Link prefetch={false} key={href} href={href} onClick={()=>setMenu(false)} aria-current={path===href?'page':undefined}>{title}{href==='/book'&&<ArrowUpRight size={14}/>}</Link>)}
       </nav>
       <div className={s.tools}>
         <button className="icon" title="Feedback" aria-label="Feedback" onClick={openFeedback}><MessageCircle size={18}/></button>

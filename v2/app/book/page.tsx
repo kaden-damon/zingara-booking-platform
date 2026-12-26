@@ -3,8 +3,11 @@ import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { requireActor } from '../../lib/auth';
 import { venues, showDate } from '../../lib/common';
 import { guestInfo, guestJourneyScope, ownOrder, ownOrders, GuestError } from '../../lib/guest';
-import { royalDecrees } from '@/lib/royalDecrees';
-import { Journey, Confirmation } from './journey';
+import { BookingAgreement, LegalCentre } from './policies';
+import PaymentBrandMarks from '@/app/components/PaymentBrandMarks';
+import { attendanceFor } from '../../lib/attendance';
+import { normalizeShowLocation } from '@/lib/zingaraDemo';
+import { Journey, Confirmation, Attendance, BookingSearch } from './journey';
 import s from './book.module.css';
 
 export const metadata = { title: 'Book your evening · Zingara' };
@@ -12,37 +15,36 @@ export const metadata = { title: 'Book your evening · Zingara' };
 export default async function Book({searchParams}: {searchParams: Promise<Record<string,string | string[] | undefined>>}) {
   const user = await requireActor();
   const query = await searchParams;
-  if (query.policy) {
-    const policy = royalDecrees.find(item => item.slug === query.policy);
-    return <article className={s.document}>
-      <Link className={s.back} href={policy ? '/book?policy=all' : '/book'}><ArrowLeft size={16}/>{policy ? 'Legal Centre' : 'Book your evening'}</Link>
-      <h1>{policy?.title ?? 'Legal Centre'}</h1>
-      {policy ? policy.sections.map((section,i) => <section key={i}>
-        <h2>{section.heading}</h2>
-        {section.body.map((p,j) => <p key={j}>{p}</p>)}
-        {section.items && <ul>{section.items.map((p,j) => <li key={j}>{p}</li>)}</ul>}
-      </section>) : royalDecrees.map(item => <Link className={s.choice} key={item.slug} href={'/book?policy='+item.slug}>{item.title}<ChevronRight size={16}/></Link>)}
+  const venue = [query.expectedLocation,query.location,query.venue]
+    .map(value=>normalizeShowLocation(typeof value==='string'?value:null)).find(Boolean)??null;
+  const brands = <div className={s.brands}><PaymentBrandMarks compact/></div>;
+  if (query.attendance!==undefined) {
+    const {ref,show,attendance} = query;
+    if (typeof ref==='string' && typeof show==='string' && /^\d+$/.test(show) &&
+      (attendance==='confirmed' || attendance==='declined')) {
+      const reply = attendanceFor(user.id,ref,Number(show));
+      if (reply) return <Attendance key={[ref,show,attendance,reply.version].join(':')} current={reply} initial={attendance}/>;
+    }
+    return <article className={s.document}><h1>Link unavailable</h1>
+      <Link href="/book?mine=1" className="secondary">My bookings</Link>
     </article>;
   }
+  if (query.policy!==undefined) return <LegalCentre slug={query.policy}/>;
   if (query.mine || query.ref) {
     if (typeof query.ref === 'string') {
       let order;
       try {
-        order = ownOrder(user.id,query.ref.toUpperCase());
+        order = ownOrder(user.id,query.ref.trim().toUpperCase());
       } catch (error) {
         if (!(error instanceof GuestError)) throw error;
       }
-      if(order) return <Confirmation initial={order}/>;
+      if(order) return <Confirmation key={order.ref} initial={order}/>;
     }
     const orders = ownOrders(user.id);
     return <article className={s.document}>
-      <Link className={s.back} href="/book"><ArrowLeft size={16}/> Book your evening</Link>
+      <Link className={s.back} href={venue?'/book?venue='+venue:'/book'}><ArrowLeft size={16}/> Book your evening</Link>
       <h1>My bookings</h1>
-      <form className={s.search} action="/book">
-        <input className="field" name="ref" aria-label="Booking reference" placeholder="Booking reference" required/>
-        <button className="primary">Find booking</button>
-      </form>
-      {query.ref && <p role="alert">No matching booking found.</p>}
+      <BookingSearch key={String(query.ref)} missing={typeof query.ref==='string'?query.ref:''} venue={venue}/>
       {!orders.length && !query.ref && <p>No bookings yet.</p>}
       {orders.map(({ref,summary}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
         <span><b>{venues[summary.venue]} · {showDate(summary.date)}</b>
@@ -52,5 +54,5 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
     </article>;
   }
   const scope = guestJourneyScope(user.id);
-  return <Journey key={scope} scope={scope} info={guestInfo()} initial={query.venue === 'johannesburg' ? 'johannesburg' : 'cape-town'}/>;
+  return <Journey agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
 }

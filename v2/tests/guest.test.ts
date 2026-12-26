@@ -91,13 +91,33 @@ test('age, pricing, status, count, closed sales and zone bounds fail closed',()=
   assert.equal(connection.prepare('SELECT count(*) n FROM bookings WHERE show_id=5').get()?.n,0);
 });
 
-test('a late outbox failure rolls back order, customer, capacity, receipts and tickets',()=>{
-  const counts = () => ['customers','bookings','receipts','tickets','guest_orders','events'].map(table=>connection.prepare('SELECT count(*) n FROM '+table).get()?.n);
+test('a pre-approval hold failure rolls back order, customer, capacity, receipts and tickets',()=>{
+  const counts = () => ['customers','bookings','receipts','tickets','admission_tickets','guest_orders','events'].map(table=>connection.prepare('SELECT count(*) n FROM '+table).get()?.n);
   const before = counts();
-  connection.exec("CREATE TRIGGER fail_capture BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT,'outbox fault'); END;");
-  try {assert.throws(()=>submit({...d,showId:6}),/outbox fault/);}
+  connection.exec("CREATE TRIGGER fail_capture BEFORE INSERT ON guest_orders BEGIN SELECT RAISE(ABORT,'order fault'); END;");
+  try {assert.throws(()=>submit({...d,showId:6}),/order fault/);}
   finally {connection.exec('DROP TRIGGER fail_capture');}
   assert.deepEqual(counts(),before);
+});
+
+test('a late outbox failure rolls back fulfilment and recovers the same approval without a second charge',()=>{
+  const draft={...d,showId:6};
+  const key=randomUUID();
+  const total=(table:string)=>Number(connection.prepare('SELECT count(*) n FROM '+table).get()?.n);
+  const tables=['customers','bookings','receipts','tickets','admission_tickets','guest_orders','events','outbox','checkout_decisions'];
+  const before=tables.map(total);
+  const change=()=>tables.map((t,i)=>total(t)-before[i]);
+  connection.exec("CREATE TRIGGER fail_capture BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT,'outbox fault'); END;");
+  try{assert.throws(()=>submit(draft,key),/outbox fault/);}
+  finally{connection.exec('DROP TRIGGER fail_capture');}
+  assert.deepEqual(change(),[1,1,0,0,0,1,0,0,1]);
+  const pending=recoverGuest('self',key);
+  assert.equal(pending.ref,null);
+  assert.ok(pending.checkout&&!pending.checkout.closed&&pending.checkout.approved);
+  const booking=submit(draft,key);
+  assert.equal(booking.tickets.length,3);
+  assert.deepEqual(change(),[1,1,1,3,3,1,1,1,1]);
+  assert.equal(recoverGuest('self',key).ref,booking.ref);
 });
 
 test('same Waitlist contact on one show deduplicates and Corporate enquiry creates no financial record',()=>{
@@ -163,6 +183,7 @@ test('lost confirmation survives closed sales and retry without a second capture
   const count = (table:string)=>connection.prepare('SELECT count(*) n FROM '+table+' WHERE booking_id IN (SELECT id FROM bookings WHERE show_id=12)').get()?.n;
   assert.equal(connection.prepare('SELECT count(*) n FROM bookings WHERE show_id=12').get()?.n,1);
   assert.equal(count('tickets'),request.guests);
+  assert.equal(connection.prepare('SELECT count(*) n FROM admission_tickets WHERE show_id=12').get()?.n,request.guests);
   for (const table of ['guest_orders','receipts','outbox']) assert.equal(count(table),1);
   assert.equal(connection.prepare('SELECT count(*) n FROM events WHERE target=?').get(placed.ref)?.n,1);
   connection.exec("UPDATE shows SET status='active' WHERE id=12");

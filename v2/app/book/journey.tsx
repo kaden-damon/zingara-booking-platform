@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import Form from 'next/form';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -9,7 +10,7 @@ import {
   MapPin, Minus, Plus, Ticket, UsersRound, Utensils,
 } from 'lucide-react';
 import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
-import { fits, isSoldOut, type GuestInfo, type GuestDraft, type Summary, type GuestOrder } from '../../lib/guest-types';
+import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
 import s from './book.module.css';
 
 async function post<T>(payload: unknown):Promise<T> {
@@ -80,22 +81,108 @@ function Bill({summary:b,paid=false}:{summary:Summary;paid?:boolean}) {
   </dl>;
 }
 
+export function BookingSearch({missing,venue}:{missing:string;venue:Venue|null}) {
+  const [failed,setFailed]=useState(!!missing);
+  const field=useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    // A direct lookup may be corrected before the server markup hydrates.
+    queueMicrotask(()=>{if(field.current && field.current.value!==missing) setFailed(false);});
+  },[missing]);
+  return <>
+    <Form className={s.search} action="/book" prefetch={false}>
+      {venue && <input type="hidden" name="venue" value={venue}/>}
+      <input className="field" name="ref" aria-label="Booking reference" placeholder="Booking reference" required
+        ref={field} defaultValue={missing} onInput={()=>setFailed(false)} maxLength={32}/>
+      <button className="primary">Find booking</button>
+    </Form>
+    {failed && <p role="alert">No matching booking found.</p>}
+  </>;
+}
+
+function TicketPass({reference,id,index,used,children}:{reference:string;id:number;index:number;used:(id:number)=>void;children:ReactNode}) {
+  const [pass,showPass]=useState<{code:string|null;image?:string;status:string}>();
+  const [reveal,showCode]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    async function load() {
+      const {code,status}=await post<{code:string|null;status:string}>({action:'ticket',ref:reference,id});
+      if (!active) return;
+      if (status==='checked_in') {used(id);return;}
+      if (!code) {showPass({status,code:null}); return;}
+      try {
+        const qr=await import('qrcode');
+        const image=await qr.toDataURL(code,{width:384,margin:4,errorCorrectionLevel:'H'});
+        if (active) showPass({status,code,image});
+      } catch { if (active) showPass({status,code}); }
+    }
+    load().catch(()=>{if(active) showPass({status:'unavailable',code:null});});
+    return ()=>{active=false;};
+  },[reference,id,used]);
+  if (!pass) return <p role="status">Loading ticket…</p>;
+  if (!pass.code) return <p role="status">{pass.status==='checked_in'?'Checked in':'Admission code unavailable.'}</p>;
+  return <div className={s.pass}>
+    {pass.image && <Image src={pass.image} alt={'Admission QR for ticket '+index} unoptimized width={192} height={192}/>}
+    <button type="button" className={s.back} aria-expanded={reveal} onClick={()=>showCode(!reveal)}>{reveal?'Hide':'Show'} ticket code</button>
+    {reveal && <code>{pass.code}</code>}
+    {pass.code===pass.code.toUpperCase() && children}
+  </div>;
+}
+
 export function Confirmation({initial}:{initial: GuestOrder}) {
   const [order,setOrder] = useState(initial);
+  const [open,setOpen]=useState<Record<number,boolean>>({});
+  useEffect(()=>{
+    const closeTickets=()=>setOpen({});
+    window.addEventListener('pagehide',closeTickets);
+    return ()=>window.removeEventListener('pagehide',closeTickets);
+  },[]);
+  const used=useCallback((id:number)=>{
+    setOrder(current=>({...current,tickets:current.tickets.map(ticket=>ticket.id===id?{...ticket,status:'checked_in'}:ticket)}));
+  },[]);
   const [saving,setSaving] = useState(false);
+  const [saved,setSaved] = useState<number>();
   const [error,setError] = useState('');
+  const [downloading,setDownloading]=useState<number|null>();
+  const pending=saving || downloading!==undefined;
+  async function download(id:number|null) {
+    if (pending) return;
+    setDownloading(id);
+    setError('');
+    try {
+      const response=await fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(ticketDocumentRequest(order,id))});
+      if (!response.ok) throw new Error((await response.json()).error);
+      const filename=response.headers.get('content-disposition')?.match(/filename="([A-Z0-9a-z-]+\.(?:zip|pdf))"/)?.[1];
+      if (!filename || response.headers.get('content-type')!==(id===null?'application/zip':'application/pdf'))
+        throw new Error('Ticket download unavailable.');
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');
+      link.download=filename;
+      link.href=url;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+    } catch (err) {setError((err as Error).message);}
+    finally {setDownloading(undefined);}
+  }
   async function rename(event:FormEvent<HTMLFormElement>,id:number,revision:number) {
     event.preventDefault();
     setSaving(true);
+    setSaved(undefined);
     setError('');
     try {
-      const name = new FormData(event.currentTarget).get('name');
-      setOrder(await post<GuestOrder>({action:'name',ref:order.ref,id,revision,name}));
+      const fields = new FormData(event.currentTarget);
+      const updated=await post<GuestOrder>({action:'name',ref:order.ref,id,revision,name:fields.get('name'),
+        email:fields.get('email'),mobile:fields.get('mobile')});
+      // Keep drafts and their original revisions on other open tickets.
+      setOrder({...updated,tickets:updated.tickets.map(ticket=>ticket.id===id ? ticket :
+        order.tickets.find(current=>current.id===ticket.id && current.status===ticket.status)??ticket)});
+      setOpen(current=>({...current,[id]:false}));
+      setSaved(id);
     } catch (err) {setError((err as Error).message);}
     finally {setSaving(false);}
   }
   return <article className={s.document}>
-    <Link href="/book?mine=1" className={s.back}><ArrowLeft size={16}/> My bookings</Link>
+    <Link href={'/book?mine=1&venue='+order.venue} className={s.back}><ArrowLeft size={16}/> My bookings</Link>
     <div className={s.result}><CircleCheck size={26}/> {order.ref}</div>
     <h1>{order.kind==='booking' ? order.status==='confirmed' ? 'Booking confirmed' : 'Booking details' :
       order.kind==='waitlist' ? 'Waitlist request received' : 'Corporate enquiry received'}</h1>
@@ -103,30 +190,49 @@ export function Confirmation({initial}:{initial: GuestOrder}) {
     <p>{order.section && order.section+' · '}{order.guests} {order.guests===1 ? 'guest' : 'guests'}</p>
     {order.kind==='booking' && <>
       <Bill summary={order} paid/>
-      <p>{order.notice}</p>
+      {order.notice && <section className={s.terms}>
+        <strong>{order.paymentHeading}</strong>
+        {order.notice.split('\n').map(text=><p key={text}>{text}</p>)}
+      </section>}
       <h2>Your evening</h2>
       {order.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
+      {order.inclusions.map(text=><p key={text}>{text}</p>)}
       <h2>Tickets</h2>
-      {order.tickets.map((ticket,index) => <details className={s.fold} key={ticket.id}>
+      {order.status==='confirmed' && order.tickets.length>1 && order.tickets.every(ticket=>ticket.status==='valid' && ticket.issued) &&
+        <button className={s.back} disabled={pending} onClick={()=>download(null)}>{downloading===null?'Preparing ticket ZIP…':'Download All Tickets'}</button>}
+      {order.tickets.map((ticket,index) => <details className={s.fold} key={ticket.id} open={!!open[ticket.id]}
+        onToggle={event=>{
+          const expanded=event.currentTarget.open;
+          setOpen(current=>!!current[ticket.id]===expanded?current:{...current,[ticket.id]:expanded});
+        }}>
         <summary>Ticket {index+1} of {order.tickets.length} · {ticket.name || 'Add guest name'}</summary>
         <p>{order.ref} · {order.section} · Table TBC</p>
-        {ticket.status==='valid' && order.status==='confirmed' ?
-          <form onSubmit={event => rename(event,ticket.id,ticket.revision)} className={s.search}>
-            <input className="field" name="name" aria-label="Guest name" maxLength={120} required defaultValue={ticket.name}/>
-            <button className="secondary" disabled={saving}>Save name</button>
-          </form> : <p>{ticket.status}</p>}
+        {ticket.status==='valid' && order.status==='confirmed' ? <>
+          {open[ticket.id] && ticket.issued && <TicketPass reference={order.ref} id={ticket.id} index={index+1} used={used}>
+            <button className="secondary" disabled={pending} onClick={()=>download(ticket.id)}>{downloading===ticket.id?'Preparing PDF…':'Download Ticket'}</button>
+          </TicketPass>}
+          <form key={ticket.revision} onSubmit={event => rename(event,ticket.id,ticket.revision)}
+            onChange={()=>{setSaved(undefined);setError('');}} autoComplete="off">
+            <fieldset className={s.fields} disabled={pending}>
+              <label>Guest name<input className="field" name="name" maxLength={120} required defaultValue={ticket.name}/></label>
+              <label>Guest email (optional)<input className="field" name="email" type="email" maxLength={254} defaultValue={ticket.email}/></label>
+              <label>Guest mobile (optional)<input className="field" name="mobile" type="tel" maxLength={32} defaultValue={ticket.mobile}/></label>
+              <button className="secondary">Save ticket</button>
+            </fieldset>
+          </form></> : <p>{ticket.status==='checked_in'?'Checked in':ticket.status}</p>}
       </details>)}
+      {saved!==undefined && <p role="status">Ticket saved.</p>}
       {error && <p role="alert">{error}</p>}
     </>}
-    <Link href="/book" className="primary">Book another evening <ArrowRight size={16}/></Link>
+    <Link href={'/book?venue='+order.venue} className="primary">Book another evening <ArrowRight size={16}/></Link>
   </article>;
 }
 
-export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope:string}) {
+export function Journey({info,initial,scope,brands,agreement}:{info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode}) {
   const router = useRouter();
   const [step,setStep] = useState(0);
   const [draft,set] = useState<GuestDraft>({
-    showId:0, venue:initial, zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
+    showId:0, venue:initial??'cape-town', zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
     requests:'',company:'',callback:false,attending:'',meals:{},consent:false,ageVersion:info.policy.version,
   });
   const [error,setError] = useState('');
@@ -134,8 +240,29 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
   const [quote,setQuote] = useState<{summary:Summary;version:string} | null>(null);
   const [accepted,accept] = useState(false);
   const key = useRef('');
+  const preference = 'z2.venue.'+scope;
+  useEffect(()=>{
+    let active=true;
+    try {
+      if (initial) localStorage.setItem(preference,initial);
+      else {
+        const venue=localStorage.getItem(preference);
+        if (venue==='cape-town' || venue==='johannesburg') queueMicrotask(()=>{
+          if (active) set(current=>current.showId?current:{...current,venue});
+        });
+      }
+    } catch { /* Venue selection remains usable without preference storage. */ }
+    return ()=>{active=false;};
+  },[initial,preference]);
+  function chooseVenue(venue:Venue) {
+    try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
+    window.history.replaceState(null,'','/book?venue='+venue);
+    update({venue,showId:0,zone:'',meals:{},consent:false});
+  }
   const pending = 'z2.booking.'+scope;
-  const [recovery,setRecovery] = useState<'ready'|'checking'|'blocked'>('ready');
+  const [recovery,setRecovery] = useState<'ready'|'checking'|'blocked'|'resume'>('ready');
+  type Checkout={closed:true}|{closed:false;approved:boolean;gross:number;expires:number};
+  const [held,setHeld]=useState<Checkout>();
   const confirm = useCallback((ref:string) => {
     if (typeof ref!=='string' || !ref) throw new Error('Could not verify your booking reference.');
     if (sessionStorage.getItem(pending)===key.current) sessionStorage.removeItem(pending);
@@ -147,8 +274,15 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
       if (request) {
         key.current = request;
         setRecovery('checking');
-        const result = await post<{ref:string|null}>({action:'recover',key:request,scope});
+        const result = await post<{ref:string|null;checkout?:Checkout}>({action:'recover',key:request,scope});
         if (result.ref!==null) return confirm(result.ref);
+        if(result.checkout){
+          setHeld(result.checkout);
+          setError(failure??'');
+          busy(false);
+          setRecovery('resume');
+          return;
+        }
       }
       // Even a negative lookup can race the original request. Keep its key on retry.
       setRecovery('ready');
@@ -227,12 +361,34 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
       await recover((err as Error).message);
     }
   }
+  async function resume(){
+    if(waiting||!key.current||!held)return;
+    if(held.closed){
+      sessionStorage.removeItem(pending);
+      location.replace('/book?venue='+draft.venue);
+      return;
+    }
+    busy(true);
+    try{
+      const result=await post<GuestOrder>({action:'resume',key:key.current,scope});
+      confirm(result.ref);
+    }catch(err){await recover((err as Error).message)}
+  }
   if (recovery!=='ready') return <article className={s.document}>
     <h1>{recovery==='checking' ? 'Checking your booking…' : 'Check your booking'}</h1>
+    {recovery==='resume' && held && <>
+      <p>{held.closed?'This reservation has closed. No payment was recorded.':held.approved?
+        'Payment recorded. Finish confirming this booking without paying again.':
+        'Reserved until '+new Date(held.expires).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})+' SAST.'}</p>
+      {error&&!held.closed&&<p role="alert">{error}</p>}
+      <button type="button" className="primary" disabled={waiting} onClick={resume}>
+        {held.closed?'Start again':held.approved?'Finish booking':'Resume checkout · '+money(held.gross)}
+      </button>
+    </>}
     {recovery==='blocked' && <>
       <p role="alert">We couldn’t verify your last request. Check again before making another booking.</p>
       <button type="button" className="primary" onClick={() => recover()}>Check booking</button>
-      <Link className={s.back} prefetch={false} href="/book?mine=1">My bookings</Link>
+      <Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}>My bookings</Link>
     </>}
   </article>;
   const count = <div className={s.party}>
@@ -256,13 +412,13 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
       <div className={s.nav}>
         {step>0 ? <button className={s.back} disabled={waiting} onClick={() => move(waitingList && step===2 ? 0 : step-1)}><ArrowLeft size={16}/> Back</button> :
           <span className="eyebrow">THE ROYAL COUNTESS</span>}
-        <Link className={s.back} prefetch={false} href="/book?mine=1"><Ticket size={16}/> My bookings</Link>
+        <Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}><Ticket size={16}/> My bookings</Link>
       </div>
       <h1 tabIndex={-1} ref={heading}>{step===0?'Book your evening':step===1?'Choose your seats':step===2 ?
         waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
         <div className={s.tabs}>{(Object.keys(venues) as Venue[]).map(venue =>
-          <button aria-pressed={draft.venue===venue} key={venue} onClick={() => update({venue,showId:0,zone:'',meals:{},consent:false})}>{venues[venue]}</button>)}</div>
+          <button aria-pressed={draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
         {data.sales ? <p>{data.sales}</p> : <DatePicker key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
       </> : <>
         <div className={s.meta}>
@@ -271,6 +427,7 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
         </div>
         {step===1 && <>
           {count}
+          <p className={s.subtle}>{data.seatingInclusion}</p>
           {show?.twoLimit && draft.guests===2 && <>
             <p role="alert">Bookings for two are full. Choose another performance.</p>
             {alternative && <button className="secondary" onClick={() => choose(alternative)}>Try {showDate(alternative.date)} <ArrowRight size={14}/></button>}
@@ -312,6 +469,10 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
               <label>Dietary needs and other requests<textarea className="field" value={draft.requests} maxLength={2000} onChange={e=>update({requests:e.target.value})}/></label>
             </details>}
             {group && <label>Dietary needs and event requests<textarea className="field" maxLength={2000} value={draft.requests} onChange={e=>update({requests:e.target.value})}/></label>}
+            <details className={s.fold}>
+              <summary>{info.policy.explanationHeading}</summary>
+              <p>{info.policy.explanation}</p>
+            </details>
             <label className={s.check}><input type="checkbox" required checked={draft.consent} onChange={e=>update({consent:e.target.checked})}/>
               <span>{info.policy.acknowledgement} I accept the <a href="/book?policy=booking-terms" target="_blank" rel="noreferrer">booking terms</a> and consent to Zingara processing these details for this booking. <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy policy</a></span>
             </label>
@@ -323,17 +484,28 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
           {purchase ? <>
             <Bill summary={quote.summary}/>
             <div className={s.terms}>
-              <strong>Payment and gratuity:</strong>
-              {quote.summary.fullOnly ? <p>Full payment is required. {signed.nye}</p> : <><p>{signed.online}</p><p>{signed.upfront}</p><p>{signed.contact}</p></>}
+              <strong>{signed.heading}</strong>
+              {quote.summary.fullOnly ? <><p>Full payment is required.</p><p>{signed.nye}</p></> : <><p>{signed.online}</p><p>{signed.upfront}</p><p>{signed.contact}</p></>}
             </div>
             <details className={s.fold}>
               <summary>Your evening</summary>
               {data.inclusions.map(text => <p key={text}>{text}</p>)}
               {data.schedule.map(([key,time]) => <p key={key}>{key}{key==='Canapés served'?': ':' · '}{time}</p>)}
             </details>
+            <details className={s.fold}>
+              <summary>Accepted Secure Payment Methods</summary>
+              {brands}
+            </details>
+            <details className={s.fold}>
+              <summary>Cancellation &amp; guest reductions</summary>
+              <p>Standard: 5 days before the show. Late reductions forfeit R550 per cancelled guest. Corporate: 7 days; late cancellations or reductions forfeit cancelled tickets and their prepaid gratuity. Remaining guests’ gratuity stays allocated.</p>
+              <p>Forfeited amounts cannot become refunds or bar credit. Eligible refunds follow the authorised process. Buyouts and signed agreements retain their separate terms.</p>
+              <a className={s.legal} href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">Read the cancellation policy</a>
+            </details>
+            <p className={s.subtle}>{info.policy.policy}</p>
           </> : <p>{group ? draft.company+' · Corporate enquiry' : 'Waitlist request'}. This request does not reserve seats.</p>}
           <label className={s.check}><input type="checkbox" disabled={waiting} checked={accepted} onChange={e=>accept(e.target.checked)}/>
-            <span>I have reviewed the {purchase?'payment':'request'} and <a href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">cancellation policy</a>.</span>
+            {purchase?agreement:<span>I have reviewed the request and <a href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">cancellation policy</a>.</span>}
           </label>
           <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?'Pay '+money(quote.summary.payment+quote.summary.fee):'Send request'} <ArrowRight size={16}/></button>
         </>}
@@ -342,4 +514,36 @@ export function Journey({info,initial,scope}:{info:GuestInfo;initial:Venue;scope
       <a className={s.legal} target="_blank" rel="noreferrer" href="/book?policy=all">Legal Centre</a>
     </div>
   </div>;
+}
+
+export function Attendance({current,initial}:{current:AttendanceState;initial:AttendanceReply}) {
+  const [choice,choose] = useState(initial);
+  const [busy,saving] = useState(false);
+  const [saved,done] = useState(false);
+  const [error,setError] = useState('');
+  async function send() {
+    saving(true);
+    setError('');
+    try {
+      await post<AttendanceState>({action:'attendance',ref:current.ref,show:current.show,version:current.version,answer:choice});
+      done(true);
+    } catch (err) {setError((err as Error).message);}
+    finally {saving(false);}
+  }
+  return <article className={s.document}>
+    <div className="eyebrow">The Royal Countess · {current.ref}</div>
+    {saved ? <><h1>Thank you.</h1><p role="status">Your response has been saved. Your booking remains unchanged.</p></> :
+      <>
+        <h1>Will you be joining us?</h1>
+        <p>{venues[current.venue]} · {showDate(current.date)} at {current.time} · {current.guests} {current.guests===1?'guest':'guests'}</p>
+        <div className={s.answers}>
+          <button aria-pressed={choice==='confirmed'} className="secondary" disabled={busy} onClick={()=>choose('confirmed')}>YES — I&apos;LL BE THERE</button>
+          <button aria-pressed={choice==='declined'} className="secondary" disabled={busy} onClick={()=>choose('declined')}>NO — I CAN&apos;T MAKE IT</button>
+        </div>
+        <p>This response does not cancel your booking, release your table or mark your party as arrived.</p>
+        <button className="primary" disabled={busy} onClick={send}>{busy?'SAVING...':'CONFIRM RESPONSE'}</button>
+        {error && <p role="alert">{error}</p>}
+      </>}
+    <Link className={s.legal} href={'/book?ref='+encodeURIComponent(current.ref)}>View booking</Link>
+  </article>;
 }

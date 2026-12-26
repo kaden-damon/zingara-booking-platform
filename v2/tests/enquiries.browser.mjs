@@ -5,8 +5,13 @@ export async function enquiryCheck(page,qa){
   const initial=qa.prepare('SELECT count(*) n FROM receipts').get().n;
   for(const kind of ['corporate','waitlist']){
     const group=kind==='corporate';
-    await page.goto('/book');
-    if(group)await button('Johannesburg').click();
+    await page.goto('/book?expectedLocation=cpt&location=joburg');
+    await main.locator('button[aria-pressed="true"]').filter({hasText:'Cape Town'}).waitFor();
+    if(group) {
+      await button('Johannesburg').click();
+      await page.goto('/book');
+      await main.locator('button[aria-pressed="true"]').filter({hasText:'Johannesburg'}).waitFor();
+    }
     await main.locator('[data-date="'+(group?'2026-12-27':'2026-12-29')+'"]').click();
     await main.locator('[data-show-id="'+(group?180:183)+'"]').click();
     if(group){

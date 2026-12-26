@@ -15,8 +15,8 @@
 .modal{padding:24px;width:min(94vw,450px)}
 .modal textarea{margin:8px 0 18px;resize:vertical;background:var(--bg)}
 .row{justify-content:space-between;margin-bottom:18px}
-@media(max-width:1160px){
- .nav{display:none;position:absolute;inset:100% 10px auto;align-items:stretch;flex-direction:column;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:18px;box-shadow:var(--shadow)}
+@media(max-width:1420px){
+ .nav{display:none;position:absolute;max-height:calc(100dvh - var(--header) - 16px);overflow:auto;inset:100% 10px auto;align-items:stretch;flex-direction:column;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:18px;box-shadow:var(--shadow)}
  .nav[data-open=true]{display:flex}
  .tools .mobile{display:flex}
  .bar{padding-inline:12px;gap:6px}

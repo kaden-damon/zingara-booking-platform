@@ -1,3 +1,4 @@
+export const issuedTicketCode=/^Z2-[\w-]{32}$/;
 export type Venue = 'cape-town' | 'johannesburg';
 export const venues = { 'cape-town': 'Cape Town', johannesburg: 'Johannesburg' } as const;
 export const zones = { 'golden-circle': 'Golden Circle', 'middle-ring': 'Middle Ring', 'royal-booths': 'Private Booths', 'royal-balcony': 'Royal Balcony' } as const;

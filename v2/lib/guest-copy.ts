@@ -1,0 +1,175 @@
+// Local, server-only correspondence. The inherited delivery modules also initialise
+// live clients and build Production links. Reuse their pure content sources only.
+import { ageRestrictionPolicy } from '@/lib/ageRestrictionPolicy';
+import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@/lib/experienceTimes';
+import { getGuestPaymentDisclosures, getGuestVenueInclusions, isStandardPaymentDisclosure, standardPaymentAndGratuity } from '@/lib/guestDisclosures';
+import { getCommunicationTemplate, getShowLocationOption, renderCommunicationTemplate, type DemoBooking } from '@/lib/zingaraDemo';
+import { settings } from './availability';
+import { validDate } from './access';
+import { venues, zones, type Venue, type Zone } from './common';
+import { db } from './db';
+import type { Summary } from './guest-types';
+
+export type GuestMessageKind = 'booking-confirmation' | 'payment-received' | 'pre-show' | 'corporate-acknowledgement' | 'waitlist-acknowledgement';
+type SavedPayment = {details:string; source:string; payment:string; paid:number; balance:number; gratuity:number|null};
+type OrderRow = SavedPayment & {
+  summary:string; enquiry:string|null; booking_id:number|null;
+  guests:number; total:number; zone:Zone; status:string; created:string;
+  date:string; time:string; show_id:number; venue:Venue; archived:number; imported:number;
+};
+type Line = string | {label:string; htmlLabel?:string; url:string};
+const origin = 'http://localhost:4270';
+const from = {name:'Zingara Bookings',address:'bookings@zingara.co.za'} as const;
+
+export function savedNotices(row:SavedPayment, date:string) {
+  const details:Partial<DemoBooking> = JSON.parse(row.details);
+  const booking = {
+    ...details, amountPaid:row.paid/100, source:row.source as DemoBooking['source'],
+    paymentStatus:row.payment.replaceAll('_','-') as DemoBooking['paymentStatus'],
+  };
+  return getGuestPaymentDisclosures({
+    booking, showDate:date, standardBooking:isStandardPaymentDisclosure(booking), balanceOutstanding:row.balance/100,
+    serviceFeeAmount:Math.max((row.gratuity??0)/100,details.serviceFeeAmount??0,details.gratuityCollectedAmount??0),
+  });
+}
+
+// The NYE display override is deliberately separate from the standard reminder clock.
+export function reminderDue(showDate:string,venue:Venue,config=settings()):number {
+  const times = getCustomerExperienceTimes(config,venue);
+  if (!times || !validDate(showDate)) return NaN;
+  return Date.parse(showDate+'T'+times.showStarts+':00+02:00')-24*60*60*1000;
+}
+
+// 22 December owner corrections, limited to 31 December pre-show reminders.
+// See src/lib/workflows/automatedWorkflows.ts and the pre-show attendance archive.
+function reminderExperience(venue:Venue,date:string) {
+  if (date!=='2026-12-31') return null;
+  return {
+    schedule:['NYE OPENING TIMES','Grounds open at 6pm','Guests seated at 7pm','Show starts at 8pm','Countdown to midnight','Party ends at 2 am'],
+    inclusions:venue==='cape-town' ? [
+      'A welcome drink with fresh oysters and canapés on arrival. (canapés served between 6 and 7pm)',
+      'Sit-down three-course dinner and 2½-hour show',
+      'Countdown to midnight with bubbly served to see the New Year in.',
+      'DJs until 2am',
+    ] : [
+      'A welcome drink with fresh oysters on arrival.',
+      'Sit-down four-course dinner and 2½-hour show',
+      'Countdown to midnight with bubbly served to see the New Year in',
+      'DJs until 2am',
+    ],
+  };
+}
+
+function christmas(venue:Venue,date:string) {
+  if (date<'2026-12-04' || date>'2026-12-23') return [];
+  const hospital = venue==='cape-town' ? "The Red Cross Children's Hospital" : "The Nelson Mandela Children's Hospital";
+  return ['', 'A Little Christmas Magic',
+    'Help us spread a little magic this festive season. We invite you to bring a Christmas gift for a child at '+hospital+' and place it under our Christmas tree. Please label your gift with the intended age group and whether it’s for a boy or girl.',
+    "We'll be delivering the gifts on the 24th December. Together, let’s make Christmas a little brighter."];
+}
+
+function escape(value:string) {
+  return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+}
+
+function format(to:string,subject:string,body:Line[],waitlist=false) {
+  const lines = waitlist ? body : [...body,'',ageRestrictionPolicy.label.toUpperCase(),ageRestrictionPolicy.policy,ageRestrictionPolicy.explanation.split('. ')[0]+'.'];
+  const message = lines.map(line=>typeof line==='string' ? line : line.label+': '+line.url).join('\n');
+  const htmlLines = lines.map(line=>typeof line==='string' ? escape(line).replaceAll('\n','<br>') :
+    '<a href="'+escape(line.url)+'" style="color:#ffda33">'+escape(line.htmlLabel??line.label)+'</a>');
+  const legal = [['Terms & Conditions','terms-and-conditions'],['Booking Terms','booking-terms'],['Booking & Cancellation Policy','booking-and-cancellation-policy'],['Privacy Policy','privacy-policy']]
+    .map(([label,slug])=>'<a style="color:#ffda33" href="'+origin+'/book?policy='+slug+'">'+escape(label)+'</a>').join(' · ');
+  const security = 'This email and any ticket, QR code or secure booking link contained in it are intended for the recipient and should not be shared or forwarded. Tickets and QR codes may provide access to the event and should be kept secure.';
+  // Only links built here are interactive. All rendered template values are plain text.
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'+
+    '<body style="background:#101114;color:#fff;font:15px/1.6 Arial,sans-serif;overflow-wrap:anywhere"><main data-zingara-customer-email="true" style="max-width:620px;margin:auto;padding:22px">'+
+    '<strong style="color:#ffda33">ZINGARA · THE ROYAL COUNTESS</strong><h1 style="font-size:22px">'+escape(subject)+'</h1>'+
+    htmlLines.join('<br>')+'<hr><small>'+(waitlist?'':security+'<br>')+legal+'</small></main></body></html>';
+  return {from:{...from},to,subject,message,html};
+}
+
+// Uses the ordinary Waitlist acknowledgement, never the separately gated Secret Guest List.
+function waitlist(summary:Summary, customer:DemoBooking['customer']) {
+  const performance = new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
+    .format(new Date(summary.date+'T'+summary.time+'+02:00'));
+  return format(customer.email,"You're on Zingara's Waitlist!",[
+    "YOU'RE ON THE WAITLIST!",'A little Zingara magic might still be on the way…','',
+    'Hello '+customer.name+',','',
+    "We've received your Waitlist enquiry. Our Box Office team will contact you if suitable seating becomes available.",'',
+    'YOUR WAITLIST ENQUIRY','Performance: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
+    'WHAT HAPPENS NEXT?','',
+    'Box Office will review your request and contact you using the details you provided if suitable seating becomes available.','',
+    'The Zingara Team','','LEGAL NOTICE',
+    'This email acknowledges receipt of an enquiry only. It does not constitute a confirmed booking, reservation or guarantee of availability. No seats have been reserved. A booking is confirmed only upon receipt of an official Zingara booking confirmation.','',
+    'This is a transactional acknowledgement sent because a Waitlist enquiry was submitted to Zingara.',
+  ],true);
+}
+
+// Only the local, permission-checked outbox consumer calls this server reader.
+export function renderGuestMessage(ref:string,kind:GuestMessageKind,receipt?:number) {
+  const row = db().prepare(`SELECT o.summary,o.booking_id,o.enquiry,o.created,b.details,b.guests,b.total,b.paid,b.balance,
+      b.zone,b.status,b.source,b.payment,b.gratuity,b.imported,b.archived,b.show_id,s.date,s.time,s.venue
+    FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
+    LEFT JOIN shows s ON s.id=b.show_id WHERE o.ref=?`).get(ref) as unknown as OrderRow|undefined;
+  if (!row) throw new Error('Order unavailable.');
+  const summary:Summary = JSON.parse(row.summary);
+  const customer:DemoBooking['customer'] = JSON.parse(row.enquiry??row.details).customer;
+  if (!customer?.name || !customer.email || /[\r\n]/.test(customer.email)) throw new Error('Recipient unavailable.');
+  const enquiry = summary.kind!=='booking';
+  if (enquiry ? row.booking_id!==null || kind!==summary.kind+'-acknowledgement' :
+    !['pre-show','booking-confirmation','payment-received'].includes(kind) ||
+    !row.booking_id || !row.date || row.imported || row.archived ||
+    !(row.status==='confirmed' || (kind==='payment-received' && row.status==='checked_in')) ||
+    !['deposit_paid','fully_paid','comp_vip'].includes(row.payment)) throw new Error('Message unavailable.');
+  if (summary.kind==='waitlist') return waitlist(summary,customer);
+  const {date,venue,time,showId} = enquiry ? summary : {...row,showId:row.show_id};
+  const config = settings();
+  const show = {id:String(showId),date,time,location:venue,label:config.showTitle};
+  const ticketUrl = origin+'/book?ref='+encodeURIComponent(ref);
+  const booking:DemoBooking = {
+    reference:ref,customer,bookingDate:date,partySize:enquiry?summary.guests:row.guests,
+    tableId:'',tableNumber:'TBC',zoneId:row.zone,zoneTitle:enquiry?summary.section:zones[row.zone],
+    totalPrice:row.total/100,amountPaid:row.paid/100,balanceDue:row.balance/100,pricePerPerson:summary.price/100,
+    createdAt:row.created,communicationHistory:[],status:enquiry?'new':'confirmed',
+  };
+  const trigger = enquiry?'corporate-tentative-booking':kind==='payment-received'?'payment-confirmation':'reservation-confirmed';
+  const template = getCommunicationTemplate([],trigger,'email');
+  if (!template) throw new Error('Template unavailable.');
+  if (kind==='payment-received' && receipt!==undefined) {
+    const credit = db().prepare(`SELECT amount FROM receipts WHERE id=? AND booking_id=? AND status IN ('deposit_paid','fully_paid')`).get(receipt,row.booking_id);
+    if (!credit || Number(credit.amount)<=0) throw new Error('Receipt unavailable.');
+    booking.amountPaid=Number(credit.amount)/100;
+  }
+  const render = (text:string)=>renderCommunicationTemplate(text,booking,show,{ticketUrl});
+  if (enquiry) return format(customer.email,render(template.subject),[render(template.body)]);
+  const times = getCustomerExperienceTimes(config,venue);
+  if (!times) throw new Error('Guest schedule unavailable.');
+  const notices = savedNotices(row,date);
+  const location = getShowLocationOption(venue);
+  const inclusions = getGuestVenueInclusions(venue);
+  if (kind==='pre-show') {
+    const nye = reminderExperience(venue,date);
+    const attendance = ticketUrl+'&show='+showId+'&attendance=';
+    const displayed = new Intl.DateTimeFormat('en-ZA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Africa/Johannesburg'})
+      .format(new Date(date+'T12:00:00+02:00'));
+    return format(customer.email,'Your Zingara experience is almost here ✨',[
+      'Dear '+customer.name+',','','The curtain is almost ready to rise — your Zingara experience is just around the corner.','',
+      'We look forward to welcoming you to '+show.label+'. Please confirm your attendance below.','',
+      'CONFIRM YOUR ATTENDANCE',{label:'YES - ATTENDING',url:attendance+'confirmed'},{label:'NO - NOT ATTENDING',url:attendance+'declined'},'',
+      'YOUR BOOKING','Booking reference: '+ref,'Performance: '+displayed+' at '+(nye?'20:00':times.showStarts),
+      'Venue: '+location.label,'Guests: '+row.guests,'Seating zone: '+booking.zoneTitle,
+      ...(nye?.schedule ?? getCustomerExperienceScheduleRows(times).map(([key,value])=>key+': '+value)),
+      {label:'Digital ticket',htmlLabel:'OPEN DIGITAL TICKET',url:ticketUrl},'YOUR EXPERIENCE INCLUDES',...(nye?.inclusions??inclusions),
+      nye?'PAYMENT AND GRATUITY':standardPaymentAndGratuity.heading,...notices,...christmas(venue,date),
+    ]);
+  }
+  const payment = kind==='payment-received';
+  return format(customer.email,payment?render(template.subject):'Your Zingara Ticket · '+ref,[
+    ...(payment?[]:['ZINGARA · THE ROYAL COUNTESS','YOUR TICKET','']),render(template.body),'',
+    'Guest: '+customer.name,'Booking reference: '+ref,'Venue: '+location.courtName+' · '+location.city,
+    'Date: '+new Intl.DateTimeFormat('en-ZA',{day:'2-digit',month:'long',year:'numeric',weekday:'long',timeZone:'Africa/Johannesburg'}).format(new Date(date+'T12:00:00+02:00')),
+    formatCustomerExperienceSchedule(times),'Seating section: '+booking.zoneTitle,'Table: TBC',
+    'Guest information: '+row.guests+(row.guests===1?' guest':' guests'),'','YOUR EXPERIENCE INCLUDES',...inclusions,'',
+    standardPaymentAndGratuity.heading,...notices,'',{label:'Open live ticket',htmlLabel:'OPEN LIVE TICKET',url:ticketUrl},'',config.ticketBranding.footerNote,
+  ]);
+}

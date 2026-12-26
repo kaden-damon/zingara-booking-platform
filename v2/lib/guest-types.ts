@@ -40,10 +40,13 @@ export type GuestOrder = Summary & {
   status: string;
   schedule: string[][];
   notice: string;
-  tickets: { id: number; name: string; revision: number; status: string }[];
+  paymentHeading:string;
+  inclusions:string[];
+  tickets: { id: number; name: string; email:string; mobile:string; issued:boolean; revision: number; status: string }[];
 };
 export type Opening = {
   shows: Performance[];
+  seatingInclusion:string;
   inclusions: string[];
   meals: { id: string; name: string; unit: number }[];
   mealShows: number[];
@@ -54,8 +57,8 @@ export type GuestInfo = {
   venues: Record<Venue, Opening>;
   maxGuests: number;
   corporateThreshold: number;
-  policy: { acknowledgement: string; explanation: string; version: string };
-  notices: { online: string; deposit: string; full: string; upfront: string; contact: string; nye: string };
+  policy: { acknowledgement: string; explanation: string; explanationHeading:string; policy:string; version: string };
+  notices: { heading:string; online: string; deposit: string; full: string; upfront: string; contact: string; nye: string };
 };
 
 export function fits(show: Performance, zone: Zone, guests: number) {
@@ -68,4 +71,15 @@ export function isSoldOut(show: Performance) {
   return !show.buyout && (show.status === 'sold_out' || show.status === 'sold-out' ||
     (show.status === 'active' && show.eligible === true && show.offers.length > 0 &&
       !show.offers.some(o => o.open && o.remaining >= o.min)));
+}
+
+export type AttendanceReply = 'confirmed'|'declined';
+export type AttendanceState = {
+  ref:string; show:number; time:string; date:string; venue:Venue; guests:number;
+  version:number; answer:AttendanceReply|null;
+};
+
+export function ticketDocumentRequest(order:GuestOrder,id:number|null) {
+  return {action:'download',ref:order.ref,show:order.showId,id,
+    versions:order.tickets.filter(ticket=>id===null || ticket.id===id).map(ticket=>[ticket.id,ticket.revision])};
 }

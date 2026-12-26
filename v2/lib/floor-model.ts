@@ -2,9 +2,11 @@ import type { Zone } from './common';
 
 export type Party = {
   id: number; ref: string; name: string; guests: number; zone: string; eligible: boolean;
+  source?: number; claims?: string[];
 };
 export type Position = { x: number; y: number; r: number };
-export type Edit = Position & { id: number; note: string; assignment: number | null };
+// A release must explicitly name the incumbent. A missing assignment alone never removes a claim.
+export type Edit = Position & { id: number; note: string; assignment: number | null; release?: number };
 export type Unit = Edit & {
   code: string; zone: Zone; capacity: number; min: number; max: number;
   status: string; locked: number | null; parent: number | null;
@@ -13,7 +15,16 @@ export type Plan = {
   show: number; revision: number; units: Unit[]; parties: Party[];
   inventory: {code: string; zone: string; status: string}[];
 };
-export type Command = { show: number; revision: number; key: string; edits: Edit[] };
+export type LayoutRef = {id:string;revision:number};
+export type Layout = LayoutRef & {name:string};
+export type LayoutPreview = {
+  layout:Layout; places:(Position & {id:number})[]; unmatched:string[]; revision:number;
+};
+export type LayoutCommand = {
+  key:string; show:number; revision:number; name:string;
+  action:'create'|'rename'|'duplicate'|'update'; source?:LayoutRef;
+};
+export type Command = { show: number; revision: number; key: string; edits: Edit[]; layout?:LayoutRef };
 
 export const center = 445;
 export const canvas = { w: 1030, h: 890 };
@@ -21,9 +32,45 @@ export const rings = [154, 233, 311, 389];
 export const tableRadius = 32;
 
 export function seatFits(unit: Unit, party: Party) {
-  return party.eligible && unit.zone === party.zone && unit.locked === null &&
+  return (party.eligible || party.source!==undefined) && unit.zone === party.zone &&
+    unit.locked === null && unit.assignment === null &&
     unit.status === 'available' && !unit.parent &&
     party.guests >= unit.min && party.guests <= unit.max;
+}
+
+export function canRelease(unit:Unit,party:Party | undefined) {
+  return party!==undefined && party.source===unit.id && unit.assignment===party.id &&
+    !unit.locked && !unit.parent && unit.status==='booked';
+}
+
+export function assignmentEdit(unit:Unit, original:Unit) {
+  const edit=editOf(unit);
+  if(original.assignment!==null && original.assignment!==unit.assignment) edit.release=original.assignment;
+  return edit;
+}
+
+// Validate the complete set under the server's write lock and again when rebasing a draft.
+export function assignmentProblem(plan:Plan, edits:Edit[]):string {
+  const byId=new Map(plan.units.map(t=>[t.id,t]));
+  const parties=new Map(plan.parties.map(p=>[p.id,p]));
+  const releasing=new Set<number>(), seating=new Set<number>();
+  for(const edit of edits) {
+    const unit=byId.get(edit.id);
+    if(!unit)return 'Table unavailable for this performance.';
+    if(edit.assignment===unit.assignment && edit.release===undefined)continue;
+    if(unit.assignment!==null || edit.release!==undefined) {
+      if(unit.assignment===null || edit.release!==unit.assignment || edit.assignment!==null ||
+         !canRelease(unit,parties.get(unit.assignment)))return 'The saved seating changed. Review the current booking.';
+      releasing.add(unit.assignment);
+    } else if(edit.assignment!==null) {
+      const party=parties.get(edit.assignment);
+      if(!party || !seatFits(unit,party) || seating.has(party.id))return 'Choose one free table that fits this entire booking in its zone.';
+      seating.add(party.id);
+    }
+  }
+  for(const id of seating)if(parties.get(id)?.source!==undefined && !releasing.has(id))
+    return 'This booking already has a table. Move it from the assigned table.';
+  return '';
 }
 
 export function editOf({id,x,y,r,note,assignment}: Unit): Edit {
@@ -38,6 +85,8 @@ export function different(a: Edit, b: Edit) {
 // The four bands describe drawing coordinates only. Capacity always comes from inventory.
 export function placementError(unit: Unit, units: Unit[]) {
   const {x,y,zone} = unit;
+  if(!Number.isInteger(x)||!Number.isInteger(y))return 'Enter a whole number for each position.';
+  if(!Number.isInteger(unit.r)||unit.r<0||unit.r>=360)return 'Enter a rotation from 0 to 359 degrees.';
   const distance = Math.hypot(x - center, y - center);
   const outside = zone === 'royal-balcony'
     ? x < 918 || x > 979 || !((y >= 137 && y <= 301) || (y >= 589 && y <= 753))

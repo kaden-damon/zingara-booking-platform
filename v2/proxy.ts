@@ -1,3 +1,4 @@
+import {returnTo} from './lib/destination';
 import {NextRequest,NextResponse} from 'next/server';
 
 const host='localhost:4270';
@@ -19,6 +20,7 @@ export function proxy(request:NextRequest) {
   ].join('; ');
   const headers=new Headers(request.headers);
   headers.set('Content-Security-Policy',policy);
+  headers.set('x-z2-route',returnTo(request.nextUrl.pathname+request.nextUrl.search));
   const response=NextResponse.next({request:{headers}});
   response.headers.set('Content-Security-Policy',policy);
   response.headers.set('Cache-Control','private, no-store');
@@ -26,7 +28,7 @@ export function proxy(request:NextRequest) {
   response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
   response.headers.set('Referrer-Policy','no-referrer');
   response.headers.set('X-Content-Type-Options','nosniff');
-  response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  response.headers.set('Permissions-Policy',(request.nextUrl.pathname==='/arrivals'?'camera=(self)':'camera=()')+', microphone=(), geolocation=()');
   return response;
 }
 export const config={matcher:['/((?!_next/static|_next/image|brand/).*)']};

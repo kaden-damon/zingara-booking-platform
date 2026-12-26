@@ -73,13 +73,15 @@
 .legend { flex-wrap: wrap; justify-content: center; gap: 6px 19px; padding: 12px 8px 20px; color: var(--muted); font-size: 12px; }
 .legend i { display: inline-block; border-radius: 50%; margin-right: 6px; background: var(--tone); width: 9px; height: 9px; }
 .side { background: var(--panel); border-left: 1px solid var(--line); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y:auto; }
-.tabs { padding: 8px 20px 0; gap: 24px; border-bottom: 1px solid var(--line); }
+.tabs { padding: 8px 16px 0; gap: clamp(10px,1.3vw,22px); border-bottom: 1px solid var(--line); justify-content:space-between; }
 .tabs button { min-height: 48px; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 700; }
 .tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
 .tabs span { font-size: 12px; background: var(--raised); border-radius: 14px; padding: 3px 7px; margin-left: 4px; }
 .search { position:relative; margin: 16px 18px 8px; }
 .search svg { position: absolute; left: 14px; color: var(--muted); }
 .search input { padding-left: 38px; border-radius: 24px; }
+.scope { margin:0 18px 8px; }
+.scope select { border-radius:24px; font-size:13px; }
 .list { min-height: 0; overflow-y: auto; padding: 0 16px 20px; }
 .row { text-align: left; gap: 8px; width: 100%; border-bottom: 1px solid var(--line); padding: 14px 5px; }
 .row > span:first-child { flex: 1; overflow-wrap:anywhere; }
@@ -92,13 +94,16 @@
 .detail { display: flex; flex-direction: column; gap: 20px; padding: 14px 22px 28px; overflow-wrap:anywhere; }
 .detail h2 { margin-top: 5px; font-size: 22px; }
 .detail label { font-size: 13px; font-weight: 650; }
+.detail select { display:block; text-overflow:ellipsis; }
+.detail .rotate h2 { margin-right:auto; }
+.detail summary { font-size:13px; font-weight:700; margin-top:10px; }
 .detail :is(textarea,select,input) { margin-top: 6px; font-weight: 500; }
 .detail textarea { resize:vertical; }
 .card { padding: 14px; border-radius: 14px; background: var(--raised); }
 .back { font-size: 13px; gap: 6px; color: var(--muted); min-height: 42px; }
 .rotate { gap: 3px; }
 .rotate span { margin-right: auto; font-size: 13px; font-weight: 650; }
-.rotate output { min-width: 44px; text-align: center; }
+.rotate label input { width:58px; padding:7px 3px; margin:0 3px 0 0; text-align:center; }
 .coords { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .notice, .legend strong { color: var(--danger); }
 .notice { text-align: center; padding: 9px; background: var(--panel); }
@@ -121,4 +126,9 @@
   .legend { gap:4px 10px; padding:6px 8px 14px; font-size:10px; }
   .legend i { margin-right:4px; width:7px; height:7px; }
   .list { max-height: 65dvh; }
+}
+@media(max-width:370px) {
+  .bar h1 {font-size:16px;}
+  .actions :global(.icon) {min-width:36px;}
+  .actions button:last-child svg {display:none;}
 }
