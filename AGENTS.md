@@ -14,8 +14,8 @@ Functional correctness and visual quality have equal weight for every task.
 Before implementation, identify the user's goal, permitted roles, route home,
 entry and return paths, primary action, secondary tasks and existing components.
 Use the approved gallery, original implementation and Z2 programme for identity.
-Use Vercel Dashboard as the permanent primary benchmark for proportions,
-density, navigation, components and interaction quality. Linear, Stripe
+Vercel Dashboard is the permanent, authoritative benchmark for application
+structure, hierarchy, density, proportions, components and interactions. Linear, Stripe
 Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
 supersedes the legacy pill-control guidance below.
 Preserve Zingara's Manrope, venue art, gold, restrained cerise, light and dark
@@ -29,9 +29,14 @@ surfaces and the distinct guest journey.
   scaling. Use restrained borders, compact menus, labelled switches and
   checkboxes, real contextual drawer tabs with keyboard focus, categorised
   settings and collapsible mobile filters where useful. Preserve touch targets.
-- Integrate work into the relevant workspace. Extend permission-aware groups,
-  contextual subnavigation, breadcrumbs, search and the ⌘K / Ctrl K palette
-  where useful. Keep authorised actions reachable on touch and by keyboard.
+- Give every feature a workspace and a route home in `v2/app/navigation.ts`.
+  Use the shared persistent icon-led left sidebar on desktop and the same tree
+  in the mobile navigation drawer. Use chevrons, sliding levels and an explicit
+  return control for deeper groups. Keep the header to context, utilities and
+  the Settings cog. Reserve horizontal tabs for views of one task or record.
+  Derive the current entry and breadcrumb from the URL, including nested
+  routes, query modes and fragments. Use the same permitted destinations for
+  ⌘K / Ctrl K. Keep authorised actions reachable on touch and by keyboard.
   Reuse notification inboxes, preferences and read state. Check server grants
   independently for every action, projection and link target.
 - Reuse shared tokens, fields, icons, accessible tooltips and interaction
@@ -47,6 +52,15 @@ surfaces and the distinct guest journey.
   actions and layout shifts. Honour reduced motion, colour contrast, zoom and
   assistive technology. Keep permissions, financial precision, history, integrity,
   concurrency and performance budgets intact.
+- Size each workspace for its content. Choose shared compact, medium or wide
+  bounds and adapt grids to usable width after the sidebar. Preserve the guest
+  booking journey and existing iconography. Avoid stretching a simple editor
+  across the viewport. Keep secondary record work in contextual right drawers.
+- Verify every added or affected destination and control from its intended entry
+  point through completion, cancellation and return. Check direct links, reload,
+  browser Back and Forward, keyboard focus, grants and the empty or denied case.
+  Use isolated fixtures for writes. A missing action, misleading active state,
+  dead link, loop or unreachable workflow blocks acceptance.
 - Render the changed journey and its affected neighbours in an isolated browser
   with realistic fixtures. Cover relevant roles, desktop, laptop, tablet and
   phone, both themes, populated, empty, expanded and interactive states. Verify

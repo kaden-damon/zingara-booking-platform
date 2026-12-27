@@ -10,8 +10,15 @@ and evidence entries with rendered outcomes, affected workflow checks, gaps and
 continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
 
-Vercel Dashboard is the primary design benchmark for every Z2 feature. Before
-closing work, compare rendered proportions against the operational targets in
+Vercel Dashboard is the permanent authority for Z2 application structure,
+sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
+the feature to a permitted sidebar group or contextual entry, its active URL
+and its return path. Use the shared destination model, mobile drawer, minimal
+utility header and bounded workspace. Keep record tabs local. Extend the
+existing control inventory and browser checks when adding a new pattern.
+Check the affected paths from deep link through refresh, browser history,
+cancellation and return. Exercise writes only against isolated fixtures.
+Before closing work, compare rendered proportions against the targets in
 AGENTS.md. Exercise keyboard focus, touch controls and contextual navigation
 in affected nested views, drawers and disclosures at desktop and mobile sizes
 in both themes. Verify the distinct guest journey when shared styles change.
