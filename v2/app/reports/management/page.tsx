@@ -1,9 +1,8 @@
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {managementAnalytics} from '../../../lib/management-analytics';
 import {money,venues} from '../../../lib/common';
 import {Filters} from '../forecast/filters';
@@ -55,7 +54,7 @@ function Conversion({data}:{data:ReturnType<typeof managementAnalytics>['convers
 
 export default async function Management({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/reports/management');
+  if(!access)redirect(await signInPath());
   let report:ReturnType<typeof managementAnalytics>;
   try{report=managementAnalytics(access,await searchParams)}
   catch(error){
@@ -71,7 +70,6 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Management Analytics</h1></div>
     </div>
-    <ReportNav/>
     <p className={s.sub}>Booking dates filter sales and receipts by their own dates in SAST. Website conversion uses booking dates and venue only.</p>
     <Filters key={JSON.stringify([selected,activity])} selected={selected} options={options} permitted={permitted} activity={activity}>
       <section className={s.card}>

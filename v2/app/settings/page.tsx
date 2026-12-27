@@ -1,14 +1,10 @@
-import {SettingsIndex} from './sections';
-import {Bell,ShieldCheck,CalendarDays,TicketPercent,KeyRound,ShieldAlert,Fingerprint,UserRoundCog,Activity,BadgePercent,Gift,Mail} from 'lucide-react';
-import {managesSecret} from '../../lib/enquiry-secret';
-import {OperationsNav} from '../operations/navigation';
 import c from './settings.module.css';
 import {Phrases} from './phrases';
 import {phraseDesk} from '../../lib/experience-phrase';
 import {cookiePrivacy} from '../../lib/privacy';
 import {PrivacyForm} from './privacy';
 import {StaffForm} from './staff';
-import {staffList,termsRegister,canStaff,auditVenues} from '../../lib/staff';
+import {staffList,termsRegister,auditVenues} from '../../lib/staff';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
@@ -27,32 +23,8 @@ export default async function Settings(){
   const {users,alerts}=securityActivity(user);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Settings</h1></div>
-      <div className={s.actions}>
-        {canStaff(user,'communications:manage')&&<Link href="/communications" className="secondary"><Bell size={16} aria-hidden/>Notifications</Link>}
-        <Link href="/security" className="secondary"><ShieldCheck size={16} aria-hidden/>My security</Link>
-      </div>
     </div>
-    <OperationsNav user={user}/>
-    <div className={c.workspace}>
-      <SettingsIndex categories={[
-        {id:'windows',title:'Booking windows',icon:<CalendarDays aria-hidden/>},
-        ...owner?[{id:'family-rate',title:'Friends & Family',icon:<TicketPercent aria-hidden/>}]:[],
-        {id:'experience',title:'Guest experience',icon:<KeyRound aria-hidden/>},
-        {id:'sessions',title:'Access & sessions',icon:<Fingerprint aria-hidden/>},
-        ...owner?[
-          {id:'scam-access',title:'Scam Reports',icon:<ShieldAlert aria-hidden/>},
-          {id:'staff',title:'Staff assignments',icon:<UserRoundCog aria-hidden/>}
-        ]:[],
-        {id:'activity',title:'Security activity',icon:<Activity aria-hidden/>}
-      ]}>
-        {(owner||managesSecret(user))&&<nav aria-label="Guest settings">
-          <p className="eyebrow">Booking tools</p>
-          {owner&&<Link href="/settings/promotions"><BadgePercent aria-hidden/>Promo codes</Link>}
-          {owner&&<Link href="/corporate?mode=packages"><Gift aria-hidden/>Buyout packages</Link>}
-          {managesSecret(user)&&<Link href="/enquiries/secret"><Mail aria-hidden/>The Secret Guest List</Link>}
-        </nav>}
-      </SettingsIndex>
-      <div className={c.sections}>
+    <div className={c.sections}>
         <section tabIndex={-1} id="windows">
           <h2>Public booking windows</h2>
           <div className={s.grid}>{(['cape-town','johannesburg'] as const).map(venue=>
@@ -103,7 +75,6 @@ export default async function Settings(){
           {alerts.map(a=><div key={Number(a.id)} className={s.row}><b>{a.label}</b>
             <small>{String(a.actor)} · {String(a.created)} UTC</small></div>)}</div>
         </section>
-      </div>
     </div>
   </div>
 }

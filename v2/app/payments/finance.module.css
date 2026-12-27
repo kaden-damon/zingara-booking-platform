@@ -25,7 +25,7 @@
 .reconcile .table td button{min-height:36px}
 .reconcile .table td:nth-child(2),.reconcile .table th:nth-child(2),.reconcile .table td:nth-child(3),.reconcile .table th:nth-child(3){text-align:start}
 .venueTabs a[aria-current=page]{background:var(--tint);border-color:var(--accent-ink);color:var(--accent-ink)}
-@media(max-width:920px){
+@container workspace (max-width:920px){
   .upload{grid-template-columns:1fr auto}
   .upload label:has(input[type=file]){grid-column:1/-1}
   .reconcile:has(aside){grid-template-columns:minmax(0,1fr)}

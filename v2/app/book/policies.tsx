@@ -7,12 +7,12 @@ import s from './book.module.css';
 
 export {BookingAgreement} from './agreement';
 
-export function LegalCentre({slug}:{slug:string|string[]}) {
+export function LegalCentre({slug,terms=false}:{slug:string|string[];terms?:boolean}) {
   const policy=typeof slug==='string' ? getRoyalDecree(slug) : null;
   if (!policy && slug!=='all') notFound();
   return <article className={s.document+' '+s.decree}>
-    <Link className={s.back} href={policy?'/book?policy=all':'/book'} prefetch={false}>
-      <ArrowLeft size={16}/>{policy?'Back To Royal Decrees':'Book your evening'}
+    <Link className={s.back} href={terms?'/terms':policy?'/book?policy=all':'/book'} prefetch={false}>
+      <ArrowLeft size={16}/>{terms?'Back to terms':policy?'Back To Royal Decrees':'Book your evening'}
     </Link>
     <header>
       <span className="eyebrow">Royal Decrees</span>

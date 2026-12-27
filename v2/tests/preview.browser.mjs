@@ -44,7 +44,8 @@ try{
   assert.equal(gate.status(),401);
   assert.equal(gate.headers()['x-z2-qa'],'1','Require QA server before any browser writes');
   assert.equal((await api(context,'/api/profile',{method:'POST',data:{action:'theme',theme:'light'}})).status(),403);
-  await page.goto('/bookings');await page.waitForURL(base+'/login');
+  await page.goto('/bookings?q=private');
+  await page.waitForURL(base+'/login?next=%2Fbookings');
   await screen('login');
   const fresh=!fs.existsSync('.state/qa-login.json');
   const access=JSON.parse(fs.readFileSync(fresh?'.state/qa-auth-owner.json':'.state/qa-login.json'));
@@ -75,7 +76,7 @@ try{
     await page.getByRole('checkbox').check();
     await page.getByRole('button',{name:'Accept & Continue'}).click();
   }
-  await page.waitForURL(base+'/');
+  await page.waitForURL(base+(fresh?'/':'/bookings'));
   console.log('Auth, origin, MFA and redirects passed');
   const prior=qa.prepare("SELECT ref FROM bookings WHERE imported=0 AND source='online' AND archived=0 AND status='confirmed' ORDER BY id LIMIT 1").get();
   if(prior){
@@ -277,6 +278,7 @@ try{
       console.log('Johannesburg Corporate and Cape Town Waitlist readback passed');
     }
     if(task==='floor') console.log('Floor',await floorCheck(page));
+    if(task==='workspace')await (await import('./workspace.browser.mjs')).workspaceCheck(page,qa);
     if(task==='navigation')await (await import('./navigation.browser.mjs')).navigationCheck(page);
     if(task==='theme'){
       await page.goto('/');

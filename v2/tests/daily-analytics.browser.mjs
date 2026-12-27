@@ -27,7 +27,7 @@ export async function dailyCheck(page,qa){
   const date=main.getByLabel('Reporting date',{exact:true});
   const venue=main.getByRole('combobox',{name:'Venue',exact:true});
   const width=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  await main.getByRole('link',{name:'Daily Analytics',exact:true}).click();
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Daily analytics',exact:true}).click();
   await main.getByRole('heading',{name:'Daily Analytics',exact:true}).waitFor();
   assert.equal(await date.inputValue(),last);
   await width();

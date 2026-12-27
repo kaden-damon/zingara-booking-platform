@@ -86,13 +86,14 @@ export async function customersCheck(page,qa){
   await dialog.getByRole('combobox',{name:'New customer'}).selectOption(String(id));
   await dialog.getByLabel('Reason for reassignment').fill('Correct fictional association');
   await dialog.getByRole('button',{name:'Save customer link'}).click();
-  await dialog.getByText('Linked customer changed',{exact:true}).waitFor();
+  await dialog.getByRole('tab',{name:'Activity',exact:true}).click();
+  await dialog.getByRole('tabpanel',{name:'Activity'}).getByText('Linked customer changed',{exact:true}).first().waitFor();
   await go('/customers?id='+id);
   await profile.getByRole('tab',{name:'History',exact:true}).click();
   await profile.getByText('Booking history · 1',{exact:true}).waitFor();
   await profile.getByRole('link',{name:original.ref,exact:true}).waitFor();
   assert.deepEqual(qa.prepare('SELECT * FROM bookings WHERE id=?').get(original.id),original);
-  assert.equal(qa.prepare('SELECT current FROM booking_customer_changes WHERE booking_id=?').get(original.id).current,id);
+  assert.equal(qa.prepare('SELECT current FROM booking_customer_changes WHERE booking_id=? ORDER BY event_id DESC LIMIT 1').get(original.id).current,id);
   console.log('Management customer link, Timeline, history and unchanged imported snapshot passed.');
   const daily='/communications/daily',api='/api/communications/daily';
   await go(daily);

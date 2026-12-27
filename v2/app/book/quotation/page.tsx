@@ -1,7 +1,7 @@
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {guestQuotes} from '../../../lib/quotes';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {RequestError} from '../../../lib/access';
 import {Quotation} from '../../quotes/quotation';
 import s from '../../desk.module.css';
@@ -10,7 +10,7 @@ import {ArrowLeft} from 'lucide-react';
 
 export default async function GuestQuotation({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next='+encodeURIComponent('/book?mine=1'));
+  if(!access)redirect(await signInPath());
   const params=await searchParams;
   const ref=typeof params.ref==='string'?params.ref:'';
   let quotes:ReturnType<typeof guestQuotes>=[];

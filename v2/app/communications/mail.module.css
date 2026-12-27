@@ -10,7 +10,8 @@
 }
 .mailbox .entry{display:flex;align-items:center;gap:14px;justify-content:space-between}
 .entry>div:first-child{min-width:0;flex:1 1 220px}
-.entry>div:first-child>a{min-height:28px}
+.entry>div:first-child>b{font-weight:700}
+.entry[data-selected=true] b{color:var(--accent-ink)}
 .entry small{margin-top:5px}
 .mailbox .entry [data-state]{color:var(--muted);font-weight:650}
 .mailbox .entry [data-state=failed]{color:var(--danger)}
@@ -37,10 +38,10 @@
 .compose section p{overflow-wrap:anywhere}
 .recipients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));padding-top:14px;align-items:end}
 .recipients>button,.recipients>p{grid-column:1/-1;justify-self:start}
-@media(min-width:1080px){
+@container workspace (min-width:1080px){
   .compose fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:850px){
+@container workspace (max-width:850px){
   .preferences,.compose{grid-template-columns:100%}
   .mailbox.split,.reviewBoard.split{display:flex;flex-direction:column;align-items:stretch}
   .split article{order:-1;position:static;max-height:unset}

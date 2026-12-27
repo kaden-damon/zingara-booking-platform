@@ -42,11 +42,11 @@
 .save{padding:14px 18px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
 .save[data-dirty=true]{border-color:var(--accent-ink);position:sticky;bottom:8px;z-index:1}
 .confirm{border-inline-start:4px solid var(--accent-ink)}
-@media(min-width:1000px){
+@container workspace (min-width:1000px){
   .log{grid-template-columns:repeat(2,minmax(0,1fr))}
   .evidence:has(details[open] .log){grid-template-columns:100%}
 }
-@media(max-width:800px){
+@container workspace (max-width:800px){
   .evidence,.events article{grid-template-columns:minmax(0,1fr)}
   .status,.feed,.evidence section{padding:16px}
   .status{align-items:start}

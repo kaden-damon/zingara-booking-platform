@@ -122,7 +122,7 @@
 .coords { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .notice, .legend strong { color: var(--danger); }
 .notice { text-align: center; padding: 9px; background: var(--panel); }
-@media(max-width:1000px) {
+@container workspace (max-width:1000px) {
   .bar { flex-wrap:wrap; padding:10px 16px; gap:8px; }
   .pickers { order:3; width:100%; }
   .pickers select:last-child { flex:1; }

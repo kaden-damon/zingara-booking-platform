@@ -1,7 +1,7 @@
 import {FileText} from 'lucide-react';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {requestAccess,AuthError} from '../../lib/auth';
+import {requestAccess,AuthError,signInPath} from '../../lib/auth';
 import {RequestError,todaySA} from '../../lib/access';
 import {quoteDesk} from '../../lib/quotes';
 import {canStaff} from '../../lib/staff';
@@ -14,7 +14,7 @@ import q from './quote.module.css';
 
 export default async function Quotes({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/quotes');
+  if(!access)redirect(await signInPath());
   if(!canStaff(access.user,'bookings:manage'))redirect('/');
   const query=await searchParams;
   const ref=Array.isArray(query.ref)?'':query.ref;
@@ -25,7 +25,7 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
   catch(error){
     if(error instanceof AuthError)redirect('/');
     if(!(error instanceof RequestError))throw error;
-    return <div className={s.wrap}><h1>Quotations</h1><p role="alert">{error.message}</p><Link href="/quotes" className={s.link}>All enquiries</Link></div>;
+    return <div className={s.wrap}><h1>Quotations</h1><p role="alert">{error.message}</p><Link href="/quotes" className={s.link}>All quotations</Link></div>;
   }
   const {current,quotes:history,notifications,enquiries,page,pages}=desk;
   const latest=history.find(v=>v.version===current?.version);

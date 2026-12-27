@@ -46,7 +46,7 @@
 .bar{margin:8px 0;height:4px;border-radius:6px;background:var(--line);overflow:hidden;max-width:220px}
 .bar span{display:block;background:var(--accent-ink);height:100%}
 @container (max-width:430px){.days{gap:3px}.days small span{display:none}.days a,.days>span{border-radius:9px}}
-@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}}
+@container workspace (max-width:850px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}}
 @media(max-width:610px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.summary{gap:14px}.figures{font-size:13px;padding:12px}}
 @media(max-width:460px){
  .toolbar{gap:8px}

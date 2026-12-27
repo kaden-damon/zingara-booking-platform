@@ -47,4 +47,4 @@
 .reservations article>div:first-child a{min-height:32px}
 .reservations article>div:last-child button{min-height:42px;padding-inline:14px;font-size:13px}
 @media(max-height:760px){.checkout{position:static}}
-@media(max-width:810px){.checkout{position:static}.sale{grid-template-columns:minmax(0,1fr)}}
+@container workspace (max-width:810px){.checkout{position:static}.sale{grid-template-columns:minmax(0,1fr)}}

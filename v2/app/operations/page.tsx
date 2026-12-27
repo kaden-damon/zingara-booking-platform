@@ -6,7 +6,6 @@ import {db} from '../../lib/db';
 import {RequestError} from '../../lib/access';
 import {operationsOverview,periods} from '../../lib/operations-overview';
 import {Activity,ArrowUpRight,CreditCard,RefreshCw,Settings2,UsersRound,LayoutGrid} from 'lucide-react';
-import {OperationsNav} from './navigation';
 import d from '../desk.module.css';
 import s from './operations.module.css';
 
@@ -67,7 +66,7 @@ function Evidence({overview,showHistory,preview}:{overview:Overview;showHistory:
         <div className={s.links}>
           <Link href="/communications">Communications <ArrowUpRight aria-hidden/></Link>
           <Link href="/communications?mine=1">My messages <ArrowUpRight aria-hidden/></Link>
-          <Link href="/settings#scam-access">Scam Reports access <ArrowUpRight aria-hidden/></Link>
+          <a href="/settings#scam-access">Scam Reports access <ArrowUpRight aria-hidden/></a>
           {preview&&<a href="/scam-reports">Scam Reports <ArrowUpRight aria-hidden/></a>}
         </div>
       </div>
@@ -135,7 +134,6 @@ export default async function Operations({searchParams}:{searchParams:Promise<Re
         <button className="secondary"><RefreshCw size={16} aria-hidden/>Refresh Now</button>
       </form>
     </div>
-    <OperationsNav user={user}/>
     <article className={s.status}>
       <div><h2>Zingara 2.0</h2><p>{process.env.Z2_QA==='1'?'Quality assurance':'Local development'} · Independent database</p></div>
       <div><h3>Data snapshot</h3><p>{dateTime(snapshot.acquired)}</p></div>

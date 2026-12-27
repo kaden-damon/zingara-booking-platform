@@ -1,66 +1,124 @@
 import {
-  ArrowUpRight,Armchair,BookOpen,Building2,CalendarDays,ChartNoAxesCombined,CircleAlert,
-  ContactRound,FileClock,FileText,Gift,House,Inbox,Landmark,LifeBuoy,Mail,MailPlus,
-  MessagesSquare,MonitorCog,NotebookTabs,PanelTop,ReceiptText,ScanLine,Search,Settings2,
-  ShieldAlert,ShieldCheck,Star,Ticket,TicketCheck,TicketPlus,UserRoundPlus,WalletCards,Wrench,
-  type LucideIcon
+  Activity,ArrowUpRight,Armchair,BadgePercent,Bell,BookOpen,Building2,CalendarDays,ChartNoAxesCombined,
+  CircleAlert,ContactRound,FileClock,FileText,Fingerprint,Gift,House,Inbox,KeyRound,Landmark,LifeBuoy,Mail,
+  MailPlus,MessagesSquare,MonitorCog,NotebookTabs,PanelTop,ReceiptText,ScanLine,Search,Settings,
+  ShieldAlert,ShieldCheck,Star,Ticket,TicketCheck,TicketPercent,TicketPlus,UserRoundCog,UserRoundPlus,
+  WalletCards,Wrench,type LucideIcon
 } from 'lucide-react';
-import {reports} from './reports/navigation';
 import type {Actor} from '../lib/common';
 
-export type Destination={href:string;label:string;icon:LucideIcon;area:string};
-const item=(href:string,label:string,icon:LucideIcon,area=label):Destination=>({href,label,icon,area});
-const booking=item('/book','Guest booking',ArrowUpRight);
+export type Destination={href:string;label:string;icon:LucideIcon;area:string;group?:string;keywords?:string};
+export type Group={label:string;icon:LucideIcon;items:Destination[]};
+export type Section={label:string;links:(Destination|Group)[]};
+export type MenuAccess={permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
+const item=(href:string,label:string,icon:LucideIcon,area=label,keywords?:string):Destination=>({href,label,icon,area,keywords});
+const booking=item('/book','Guest booking',ArrowUpRight,'Guest booking');
 const mine=item('/book?mine=1','My bookings',Ticket,'Guest booking');
 const messages=item('/communications?mine=1','My messages',Mail,'Communications');
 const security=item('/security','Account security',ShieldCheck,'Security');
+const windows=item('/settings','Booking windows',CalendarDays,'Settings');
+const reports:Group={label:'Reports',icon:ChartNoAxesCombined,items:[
+  item('/reports','Booking report',NotebookTabs,'Reports'),
+  item('/reports/tickets','Ticket sales',Ticket,'Reports'),
+  item('/reports/financial','Box Office financials',ReceiptText,'Reports'),
+  item('/reports/daily','Daily analytics',CalendarDays,'Reports'),
+  item('/reports/management','Management analytics',ChartNoAxesCombined,'Reports'),
+  item('/reports/forecast','Management forecast',Activity,'Reports'),
+  item('/reports/failures','Failures & recovery',CircleAlert,'Reports'),
+  item('/communications/reviews/report','Review report',Star,'Reports')
+]};
 
-export function destinations(user:Actor,permitted:string[],analytics:boolean,path:string,personal:boolean,issues:boolean,ownBookings:boolean){
+export function destinations(user:Actor,access:MenuAccess,path:string,params:Pick<URLSearchParams,'get'|'has'>,hash:string){
+  const {permitted,analytics,accounts,operational,notices,secret,packages}=access;
   const can=(href:string)=>permitted.includes(href);
   const owner=user.role==='owner',admin=owner&&user.id==='owner',staff=owner||permitted.length>0;
-  const manage=can('/bookings');
-  const guest=!staff||path==='/book'||path.startsWith('/book/')||['/find-booking','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path)||personal;
-  const office=[
-    item('/bookings','Bookings',NotebookTabs),item('/customers','Customers',ContactRound),
-    item('/enquiries','Enquiries',Inbox),item('/quotes','Quotations',FileText,'Bookings'),
-    item('/complimentary','Complimentary',Gift)
-  ].filter(d=>can(d.href));
-  if(manage)office.splice(office.length-1,0,item('/corporate','Corporate',Building2,'Bookings'));
-  const venue=[item('/calendar','Calendar',CalendarDays),item('/floor','Floor Studio',Armchair),item('/arrivals','Arrivals',ScanLine)].filter(d=>can(d.href));
-  const finance=[item('/reports','Reports',ChartNoAxesCombined),item('/payments/reconciliation','Reconciliation',Landmark),
-    item('/payments/accounts','Accounts',ReceiptText,'Payments')].filter(d=>can(d.href));
-  if(owner)finance.push(item('/payments/reviews','Cancellation reviews',WalletCards,'Payments'));
-  const team=[item('/communications','Communications',MessagesSquare),item('/issues','Staff issues',LifeBuoy),item('/training','Academy',BookOpen)].filter(d=>can(d.href));
-  if(can('/payments/accounts')||manage||can('/floor'))team.push(item('/communications/operations','Operational notices',Inbox,'Communications'));
-  if(can('/issues'))team.push(item('/communications?issues=1','Issue resolutions',Inbox,'Communications'));
-  const platform=[
-    ...(admin?[item('/operations','Platform Operations',MonitorCog)]:[]),
-    ...(owner?[item('/settings','Settings',Settings2)]:[]),
-    ...[item('/audit','Audit Trail',FileClock),item('/verification','Verification',TicketCheck),item('/scam-reports','Scam Reports',ShieldAlert)].filter(d=>can(d.href))
-  ];
-  const bookings=[mine,item('/find-booking','Find a booking',Search,'Guest booking')];
+  const manage=can('/bookings'),communicate=can('/communications');
+  const issues=path==='/communications'&&params.get('issues')==='1';
+  const personal=path==='/communications'&&!issues&&params.get('mine')==='1';
+  const guest=!staff||path==='/book'||path.startsWith('/book/')||personal||
+    ['/find-booking','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path);
+  const home=owner?'/':permitted[0]??'/book';
+  const purchases=[mine,item('/find-booking','Find a booking',Search,'Guest booking')];
   const inbox=[messages,item('/communications/reviews/guest','My reviews',Star,'Communications'),
     item('/communications/reviews/published','Published reviews',Star,'Communications')];
-  const personalTools=can('/verification')?[item('/report-a-scam','Report a Scam',CircleAlert),security]:[security];
-  const groups=guest?[
-    {label:'Book',items:[{...booking,label:'Book your evening',icon:TicketPlus}]},
-    {label:'My bookings',items:bookings},
-    {label:'My messages',items:inbox},
-    ...(staff?[{label:'Workspace',items:[item('/','Workspace',PanelTop,'Home')]}]:[])
+  const safety=can('/verification')?[item('/report-a-scam','Report a Scam',CircleAlert)]:[];
+  const settings:Group={label:'Settings',icon:Settings,items:[
+    ...(owner?[windows]:[]),
+    ...(admin?[item('/settings#family-rate','Friends & Family',TicketPercent,'Settings')]:[]),
+    ...(owner?[item('/settings#experience','Guest experience',KeyRound,'Settings'),
+      item('/settings#sessions','Access & sessions',Fingerprint,'Settings')]:[]),
+    ...(admin?[item('/settings#scam-access','Scam Reports access',ShieldAlert,'Settings'),
+      item('/settings#staff','Staff assignments',UserRoundCog,'Settings')]:[]),
+    ...(owner?[item('/settings#activity','Security activity',Activity,'Settings')]:[]),
+    ...(admin?[item('/settings/promotions','Promo codes',BadgePercent,'Settings','promotions')]:[]),
+    ...(manage&&packages?[item('/corporate?mode=packages','Buyout packages',Gift,'Bookings')]:[]),
+    ...(owner&&communicate?[item('/communications?preferences=1','Notification settings',Bell,'Communications')]:[]),
+    ...(secret?[item('/enquiries/secret','Secret Guest List',Mail,'Settings')]:[]),
+    security
+  ]};
+  const finance:Group={label:'Finance',icon:WalletCards,items:[
+    ...(can('/payments/reconciliation')?[item('/payments/reconciliation','Reconciliation',Landmark)]:[]),
+    ...(accounts?[item('/payments/accounts','Accounts',ReceiptText,'Payments','invoice drafts')]:[]),
+    ...(owner?[item('/payments/reviews','Cancellation reviews',WalletCards,'Payments')]:[]),
+    ...(path==='/payments'&&params.get('ref')&&manage&&can('/payments/reconciliation')?
+      [item('/payments?ref='+encodeURIComponent(params.get('ref')!),'Booking payments',Ticket,'Payments')]:[])
+  ]};
+  const communications:Group={label:'Communications',icon:MessagesSquare,items:[
+    ...(communicate?[item('/communications','Message history',Inbox,'Communications'),
+      item('/communications/compose','Guest messages',MailPlus,'Communications','compose message'),
+      item('/communications/reviews','Guest reviews',Star,'Communications'),
+      item('/communications/reviews/notifications','Review notifications',Bell,'Communications')]:[]),
+    ...(operational?[item('/communications/operations','Operational notices',Inbox,'Communications')]:[]),
+    ...(notices?[item('/communications/staff','Staff emails',Mail,'Communications')]:[]),
+    ...(manage&&communicate?[item('/communications/daily','Daily booking review',CalendarDays,'Communications')]:[]),
+    ...(can('/issues')?[item('/communications?issues=1','Issue resolutions',LifeBuoy,'Communications')]:[])
+  ]};
+  const platform:Group={label:'Platform',icon:MonitorCog,items:[
+    ...(admin?[item('/operations','Platform Operations',MonitorCog),item('/operations/maintenance','Maintenance controls',Wrench,'Platform Operations')]:[]),
+    ...[item('/issues','Staff issues',LifeBuoy),item('/training','Academy',BookOpen),item('/audit','Audit Trail',FileClock),
+      item('/verification','Verification',TicketCheck),item('/scam-reports','Scam Reports',ShieldAlert)].filter(d=>can(d.href))
+  ]};
+  const groups=[...(can('/reports')?[{...reports,items:analytics?reports.items:reports.items.slice(0,1)}]:[]),
+    finance,communications,platform].filter(group=>group.items.length);
+  const main:Section[]=guest?[
+    {label:'Booking',links:[item('/book','Book your evening',TicketPlus,'Guest booking'),...purchases]},
+    {label:'Personal',links:[...inbox,...safety,security]}
   ]:[
-    {label:'Home',items:owner?[item('/','Home',House)]:[]},
-    {label:'Box Office',items:office},{label:'Performances',items:venue},
-    {label:'Reporting & finance',items:finance},{label:'Team',items:team},
-    {label:'Platform',items:platform}
+    {label:'',links:owner?[item('/','Home',House)]:[]},
+    {label:'Box Office',links:[item('/bookings','Bookings',NotebookTabs),item('/customers','Customers',ContactRound),
+      item('/enquiries','Enquiries',Inbox),item('/quotes','Quotations',FileText,'Bookings'),
+      item('/corporate','Corporate',Building2,'Bookings'),item('/complimentary','Complimentary',Gift)]
+      .filter(d=>d.href==='/corporate'?manage:can(d.href))},
+    {label:'Performances',links:[item('/calendar','Calendar',CalendarDays),item('/floor','Floor Studio',Armchair),
+      item('/arrivals','Arrivals',ScanLine)].filter(d=>can(d.href))},
+    {label:'Management',links:[...groups,settings]}
   ];
-  const actions=[
-    ...(manage?[item('/bookings/new','New booking',TicketPlus,'Bookings'),item('/customers?id=new','New customer',UserRoundPlus,'Customers')]:[]),
-    ...(can('/communications')?[item('/communications/compose','Compose message',MailPlus,'Communications')]:[]),
-    ...(manage&&can('/communications')?[item('/communications/daily','Daily booking review',CalendarDays,'Communications')]:[]),
-    ...(analytics&&can('/reports')?reports.slice(1).map(report=>item(report.href,report.ariaLabel??'Review report',ChartNoAxesCombined,'Reports')):[]),
-    ...(admin?[item('/operations/maintenance','Maintenance',Wrench,'Platform Operations'),item('/settings/promotions','Promotions',Ticket,'Settings')]:[])
-  ];
-  const account=guest?personalTools:[booking,...bookings,...inbox,...personalTools];
-  const current=issues?'/communications?issues=1':personal?messages.href:ownBookings||path.startsWith('/book/')?mine.href:path;
-  return {groups:groups.filter(g=>g.items.length),actions:guest?[]:actions,account,guest,current};
+  const sections=main.filter(section=>section.links.length);
+  const switcher=guest?(staff?item(home,'Workspace',PanelTop,'Home'):null):booking;
+  const account=guest?[]:[...purchases,...inbox,...safety,security];
+  const actions=guest?[]:manage?[item('/bookings/new','New booking',TicketPlus,'Bookings'),
+    item('/customers?id=new','New customer',UserRoundPlus,'Customers')]:[];
+  const all=sections.flatMap(s=>s.links.flatMap(link=>'items' in link?link.items:[link]));
+  const commands=sections.flatMap(s=>s.links.flatMap(link=>'items' in link?
+    link.items.map(d=>({...d,group:link.label})):[link]));
+  const entries=[...new Map([...actions,...commands,...account,...switcher?[switcher]:[]].map(d=>[d.href,d])).values()];
+  let current=path;
+  if(issues)current='/communications?issues=1';
+  else if(personal)current=messages.href;
+  else if(path==='/communications'&&owner&&params.get('preferences')==='1')current='/communications?preferences=1';
+  else if(path==='/book'&&(params.get('mine')==='1'||params.has('ref'))||path.startsWith('/book/'))current=mine.href;
+  else if(path==='/settings'&&settings.items.some(d=>d.href===path+hash))current=path+hash;
+  else if(path==='/corporate'&&params.get('mode')==='packages'&&packages)current='/corporate?mode=packages';
+  else if(path==='/payments')current=finance.items.find(d=>d.href.startsWith('/payments?'))?.href??path;
+  else if(path==='/arrivals/manifest')current='/arrivals';
+  else if(path==='/bookings/new')current='/bookings';
+  const active=all.find(d=>d.href===current);
+  const branch=guest?undefined:[...groups,settings].find(group=>group.items.includes(active!));
+  const parent=branch?.label??sections.find(s=>active&&s.links.includes(active))?.label;
+  const title=actions.find(d=>d.href===path)?.label??(path==='/arrivals/manifest'?'Manifest':active?.label);
+  const width=guest?'guest':
+    ['/communications/compose','/communications/staff','/communications/reviews/notifications','/enquiries/secret','/operations/maintenance','/security','/verification'].includes(path)?'compact':
+    ['/settings','/settings/promotions','/payments/accounts','/payments/reconciliation','/communications/reviews','/scam-reports','/training','/issues','/payments','/payments/reviews','/communications/daily','/communications/operations','/arrivals','/complimentary'].includes(path)?'medium':'wide';
+  return {width,sections,switcher,account,entries,guest,current,home,branch,parent,title,area:active?.area??'Home',
+    settingsHref:owner&&!guest?'/settings':'/security'};
 }

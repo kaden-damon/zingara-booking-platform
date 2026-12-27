@@ -1,9 +1,8 @@
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {dailyAnalytics} from '../../../lib/daily-analytics';
 import {money} from '../../../lib/common';
 import {Filters} from './filters';
@@ -17,12 +16,12 @@ function Totals({rows}:{rows:[string,string|number][]}){
 
 export default async function Daily({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/reports/daily');
+  if(!access)redirect(await signInPath());
   let data:Awaited<ReturnType<typeof dailyAnalytics>>;
   try{data=await dailyAnalytics(access,await searchParams)}
   catch(error){
     if(error instanceof AuthError){
-      if(error.message==='Sign in again to continue.')redirect('/login?reauth=1&next=/reports/daily');
+      if(error.message==='Sign in again to continue.')redirect(await signInPath(true));
       redirect('/');
     }
     if(!(error instanceof RequestError))throw error;
@@ -35,7 +34,6 @@ export default async function Daily({searchParams}:{searchParams:Promise<Record<
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Daily Analytics</h1></div>
     </div>
-    <ReportNav/>
     <p className={s.sub}>Public online bookings created on a completed SAST day. Isolated records only. Imported history is excluded.</p>
     <Filters key={report.filename} {...filters}>
       <h2>Day {report.dayNumber} · Online bookings</h2>

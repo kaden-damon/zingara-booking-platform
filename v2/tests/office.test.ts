@@ -226,6 +226,10 @@ test('sign-in destinations cannot escape the local allowlist or forward sensitiv
   assert.equal(returnTo('/reports/forecast?seatingZone=Customer+name&dayOfWeek=1,9'),'/reports/forecast');
   assert.equal(returnTo('/find-booking?reference=zng-abcdef&location=Cape+Town&email=hidden&next=outside'),'/find-booking?reference=ZNG-ABCDEF&location=cape-town');
   assert.equal(returnTo('/find-booking?reference=hidden&location=one&location=two'),'/find-booking');
+  assert.equal(returnTo('/scam-reports?q=private'),'/scam-reports');
+  assert.equal(returnTo('/communications/reviews/published?email=private'),'/communications/reviews/published');
+  assert.equal(returnTo('/communications?preferences=1'),'/communications?preferences=1');
+  assert.equal(returnTo('/communications?preferences=private'),'/communications');
   assert.equal(returnTo('/book?policy=payment-terms'),'/book?policy=payment-terms');
   assert.equal(returnTo('/bookings?selected=ZNG-ABCDEF&q=contact'),'/bookings?selected=ZNG-ABCDEF');
   for(const target of ['//outside.invalid','/book/../login','/api/auth','https://outside.invalid',null,'/login','/book%2fexample'])assert.equal(returnTo(target),'/');

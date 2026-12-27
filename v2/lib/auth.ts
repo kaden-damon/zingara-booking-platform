@@ -45,12 +45,18 @@ export async function actor():Promise<Actor|null> {
   return (await requestAccess())?.user ?? null;
 }
 
+// Only carry the proxy's allowlisted route through login and reauthentication.
+export async function signInPath(reauth=false){
+  const route=returnTo((await headers()).get('x-z2-route'));
+  const query=new URLSearchParams();
+  if(reauth)query.set('reauth','1');
+  if(route!=='/')query.set('next',route);
+  return '/login'+(query.size?'?'+query:'');
+}
+
 export async function requireActor():Promise<Actor> {
   const current = (await rawAccess())?.user;
   if(current&&requiresTerms(current))redirect('/terms');
-  if (!current) {
-    const route=returnTo((await headers()).get('x-z2-route'));
-    redirect(route.includes('?')||route==='/arrivals'||route==='/find-booking'?'/login?next='+encodeURIComponent(route):'/login');
-  }
+  if (!current)redirect(await signInPath());
   return current;
 }

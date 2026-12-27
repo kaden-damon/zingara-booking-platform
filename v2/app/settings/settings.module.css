@@ -1,35 +1,3 @@
-.workspace{
-  display:grid;
-  grid-template-columns:218px minmax(0,1fr);
-  align-items:start;
-  gap:20px;
-}
-.index{
-  display:grid;
-  gap:20px;
-  position:sticky;
-  top:calc(var(--header) + 18px);
-  max-height:calc(100dvh - var(--header) - 36px);
-  overflow:auto;
-  scrollbar-width:thin;
-  padding:5px;
-}
-.index p{padding:0 10px 8px}
-.index a{
-  display:flex;
-  flex-wrap:nowrap;
-  gap:10px;
-  align-items:center;
-  padding:6px 10px;
-  min-height:var(--control);
-  border-radius:var(--curve);
-  font-size:13px;
-  font-weight:680;
-}
-.index a:hover,.index a:focus-visible{color:var(--accent-ink);background:var(--raised)}
-.index svg{width:17px;height:17px;flex-shrink:0;color:var(--muted)}
-.index a:hover svg,.index a:focus-visible svg{color:inherit}
-.index nav+nav{border-top:1px solid var(--line);padding-top:16px}
 .sections{display:grid;gap:var(--section-gap);min-width:0}
 .sections>section{min-width:0;display:grid;gap:13px;scroll-margin-top:calc(var(--header) + 16px)}
 .sections>section>p{margin-top:-6px}
@@ -56,19 +24,7 @@
 .scheduleHeading+form{margin-top:12px}
 .library article>div:first-child{display:grid;gap:5px}
 .library [data-code]{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
-@media(max-width:980px){
-  .workspace{grid-template-columns:100%}
-  .index{position:static;padding:0;gap:10px;max-height:none;overflow:visible}
-  .index nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-  .index p{padding:0 8px 0 0}
-  .index nav+nav{padding-top:8px}
-  .index a{padding:6px;gap:6px;min-height:44px}
-}
 @media(max-width:600px){
-  .index nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .index p{grid-column:1/-1}
-  .index a{font-size:12px;line-height:1.4}
-  .index svg{width:15px;height:15px}
   .staff>button{margin-inline-start:0}
   .sections{gap:22px}
 }
@@ -105,22 +61,11 @@
 @media(max-width:650px){
   .editor{border-radius:0}
 }
-.groups{display:grid;gap:20px}
-.jump{display:none}
-@media(max-width:980px){
-  .jump{display:flex;align-items:center;gap:10px;font-weight:700;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
-  .jump svg:last-child{margin-inline-start:auto}
-  .jump[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-  .jump[aria-expanded=false]+.groups{display:none}
-  .groups{gap:12px}
-}
 @media(min-width:680px) and (max-width:800px){
   .sections>section>div:has(.venue){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* Native fragments keep direct links and Back working without unmounting editors. */
 .sections:has(>section:target)>section:not(:target),
 .sections:not(:has(>section:target))>section:not(:first-child){display:none}
-.index a[aria-current]{background:var(--tint);color:var(--accent-ink)}
-.index a[aria-current] svg{color:inherit}
 .sections>section:target{animation:category .15s ease-out}
 @keyframes category{from{opacity:0}}

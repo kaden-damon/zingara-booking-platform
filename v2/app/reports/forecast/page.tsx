@@ -1,9 +1,8 @@
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {RequestError} from '../../../lib/access';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {forecast} from '../../../lib/forecast';
 import {money,venues} from '../../../lib/common';
 import {Filters} from './filters';
@@ -11,7 +10,7 @@ import s from '../../desk.module.css';
 
 export default async function Forecast({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/reports/forecast');
+  if(!access)redirect(await signInPath());
   let data:ReturnType<typeof forecast>;
   try{data=forecast(access,await searchParams)}
   catch(error){
@@ -26,7 +25,6 @@ export default async function Forecast({searchParams}:{searchParams:Promise<Reco
     <div className={s.top}>
       <div><p className="eyebrow">Reports</p><h1>Management Forecast</h1></div>
     </div>
-    <ReportNav/>
     <p className={s.sub}>Performance dates in SAST. Occupancy uses configured capacity. Payment figures reflect saved booking records.</p>
     <Filters key={JSON.stringify(selected)} selected={selected} options={options} permitted={permitted}>
       {!rows.length?<p className={r.empty}>No matching performances.</p>:<>

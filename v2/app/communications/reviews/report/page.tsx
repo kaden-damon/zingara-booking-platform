@@ -1,5 +1,4 @@
 import c from '../../mail.module.css';
-import {ReportNav} from '../../../reports/navigation';
 import r from '../../../reports/reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
@@ -44,7 +43,6 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         <a className="primary" href={'/api/communications/reviews?'+pdf} download>Download PDF</a>
       </div>
     </div>
-    <ReportNav/>
     <form action={path} className={s.form+' '+r.filters}>
       <div className={s.tools}>
         <input type="month" name="month" aria-label="Review month" defaultValue={report.month} required className="field"/>

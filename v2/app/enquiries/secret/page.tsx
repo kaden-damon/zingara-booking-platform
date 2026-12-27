@@ -10,7 +10,7 @@ export default async function SecretSettings(){
   if(!managesSecret(user))redirect('/');
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Public booking</p><h1>The Secret Guest List</h1></div>
-      <Link href="/settings" className="secondary">Settings</Link>
+      {user.role==='owner'&&<Link href="/settings" className="secondary">Settings</Link>}
     </div>
     <Switches initial={secretSettings(user)}/>
   </div>

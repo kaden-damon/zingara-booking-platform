@@ -24,7 +24,6 @@ export default async function Home(){
     <div className={s.heading}>
       <div><p className="eyebrow">Box Office</p><h1>Next performances</h1></div>
       <div className={s.actions}>
-        <Link prefetch={false} href="/book" className="secondary">Guest booking <ArrowUpRight size={16}/></Link>
         <Link prefetch={false} href="/bookings/new" className="primary"><Plus size={17}/>New booking</Link>
       </div>
     </div>

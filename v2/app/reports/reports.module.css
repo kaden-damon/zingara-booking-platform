@@ -27,8 +27,8 @@
 .week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
 .week button[aria-pressed]{padding:5px 9px;min-width:0;min-height:var(--control);border-radius:var(--curve)}
 .metrics {
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(min(230px,100%), 1fr));
+  display:flex;
+  flex-wrap:wrap;
   border:1px solid var(--line);
   background:var(--line);
   margin:0;
@@ -36,7 +36,14 @@
   overflow:hidden;
   gap:1px;
 }
-.metrics div{display:grid;gap:4px;background:var(--bg);padding:12px var(--panel-pad)}
+.metrics div{flex:1 1 calc(33.33% - 1px);min-width:min(100%,185px);display:grid;align-content:start;gap:4px;background:var(--bg);padding:12px var(--panel-pad)}
+@container workspace (min-width:1020px){
+  .metrics:has(>:nth-child(13)) div{flex-basis:calc(25% - 1px)}
+  .metrics:has(>:nth-child(13)) div:nth-child(-n+5){flex-basis:calc(20% - 1px)}
+}
+@container workspace (max-width:1019px){
+  .metrics:has(>:nth-child(13)) div:nth-child(-n+4){flex-basis:calc(25% - 1px)}
+}
 .metrics dt{font-size:13px;color:var(--muted)}
 .metrics dd{margin:0;letter-spacing:-.03em;font-size:clamp(18px,1.4vw,22px);font-weight:750}
 .metrics div:nth-child(-n+2) dd{color:var(--accent-ink)}
@@ -59,7 +66,7 @@
   .week button[aria-pressed]{padding:4px 0;font-size:12px}
   .week:has(>button:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}
   .filters label{flex-basis:100%}
-  .metrics{grid-template-columns:1fr}
+  .metrics div:nth-child(n){min-width:100%}
   .metrics div{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:11px 12px}
   .metrics dd{font-size:16px}
 }

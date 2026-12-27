@@ -18,7 +18,7 @@ export default async function ScamReports(){
         <Link prefetch={false} className={s.link} href="/verification">Verify</Link>
         <Link prefetch={false} className="secondary" href="/report-a-scam">Report a Scam</Link>
         {owner&&
-          <Link prefetch={false} className="secondary" href="/settings#scam-access">Settings</Link>}
+          <a className="secondary" href="/settings#scam-access">Settings</a>}
       </nav>
     </div>
     <Register owner={owner}/>

@@ -12,7 +12,7 @@ export async function managementAnalyticsCheck(page,qa){
   const sources=main.getByRole('table',{name:'Booking sources'});
   const view=page.viewportSize();
   try{
-    await main.getByRole('link',{name:'Management Analytics',exact:true}).click();
+    await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Management analytics',exact:true}).click();
     await heading.waitFor();
     await sources.waitFor();
     assert.equal(await sources.locator('tbody tr').count(),4);

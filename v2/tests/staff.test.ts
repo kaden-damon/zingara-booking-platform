@@ -5,7 +5,12 @@ import {adminIpUndertaking} from '@/lib/adminIpUndertaking';
 import {rolePermissions,type Permission,type AdminRole} from '@/lib/zingaraAccess';
 import {installAuth} from '../lib/auth-store';
 import {db} from '../lib/db';
-import {canStaff,staffList,changeStaff,acceptTerms,termsRegister,requiresTerms,scopedFilters} from '../lib/staff';
+import {destinations} from '../app/navigation';
+import {accountVenues} from '../lib/accounts';
+import {noticeScope} from '../lib/communications-staff';
+import {operationalAccess} from '../lib/communications-operational';
+import {managesSecret} from '../lib/enquiry-secret';
+import {staffLinks,canStaff,staffList,changeStaff,acceptTerms,termsRegister,requiresTerms,scopedFilters} from '../lib/staff';
 import {bookingActivity,lookup,register} from '../lib/register';
 import {readBookingContact,saveBookingContact} from '../lib/register-edits';
 import {report,exportRows} from '../lib/reports';
@@ -74,6 +79,34 @@ test('each role uses its release permission set with independent finance, locati
     }
     assert.throws(()=>paymentRecord(person,'ZNG-ABC123'),{status:403});
     assert.equal(canPreview(person),false);
+    const grants={permitted:staffLinks(person),analytics:canStaff(person,'analytics:read'),
+      accounts:!!accountVenues(person).length,operational:operationalAccess(person),
+      notices:!!noticeScope(person).length,secret:managesSecret(person),packages:canStaff(person,'settings:manage')};
+    const menu=(route:string)=>{
+      const url=new URL(route,'http://localhost:4270');
+      return destinations(person,grants,url.pathname,url.searchParams,url.hash);
+    };
+    const model=menu(grants.permitted[0]);
+    const commands=new Set(model.entries.map(entry=>entry.href));
+    const links=model.sections.flatMap(s=>s.links.flatMap(d=>'items' in d?d.items:[d]));
+    assert.equal(new Set(links.map(d=>d.href)).size,links.length,role);
+    for(const {href} of links){
+      assert.ok(commands.has(href),role+' '+href);
+      assert.equal(menu(href).current,href,role+' '+href);
+    }
+    for(const href of grants.permitted)assert.ok(commands.has(href),role+' '+href);
+    for(const href of ['/settings','/operations','/operations/maintenance','/settings/promotions','/payments/reviews','/verification']){
+      assert.equal(commands.has(href),false,role+' '+href);
+    }
+    assert.ok(commands.has(model.home));
+    assert.equal(commands.has('/bookings/new'),canStaff(person,'bookings:manage'));
+    assert.equal(commands.has('/customers?id=new'),canStaff(person,'bookings:manage'));
+    assert.equal(commands.has('/reports/forecast'),grants.analytics);
+    assert.equal(commands.has('/payments/accounts'),grants.accounts);
+    assert.equal(commands.has('/communications/operations'),grants.operational);
+    assert.equal(commands.has('/communications/staff'),grants.notices);
+    assert.equal(commands.has('/corporate?mode=packages'),grants.packages);
+    assert.equal(menu('/book').entries.some(d=>d.href==='/bookings/new'),false);
   }
 });
 test('concierge and floor manager register exports preserve inherited financial fields only at the assigned venue',()=>{

@@ -169,3 +169,14 @@ body:has(>header[data-guest=false]){
  .filter-panel>button[aria-expanded=false]+div{display:none}
  .filter-panel>button[aria-expanded=true]+div{display:block;animation:appear .15s ease-out}
 }
+
+/* Keep the viewport available to printed manifests and unauthenticated pages. */
+body:has(>header[data-guest]){--rail:clamp(212px,16vw,236px);--header:56px}
+@media screen and (min-width:1060px){
+ body:has(>header[data-guest]){padding-inline-start:var(--rail)}
+}
+body:has(>header[data-guest=false]){--desk:1240px;--gutter:clamp(16px,2.2vw,36px)}
+body:has(>header[data-width=medium]){--desk:1040px}
+body:has(>header[data-width=compact]){--desk:840px}
+html:has(body>header[data-guest]){scroll-padding-top:calc(var(--header) + 8px)}
+@media screen{main#content{container:workspace / inline-size}}

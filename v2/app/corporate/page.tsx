@@ -2,10 +2,10 @@ import Link from 'next/link';
 import {ManageBooking} from '../book/manage';
 import {formatGuestAllocationSummary} from '@/lib/bookingGuestAllocations';
 import {redirect,notFound} from 'next/navigation';
-import {AuthError,requestAccess} from '../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../lib/auth';
 import {RequestError} from '../../lib/access';
 import {canStaff,staffVenues} from '../../lib/staff';
-import {money,venues,showDate,zones,type Venue} from '../../lib/common';
+import {money,venues,showDate,zones,type Actor,type Venue} from '../../lib/common';
 import {activeBuyouts,corporateCreate,corporateRecord} from '../../lib/corporate-desk';
 import {packagesFor} from '../../lib/buyout-packages';
 import {showPreference} from '../../lib/corporate-request';
@@ -19,7 +19,7 @@ const localTime=(at:number|string)=>new Date(at).toLocaleString('en-ZA',{
   timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short',
 });
 
-function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
+function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRecord>}){
   const {ref,company,show,state,quote,enquiry,paid,balance,review}=record;
   const plan=state.buyout,requirements=plan?.components?.requirements;
   const ready=getCorporateOperationsReadiness(state.operations);
@@ -30,8 +30,8 @@ function Overview({record}:{record:ReturnType<typeof corporateRecord>}){
       <h1>{company}</h1></div><span className={s.pill}>{label}</span></div>
     <div className={s.actions}>
       <Link href={'/bookings?selected='+ref} prefetch={false} className="secondary">Booking Details</Link>
-      {!state.released&&!record.recovery&&!record.cancelled&&show.plan&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
-      {!state.released&&show.prices&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
+      {!state.released&&!record.recovery&&!record.cancelled&&show.plan&&canStaff(user,'tables:manage',show.venue)&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
+      {!state.released&&show.prices&&canStaff(user,'bookings:reconcile',show.venue)&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
       {enquiry&&<Link href={'/enquiries?kind=corporate&q='+enquiry} prefetch={false} className="secondary">Enquiry {enquiry}</Link>}
       {quote&&<Link href={'/quotes?ref='+enquiry} prefetch={false} className="secondary">{quote.reference} · v{quote.version}</Link>}
     </div>
@@ -132,7 +132,7 @@ function Buyouts({items}:{items:ReturnType<typeof activeBuyouts>}){
 
 export default async function Corporate({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/corporate');
+  if(!access)redirect(await signInPath());
   if(!canStaff(access.user,'bookings:manage'))redirect('/');
   const {mode,ref,show,enquiry,q,venue}=await searchParams;
   if([mode,ref,show,enquiry,q,venue].some(Array.isArray)||mode&&!['buyout','packages','active'].includes(String(mode))||
@@ -153,7 +153,7 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
   }
   let content;
   if(items)content=<Buyouts items={items}/>;
-  else if(record)content=<Overview key={record.version} record={record}/>;
+  else if(record)content=<Overview user={access.user} key={record.version} record={record}/>;
   else if(data)content=<Create key={data.version+String(mode)+data.search} data={data} buyout={mode==='buyout'}/>;
   else if(errorText)content=<p className={s.error} role="alert">{errorText}</p>;
   else{

@@ -58,7 +58,7 @@
  .zones b{margin-left:6px}
 }
 @container(max-width:320px){.breakdown summary{grid-template-columns:1fr 1fr}.breakdown summary span:last-child{grid-column:1/-1}.zones b,.zones b[data-open=false]{display:block;margin-left:0}.row>a{min-height:36px}}
-@media(max-width:900px){.venues{grid-template-columns:1fr}.wrap{max-width:720px}}
+@container workspace (max-width:900px){.venues{grid-template-columns:1fr}.wrap{max-width:720px}}
 @media(max-width:620px){
  .wrap{padding:var(--page-space) 0 36px}.wrap h2{font-size:16px}
  .heading{gap:12px;margin-bottom:14px}.actions a{padding:8px 14px;font-size:13px}

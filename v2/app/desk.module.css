@@ -9,17 +9,19 @@
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .tiles{grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr))}
 .tile{padding:12px var(--panel-pad,18px);container-type:inline-size}
-/* Balance common metric groups before the two-column phone layout. */
-@media(min-width:801px) and (max-width:990px){
- .tiles:has(>:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
- .tiles:has(>:nth-child(5):last-child)>*{grid-column:span 2}
- .tiles:has(>:nth-child(5):last-child)>:nth-child(n+4){grid-column:span 3}
+/* Keep small sets even and distribute spare space within each row. */
+@container workspace (min-width:801px){
+ .tiles{display:flex;flex-wrap:wrap}
+ .tiles>*{flex:1 1 174px}
+ .tiles:has(>:nth-child(5):last-child)>*{flex-basis:max(174px,calc(20% - var(--section-gap)))}
+ .tiles:has(>:nth-child(6):last-child)>*{flex-basis:calc(33.33% - var(--section-gap))}
+ .tiles:has(>:nth-child(7))>*{flex-basis:calc(25% - var(--section-gap))}
 }
-@media(min-width:801px){
- .tiles:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+@container workspace (min-width:801px) and (max-width:990px){
+ .tiles:has(>:nth-child(5):last-child)>*{flex-basis:calc(33.33% - var(--section-gap))}
 }
-@media(min-width:1180px){
- .tiles:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+@container workspace (min-width:1180px){
+ .tiles:has(>:nth-child(6):last-child)>*{flex-basis:calc(16.66% - var(--section-gap))}
 }
 .tile strong{display:block;font-size:clamp(16px,10cqi,21px);letter-spacing:-.035em;margin-top:5px;line-height:1.32;text-wrap:balance}
 .tile span,.sub,.row small,.form label{font-size:13px;color:var(--muted)}
@@ -51,7 +53,7 @@ a.row{transition:background-color .15s}a.row:hover{background:var(--soft)}
 .tabular tr:last-child td{border-bottom:0}
 .tabular tfoot{background:var(--soft);font-weight:750}
 .copy{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.72}
-@media(max-width:800px){
+@container workspace (max-width:800px){
  .grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:var(--page-space,22px) 0 42px;gap:var(--section-gap,14px)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}
  .row,.tile{padding:13px}.row{gap:8px}.actions{gap:7px}.actions a{font-size:13px;padding-inline:14px}

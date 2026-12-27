@@ -1,4 +1,3 @@
-import {CommunicationsNav} from '../navigation';
 import {activityDesk} from '../../../lib/communications-activity';
 import {ActivityCentre} from './activity';
 import {heldDietary} from '../../../lib/communications-dietary';
@@ -22,7 +21,6 @@ export default async function Operations({searchParams}:{searchParams:Promise<{d
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Private staff inbox</p><h1>Operational notices</h1></div>
     </div>
-    <CommunicationsNav user={user}/>
     {notifications&&<ActivityCentre value={notifications}/>}
     <section className={s.list}>
       <div className={s.row}><h2>My latest notices</h2></div>

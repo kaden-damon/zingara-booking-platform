@@ -14,6 +14,6 @@ export default async function Floor({searchParams}: {searchParams: Promise<{show
   const now = new Date().getTime();
   const selected = show ? choices.find(s=>s.id===Number(show)) :
     choices.find(s=>s.status==='active' && Date.parse(s.date+'T'+s.time+':00+02:00')>now) ?? choices.at(-1);
-  if (!selected) return <section><h1>Performance unavailable</h1><a href="/floor">See upcoming shows</a></section>;
+  if (!selected) return <section><h1>Performance unavailable</h1>{show&&choices.length>0?<a href="/floor">See upcoming shows</a>:<p>No performances are available for the assigned venues.</p>}</section>;
   return <Studio key={selected.id+reference} reference={reference} shows={choices} staff={staff.id} initial={readFloor(staff,selected.id)}/>;
 }

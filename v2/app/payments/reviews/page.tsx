@@ -1,4 +1,3 @@
-import {FinanceNav} from '../navigation';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
@@ -13,7 +12,6 @@ export default async function Refunds(){
   const rows=cancellations(user),reduced=reductionReviews(user);
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Finance</p><h1>Cancellation reviews</h1></div></div>
-    <FinanceNav user={user}/>
     <p className={s.sub}>Amounts awaiting Accounts review. No funds have been returned.</p>
     <div className={s.list}>
       <div className={s.row}><h2>Cancellations</h2><span className={s.sub}>Refundable amount</span></div>

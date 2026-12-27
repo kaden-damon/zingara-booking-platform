@@ -1,6 +1,5 @@
 import {FilterPanel} from '../filter-panel';
 import {Inbox,Settings2} from 'lucide-react';
-import {CommunicationsNav} from './navigation';
 import {FilterChips} from '../filter-chips';
 import c from './mail.module.css';
 import {privateMessageLink} from '../../lib/guest-copy';
@@ -53,7 +52,6 @@ export default async function Communications({searchParams}:{searchParams:Promis
         {staff&&<Link href="/communications?issues=1" className="secondary">Issue resolutions</Link>}
       </div>}
     </div>
-    {!personal&&<CommunicationsNav user={user}/>}
     {!personal&&schedule&&<>
       <div className={s.tiles}><div className={s.tile}><span>Queued</span><strong>{pending}</strong></div>
         <div className={s.tile}><span>Reminders due</span><strong>{schedule.due}</strong></div>
@@ -61,7 +59,7 @@ export default async function Communications({searchParams}:{searchParams:Promis
         <div className={s.tile}><span>Review invitations due</span><strong>{schedule.reviews}</strong></div></div>
       <div className={c.preferences}>
       <ScheduleCheck key={schedule.config.filter(r=>r.timingOffsetDays).map(r=>r.revision).join('-')}/>
-      <details className={s.list}><summary className={s.row}><b><Settings2 size={17} aria-hidden/>Notification settings</b></summary>
+      <details className={s.list} open={params.preferences==='1'||undefined}><summary className={s.row}><b><Settings2 size={17} aria-hidden/>Notification settings</b></summary>
         {schedule.config.filter(r=>!r.topic.startsWith('secret-')).map(r=><div key={r.topic} className={s.row}><div><b>{r.label}</b><small>{r.enabled?'On':'Off'}
           {r.topic==='pre-show'?' · 24 hours before show start · 20-minute window':r.topic==='post-show-review'?' · '+r.timingOffsetDays! * 24+' hours after show start · 24-hour window':r.topic==='daily-waitlist'?' · 08:00–09:00 SAST':''}</small></div>
           <MessageAction key={r.topic==='post-show-review'?r.revision:r.topic} review={r.topic==='post-show-review'?{days:r.timingOffsetDays!,enabled:r.enabled}:undefined}
@@ -93,21 +91,22 @@ export default async function Communications({searchParams}:{searchParams:Promis
     <div className={body?s.grid+' '+c.split+' '+c.mailbox:c.mailbox}><div className={s.list}>
       {!count&&<p className={c.empty}><Inbox size={24} aria-hidden/>No messages found.</p>}
       {rows.map(r=>{
-        const id=String(r.id),selected=id===filter.id;
-        return <div key={id} className={s.row+' '+c.entry} data-selected={selected}><div>
-          <Link prefetch={false} className={s.link} aria-current={selected?'true':undefined} href={link(page,selected?'':id)+(!selected&&r.state==='delivered'?'#message':'')}>{String(r.ref)} · {topics[r.topic as MessageKind]}</Link>
+        const id=String(r.id),selected=id===filter.id&&!!body;
+        return <div key={id} id={'delivery-'+id} tabIndex={-1} className={s.row+' '+c.entry} data-selected={selected}><div>
+          <b id={'subject-'+id}>{String(r.ref)} · {topics[r.topic as MessageKind]}</b>
           <small>{stamp(Number(r.processed))} · <span data-state={String(r.state)}>{labels[r.state as keyof typeof labels]}</span>{r.attendance&&r.topic==='pre-show'?' · '+String(r.attendance).split('.')[1]:''}</small>
           {r.subject?<small>{String(r.subject)}</small>:null}
           {r.reason?<p>{String(r.reason)}</p>:null}
         </div>
           {r.state==='failed'&&manager?<MessageAction label="Retry" body={{action:'retry',id:r.id}}/>:null}
-          {r.state==='delivered'&&<Link prefetch={false} href={link(page,selected?'':id)+(!selected&&r.state==='delivered'?'#message':'')} className="secondary">{selected?'Close':'Open'}</Link>}
+          {r.state==='delivered'&&<Link prefetch={false} aria-describedby={'subject-'+id}
+            href={selected?link()+'#delivery-'+id:link(page,id)+'#message'} className="secondary">{selected?'Close':'Open'}</Link>}
         </div>})}
       {pages>1&&<div className={s.row}>{page>1&&<Link href={link(page-1)}>Previous</Link>}<span>{page} of {pages}</span>{page<pages&&<Link href={link(page+1)}>Next</Link>}</div>}
     </div>
     {body&&<article id="message" className={s.card} tabIndex={-1}><h2>{body.subject}</h2>
       <p className={s.sub}>From {body.from.name} &lt;{body.from.address}&gt;<br/>To {body.to}</p>
-      <div className={c.content}><Message text={body.message} kind={String(rows.find(row=>String(row.id)===filter.id)?.topic)}/></div><Link href={link()} className="secondary">Close message</Link></article>}
+      <div className={c.content}><Message text={body.message} kind={String(rows.find(row=>String(row.id)===filter.id)?.topic)}/></div><Link href={link()+'#delivery-'+filter.id} className="secondary">Close message</Link></article>}
     </div>
   </div>
 }

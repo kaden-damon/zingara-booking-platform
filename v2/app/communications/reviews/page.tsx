@@ -1,4 +1,3 @@
-import {CommunicationsNav} from '../navigation';
 import {FilterChips} from '../../filter-chips';
 import c from '../mail.module.css';
 import Link from 'next/link';
@@ -67,7 +66,6 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
         <Link href={path+'/published'} className={s.link}>Published reviews</Link>
       </div>
     </div>
-    <CommunicationsNav user={user}/>
     <details className={s.list}><summary className={s.row}>Invite a guest</summary><div className={s.card}><Invite/></div></details>
     <form action={path} className={c.tools} key={link('',1)}>
       <input className="field" name="q" type="search" maxLength={100} placeholder="Name, reference or review" aria-label="Search reviews" defaultValue={query.get('q')??''}/>

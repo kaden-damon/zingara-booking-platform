@@ -31,7 +31,7 @@ export async function maintenanceCheck(page){
   assert.equal(original.config.staff.enabled,false);
   const opened=await page.goto('/operations');
   assert.equal(opened.headers()['x-z2-qa'],'1');
-  await main.getByRole('link',{name:'Maintenance Controls'}).click();
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Maintenance controls'}).click();
   const publicFlag=flag('Enable Public Maintenance'),staffFlag=flag('Enable Staff Maintenance');
   const scope=main.getByRole('combobox',{name:'Scope',exact:true});
   try{

@@ -1,8 +1,7 @@
-import {FinanceNav} from '../navigation';
 import c from '../finance.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {requestAccess} from '../../../lib/auth';
+import {requestAccess,signInPath} from '../../../lib/auth';
 import {invoiceRequests} from '../../../lib/communications-operational';
 import {canStaff} from '../../../lib/staff';
 import {accountVenues,accountsDesk,type Invoice} from '../../../lib/accounts';
@@ -25,7 +24,7 @@ function Lines({data}:{data:Pick<Invoice,'lines'|'taxCents'|'subtotalCents'|'tot
 const base='/payments/accounts';
 export default async function Accounts({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/payments/accounts');
+  if(!access)redirect(await signInPath());
   if(!accountVenues(access.user).length)redirect('/');
   const params=await searchParams;
   try{access.checkFresh()}catch{
@@ -48,7 +47,6 @@ export default async function Accounts({searchParams}:{searchParams:Promise<Reco
         <Link href={home+'&new=1'} className="primary">New invoice draft</Link>}
       </div>
     </div>
-    <FinanceNav user={access.user}/>
     {source?<><section className={s.card}><h2>{source.ref}</h2>
       <p><span className="money">Paid {money(source.paid)}</span> · <span className="money">Outstanding {money(source.outstanding)}</span></p>
       <p className={s.sub}>Booking invoices require a verified, approved Accounts profile.</p>
@@ -68,6 +66,7 @@ export default async function Accounts({searchParams}:{searchParams:Promise<Reco
         key={v} href={base+'?venue='+v+(params.new?'&new=1':'')}>{venues[v]}</Link>)}</div>
       {params.new?<><p className={s.sub}>Standalone draft for {venues[venue]}. No posting or customer delivery.</p>
         <InvoiceEditor key={venue} venue={venue} today={todaySA()}/></>:<>
+        {requests&&requests.total===0&&<p id="requests" className={s.sub}>No outstanding invoice requests at this venue.</p>}
         {requests&&requests.total>0&&<section className={s.list} id="requests">
           <div className={s.row}><h2>Invoice requests</h2><small>Approved Accounts profile required for conversion</small></div>
           {requests.rows.map(r=><div key={r.ref} className={s.row}><div><b>{r.reference} · Version {r.version}</b>

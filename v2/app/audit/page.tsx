@@ -1,5 +1,4 @@
 import {FilterPanel} from '../filter-panel';
-import {OperationsNav} from '../operations/navigation';
 import {FilterChips} from '../filter-chips';
 import c from '../operations/operations.module.css';
 import r from '../reports/reports.module.css';
@@ -26,7 +25,6 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
   const search=new URLSearchParams(filters);search.delete('older');
   return <section className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Audit Trail</h1></div><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
-    <OperationsNav user={actor}/>
     <FilterPanel>
       <form className={s.form+' '+r.filters} key={search.toString()} action="/audit">
         <div className={s.tools}>

@@ -1,9 +1,8 @@
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import type {TicketSalesSummary} from '@/lib/ticketSalesReport';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {RequestError} from '../../../lib/access';
 import {money,venues} from '../../../lib/common';
 import {canStaff} from '../../../lib/staff';
@@ -21,7 +20,7 @@ function Totals({row}:{row:TicketSalesSummary}){
 
 export default async function TicketSales({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/reports/tickets');
+  if(!access)redirect(await signInPath());
   let data:ReturnType<typeof ticketSales>;
   try{data=ticketSales(access,await searchParams)}
   catch(error){
@@ -38,7 +37,6 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Ticket Sales</h1></div>
     </div>
-    <ReportNav/>
     <p className={s.sub}>Ticket entitlements on paid and deposit-paid bookings by sale date in SAST. Amounts reflect current payments and balances.</p>
     <SalesFilters key={link(page)} filters={filters} performances={performances} ranges={ranges} permitted={permitted} pageSize={pageSize}>
       <div className={s.tiles}>{[['Tickets sold',summary.ticketsSold],['Bookings',summary.bookings],

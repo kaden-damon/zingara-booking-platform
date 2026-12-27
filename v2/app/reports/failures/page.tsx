@@ -1,11 +1,10 @@
 import {FilterPanel} from '../../filter-panel';
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {bookingFailureReasonLabels} from '@/lib/bookingFailureRecovery';
 import {RequestError} from '../../../lib/access';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {money,venues,zones,type Venue} from '../../../lib/common';
 import {failureReport} from '../../../lib/failure-report';
 import s from '../../desk.module.css';
@@ -18,7 +17,7 @@ const sast=(at:string)=>time.format(new Date(at));
 
 export default async function BookingFailures({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next='+path);
+  if(!access)redirect(await signInPath());
   let data:ReturnType<typeof failureReport>;
   try{
     data=failureReport(access.user,await searchParams);
@@ -36,7 +35,6 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
     <div className={s.top}>
       <div><p className="eyebrow">Reports</p><h1>{title}</h1></div>
     </div>
-    <ReportNav/>
     <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
       <form className={s.form+' '+r.filters} key={link(page)} action={path} method="get">
         <div className={s.tools}>

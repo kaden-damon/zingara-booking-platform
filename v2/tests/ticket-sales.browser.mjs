@@ -18,7 +18,7 @@ export async function ticketSalesCheck(page){
   assert.equal(opened.headers()['x-z2-qa'],'1');
   assert.equal(opened.status(),200);
   const main=page.getByRole('main');
-  await main.getByRole('link',{name:'Ticket Sales',exact:true}).click();
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Ticket sales',exact:true}).click();
   await main.getByRole('heading',{name:'Ticket Sales',exact:true}).waitFor();
   const button=name=>main.getByRole('button',{name,exact:true});
   const select=name=>main.getByRole('combobox',{name,exact:true});

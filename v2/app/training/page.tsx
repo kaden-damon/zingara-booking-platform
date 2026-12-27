@@ -1,10 +1,9 @@
 import {ArrowRight,CircleCheck} from 'lucide-react';
-import {OperationsNav} from '../operations/navigation';
 import c from './academy.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {trainingStatusLabels,type TrainingStatus} from '@/lib/staffTraining';
-import {requestAccess} from '../../lib/auth';
+import {requestAccess,signInPath} from '../../lib/auth';
 import {RequestError,todaySA} from '../../lib/access';
 import {staffAuthority} from '../../lib/staff';
 import {venues} from '../../lib/common';
@@ -16,7 +15,7 @@ import s from '../desk.module.css';
 const timestamp=(value:string)=>new Date(value.replace(' ','T')+'Z').toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'});
 export default async function Training({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/training');
+  if(!access)redirect(await signInPath());
   if(!staffAuthority(access.user)?.venues.length)redirect('/');
   const input=await searchParams;
   let data;
@@ -38,7 +37,6 @@ export default async function Training({searchParams}:{searchParams:Promise<Reco
         {!exercise&&!register&&<Link className="secondary" href="/training?register=1" prefetch={false}>Training register</Link>}
       </div>
     </div>
-    <OperationsNav user={access.user}/>
     {exercise?<>
       <p className={s.sub}>Training only · No operational records, payments or messages are created.</p>
       <Exercise key={exercise.id+':'+exercise.revision} lesson={exercise}/>

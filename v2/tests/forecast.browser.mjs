@@ -21,7 +21,7 @@ export async function forecastCheck(page){
   const select=name=>main.getByRole('combobox',{name,exact:true});
   const table=main.getByRole('table',{name:'Management Forecast'});
   const width=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  await main.getByRole('link',{name:'Management Forecast',exact:true}).click();
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Management forecast',exact:true}).click();
   await main.getByRole('heading',{name:'Management Forecast',exact:true}).waitFor();
   await width();
   assert.equal(await select('Show scope').inputValue(),'future');

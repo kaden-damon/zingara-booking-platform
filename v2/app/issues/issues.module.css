@@ -14,7 +14,7 @@
 .workspace section video,.workspace section img{border-radius:var(--radius)}
 .workspace section>form:has(select[name=priority]){grid-template-columns:repeat(2,minmax(0,1fr))}
 .workspace section>form:has(select[name=priority])>:is(div,button,label:not(:has(select)),p){grid-column:1/-1}
-@media(max-width:920px){
+@container workspace (max-width:920px){
  .workspace{grid-template-columns:minmax(0,1fr)}
  .workspace section[id]{grid-row:1}
 }

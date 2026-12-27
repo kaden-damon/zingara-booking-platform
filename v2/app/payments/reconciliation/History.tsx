@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useRef,useState,useTransition,useEffect,type FormEvent,type ReactNode} from 'react';
+import {useRef,useState,useTransition,useEffect,type FormEvent} from 'react';
 import type {ReconciliationDesk} from '../../../lib/reconciliation';
 import {money,venues} from '../../../lib/common';
 import c from '../finance.module.css';
@@ -17,7 +17,7 @@ const labels:Record<string,string>={
 };
 const value=(amount:number|null)=>amount===null?'—':money(amount);
 
-export function History({data,children}:{data:ReconciliationDesk;children:ReactNode}){
+export function History({data}:{data:ReconciliationDesk}){
   const {venue,rows,allowed,files,selected}=data;
   const [filter,setFilter]=useState('all');
   const [page,setPage]=useState(1);
@@ -79,7 +79,6 @@ export function History({data,children}:{data:ReconciliationDesk;children:ReactN
       <div className={s.actions+' '+c.venueTabs}>{allowed.map(location=><Link key={location} className="secondary"
         aria-current={location===venue?'page':undefined} href={'/payments/reconciliation?venue='+location}>{venues[location]}</Link>)}</div>
     </div>
-    {children}
     <section className={s.card}>
       <div className={s.bar}><h2>PayFast history</h2>
         <a className={s.link} href={endpoint+'?sample=1&venue='+venue} download>Download fictional CSV</a></div>

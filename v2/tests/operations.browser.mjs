@@ -13,7 +13,7 @@ export async function operationsCheck(page){
   };
   await main.getByRole('heading',{name:'Platform Overview'}).waitFor();
   await main.getByText(/Anonymous visitors and public booking journeys are not measured/).waitFor();
-  await main.getByRole('link',{name:'Maintenance Controls',exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Maintenance controls',exact:true}).waitFor();
   await (await open('Live Activity')).getByText(/authenticated request/).waitFor();
   await (await open('System Health & Performance')).getByText(/Overview read/).waitFor();
   await (await open('Advanced Tools')).getByRole('link',{name:'Payment reconciliation'}).waitFor();

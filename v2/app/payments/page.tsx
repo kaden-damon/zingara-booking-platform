@@ -1,9 +1,8 @@
 import {ArrowLeft} from 'lucide-react';
-import {FinanceNav} from './navigation';
 import c from './finance.module.css';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
-import {requestAccess,requireActor} from '../../lib/auth';
+import {requestAccess,requireActor,signInPath} from '../../lib/auth';
 import {RequestError,todaySA} from '../../lib/access';
 import {money,showDate} from '../../lib/common';
 import {accountVenues} from '../../lib/accounts';
@@ -21,7 +20,7 @@ import s from '../desk.module.css';
 export default async function Payments({searchParams}:{searchParams:Promise<{ref?:string}>}){
   await requireActor();
   const access=await requestAccess();
-  if(!access)redirect('/login');
+  if(!access)redirect(await signInPath());
   if(!canStaff(access.user,'bookings:reconcile')||!canStaff(access.user,'bookings:manage'))redirect('/');
   const privateView=access.user.role==='owner';
   const {ref}=await searchParams;
@@ -39,7 +38,6 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">{ref}</p><h1>Payments</h1></div>
       <Link className="secondary" href={(corporate?'/corporate?ref=':'/bookings?selected=')+encodeURIComponent(ref)}><ArrowLeft size={16} aria-hidden/>Back to booking</Link></div>
-    <FinanceNav user={access.user} reference={ref}/>
     <div className={s.tiles}>{[['Booking total',b.total],['Amount paid',b.paid],[b.status==='cancelled'?'Original balance':'Outstanding',b.balance],
       ['Transaction fees',receipts.reduce((sum,r)=>sum+Number(r.fee),0)]].map(([label,value])=>
       <div key={String(label)} className={s.tile}><span>{String(label)}</span><strong>{money(Number(value))}</strong></div>)}</div>

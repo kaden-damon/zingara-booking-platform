@@ -1,5 +1,5 @@
 import {redirect,notFound} from 'next/navigation';
-import {requestAccess} from '../../lib/auth';
+import {requestAccess,signInPath} from '../../lib/auth';
 import {canStaff} from '../../lib/staff';
 import {RequestError} from '../../lib/access';
 import {compDesk} from '../../lib/comp-desk';
@@ -7,7 +7,7 @@ import {Desk} from './Desk';
 
 export default async function Complimentary({searchParams}:{searchParams:Promise<{show?:string}>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/complimentary');
+  if(!access)redirect(await signInPath());
   if(!canStaff(access.user,'bookings:manage'))redirect('/');
   const {show}=await searchParams;
   if(show!==undefined&&(typeof show!=='string'||!/^[1-9]\d*$/.test(show)||!Number.isSafeInteger(Number(show))))notFound();

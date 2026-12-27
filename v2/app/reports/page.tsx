@@ -1,5 +1,4 @@
 import {FilterChips} from '../filter-chips';
-import {ReportNav} from './navigation';
 import r from './reports.module.css';
 import {SlidersHorizontal} from 'lucide-react';
 import {promoStateLabel} from '../../lib/register-promo';
@@ -38,7 +37,6 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Booking report</h1></div>
       {manage&&sum.count>0&&<DownloadReport filters={filters}/>}</div>
-    {analytics&&<ReportNav/>}
     <section className={r.filters+' '+r.summary} aria-label="Report filters">
     <form className={r.scope} action="/reports" key={link()}>
       <input type="hidden" name="basis" value={basis}/>

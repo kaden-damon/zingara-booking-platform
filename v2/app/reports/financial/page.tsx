@@ -1,10 +1,9 @@
 import {FilterPanel} from '../../filter-panel';
 import {FilterChips} from '../../filter-chips';
-import {ReportNav} from '../navigation';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {AuthError,requestAccess} from '../../../lib/auth';
+import {AuthError,requestAccess,signInPath} from '../../../lib/auth';
 import {RequestError} from '../../../lib/access';
 import {money,venues} from '../../../lib/common';
 import {financialReport} from '../../../lib/calendar-financial';
@@ -22,7 +21,7 @@ function Totals({rows}:{rows:[string,string|number][]}){
 
 export default async function Financial({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const access=await requestAccess();
-  if(!access)redirect('/login?next=/reports/financial');
+  if(!access)redirect(await signInPath());
   const {page:requested,...params}=await searchParams;
   let data:ReturnType<typeof financialReport>;
   try{data=financialReport(access,params);}
@@ -43,7 +42,6 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Reports</p><h1>Box Office financials</h1></div>
     </div>
-    <ReportNav/>
     <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
       <form className={s.form+' '+r.filters} method="get" key={link(page)}>
         <div className={s.tools}>

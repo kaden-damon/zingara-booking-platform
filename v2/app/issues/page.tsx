@@ -1,5 +1,4 @@
 import {Plus} from 'lucide-react';
-import {OperationsNav} from '../operations/navigation';
 import c from './issues.module.css';
 import Link from 'next/link';
 import {notFound,redirect} from 'next/navigation';
@@ -30,7 +29,6 @@ export default async function Issues({searchParams}:{searchParams:Promise<Record
         <Link href="/issues#report" className="primary"><Plus size={16} aria-hidden/>Report an issue</Link>
       </div>
     </div>
-    <OperationsNav user={user}/>
     <form className={s.tools} method="get">
       <select className="field" aria-label="Venue filter" name="venue" defaultValue={desk.venue}>
         <option value="">All venues</option>{desk.venues.map(v=><option key={v} value={v}>{venues[v as Venue]}</option>)}

@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import {issueNotifications,issueOutcomes} from '../../lib/communications-issues';
 import {venues,type Actor} from '../../lib/common';
-import {CommunicationsNav} from './navigation';
 import s from '../desk.module.css';
 
 const path='/communications?issues=1';
@@ -17,7 +16,6 @@ export function IssueInbox({user,params}:{user:Actor;params:Record<string,string
         <Link className="secondary" href="/issues">Staff issues</Link>
       </div>
     </div>
-    <CommunicationsNav user={user} issues/>
     <form className={s.tools} action="/communications" key={pageLink(page)}>
       <input name="issues" value="1" type="hidden"/>
       <input className="field" name="q" type="search" aria-label="Search resolutions" maxLength={100} placeholder="Reference or title" defaultValue={filters.q}/>

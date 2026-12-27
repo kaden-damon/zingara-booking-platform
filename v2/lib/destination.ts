@@ -2,6 +2,9 @@
 // arbitrary query, password or reference search to the sign-in page.
 export function returnTo(candidate:unknown){
   if(typeof candidate!=='string'||candidate.length>520)return '/';
+  const path=candidate.split('?')[0];
+  if(['/verification','/report-a-scam','/scam-reports','/communications/reviews/published'].includes(path))return path;
+  if(candidate==='/communications?preferences=1')return candidate;
   if(candidate==='security'||candidate==='operations')return '/'+candidate;
   if(/^\/find-booking(?:\?|$)/.test(candidate)){
     const params=new URL(candidate,'http://localhost:4270').searchParams;

@@ -6,7 +6,7 @@ export async function issueNoticesCheck(page,id){
   const main=page.getByRole('main');
   const result=await page.goto('/communications',{waitUntil:'networkidle',timeout:20000});
   assert.equal(result.headers()['x-z2-qa'],'1');
-  await main.getByRole('link',{name:'Issue resolutions',exact:true}).click({timeout:10000});
+  await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Issue resolutions',exact:true}).click({timeout:10000});
   await main.getByRole('heading',{name:'Issue resolutions'}).waitFor({timeout:10000});
   const ref='BUG-'+id.slice(0,8).toUpperCase();
   await main.getByLabel('Search resolutions').fill(ref);

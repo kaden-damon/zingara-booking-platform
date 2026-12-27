@@ -24,7 +24,7 @@
 .kind span {display:flex;align-items:center;gap:6px}
 .requests {grid-column:1/-1}
 .row[open] .chevron {transform:rotate(180deg)}
-@media(max-width:820px){
+@container workspace (max-width:820px){
   .columns{display:none}
   .row summary,.row dl {grid-template-columns:1fr 1fr;gap:12px;padding:15px;font-size:13px}
   .row summary {grid-template-columns:1fr 1fr 18px}
