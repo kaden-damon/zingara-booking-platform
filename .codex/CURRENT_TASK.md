@@ -1,9 +1,19 @@
-# Zingara 2.0 · Final design phase · 28 December 2026
+# Zingara 2.0 · Owner corrections · 28 December 2026
+
+**Awaiting owner visual approval. Functional parity remains paused.** Owner review reopened at `897df35d`. Application `6bc42883` on `codex/zingara-2` is now running on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [11 comparisons and 24 additional views](../local-evidence/design-review/owner.html) · [Affected routes](archive/Z2_INDEX_2026-12-26.md#owner-corrections) · [Verification and limits](archive/Z2_EVIDENCE_2026-12-26.md#design-verification) · [Permanent doctrine](../ZINGARA_DESIGN_DOCTRINE.md)
+
+- Admin and Guest share centred rail branding. Joburg is the display label. Book uses one selected venue, its artwork and its shows. The old combined guest view is retired. Keep the Admin filters and calendar treatment.
+- Reused the consent store, calendar, inbox, reviews, shared modules and contextual editors. Retain server paging for the directory and selection scope for export. Floor Studio uses the booked or held surface, outline and accessible status. The white lines used to repeat that state.
+- Only the local launcher with `Z2_SEATING_DEMO=1 npm run start` in `v2` exposes the independent 4280 viewer via Book and the guest sidebar. Keep the private TLS listener, certificate, isolated DB, sign-in and existing sessions intact. Previous compiled output retained in ignored `local-evidence/owner-corrections/previous`. Build in isolated QA and compare sources before any future refresh.
+- The signed-in Mac rendered Joburg, the corresponding show and both demo links. Physical iOS and authenticated Wi-Fi were outside the browser checks. No changes to the separate viewer, iOS, Production or deployments.
+- Continue only with owner feedback. Keep the 26 December checkpoint, suspended changes and outstanding requirements below. Await explicit permission for parity work even after visual approval.
+
+# Zingara 2.0 · Prior design review · 28 December 2026
 
 **Awaiting owner visual approval. Functional parity remains paused.** The review reopened at `09e52bcf` now has a [route decision matrix](archive/Z2_INDEX_2026-12-26.md#route-decision-matrix) with 35 refined and 16 retained layouts. Review the [22 comparisons, tablet, phone and route captures](../local-evidence/design-review/doctrine.html) and [verification limits](archive/Z2_EVIDENCE_2026-12-26.md#design-verification). All future work must apply the [Zingara design doctrine](../ZINGARA_DESIGN_DOCTRINE.md).
 
-- Application `27fd6438` on `codex/zingara-2` is running on [this Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). Preserve credentials, isolated data and the existing private certificate. Local fallback build retained in ignored `local-evidence/owner-doctrine/previous`.
-- Shared calendars keep the permitted show set, SAST, history and form events. An unscoped first visit to guest booking starts with both venues when both are open. Explicit and remembered venue choices take precedence. Reuse configuration modules, contextual editors and straight accents. Registers and financial comparisons remain tabular.
+- Application `27fd6438` on `codex/zingara-2` previously ran on [this Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). Preserve credentials, isolated data and the existing private certificate. Local fallback build retained in ignored `local-evidence/owner-doctrine/previous`.
+- Shared calendars keep the permitted show set, SAST, history and form events. The former combined venue default was superseded by owner corrections. Explicit and remembered venue choices take precedence. Reuse configuration modules, contextual editors and straight accents. Registers and financial comparisons remain tabular.
 - Confirmed signed-in localhost dashboard, guest booking and private TLS checks. Authenticated Admin interaction tests used isolated fixtures. Phone and tablet checks used Chrome viewports. No authenticated Wi-Fi or physical device claim.
 - Stop at the visual gate. Address further visual feedback only as directed. Keep the 26 December checkpoint, suspended changes, outstanding requirements and reconciliation sequence below intact. Approval and explicit authorisation are required before parity work. No gallery, 3D, stakeholder, release or Production work.
 

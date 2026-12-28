@@ -16,7 +16,9 @@ and supersedes legacy layout, control and colour guidance for this worktree.
 Vercel Dashboard is the primary benchmark. Use the approved Z2 module grids,
 shared controls, accessible contextual editors and compact operational tables.
 Preserve the iOS identity, exact palette, zone mapping, Show wording, guest
-consent and navigation decisions in the doctrine. Functional and visual
+consent and navigation decisions in the doctrine. Honour the Admin and Guest
+identity, Joburg display name, single-venue guest calendar, server pagination
+and modular notification standards on every affected surface. Functional and visual
 acceptance carry equal weight. Record route-specific decisions, rendered
 evidence and checks in the established Markdown workflow. Stop at owner gates.
 

@@ -6,7 +6,7 @@
 
 Functional correctness and visual quality have equal weight for every task.
 Apply this standard alongside [AGENTS](AGENTS.md) and the [programme](.codex/archive/Z2_PROGRAMME_2026-12-26.md#product-design-acceptance).
-Consult the [route decisions](.codex/archive/Z2_INDEX_2026-12-26.md#route-decision-matrix) for current examples.
+Consult the [owner corrections](.codex/archive/Z2_INDEX_2026-12-26.md#owner-corrections) and [route decisions](.codex/archive/Z2_INDEX_2026-12-26.md#route-decision-matrix) for current examples.
 Before implementation, identify the user's goal, permitted roles, route home,
 entry and return paths, primary action, secondary tasks and existing components.
 Use the approved gallery, original implementation and Z2 programme for identity.
@@ -21,7 +21,10 @@ light and dark modes and a distinct guest journey.
   original Cape Town and Johannesburg scenes on sign-in. Preserve their aspect
   ratios, artwork and identity. Never trace, retype, recolour or approximate a Z.
   In the operational rail, align Z, Admin and a solid chimney house in that order.
-  Use the Dashboard inset between Z and Admin. Keep Home floating with an
+  Centre **Admin** exactly between the facing edges of the Z and Home glyph.
+  Use **Guest** with the same type, weight, baseline and centre on the guest
+  rail. Preserve that distinction on phones and in guest account settings.
+  Keep Home floating with an
   accessible name, tooltip and keyboard focus. Use bright yellow for the selected glyph, with no tile, fill behind it or border.
   Keep the sign-in Z over a soft radial black scrim with seamless venue and
   form fades. Preserve sign-in readability through phone and tablet rotations.
@@ -30,6 +33,10 @@ light and dark modes and a distinct guest journey.
   dashboard heading is **Next Shows**, the guest heading **Step Into Zingara**
   and booking shortcuts **Book**. Retain explicit payment amounts and action
   labels, internal names, stable API keys and historical records.
+- Use **Cape Town** and **Joburg** in both workspaces, filters, accessible
+  names, notices and new interface copy. Protect original artwork, formal
+  agreements, legal and postal addresses, saved records, free text, machine
+  values, time zones and URL keys. Translate recorded system labels at display.
 - Use the exact approved base colours from `v2/lib/palette.ts` and the semantic
   roles in `v2/app/globals.css`. Yellow `#FFD437` is primary and selected,
   green `#00FF66` available and successful, red `#FF0000` sold out and errors,
@@ -44,10 +51,27 @@ light and dark modes and a distinct guest journey.
   for diagrams, chairs, legends, pickers and records. Keep text labels and
   separate state cues. Carry these same IDs and colours into future 3D work.
   Never infer capacity, table state, availability or payment from zone colour.
-- Show calendar links retain rounded cells and straight, square-ended
+  Keep Floor Studio numbers unobstructed. Booked and held tables use distinct
+  surfaces and outlines with accessible status and inspectable details. Never
+  draw a line beneath the number to indicate assignment.
+- Admin show calendar links retain rounded cells and straight, square-ended
   edge-to-edge availability strips with no inset or corner curl. Separate a
   selected yellow cell from its strip with a 1px white hairline. Check all
   four availability states in both themes.
+- Guest booking shows one venue at a time. Present only Cape Town and Joburg.
+  Respect the explicit venue, then the guest's remembered choice. Use Cape
+  Town for a first visit without either. Match artwork, schedule, calendar,
+  times and booking to that selection. Preserve staff multi-venue filters.
+  Keep **Step Into Zingara** compact and subordinate to choosing a show.
+- Use the shared guest calendar and availability marks in both themes. Give
+  show dates a charcoal surface, 8px corners and white numerals. Use muted
+  numerals for disabled dates and leave blank days unfilled. Selection adds
+  only a 1px rounded `#FFD437` outline. Today has a subtle white outline when
+  unselected. Keep separate keyboard focus. Centre the symbol below each show
+  date with no backing tile. Include a compact legend and accessible descriptions.
+  Available uses a solid green circle, limited a half-filled amber circle,
+  sold out a red circle with a minus and unavailable a grey ring with a cross.
+  Apply the exact palette above. Never invent availability for unscheduled days.
 - The guest banner says “Your privacy matters” and “We use essential cookies
   for secure bookings and optional cookies to improve your experience.” Offer
   only “Accept all” and “Essential only”. Keep provider details in the full
@@ -143,6 +167,26 @@ drill-in direction and status placement predictable. Group dependent fields
 under one review or save action and expose validation where it occurs. Retain
 safe cancellation, unsaved work where applicable, previews and historical
 versions. Keep single toggles direct where they are the entire task.
+
+Keep personal subscriptions, channel delivery and venue recipients distinct.
+Use a consistent grid with concise icon-led summaries, aligned switches and
+status, relevant timing, routing counts and inline prerequisites. Group
+schedules, recipient management and delivery history into contextual views.
+Keep personal notifications available separately from configuration.
+
+Give guests coherent retrieval, upcoming shows, quotations and history in My
+bookings. Keep consent changes and withdrawal reachable beside the policy via
+a contextual editor. Use compact filtered inbox rows and a focused message
+view. Keep ratings, review state, invitation choices, guest support and account
+security readable at phone width. Show concise empty states and preserve
+eligibility, anonymity and moderation. Avoid duplicate sidebar actions.
+
+Page large registers on the server, using stable ordering, scoped counts and a
+bounded query. Default the customer and company directories to 10 rows.
+Adapt row density to available height. Keep total results, current and adjacent
+pages, Previous and Next easy to reach, including on touch. Use the shared
+`Pagination` component. Keep filters, selection, sort, export scope, return
+paths and existing record links intact. Verify page boundaries and empty states.
 
 For registers, lead with search and useful filters. Give applied filters clear
 removal actions. Preserve scope, counts and page navigation. Align labels,

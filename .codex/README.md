@@ -12,7 +12,10 @@ continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
 Check the iOS assets, Show wording, Book shortcuts, consent choices and
 approved semantic colours against the doctrine on each affected surface. Reuse
-`v2/lib/palette.ts` and shared CSS roles across both themes.
+`v2/lib/palette.ts` and shared CSS roles across both themes. Check Admin and
+Guest branding, Joburg display labels, venue preferences, guest availability
+marks, paged selection and export scope, and notification editor states when
+affected. See [owner corrections](archive/Z2_INDEX_2026-12-26.md#owner-corrections).
 
 Vercel Dashboard is the permanent authority for Z2 application structure,
 sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
