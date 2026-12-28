@@ -16,7 +16,11 @@ approved semantic colours against AGENTS on each affected surface. Reuse
 Vercel Dashboard is the permanent authority for Z2 application structure,
 sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
 the feature to a permitted sidebar group or contextual entry, its active URL
-and its return path. Use the shared destination model, mobile drawer, minimal
+and its return path. Record why a compact module grid, aligned table or
+grouped form fits the task. Check essential status, editor access, save
+feedback, focus restoration, zone identity and independent operational
+signals where relevant. Check intermediate tablet widths after deducting
+the rail. Use the shared destination model, mobile drawer, minimal
 utility header and bounded workspace. Keep record tabs local. Extend the
 existing control inventory and browser checks when adding a new pattern.
 Check the affected paths from deep link through refresh, browser history,

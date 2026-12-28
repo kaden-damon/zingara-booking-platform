@@ -24,7 +24,11 @@ light and dark modes and a distinct guest journey.
   the supplied monochrome variants for contrast and Mark centred between the
   original Cape Town and Johannesburg scenes on sign-in. Preserve their aspect
   ratios, artwork and identity. Never trace, retype, recolour or approximate a Z.
-  Keep Home as the house icon with a tooltip, accessible name and current state.
+  In the operational rail, align Z, Admin and a solid chimney house in that order.
+  Keep Home floating with an accessible name, tooltip and keyboard focus. Use
+  bright yellow for the selected glyph, with no tile, fill behind it or border.
+  Keep the sign-in Z over a soft radial black scrim with seamless venue and
+  form fades. Preserve sign-in readability through phone and tablet rotations.
 - Use **Show** and **Shows** throughout the guest and Admin interfaces, including
   controls, accessible names, validation, filters and new correspondence. The
   dashboard heading is **Next Shows**, the guest heading **Step Into Zingara**
@@ -37,6 +41,16 @@ light and dark modes and a distinct guest journey.
   `#000000` and white `#FFFFFF` for contrast. Use neutral surfaces, visible focus
   and text or shape alongside status colours. No pastel or champagne UI accents.
   Check both themes, calendars, tables, charts, status and interactive states.
+- Seating identity is permanent and independent of stock, selection, payment
+  and operational state. Golden Circle (`golden-circle`) is `#FFD437`, Middle
+  Ring (`middle-ring`) `#00FF66`, Private Booths (`royal-booths`) `#FF0000` and
+  Royal Balcony (`royal-balcony`) `#FF9500`. Use the shared `data-zone` mapping
+  for diagrams, chairs, legends, pickers and records. Keep text labels and
+  separate state cues. Carry these same IDs and colours into future 3D work.
+  Never infer capacity, table state, availability or payment from zone colour.
+- Show calendar links retain rounded cells and straight, square-ended
+  availability strips. Separate a selected yellow cell from its strip by
+  1 CSS pixel of black. Check all four availability states in both themes.
 - The guest banner says “Your privacy matters” and “We use essential cookies
   for secure bookings and optional cookies to improve your experience.” Offer
   only “Accept all” and “Essential only”. Keep provider details in the full
@@ -78,6 +92,21 @@ light and dark modes and a distinct guest journey.
   bounds and adapt grids to usable width after the sidebar. Preserve the guest
   booking journey and existing iconography. Avoid stretching a simple editor
   across the viewport. Keep secondary record work in contextual right drawers.
+- Plan for growth. Fit related settings into a responsive grid of compact,
+  consistently sized modules with subtle borders, rounded corners, purposeful
+  icons, concise titles and aligned status. Show the decision-making facts
+  first. Reuse `settings/module.tsx` and `settings/editor.tsx` for contextual
+  right-hand editing, including previews, validation and save feedback.
+  Check iPad widths between breakpoints as well as desktop and iPhone widths.
+  Avoid fixed squares, stretched fields, oversized cards, duplicate headings,
+  excessive empty space, stacked full-width accordions and long setup pages.
+- Choose the layout for the task. Use aligned, compact rows for comparison,
+  history, finance and operational work. Centre badges vertically, show units
+  and time zones, and keep technical evidence reachable from readable labels.
+  Preserve grouped controls where they share validation or one confirmation.
+  Focus the destination heading for category fragments. Preserve visible
+  keyboard focus, Escape and return to the opener. No content-sized outlines
+  after pointer or touch navigation. Never suppress focus styling globally.
 - Verify every added or affected destination and control from its intended entry
   point through completion, cancellation and return. Check direct links, reload,
   browser Back and Forward, keyboard focus, grants and the empty or denied case.
