@@ -80,7 +80,7 @@ export async function manifestCheck(page,qa){
     await page.emulateMedia({media:'screen'});
     await main.getByRole('link',{name:'Back to arrivals'}).click();
     await main.getByRole('heading',{name:'Arrivals'}).waitFor();
-    assert.equal(await main.getByRole('combobox',{name:'Performance'}).inputValue(),String(show));
+    assert.equal(await main.getByRole('combobox',{name:'Show'}).inputValue(),String(show));
     assert.deepEqual(evidence(),before);
     console.log('Daily manifest passed. Selected show, checked-in party, single balance, filters, refresh, print media, mobile and unchanged evidence.');
   }finally{await page.emulateMedia({media:'screen'});await page.setViewportSize(prior);}

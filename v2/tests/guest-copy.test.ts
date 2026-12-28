@@ -103,8 +103,8 @@ test('checkout, terms, age and both venue inclusions retain independent approved
     const cape = venue==='cape-town';
     const welcome = cape?'A welcome drink and canapés on arrival.':'A welcome drink on arrival.';
     const courses = cape?3:4;
-    assert.equal(info.venues[venue].seatingInclusion,'Your ticket includes: '+welcome+' A decadent '+courses+'-course dinner and a 2½-hour performance experience.');
-    assert.deepEqual(info.venues[venue].inclusions,[welcome,'A decadent '+courses+' course dinner.','2½-hour performance experience.']);
+    assert.equal(info.venues[venue].seatingInclusion,'Your ticket includes: '+welcome+' A decadent '+courses+'-course dinner and a 2½-hour show experience.');
+    assert.deepEqual(info.venues[venue].inclusions,[welcome,'A decadent '+courses+' course dinner.','2½-hour show experience.']);
   }
 });
 
@@ -117,7 +117,7 @@ test('confirmed orders, payment messages and reminders use saved states in HTML 
       const rendered=renderGuestMessage(order.ref,method);
       assertTicketLinks(rendered,order,method==='pre-show');
       for(const output of outputs(rendered)) {
-        exact(output,[approved.heading,approved.deposit,welcome,'2½-hour performance experience.']);
+        exact(output,[approved.heading,approved.deposit,welcome,'2½-hour show experience.']);
         assert(!output.includes(approved.full));
         assert(!output.includes(approved.online));
         assert(!output.includes(approved.prepaid));
@@ -188,7 +188,7 @@ test('both NYE reminder variants keep the final corrected wording, including the
       exact(output,['Dear Mika Guest,','The curtain is almost ready to rise — your Zingara experience is just around the corner.',...schedule,cape?'A welcome drink with fresh oysters and canapés on arrival. (canapés served between 6 and 7pm)':'A welcome drink with fresh oysters on arrival.',
         cape?'Sit-down three-course dinner and 2½-hour show':'Sit-down four-course dinner and 2½-hour show',
         'Countdown to midnight with bubbly served to see the New Year in'+(cape?'.':''),'DJs until 2am','PAYMENT AND GRATUITY',approved.nye]);
-      assert.match(output,/Performance: 2026\/12\/31 at 20:00/);
+      assert.match(output,/Show: 2026\/12\/31 at 20:00/);
       assert.doesNotMatch(output,/Grounds Open|A decadent|canapès|19:30|Christmas Magic/);
       if(!cape)assert.doesNotMatch(output,/canapés/i);
     }
@@ -222,7 +222,7 @@ test('enquiry acknowledgements stay separate from financial bookings and escape 
     "YOU'RE ON THE WAITLIST!",'A little Zingara magic might still be on the way…','',
     'Hello Mika Guest,','',
     "We've received your Waitlist enquiry. Our Box Office team will contact you if suitable seating becomes available.",'',
-    'YOUR WAITLIST ENQUIRY','Performance: '+performance,'Venue: Cape Town','Number of guests: 2','',
+    'YOUR WAITLIST ENQUIRY','Show: '+performance,'Venue: Cape Town','Number of guests: 2','',
     'WHAT HAPPENS NEXT?','',
     'Box Office will review your request and contact you using the details you provided if suitable seating becomes available.','',
     'The Zingara Team','','LEGAL NOTICE',

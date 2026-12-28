@@ -22,7 +22,7 @@ export function PrivacyForm({config,revision}:{config:CookieConsentConfig;revisi
       finally{setBusy(false)}
     }}>
       <label><span><input type="checkbox" name="enabled" defaultChecked={config.enabled}/> Show cookie choices</span></label>
-      {Object.entries(config).map(([key,value])=>typeof value==='string'&&<label key={key}>
+      {Object.entries(config).map(([key,value])=>key!=='managePreferencesLabel'&&typeof value==='string'&&<label key={key}>
         {(key[0].toUpperCase()+key.slice(1)).replace(/[A-Z]/g,letter=>' '+letter.toLowerCase()).trim()}
         {key.endsWith('Description')?<textarea name={key} className="field" defaultValue={value} maxLength={cookieConsentTextLimits.description}/>:
           <input name={key} className="field" defaultValue={value} maxLength={key.endsWith('Label')?cookieConsentTextLimits.label:cookieConsentTextLimits.heading}/>}

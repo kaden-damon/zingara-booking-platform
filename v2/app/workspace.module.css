@@ -26,10 +26,7 @@
 .zones span{font-size:12px}
 .zones b{margin-top:2px;font-size:15px}
 .zones b[data-open=false]{color:var(--muted);font-weight:600;font-size:14px}
-.strip{background:var(--accent);height:4px;border-radius:4px;margin-bottom:5px}
-.zones div:nth-child(2) .strip{background:#00b8a9}
-.zones div:nth-child(3) .strip{background:var(--pink)}
-.zones div:nth-child(4) .strip{background:#9280ff}
+.strip{background:var(--signal);height:4px;border-radius:4px;margin-bottom:5px}
 .footer{border-top:1px solid var(--line);padding-top:8px}
 .forward{color:var(--accent-ink);font-weight:750;min-height:var(--control);width:fit-content;font-size:14px}
 .footer .forward:last-child{color:var(--ink)}
@@ -43,10 +40,7 @@
 .recent>svg{color:var(--muted)}
 .recent:hover>svg{color:var(--accent-ink)}
 .recent b{overflow-wrap:anywhere}.recent small{display:block;margin-top:1px}
-.badge{font-size:12px;font-weight:700;text-transform:capitalize;border-radius:var(--curve);padding:3px 8px;background:var(--raised);width:fit-content}
-.badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
-.badge[data-payment=fully_paid]{color:var(--success);background:color-mix(in srgb,var(--success) 10%,var(--panel))}
-.badge[data-payment=deposit_paid]{color:var(--accent-ink);background:var(--tint)}
+.recent .badge{gap:0;font-size:12px;font-weight:700;text-transform:capitalize;border-radius:var(--curve);padding:3px 8px;background:var(--raised);width:fit-content}
 @container(max-width:430px){
  .row{flex-wrap:wrap}.row h2{font-size:16px}.row>a{font-size:12px;padding:8px 10px}
  .small{font-size:12px;gap:5px}

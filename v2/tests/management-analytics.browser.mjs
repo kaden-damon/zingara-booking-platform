@@ -37,7 +37,7 @@ export async function managementAnalyticsCheck(page,qa){
       WHERE b.source='admin' AND b.imported=0 AND b.payment IN ('deposit_paid','fully_paid') ORDER BY b.id DESC LIMIT 1`).get();
     assert.ok(sale);
     await select('Venue').selectOption(sale.venue);
-    await select('Performance').selectOption(String(sale.show_id));
+    await select('Show').selectOption(String(sale.show_id));
     await select('Booking source').selectOption('staff');
     assert.equal(await heading.count(),0);
     await generate.click();
@@ -56,10 +56,10 @@ export async function managementAnalyticsCheck(page,qa){
     await sources.waitFor();
     assert.equal(await count(),'0');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    await main.getByRole('link',{name:'Open performance forecast'}).click();
+    await main.getByRole('link',{name:'Open show forecast'}).click();
     await main.getByRole('heading',{name:'Management Forecast'}).waitFor();
-    assert.equal(await select('Performance').inputValue(),String(sale.show_id));
+    assert.equal(await select('Show').inputValue(),String(sale.show_id));
     assert.equal(await select('Booking source').inputValue(),'staff');
   }finally{if(view)await page.setViewportSize(view)}
-  console.log('Management activity, daily website conversion, payment period, source, venue and performance drill-down passed');
+  console.log('Management activity, daily website conversion, payment period, source, venue and show drill-down passed');
 }

@@ -147,13 +147,13 @@ function capacity(show:number,before:CapacityInput,next:number,actor?:Actor):{
   for(const row of rows){
     const parts=JSON.parse(String(row.entitlements)),guests=Number(row.guests),status=String(row.status);
     expectInput(Array.isArray(parts)&&(parts.length||Object.hasOwn(zones,String(row.zone))),
-      'Review the performance’s seating in Floor Studio.',409);
+      'Review the show’s seating in Floor Studio.',409);
     bookings.push({partySize:guests,status,zoneId:row.zone as Zone,zoneEntitlements:parts});
     if(isQualifyingTwoSeaterBooking({guestCount:guests,status}))pairs++;
   }
   let override:LimitReview|null=null;
   if(next===2&&pairs>=TWO_SEATER_BOOKING_LIMIT){
-    expectInput(actor,'This performance has reached its two-guest limit.',409);
+    expectInput(actor,'This show has reached its two-guest limit.',409);
     const staff=staffAuthority(actor);
     const venue=String(db().prepare('SELECT venue FROM shows WHERE id=?').get(show)?.venue);
     expectInput(staff&&staff.venues.some(v=>v===venue)&&canOverrideTwoSeaterLimit(staff.role),

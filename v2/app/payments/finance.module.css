@@ -19,12 +19,12 @@
 .reconcile aside>div:not(:first-child){border-top:1px solid var(--line);padding-top:12px}
 .reconcile select[aria-label=Result]{width:min(100%,235px)}
 .reconcile tr[data-active=true]{background:var(--tint)}
-.reconcile tr[data-active=true] td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
-.reconcile td[data-matched=true]{color:var(--success)}
+.reconcile tr[data-active=true] td:first-child{box-shadow:inset 3px 0 var(--selected)}
+.reconcile td[data-matched=true]{color:var(--ink);box-shadow:inset 0 -2px var(--success)}
 .reconcile .table td{padding-block:7px}
 .reconcile .table td button{min-height:36px}
 .reconcile .table td:nth-child(2),.reconcile .table th:nth-child(2),.reconcile .table td:nth-child(3),.reconcile .table th:nth-child(3){text-align:start}
-.venueTabs a[aria-current=page]{background:var(--tint);border-color:var(--accent-ink);color:var(--accent-ink)}
+.venueTabs a[aria-current=page]{background:var(--selected);border-color:var(--selected);color:var(--black)}
 @container workspace (max-width:920px){
   .upload{grid-template-columns:1fr auto}
   .upload label:has(input[type=file]){grid-column:1/-1}

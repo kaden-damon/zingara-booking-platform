@@ -19,7 +19,7 @@ import {zones,type Actor,type Show,type Zone} from './common';
 import {compAllocationHistory,verifyComplimentary} from './comp-proof';
 
 export const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const stale='The performance changed. Review current availability.';
+const stale='The show changed. Review current availability.';
 export function compShow(user:Actor,id:number,exclude=0){
   const row=db().prepare(`SELECT id,venue,date,time,status,buyout,${calendarRevisionSql} revision,
     ${effectivePricingSql()} pricing FROM shows WHERE id=?`).get(id) as unknown as Show&{pricing:string}|undefined;

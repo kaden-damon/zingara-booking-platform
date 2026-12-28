@@ -185,9 +185,9 @@ export function saveComp(access:Access,body:Record<string,unknown>){
       return {ref:String(prior.target),replay:true};
     }
     const performance=compShow(access.user,show);
-    expectInput(performance.version===body.version&&performance.eligible,'Review this performance before continuing.',409);
+    expectInput(performance.version===body.version&&performance.eligible,'Review this show before continuing.',409);
     expectInput(action==='cancel'||!performance.fullOnly,
-      'This performance requires full payment. Complimentary bookings are not available.',409);
+      'This show requires full payment. Complimentary bookings are not available.',409);
     return action==='create'?create(access,body,performance,fingerprint,allocations):revise(access,body,performance,fingerprint,allocations);
   },guard);
 }

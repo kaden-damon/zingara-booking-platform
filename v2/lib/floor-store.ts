@@ -146,7 +146,7 @@ export function referencePosition(code:string) {
 
 export function floorVenue(show:number) {
   const performance=db().prepare('SELECT venue,status FROM shows WHERE id=?').get(show);
-  if(!performance || ['archived','venue_closure'].includes(String(performance.status)))throw new FloorError('Performance unavailable.',404);
+  if(!performance || ['archived','venue_closure'].includes(String(performance.status)))throw new FloorError('Show unavailable.',404);
   return String(performance.venue);
 }
 
@@ -165,7 +165,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   const canSeat=ownParty!==undefined||staffShow(staff,'bookings:manage',show);
   const store = db();
   const performance = store.prepare('SELECT status, buyout, date, venue FROM shows WHERE id=?').get(show);
-  if (!performance) throw new FloorError('Performance unavailable.',404);
+  if (!performance) throw new FloorError('Show unavailable.',404);
   const revision = Number(store.prepare('SELECT max(revision) AS n FROM floor_changes WHERE show_id=?').get(show)?.n ?? 0);
   const rows = store.prepare(`
     SELECT t.*,p.x,p.y,p.r,p.note,p.assignment,u.kind,u.members,s.kind shape,s.width,s.height,c.booking_id setOwner FROM tables t
@@ -495,7 +495,7 @@ function applyCommand(staff:Actor,request:Command,review?:{digest:string;snapsho
   }
   for (const edit of edits) {
     const unit = byId.get(edit.id);
-    if (!unit) throw new FloorError('Table unavailable for this performance.',409);
+    if (!unit) throw new FloorError('Table unavailable for this show.',409);
     before.push(editOf(unit));
     if (edit.assignment!==null && edit.assignment!==unit.assignment) {
       const id=edit.assignment;
@@ -857,7 +857,7 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
   if(special&&(!staffOperation||comp||destination===null||!staffShow(actor,'bookings:reconcile',destination)||
     !isInternalShowApprovalReasonValid(restrictedReason)||normalizeInternalShowApprovalReason(restrictedReason)!==restrictedReason||
     /\p{Cc}/u.test(restrictedReason)||!store.prepare("SELECT 1 FROM shows WHERE id=? AND status='special_event' AND buyout=0").get(destination)))
-    throw new FloorError('Authorised management approval is required for this performance.',403);
+    throw new FloorError('Authorised management approval is required for this show.',403);
   if(comp){
     if(destination!==null||before.status!=='confirmed'||
       store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status='checked_in'").get(id))

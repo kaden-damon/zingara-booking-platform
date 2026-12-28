@@ -5,8 +5,8 @@
 .preferences summary svg,.mailbox svg{color:var(--muted);flex:none}
 .mailbox,.reviewBoard{align-items:start}
 .mailbox>div:first-child>div[data-selected=true],.reviewBoard div[data-selected=true]{
-  box-shadow:inset 3px 0 var(--accent-ink);
-  background:color-mix(in srgb,var(--accent) 6%,var(--panel));
+  box-shadow:inset 3px 0 var(--selected);
+  background:var(--soft);
 }
 .mailbox .entry{display:flex;align-items:center;gap:14px;justify-content:space-between}
 .entry>div:first-child{min-width:0;flex:1 1 220px}
@@ -14,8 +14,9 @@
 .entry[data-selected=true] b{color:var(--accent-ink)}
 .entry small{margin-top:5px}
 .mailbox .entry [data-state]{color:var(--muted);font-weight:650}
-.mailbox .entry [data-state=failed]{color:var(--danger)}
-.mailbox .entry [data-state=delivered]{color:var(--success)}
+.mailbox .entry [data-state=failed]{--signal:var(--danger)}
+.mailbox .entry [data-state=delivered]{--signal:var(--success)}
+.mailbox .entry [data-state]::before{content:"";display:inline-block;background:var(--signal,var(--unavailable));width:7px;height:7px;margin-right:5px;border-radius:50%}
 .split article{position:sticky;top:calc(var(--header) + 14px);scroll-margin-top:calc(var(--header) + 14px);max-height:calc(100dvh - var(--header) - 28px);overflow:auto}
 .split article h2{overflow-wrap:anywhere}
 .split .content{border-block:1px solid var(--line);padding-block:16px;line-height:1.7}
@@ -55,5 +56,5 @@
 }
 .stars{display:flex;align-items:center;gap:4px;background:var(--bg);padding:7px 10px;border-radius:var(--radius);border:1px solid var(--line)}
 .stars label{cursor:pointer;white-space:nowrap}
-.stars:has(:checked){border-color:var(--accent-ink);background:var(--tint)}
+.stars:has(:checked){border-color:var(--selected);background:var(--selected);color:var(--black)}
 .stars:has(:checked) label{color:var(--accent-ink)}

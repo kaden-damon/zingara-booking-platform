@@ -18,7 +18,7 @@ export function PerformanceForm(props:Props){
   const [busy,setBusy]=useState(false);
   const show=props.action==='create'?null:props.show;
   const prices=props.action==='pricing'?props.configuration.prices:null;
-  const title=action==='create'?'Add performance':action==='schedule'?'Schedule and status':'Prices and payment policy';
+  const title=action==='create'?'Add show':action==='schedule'?'Schedule and status':'Prices and payment policy';
   function prepare(form:FormData){
     setError('');
     const identity={action,request:crypto.randomUUID(),...(show?{show:show.id,revision:show.revision}:{venue:String(form.get('venue'))})};
@@ -42,7 +42,7 @@ export function PerformanceForm(props:Props){
     try{
       const response=await fetch('/api/calendar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(review.body)});
       const result=await response.json();
-      if(!response.ok){setError(result.error||'Refresh and review the performance.');setBusy(false);return;}
+      if(!response.ok){setError(result.error||'Refresh and review the show.');setBusy(false);return;}
       const target=new URL(window.location.href);
       target.searchParams.set('show',String(result.show));
       target.searchParams.set('month',result.date.slice(0,7));
@@ -55,16 +55,16 @@ export function PerformanceForm(props:Props){
     <summary><b>{title}</b></summary>
     <div hidden={!!review}>
       <form className={w.fields+' '+c.configure} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
-        {props.action==='create' && <label>Performance venue<select name="venue" className="field">
+        {props.action==='create' && <label>Show venue<select name="venue" className="field">
           {props.venues.map(v=><option key={v} value={v}>{venues[v]}</option>)}
         </select></label>}
         {props.action!=='pricing'?<>
-          <label>Performance date<input name="date" required type="date" className="field" defaultValue={show?.date}/></label>
+          <label>Show date<input name="date" required type="date" className="field" defaultValue={show?.date}/></label>
           <label>Local time<input name="time" required type="time" className="field" defaultValue={show?.time}/></label>
-          {show?<label>Performance status<select name="status" className="field" defaultValue={show.status}>
+          {show?<label>Show status<select name="status" className="field" defaultValue={show.status}>
             <option value="active">Active</option><option value="inactive">Inactive</option>
             <option value="sold_out">Sold out</option><option value="blackout">Blackout</option>
-          </select></label>:<p className={s.sub}>New performances start inactive.</p>}
+          </select></label>:<p className={s.sub}>New shows start inactive.</p>}
         </>:<>
           <label>Pricing<select name="enabled" className="field" defaultValue={prices?.enabled?'yes':'no'}>
             <option value="no">Venue prices</option><option value="yes">Custom prices</option>
@@ -84,7 +84,7 @@ export function PerformanceForm(props:Props){
     </div>
     {review && <div className={s.form}>
       {review.lines.map(line=><p key={line}>{line}</p>)}
-      <div className={s.actions}><button className="primary" disabled={busy} onClick={commit}>{busy?'Saving…':'Save performance'}</button>
+      <div className={s.actions}><button className="primary" disabled={busy} onClick={commit}>{busy?'Saving…':'Save show'}</button>
         <button className="secondary" disabled={busy} onClick={()=>{setError('');setReview(null);}}>Back to edit</button></div>
     </div>}
     {error && <p className={s.error} role="alert">{error}</p>}

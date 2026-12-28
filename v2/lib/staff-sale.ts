@@ -32,7 +32,7 @@ import {assertPublicAvailable,assertStaffAvailable} from './maintenance';
 import {assertShow,assertStaff,staffAuthority} from './staff';
 import {saleActor,saleDigest,verifyStaffSale} from './staff-sale-proof';
 
-const stale='The booking or performance changed. Review it again.';
+const stale='The booking or show changed. Review it again.';
 const check='Check the guest details, seating and payment choice.';
 export function changeStaffSale(access:Access,value:unknown){
   expectInput(value&&typeof value==='object'&&!Array.isArray(value),check);
@@ -89,8 +89,8 @@ export function changeStaffSale(access:Access,value:unknown){
     const linked=resolveSaleCustomer(user,show,customer,customerId,customerStamp);
     const performance=corporateShow(user,show,0,true);
     const rate=resolveStaffPrice(user,performance,rateKey,allocations,guests,code);
-    expectInput(performance.direct,'Select an eligible future performance.',409);
-    expectInput(performance.restricted===!!approval,'Check the management approval reason for this performance.',409);
+    expectInput(performance.direct,'Select an eligible future show.',409);
+    expectInput(performance.restricted===!!approval,'Check the management approval reason for this show.',409);
     const config=settings();
     expectInput(performance.review.reduce((n,r)=>n+r.guests,0)+guests<=getConfiguredVenueGuestCapacity(config),'Not enough seats remain.',409);
     const limited=guests===2&&performance.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;

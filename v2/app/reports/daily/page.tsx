@@ -42,7 +42,7 @@ export default async function Daily({searchParams}:{searchParams:Promise<Record<
         ['Applied by cutoff',cash(payments.successfulApplied)],['Confirmed',summary.confirmed],['Pending payment',summary.pending],
         ['Cancelled',summary.cancelled],['Outstanding',cash(summary.outstanding)]]}/>
       {show&&seating&&<div className={s.tiles}>
-        <div className={s.tile}><span>Highest value performance</span><strong>{show.performanceDate} · {show.performanceTime}</strong>
+        <div className={s.tile}><span>Highest value show</span><strong>{show.performanceDate} · {show.performanceTime}</strong>
           <span>{show.location} · {cash(show.grossValue)}</span></div>
         <div className={s.tile}><span>Highest value seating</span><strong>{seating.zone}</strong>
           <span>{seating.pax} guests · {cash(seating.grossValue)}</span></div>

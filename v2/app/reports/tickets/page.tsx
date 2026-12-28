@@ -61,7 +61,7 @@ export default async function TicketSales({searchParams}:{searchParams:Promise<R
         <h2>Booking detail</h2>
         <div className={s.list+' '+s.tabular}><table aria-label="Booking detail">
           <thead><tr><th>Sale date</th><th>Booking</th><th>Customer / Company</th><th>Venue</th><th>Type</th>
-            <th>Payment</th><th>Tickets</th><th>Value</th><th>Paid</th><th>Outstanding</th><th>Performance</th></tr></thead>
+            <th>Payment</th><th>Tickets</th><th>Value</th><th>Paid</th><th>Outstanding</th><th>Show</th></tr></thead>
           <tbody>{report.rows.map(row=><tr key={row.bookingReference}>
             <td>{row.saleDate}</td><td>{manage?<Link prefetch={false} className={s.link}
               href={'/bookings?'+new URLSearchParams({q:row.bookingReference,selected:row.bookingReference})}>{row.bookingReference}</Link>:row.bookingReference}</td>

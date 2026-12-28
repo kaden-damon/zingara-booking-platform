@@ -57,7 +57,7 @@ export function managementAnalytics(access:Access,input:unknown){
       ORDER BY date,time,id`).all(JSON.stringify(permitted)).map(row=>({id:String(row.id),date:String(row.date),
       time:String(row.time),venue:row.venue as Venue,status:row.status==='sold-out'?'sold_out':String(row.status),name:''}));
     expectInput(!filters.performanceId||options.some(s=>s.id===filters.performanceId&&locations.includes(s.venue)),
-      'Choose a performance at the selected venue.');
+      'Choose a show at the selected venue.');
     const shows=options.filter(s=>locations.includes(s.venue)&&(!filters.performanceId||s.id===filters.performanceId)&&
       (!filters.performanceFrom||s.date>=filters.performanceFrom)&&(!filters.performanceTo||s.date<=filters.performanceTo)&&
       (!filters.dayOfWeek.length||filters.dayOfWeek.includes(getShowWeekday(s.date))));

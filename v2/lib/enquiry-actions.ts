@@ -72,7 +72,7 @@ function matchedOrder(row:Case,reference:string){
       AND NOT EXISTS(SELECT 1 FROM enquiry_cases c WHERE c.booking=b.id)
       AND EXISTS(SELECT 1 FROM events booked JOIN events promoted ON promoted.target=w.ref AND promoted.action='enquiry.promote'
         WHERE booked.target=b.ref AND booked.action='booking.created' AND booked.id>promoted.id)`).get(row.ref,reference,row.show);
-  expectInput(result,'No matching confirmed booking was found for this guest and performance.',409);
+  expectInput(result,'No matching confirmed booking was found for this guest and show.',409);
   return Number(result.id);
 }
 export function updateEnquiry(access:Access,input:Input,now=Date.now()){
@@ -112,7 +112,7 @@ export function updateEnquiry(access:Access,input:Input,now=Date.now()){
       expectInput(note,'Add a note.');
     }else if(wait&&action==='promote'){
       expectInput(status==='waiting'&&!row.buyout&&!['archived','venue_closure','cancelled','special_event'].includes(row.state)&&
-        Date.parse(row.date+'T'+row.time.slice(0,5)+':00+02:00')>now,'This performance cannot accept promotions.',409);
+        Date.parse(row.date+'T'+row.time.slice(0,5)+':00+02:00')>now,'This show cannot accept promotions.',409);
       status='promoted';
       db().prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(NULL,'waitlist-promotion',?)")
         .run(JSON.stringify({ref,show:row.show}));

@@ -39,10 +39,10 @@ function parse(user:Actor,input:unknown){
   if(venue!=='all')assertStaff(user,'analytics:read',venue);
   const selected=venue==='all'&&permitted.length===1?permitted[0]:venue;
   if(performanceId){
-    expectInput(/^[1-9]\d*$/.test(performanceId)&&Number.isSafeInteger(Number(performanceId)),'Select a performance.');
+    expectInput(/^[1-9]\d*$/.test(performanceId)&&Number.isSafeInteger(Number(performanceId)),'Select a show.');
     assertShow(user,'analytics:read',Number(performanceId));
     expectInput(selected==='all'||db().prepare('SELECT venue FROM shows WHERE id=?').get(Number(performanceId))?.venue===selected,
-      'Choose a performance at the selected venue.');
+      'Choose a show at the selected venue.');
   }
   const filters:TicketSalesFilters={from,to,venue:selected,bookingType,paymentStatus,performanceId};
   return {permitted,filters,ranges,venues:selected==='all'?permitted:[selected],page:Number(page),pageSize:Math.min(100,Number(pageSize))};
@@ -111,7 +111,7 @@ function snapshot({filters,venues}:ReturnType<typeof parse>){
       corporateRequestId:row.corporate?String(row.corporate):null,customerName:String(row.name).trim()||'Not recorded',
       guestCount:Number(row.guests),zoneEntitlements:JSON.parse(String(row.entitlements)),
       venue:row.venue as Venue,showId:String(row.show_id),showDate:String(row.date),showTime:String(row.time),
-      showName:'Performance',paymentStatus:String(row.payment),totalAmount:Number(row.total)/100,
+      showName:'Show',paymentStatus:String(row.payment),totalAmount:Number(row.total)/100,
       amountPaid:Number(row.paid)/100,balanceOutstanding:Number(row.balance)/100});
   }
   const report=buildTicketSalesReport({bookings,buyouts,filters});
@@ -167,7 +167,7 @@ export async function ticketSalesExport(access:Access,input:unknown){
     summary.addRows([['Unpaid entitlements excluded',report.excluded.unpaidTicketEntitlements],
       ['Buyouts without ticket evidence excluded',report.unsupportedBuyouts],
       ['Booking type',report.filters.bookingType],['Payment status',report.filters.paymentStatus],
-      ['Performance',report.filters.performanceId||'All'],['Sale time','SAST']]);
+      ['Show',report.filters.performanceId||'All'],['Sale time','SAST']]);
     if(report.mixed.complimentary)summary.addRows([
       ['Paid tickets in mixed sales',report.mixed.paid],['COMP tickets in mixed sales',report.mixed.complimentary]]);
     return {name:ticketSalesFilename(report),bytes:new Uint8Array(await book.xlsx.writeBuffer())};

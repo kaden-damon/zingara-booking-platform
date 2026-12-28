@@ -10,6 +10,8 @@ import {type CorporatePreference} from './corporate-request';
 import {performancePhrase} from './experience-phrase';
 import { ageRestrictionPolicy } from '@/lib/ageRestrictionPolicy';
 import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@/lib/experienceTimes';
+import {palette} from './palette';
+import {showWording} from './show-wording';
 import { getGuestPaymentDisclosures, getGuestVenueInclusions, isStandardPaymentDisclosure, standardPaymentAndGratuity } from '@/lib/guestDisclosures';
 import { getCommunicationTemplate, getShowLocationOption, renderCommunicationTemplate, type DemoBooking } from '@/lib/zingaraDemo';
 import { settings } from './availability';
@@ -100,7 +102,7 @@ export function privateMessageLink(kind:string,line:string){
 
 function anchor(line:Action){
   if(!line.url.startsWith(origin+'/')||new URL(line.url).origin!==origin)throw Error('Invalid message link.');
-  return '<a href="'+escape(line.url)+'" style="color:#ffda33">'+escape(line.htmlLabel??line.label)+'</a>';
+  return '<a href="'+escape(line.url)+'" style="color:'+palette.yellow+'">'+escape(line.htmlLabel??line.label)+'</a>';
 }
 
 export function format(to:string,subject:string,body:Line[],options:Presentation={}){
@@ -109,12 +111,12 @@ export function format(to:string,subject:string,body:Line[],options:Presentation
   const htmlLines=[...(options.htmlBody??body),...age,...(options.cta?[options.cta]:[])].map(line=>
     typeof line==='string'?escape(line).replaceAll('\n','<br>'):anchor(line));
   const legal = [['Terms & Conditions','terms-and-conditions'],['Booking Terms','booking-terms'],['Booking & Cancellation Policy','booking-and-cancellation-policy'],['Privacy Policy','privacy-policy']]
-    .map(([label,slug])=>'<a style="color:#ffda33" href="'+origin+'/book?policy='+slug+'">'+escape(label)+'</a>').join(' · ');
+    .map(([label,slug])=>'<a style="color:'+palette.yellow+'" href="'+origin+'/book?policy='+slug+'">'+escape(label)+'</a>').join(' · ');
   const security = 'This email and any ticket, QR code or secure booking link contained in it are intended for the recipient and should not be shared or forwarded. Tickets and QR codes may provide access to the event and should be kept secure.';
   // Only links built here are interactive. All rendered template values are plain text.
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'+
-    '<body style="background:#101114;color:#fff;font:15px/1.6 Arial,sans-serif;overflow-wrap:anywhere"><main data-zingara-customer-email="true" style="max-width:620px;margin:auto;padding:22px">'+
-    '<strong style="color:#ffda33">ZINGARA<br>THE ROYAL COUNTESS</strong><br><h1 style="font-size:22px">'+escape(options.heading??subject)+'</h1>'+
+    '<body style="background:'+palette.black+';color:'+palette.white+';font:15px/1.6 Arial,sans-serif;overflow-wrap:anywhere"><main data-zingara-customer-email="true" style="max-width:620px;margin:auto;padding:22px">'+
+    '<strong style="color:'+palette.yellow+'">ZINGARA<br>THE ROYAL COUNTESS</strong><br><h1 style="font-size:22px">'+escape(options.heading??subject)+'</h1>'+
     htmlLines.join('<br>')+'<br><hr><small>'+(options.includeSecurityNotice===false?'':security+'<br>')+legal+
     '<br>© '+new Date().getFullYear()+' House of Zingara. All rights reserved.</small></main></body></html>';
   return {from:{...from},to,subject,message,html};
@@ -133,7 +135,7 @@ function secretList(summary:Summary,customer:DemoBooking['customer']){
     "YOU'RE ON THE LIST!",'A little Zingara magic might be coming your way…','',
     'The tent may be full, but who says the show is over?','',
     "We've received your request to join us, and our Box Office team is seeing whether we can work a little magic and find you a place at the table!",'',
-    'YOUR SECRET GUEST LIST REQUEST','Performance: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
+    'YOUR SECRET GUEST LIST REQUEST','Show: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
     'WHAT HAPPENS NEXT?','',
     "Our Box Office team will review your request. If we can accommodate you, we'll be in touch using the contact details you provided.",'',
     'Keep an eye on your inbox (and your phone) — you never know when a little magic might come knocking!','',
@@ -149,7 +151,7 @@ function staffListNotice(ref:string,summary:Summary,customer:DemoBooking['custom
   return {...format('Box Office · '+venues[summary.venue],label+' · '+customer.name,[
     summary.secret?'A guest has joined The Secret Guest List.':'A guest has joined the Waitlist.','',
     'Guest: '+customer.name,'Mobile: '+customer.phone,'Email: '+customer.email,'Venue: '+summary.venue,
-    'Performance: '+performance,'Guests: '+summary.guests,'Preferred seating: '+(summary.section||'Any eligible seating section'),
+    'Show: '+performance,'Guests: '+summary.guests,'Preferred seating: '+(summary.section||'Any eligible seating section'),
     'Enquiry source: '+label,'Reference: '+ref,
   ],withoutNotices),replyTo:customer.email};
 }
@@ -183,7 +185,7 @@ function waitlist(summary:Summary, customer:DemoBooking['customer']) {
     "YOU'RE ON THE WAITLIST!",'A little Zingara magic might still be on the way…','',
     'Hello '+customer.name+',','',
     "We've received your Waitlist enquiry. Our Box Office team will contact you if suitable seating becomes available.",'',
-    'YOUR WAITLIST ENQUIRY','Performance: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
+    'YOUR WAITLIST ENQUIRY','Show: '+performance,'Venue: '+venues[summary.venue],'Number of guests: '+summary.guests,'',
     'WHAT HAPPENS NEXT?','',
     'Box Office will review your request and contact you using the details you provided if suitable seating becomes available.','',
     'The Zingara Team','','LEGAL NOTICE',
@@ -277,7 +279,7 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-rese
   if (!times) throw new Error('Guest schedule unavailable.');
   const notices = paymentNotices();
   const location = getShowLocationOption(venue);
-  const inclusions = getGuestVenueInclusions(venue);
+  const inclusions = getGuestVenueInclusions(venue).map(showWording);
   if (kind==='pre-show') {
     const nye = reminderExperience(venue,date);
     const attendance = ticketUrl+'&show='+showId+'&attendance=';
@@ -289,7 +291,7 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-rese
     ];
     const actions=[{label:'YES - ATTENDING',url:attendance+'confirmed'},{label:'NO - NOT ATTENDING',url:attendance+'declined'}];
     const details=[
-      'YOUR BOOKING','Booking reference: '+ref,'Performance: '+displayed+' at '+(nye?'20:00':times.showStarts),
+      'YOUR BOOKING','Booking reference: '+ref,'Show: '+displayed+' at '+(nye?'20:00':times.showStarts),
       'Venue: '+location.label,'Guests: '+row.guests,'Seating zone: '+booking.zoneTitle,
       ...(nye?.schedule ?? getCustomerExperienceScheduleRows(times).map(([key,value])=>key+': '+value)),
       {label:'Digital ticket',htmlLabel:'OPEN DIGITAL TICKET',url:ticketUrl},'YOUR EXPERIENCE INCLUDES',...(nye?.inclusions??inclusions),

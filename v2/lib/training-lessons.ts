@@ -10,7 +10,7 @@ import {money} from './common';
 type Lesson={id:string;title:string;version:string;steps:GuidedTrainingStep[]};
 const tour:Lesson={id:'welcome',title:'Getting started',version:latestStaffTourVersion+'-isolated-1',
   steps:[
-    {key:'guide',controlId:'guide',instruction:'Quick Start shows the tools available to your role. Check the venue and performance before working on a booking.'},
+    {key:'guide',controlId:'guide',instruction:'Quick Start shows the tools available to your role. Check the venue and show before working on a booking.'},
     {key:'issues',controlId:'issues',instruction:'Open Staff issues to report a problem. Describe the steps and remove personal details from any evidence.'},
     {key:'training',controlId:'training',instruction:'Practise with fictional details. Review your training register to confirm understanding or request further training.'},
   ]};

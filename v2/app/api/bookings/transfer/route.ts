@@ -22,7 +22,7 @@ async function handle(request:Request){
     const bytes=await boundedBytes(request,8192);
     let body;
     try{body=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes))}catch{body=null}
-    expectInput(body&&typeof body==='object'&&!Array.isArray(body),'Choose a performance.');
+    expectInput(body&&typeof body==='object'&&!Array.isArray(body),'Choose a show.');
     return Response.json(transferBooking(access,body),{headers:{'Cache-Control':'private, no-store'}});
   }catch(error){
     if(error instanceof FloorError)return Response.json({error:error.message},{status:error.status});

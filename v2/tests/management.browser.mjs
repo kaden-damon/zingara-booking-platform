@@ -15,7 +15,7 @@ export async function managementCheck(page,qa){
   };
   await open();
   await click('Move Booking');
-  const list=main.getByRole('combobox',{name:'New Performance'});
+  const list=main.getByRole('combobox',{name:'New Show'});
   await list.waitFor();
   const options=await list.locator('option').evaluateAll(nodes=>nodes.map(n=>Number(n.value)).filter(Boolean));
   const destination=options.find(id=>id!==show&&qa.prepare('SELECT date FROM shows WHERE id=?').get(id).date>='2027-01-08');

@@ -14,7 +14,7 @@ import { Journey, Confirmation, Attendance, BookingSearch } from './journey';
 import {qaFunnelVersion} from '../../lib/website-events';
 import s from './book.module.css';
 
-export const metadata = { title: 'Book your evening · Zingara' };
+export const metadata = { title: 'Step Into Zingara' };
 
 export default async function Book({searchParams}: {searchParams: Promise<Record<string,string | string[] | undefined>>}) {
   const user = await requireActor();
@@ -57,7 +57,7 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
     const empty=!orders.length&&!query.ref;
     const bookingLink=venue?'/book?venue='+venue:'/book';
     return <article className={s.document+' '+s.directory}>
-      {!empty&&<Link className={s.back} href={bookingLink}><ArrowLeft size={16}/> Book your evening</Link>}
+      {!empty&&<Link className={s.back} href={bookingLink}><ArrowLeft size={16}/> Book</Link>}
       <h1>My bookings</h1>
       <div className={s.library}>
         <div>
@@ -77,7 +77,7 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
           {empty&&<div className={s.empty}>
             <Ticket size={28} aria-hidden/>
             <p>No bookings yet.</p>
-            <Link className="secondary" href={bookingLink}>Book your evening <ArrowRight size={16} aria-hidden/></Link>
+            <Link className="secondary" href={bookingLink}>Book <ArrowRight size={16} aria-hidden/></Link>
           </div>}
           {orders.map(({ref,summary,status}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
             <span><b>{venues[summary.venue]} · <span className="nowrap">{showDate(summary.date)}</span></b>

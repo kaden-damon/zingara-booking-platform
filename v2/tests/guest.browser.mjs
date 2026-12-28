@@ -25,7 +25,7 @@ async function prepareGuest(page,promotion) {
   // On subsequent runs prove the suggested alternative can actually be purchased.
   const golden = main.getByRole('button',{name:/Golden Circle/});
   if(await golden.isDisabled()) await main.getByRole('button',{name:/^Try /}).click();
-  await main.getByText('Your ticket includes: A welcome drink and canapés on arrival. A decadent 3-course dinner and a 2½-hour performance experience.',{exact:true}).waitFor();
+  await main.getByText('Your ticket includes: A welcome drink and canapés on arrival. A decadent 3-course dinner and a 2½-hour show experience.',{exact:true}).waitFor();
   await golden.click();
   await button('Continue').click();
   await main.getByLabel('First name').fill('Pat');
@@ -69,7 +69,7 @@ async function prepareGuest(page,promotion) {
 export async function purchaseWithPromo(page,code,discountCents){
   const {main,api,quote}=await prepareGuest(page,{code,discount:discountCents});
   await main.getByText('Discount',{exact:true}).waitFor();
-  const order=await api(main.getByRole('button',{name:quote.summary.total?/^Pay /:'Confirm Booking'}));
+  const order=await api(main.getByRole('button',{name:quote.summary.total?/^Pay /:/^Book$/}));
   assert.equal(order.total,308000-discountCents);
   assert.equal(order.promoCode,code);
   await main.getByRole('heading',{name:'Booking confirmed'}).waitFor();
@@ -234,8 +234,8 @@ export async function guestRecoveryCheck(page,qa) {
     ['booking-confirmation','payment-received']);
   assert.equal(qa.prepare('SELECT count(*) n FROM receipts WHERE booking_id=? AND amount=? AND fee=?').get(booking.id,booking.paid,quote.summary.fee).n,1);
   assert.equal(qa.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.created'").get(placed.ref).n,1);
-  await main.getByRole('link',{name:'Book another evening'}).click();
-  await main.getByRole('heading',{name:'Book your evening'}).waitFor();
+  await main.getByRole('link',{name:'Book',exact:true}).click();
+  await main.getByRole('heading',{name:'Step Into Zingara'}).waitFor();
   assert.deepEqual(counts(),before.map((n,i)=>n+[1,1,2,2][i]));
 }
 

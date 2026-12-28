@@ -75,7 +75,7 @@ export function nextPerformance(actor:Actor,venue:Venue,now=new Date()){
       AND status IN ('active','sold_out','sold-out','special_event') ORDER BY date,time,id LIMIT 1`).get(venue,day,day,time);
     if(!row)return null;
     const show=performanceById(Number(row.id),now);
-    expectInput(show&&show.venue===venue,'Performance unavailable.',404);
+    expectInput(show&&show.venue===venue,'Show unavailable.',404);
     const ids=[String(show.id)];
     const rows=demand(ids,activeClaim(now.getTime()));
     const provisional=store.prepare("SELECT count(*) n,coalesce(sum(guests),0) guests FROM bookings WHERE show_id=? AND archived=0 AND status='new'").get(show.id)!;
@@ -91,12 +91,12 @@ export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:st
   expectInput(allowed.length && (venue==='all'||allowed.includes(venue as Venue)),'Calendar access is restricted.',403);
   const selection=venue==='all'?allowed:[venue];
   const show=input.show===undefined?null:Number(input.show);
-  expectInput(show===null||Number.isSafeInteger(show),'Select a performance.');
+  expectInput(show===null||Number.isSafeInteger(show),'Select a show.');
   const store=db();
   store.exec('BEGIN');
   try{
     const target=show===null?null:store.prepare('SELECT date,venue FROM shows WHERE id=?').get(show);
-    expectInput(show===null||target&&selection.includes(String(target.venue)),'Performance unavailable.',404);
+    expectInput(show===null||target&&selection.includes(String(target.venue)),'Show unavailable.',404);
     const month=input.month??String(target?.date??today()).slice(0,7);
     expectInput(/^\d{4}-(0[1-9]|1[0-2])$/.test(month),'Choose a valid calendar month.');
     const rows=store.prepare(`SELECT ${showFields} FROM shows WHERE venue IN (SELECT value FROM json_each(?))
@@ -105,7 +105,7 @@ export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:st
     const filtered=rows.filter(s=>status==='all'||status===s.status);
     const chosen=show===null?filtered.find(s=>Date.parse(s.date+'T'+s.time+':00+02:00')>=Date.now())??filtered[0]:
       filtered.find(s=>s.id===show);
-    expectInput(show===null || chosen,'The performance does not match this calendar.',404);
+    expectInput(show===null || chosen,'The show does not match this calendar.',404);
     const ids=filtered.map(s=>String(s.id));
     const observed=new Date(),claim=activeClaim(observed.getTime());
     const global=store.prepare(`SELECT count(*) n,coalesce(sum(guests),0) guests,coalesce(sum(total),0) total,
@@ -157,17 +157,17 @@ export function changePublicZone(access:Access,input:Record<string,unknown>){
     typeof zone==='string'&&Object.hasOwn(zones,zone)&&typeof open==='boolean'&&
     typeof request==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(request)&&
     (input.reason===undefined||typeof input.reason==='string')&&reason.length<=500&&!reason.includes(String.fromCharCode(0))&&
-    Object.keys(input).every(k=>['show','zone','open','revision','request','reason'].includes(k)),'Check the performance and sales control.');
+    Object.keys(input).every(k=>['show','zone','open','revision','request','reason'].includes(k)),'Check the show and sales control.');
   const store=db();
   const fingerprint=createHash('sha256').update(JSON.stringify([access.user.id,show,zone,open,revision,reason])).digest('hex');
   return atomic(()=>{
     assertShow(access.user,'settings:manage',show);
     const row=store.prepare('SELECT '+showFields+' FROM shows WHERE id=?').get(show) as unknown as Row;
-    expectInput(row&&Object.hasOwn(venues,row.venue)&&canChange(access.user,row),'This performance cannot be changed.',409);
+    expectInput(row&&Object.hasOwn(venues,row.venue)&&canChange(access.user,row),'This show cannot be changed.',409);
     expectInput(getEnabledSeatingZones(settings()).some(z=>z.id===zone),'This seating area is unavailable.',409);
     const previous=store.prepare(`SELECT id,json_extract(data,'$.fingerprint') fingerprint FROM events
       WHERE action IN ('show.zone-sales-closed','show.zone-sales-reopened') AND json_extract(data,'$.request')=?`).get(request);
-    const stale='Sales controls changed. Refresh this performance and review again.';
+    const stale='Sales controls changed. Refresh this show and review again.';
     if(previous){
       expectInput(previous.fingerprint===fingerprint&&previous.id===row.revision,stale,409);
       return {revision:row.revision,open,replay:true};

@@ -38,11 +38,12 @@ a.row{transition:background-color .15s}a.row:hover{background:var(--soft)}
 .wrap label:has(>input:is([type=checkbox],[type=radio])){display:flex;align-items:center;gap:10px;cursor:pointer;min-height:var(--control,38px)}
 .wrap textarea{resize:vertical}
 .actions,.tools{justify-content:flex-start;gap:8px}
-.actions a[aria-current],.pill{color:var(--accent-ink)}
+.actions a[aria-current]{background:var(--selected);color:var(--black)}
+.pill{color:var(--ink)}
 .tools{align-items:end}
 .tools>*{min-width:0;max-width:100%;flex:1 1 145px}.tools button,.tools a{flex:0 1 auto}
 .tools input[type=search],.tools label:has(input[type=search]){flex-grow:2;flex-basis:210px}
-.notice,.error,.ok{font-size:14px}.error{color:var(--danger)}.ok{color:var(--success)}
+.notice,.error,.ok{font-size:14px}.error{color:var(--ink)}.error:not([role=alert]){border-inline-start:3px solid var(--danger);padding-inline-start:8px}.ok{color:var(--ink);border-inline-start:3px solid var(--success);padding-inline-start:10px}
 .pill{display:inline-flex;align-items:center;padding:3px 8px;background:var(--tint);border-radius:var(--curve,20px);font-weight:750;font-size:12px;line-height:1.5}
 .tabular{min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border-radius:var(--radius);border:1px solid var(--line);scrollbar-width:thin}
 .tabular table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}

@@ -103,7 +103,7 @@ test('One active request per contact and performance, source filters and printin
   const approved=content.split('\n').slice(2,-1).map(line=>{
     const entry=line.trim().replace(/,$/,'');
     if(entry==='legalNotice')return legal;
-    if(entry.startsWith('`Performance:'))return 'Performance: '+new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
+    if(entry.startsWith('`Performance:'))return 'Show: '+new Intl.DateTimeFormat('en-ZA',{dateStyle:'full',timeStyle:'short',timeZone:'Africa/Johannesburg'})
       .format(new Date('2099-02-01T19:30+02:00'));
     if(entry.startsWith('`Venue:'))return 'Venue: Cape Town';
     if(entry.startsWith('`Number of guests:'))return 'Number of guests: 4';
@@ -138,9 +138,9 @@ test('Guest list entry, form and confirmations retain release copy',()=>{
   const source=['page.tsx','SecretGuestListPanel.tsx'].map(file=>readFileSync('../src/app/book/'+file,'utf8')).join('\n').replaceAll('&apos;',"'");
   for(const text of ['The Secret Guest List','Sold out? Not so fast… we might still have a trick up our sleeve.',"See If There's Room",
     "The tent may be full, but we might just have a trick up our sleeve. Tell us when you'd like to join the magic and how many seats you're after. We'll see if we can squeeze you in!",
-    "You're already on the list for this performance. We'll be in touch if room opens up.",
+    "You're already on the list for this show. We'll be in touch if room opens up.",
     "You're on the list. We'll be in touch if we can make a little magic happen."]){
-    assert.ok(source.includes(text));
+    assert.ok(source.includes(text.replace('this show.','this performance.')));
     assert.ok(target.includes(text));
   }
 });

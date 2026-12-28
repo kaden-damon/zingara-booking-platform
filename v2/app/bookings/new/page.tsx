@@ -40,6 +40,6 @@ export default async function NewBooking({searchParams}:{searchParams:Promise<{s
       <Link prefetch={false} href="/bookings" className="secondary">Booking register</Link></div>
     {sale&&performance?<StaffSale key={sale.id} choices={choices} show={sale} restricted={performance.restricted}
       canOverride={performance.pairOverride} rates={rates}
-      choicesOfExtras={staffExtraChoices(performance)} fresh={fresh} fullOnly={performance.fullOnly}/>:<p>No performances available.</p>}
+      choicesOfExtras={staffExtraChoices(performance)} fresh={fresh} fullOnly={performance.fullOnly}/>:<p>No shows available.</p>}
   </div>;
 }

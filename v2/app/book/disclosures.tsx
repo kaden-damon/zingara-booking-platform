@@ -8,7 +8,7 @@ export function PaymentTerms({heading,lines,className}:{heading:string;lines:str
 }
 
 export function CheckoutPayment({signed,fullOnly,className}:{signed:GuestInfo['notices'];fullOnly:boolean;className:string}){
-  const lines=fullOnly?['Full payment is required for this performance.',signed.nye]:[signed.online,signed.upfront,signed.contact];
+  const lines=fullOnly?['Full payment is required for this show.',signed.nye]:[signed.online,signed.upfront,signed.contact];
   return <PaymentTerms heading={signed.heading} lines={lines} className={className}/>;
 }
 

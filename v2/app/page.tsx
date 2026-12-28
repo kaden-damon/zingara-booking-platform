@@ -1,3 +1,4 @@
+import {offerSignal} from './availability-signal';
 import Link from 'next/link';
 import {ArrowRight, ArrowUpRight, CalendarDays, Armchair, Plus, ScanLine, UsersRound} from 'lucide-react';
 import {staffLinks} from '../lib/staff';
@@ -22,15 +23,15 @@ export default async function Home(){
     JOIN customers c ON b.customer_id=c.id WHERE b.archived=0 ORDER BY b.id DESC LIMIT 6`).all() as unknown as {ref:string;venue:Venue;date:string;name:string;guests:number;payment:string}[]);
   return <div className={s.wrap}>
     <div className={s.heading}>
-      <div><p className="eyebrow">Box Office</p><h1>Next performances</h1></div>
+      <div><p className="eyebrow">Box Office</p><h1>Next Shows</h1></div>
       <div className={s.actions}>
         <Link prefetch={false} href="/bookings/new" className="primary"><Plus size={17}/>New booking</Link>
       </div>
     </div>
     <div className={s.venues}>{next.map(({venue,data})=>{
       if(!data)return <section key={venue} className={s.panel}><h2>{venues[venue]}</h2>
-        {data===null?<p>No upcoming performances</p>:<p role="alert">Performance details are currently unavailable.</p>}
-        <Link className={s.forward} prefetch={false} href={'/calendar?venue='+venue}>Performance calendar <ArrowRight size={16}/></Link></section>;
+        {data===null?<p>No upcoming shows</p>:<p role="alert">Show details are currently unavailable.</p>}
+        <Link className={s.forward} prefetch={false} href={'/calendar?venue='+venue}>Show calendar <ArrowRight size={16}/></Link></section>;
       const {show,summary,financial,provisional}=data;
       const {id,date,time,offers}=show;
       const calendar='/calendar?venue='+venue+'&show='+id;
@@ -54,14 +55,17 @@ export default async function Home(){
               <p>{financial.deposits} verified checkout deposits <b className="money">{money(financial.depositTotal)}</b></p>
               {financial.partial&&<small>Receipts without a verified deposit type are excluded from that count.</small>}</>:
               <p role="alert">Receipt details are currently unavailable.</p>}
-            <Link className={s.forward} href={calendar} prefetch={false}>Performance calendar <ArrowRight size={16}/></Link>
+            <Link className={s.forward} href={calendar} prefetch={false}>Show calendar <ArrowRight size={16}/></Link>
           </div>
         </details>
         <div>
           <p className="eyebrow">{show.buyout?'Buyout':['sold_out','sold-out'].includes(show.status)?'Sold out':show.bookable?'Available seats':'Public bookings closed'}</p>
-          <div className={s.zones}>{offers.map(o=><div key={o.zone}>
-            <div className={s.strip}/><span>{o.name}</span><b data-open={o.open}>{o.open?o.remaining:'Closed'}</b>
-          </div>)}</div>
+          <div className={s.zones}>{offers.map(o=>{
+            const signal=offerSignal(show,o);
+            return <div key={o.zone}>
+              <div className={s.strip} data-availability={signal}/><span>{o.name}</span><b data-open={o.open}>{o.open?o.remaining:signal==='sold-out'?'Sold out':'Closed'}</b>
+            </div>;
+          })}</div>
         </div>
         <div className={s.footer}>
           <Link className={s.forward} prefetch={false} href={'/bookings?show='+id}>View bookings <ArrowRight size={16}/></Link>
@@ -71,7 +75,7 @@ export default async function Home(){
     })}</div>
     <div className={s.heading}><h2>Recent bookings</h2><Link href="/bookings" className={s.forward} prefetch={false}>All bookings <ArrowRight size={16}/></Link></div>
     <div className={s.list}>{!recent?<p role="alert">Recent bookings are unavailable.</p>:!recent.length?<p>No bookings yet.</p>:<>
-      <div className={s.labels} aria-hidden><span>Guest</span><span>Performance</span><span>Party size</span><span>Payment</span></div>
+      <div className={s.labels} aria-hidden><span>Guest</span><span>Show</span><span>Party size</span><span>Payment</span></div>
       {recent.map(b=><Link key={b.ref} prefetch={false} href={'/bookings?selected='+b.ref} className={s.recent}>
         <div><b>{b.name}</b><small>{b.ref}</small></div><div>{venues[b.venue]}<small>{showDate(b.date)}</small></div>
         <span aria-label={b.guests+' guests'}><UsersRound size={15}/> {b.guests}</span>

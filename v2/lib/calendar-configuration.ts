@@ -15,7 +15,7 @@ const select=`SELECT id,venue,date,time,status,buyout,${effectivePricingSql()} A
   FROM shows WHERE id=?`;
 function current(id:number){
   const row=db().prepare(select).get(id) as unknown as Performance;
-  expectInput(row,'Performance unavailable.',404);
+  expectInput(row,'Show unavailable.',404);
   return row;
 }
 function upcoming(row:Pick<Show,'date'|'time'>){
@@ -48,7 +48,7 @@ export function configuration(show:number){
     editableSchedule:reschedulable(currentRow)};
 }
 
-const stale='This performance changed. Refresh and check it before saving.';
+const stale='This show changed. Refresh and check it before saving.';
 function price(s:Performance,body:Record<string,unknown>){
   const {zonePrices,enabled,paymentPolicy}=body;
   expectInput(typeof enabled==='boolean' && (paymentPolicy==='standard'||paymentPolicy==='full-payment-only') &&
@@ -71,19 +71,19 @@ function schedule(input:Record<string,unknown>,venue:Venue,source?:Performance){
   const {date,time,status}=input;
   expectInput(typeof date==='string'&&validDate(date)&&typeof time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&
     typeof status==='string'&&['active','inactive','sold_out','blackout'].includes(status)&&upcoming({date,time}),
-    'Choose a future performance date, local time and status.');
+    'Choose a future show date, local time and status.');
   const store=db();
   const conflict=store.prepare("SELECT 1 FROM shows WHERE venue=? AND date=? AND time=? AND status<>'archived' AND id<>?")
     .get(venue,date,time,source?.id??-1);
-  expectInput(!conflict,'A performance already exists at this venue, date and time.',409);
+  expectInput(!conflict,'A show already exists at this venue, date and time.',409);
   if(source){
-    expectInput(reschedulable(source),'Only new, empty local performances can be rescheduled.',409);
+    expectInput(reschedulable(source),'Only new, empty local shows can be rescheduled.',409);
     const before={date:source.date,time:source.time,status:source.status,venue};
     store.prepare('UPDATE shows SET date=?,time=?,status=? WHERE id=?').run(date,time,status,source.id);
     return {show:source.id,before,current:{date,time,status,venue}};
   }
   // Keep new dates closed until their schedule and terms have been reviewed.
-  expectInput(status==='inactive','Create the performance closed before opening sales.');
+  expectInput(status==='inactive','Create the show closed before opening sales.');
   const show=Number(store.prepare(`INSERT INTO shows(venue,date,time,status,buyout,pricing,controls,allocation)
     VALUES(?,?,?,?,0,'{}','{}','{}')`).run(venue,date,time,status).lastInsertRowid);
   const stock=store.prepare(`INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override)
@@ -103,7 +103,7 @@ export function configurePerformance(access:Access,input:Record<string,unknown>)
     Object.keys(input).length===expected.length&&expected.every(k=>Object.hasOwn(input,k))&&
     (creating?typeof input.venue==='string'&&Object.hasOwn(venues,input.venue):
       typeof input.show==='number'&&Number.isSafeInteger(input.show)&&Number.isSafeInteger(revision)),
-    'Check the performance details.');
+    'Check the show details.');
   const fingerprint=createHash('sha256').update(JSON.stringify([access.user.id,input])).digest('hex');
   return atomic(()=>{
     const row=creating?undefined:current(Number(input.show));

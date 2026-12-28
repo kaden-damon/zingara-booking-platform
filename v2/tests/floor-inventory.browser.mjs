@@ -8,7 +8,7 @@ export async function floorInventoryCheck(page){
   assert.equal(calendar.status(),200);
   const shows=(await calendar.json()).performances;
   const show=shows.find(p=>p.date==='2098-10-16'&&p.status==='inactive'&&!p.buyout&&p.guests===0)?.id;
-  assert.ok(show,'Create the inactive fictional performance first');
+  assert.ok(show,'Create the inactive fictional show first');
   const side=page.locator('aside');
   const button=name=>page.getByRole('button',{name,exact:true});
   const open=async()=>{

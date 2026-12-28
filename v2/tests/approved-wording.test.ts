@@ -50,7 +50,7 @@ test('rendered checkout uses exact public and full-payment disclosures and unabr
   const signed=guestInfo().notices;
   const checkout=(fullOnly:boolean)=>section(renderToStaticMarkup(createElement(CheckoutPayment,{signed,fullOnly,className})));
   assert.deepEqual(checkout(false),[heading,...request]);
-  assert.deepEqual(checkout(true),[heading,'Full payment is required for this performance.',nye]);
+  assert.deepEqual(checkout(true),[heading,'Full payment is required for this show.',nye]);
   const cancellation=renderToStaticMarkup(createElement(CancellationTerms,{className,link:'policy'}));
   assert.deepEqual(section(cancellation),[
     'Cancellation & guest reductions',
@@ -75,7 +75,7 @@ for(const [index,venue] of venues.entries())test(venue+' booking, transfer, paym
   const guest=()=>ownOrder(buyer.user.id,ref);
   const {schedule,inclusions}=guest();
   assert.deepEqual(section(renderToStaticMarkup(createElement(Evening,{schedule,inclusions}))),[
-    welcome,cape?'A decadent 3 course dinner.':'A decadent 4 course dinner.','2½-hour performance experience.',
+    welcome,cape?'A decadent 3 course dinner.':'A decadent 4 course dinner.','2½-hour show experience.',
     'Grounds Open · 17:00',...(cape?[serving]:[]),'Guest Seating · 18:30','Show Starts · 19:30',
   ]);
   function notices(expected:string[]){

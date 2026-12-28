@@ -169,7 +169,7 @@ export async function scannerCheck(page,qa){
     await page.evaluate(()=>window.scannerQA.interrupt());
     await alert('Camera disconnected');await stopped();
     await camera('blank');await live();
-    const choices=page.getByRole('combobox',{name:'Performance'});
+    const choices=page.getByRole('combobox',{name:'Show'});
     const alternate=await choices.evaluate(el=>[...el.options].find(o=>!o.disabled&&!o.selected)?.value);
     assert.ok(alternate);
     await choices.selectOption(alternate);await stopped();

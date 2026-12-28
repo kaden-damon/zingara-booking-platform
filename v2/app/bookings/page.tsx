@@ -69,7 +69,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <form className={s.filters} key={href()} action="/bookings">
         <div className={s.criteria}>
         <label className={s.search}><Search size={17}/><input className="field" name="q" aria-label="Booking reference or guest" placeholder="Reference or guest" defaultValue={filter.q} maxLength={90}/></label>
-        <select className="field" name="show" aria-label="Performance" defaultValue={filter.show}><option value="">All performances</option>
+        <select className="field" name="show" aria-label="Show" defaultValue={filter.show}><option value="">All shows</option>
           {available.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
         <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(Object.fromEntries(Object.entries(venues).filter(([id])=>permitted.includes(id))))}</select>
         <select className="field" name="zone" aria-label="Seating" defaultValue={filter.zone}><option value="">All areas</option>{options(zones)}<option value="buyout">Buyout</option></select>
@@ -88,8 +88,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
             </select></label>
             <label>Sales source<select className="field" name="source" defaultValue={filter.source}><option value="">All sources</option>{options(bookingSalesSourceLabels)}</select></label>
             <label>Promo Code<PromoFilter actor={actor} selected={filter.promo}/></label>
-            <label>Performance from<input className="field" type="date" name="performanceFrom" defaultValue={filter.performanceFrom}/></label>
-            <label>Performance to<input className="field" type="date" name="performanceTo" defaultValue={filter.performanceTo}/></label>
+            <label>Show from<input className="field" type="date" name="performanceFrom" defaultValue={filter.performanceFrom}/></label>
+            <label>Show to<input className="field" type="date" name="performanceTo" defaultValue={filter.performanceTo}/></label>
             <label>Booked from<input className="field" type="date" name="createdFrom" defaultValue={filter.createdFrom}/></label>
             <label>Booked to<input className="field" type="date" name="createdTo" defaultValue={filter.createdTo}/></label>
           </div>
@@ -108,21 +108,21 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       </form>
     </FilterPanel>
     <ActiveFilters path="/bookings" filters={filter} defaults={{promo:'all',kind:'all',archived:'0'}}
-      names={{q:'Search',venue:'Venue',show:'Performance',zone:'Seating',payment:'Payment',kind:'Type',archived:'Archived',status:'Status',
-        attendance:'Attendance',source:'Sales source',promo:'Promo code',performanceFrom:'Performance from',performanceTo:'Performance to',
+      names={{q:'Search',venue:'Venue',show:'Show',zone:'Seating',payment:'Payment',kind:'Type',archived:'Archived',status:'Status',
+        attendance:'Attendance',source:'Sales source',promo:'Promo code',performanceFrom:'Show from',performanceTo:'Show to',
         createdFrom:'Booked from',createdTo:'Booked to',addons:'Add-ons'}}
       display={{venue:mapped(venues,filter.venue),zone:mapped(zones,filter.zone),status:mapped(statuses,filter.status),payment:mapped(states,filter.payment),
         show:show?showDate(show.date)+' · '+venues[show.venue]+' · '+show.time:undefined,source:mapped(bookingSalesSourceLabels,filter.source),
         archived:'',addons:String(addons.length)}}/>
     {filter.selected&&!b&&<p role="alert">Booking unavailable.</p>}
     {rows.length?<div className={s.list}>
-      <div className={s.head}><span>Guest</span><span>Performance</span><span>Guests</span><span>Seating</span><span>Payment</span><span>Balance</span></div>
+      <div className={s.head}><span>Guest</span><span>Show</span><span>Guests</span><span>Seating</span><span>Payment</span><span>Balance</span></div>
       {rows.map(row=><Link className={s.entry} key={row.ref} prefetch={false} scroll={false} href={href({selected:row.ref})}>
         <div><strong>{row.name}</strong><small>{row.ref}</small>{row.promoCode&&<small>{label(row.source)} · {row.promoCode} · {promoStateLabel(row.promoState)}</small>}{!!row.archived&&<small>Archived</small>}</div>
         <div>{venues[row.venue]}<small>{showDate(row.date)}</small></div>
         <span>{row.guests}<em> {row.guests===1?'guest':'guests'}</em></span>
         <span>{zones[row.zone]??label(row.zone)}</span>
-        <span className={s.state} data-state={row.payment}>{states[row.payment]??label(row.payment)}</span>
+        <span className={s.state} data-payment={row.payment}>{states[row.payment]??label(row.payment)}</span>
         <span className="money">{money(row.balance)}</span><ChevronRight size={16}/>
       </Link>)}
     </div>:<section className={s.empty}><SearchX size={28} aria-hidden/><h2>No matching bookings</h2><Link href="/bookings" className="secondary">Clear filters</Link></section>}
@@ -187,7 +187,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         </section>}
       </DetailPanel>
       <DetailPanel name="Payment">
-        <h3>Payment</h3><p className={s.state} data-state={b.payment}>{states[b.payment]??label(b.payment)}</p>
+        <h3>Payment</h3><p className={s.state} data-payment={b.payment}>{states[b.payment]??label(b.payment)}</p>
         <dl><dt>Booking total</dt><dd className="money">{money(b.total)}</dd><dt>Recorded paid</dt><dd className="money">{money(b.paid)}</dd>
           <dt>Balance</dt><dd className="money">{money(b.balance)}</dd></dl>
         {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)))&&b.ref.startsWith('ZNG-')&&
@@ -228,7 +228,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
                 event.action==='booking.reinstated'?'Booking reinstated':
                 event.action==='booking.gratuity-recorded'?(event.financial?.agreed?'Guest gratuity agreed':'Gratuity agreement withdrawn'):
                 event.action==='booking.two-seater-limit-override'?'Two-guest limit override':
-                event.action==='booking.restricted-show-transfer-approved'?'Restricted performance transfer approved':
+                event.action==='booking.restricted-show-transfer-approved'?'Restricted show transfer approved':
                 event.action==='booking.zone-change'?(event.financial?.decision==='charge'?'Seating zone changed · Upgrade charged':
                   event.financial?.decision==='reduce'?'Seating zone changed · Price reduced':'Seating zone changed · Agreed price retained'):
                 event.action==='booking.buyout-agreed-price'?'Buyout price agreed':
@@ -241,7 +241,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
                 event.action==='balance.send'?'Balance link queued':
                 event.action==='booking.cancel'?'Booking cancelled':
                 event.action==='booking.refund-reviewed'?'Accounts review added':
-                event.action==='booking.show-transfer'?'Performance changed':
+                event.action==='booking.show-transfer'?'Show changed':
                 event.action==='attendance.confirmed'?'Attendance confirmed':
                 event.action==='attendance.declined'?'Attendance declined':
                 event.action==='ticket.contact-edited'?'Ticket contact updated':

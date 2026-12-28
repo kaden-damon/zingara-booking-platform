@@ -15,7 +15,7 @@ export default async function FindBooking({searchParams}:{searchParams:Promise<R
   const reference=typeof query.reference==='string'&&/^ZNG-[A-Z0-9]{6}$/i.test(query.reference.trim())?
     query.reference.trim().toUpperCase():'';
   return <article className={s.document+' '+s.lookup}>
-    <Link className={s.back} href={venue?'/book?venue='+venue:'/book'}><ArrowLeft size={16}/> Book your evening</Link>
+    <Link className={s.back} href={venue?'/book?venue='+venue:'/book'}><ArrowLeft size={16}/> Book</Link>
     <h1>Find My Booking</h1>
     <div className={s.surface}>
       <BookingSearch key={reference+':'+venue} missing={reference} venue={venue} lookupScope={guestJourneyScope(user.id)}/>

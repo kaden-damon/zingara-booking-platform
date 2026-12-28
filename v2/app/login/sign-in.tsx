@@ -85,11 +85,11 @@ export function SignIn({next='/'}:{next?:string}) {
   </label>;
 
   return <section className={styles.login} aria-label="Private access">
-    <div className={styles.venue} aria-hidden="true" />
+    <div className={styles.venue}>
+      <Image src="/brand/Mark.png" alt="Zingara" width={76} height={76} unoptimized loading="eager" className={styles.mark}/>
+    </div>
     <div className={styles.inner}>
       <div className={styles.content}>
-        <Image src="/brand/zingara-logo-landing.svg" alt="Zingara" width={138} height={138}
-          unoptimized loading="eager" className={step==='start'?styles.logo:styles.mark}/>
         <div className={styles.labelLine}><LockKeyhole size={14} aria-hidden/>Private access</div>
         <h1 tabIndex={-1} ref={title} className={styles.heading}>{heading[step]}</h1>
         <form key={step} onSubmit={submit} className={styles.form} aria-busy={busy}>

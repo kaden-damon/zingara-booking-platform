@@ -72,7 +72,7 @@ function Evidence({overview,showHistory,preview}:{overview:Overview;showHistory:
       </div>
       <div>
         <section><details id="operations-health">
-          <summary><Activity size={18} aria-hidden/><strong>System Health &amp; Performance</strong></summary>
+          <summary><Activity size={18} aria-hidden/><strong>System health and diagnostics</strong></summary>
           <p>Overview read · {overview.elapsedMs} ms · Local foreign keys {health.foreignKeys?'enabled':'disabled'}</p>
           <p>Last report · {health.lastReport??'Not recorded'}</p>
           <p>Recorded events · {periods[period]} · {health.checkoutFailures} failed checkouts · {health.reportFailures} failed reports · {health.busyReports} blocked reports · {health.rateLimits} rate limits</p>

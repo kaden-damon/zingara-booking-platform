@@ -43,7 +43,7 @@ export function Layouts({plan,dirty,disabled,apply}:{plan:Plan;dirty:boolean;dis
     const {signal}=controller;
     request<LayoutPreview>(url+'&id='+encodeURIComponent(active.id)+'&revision='+active.revision,{signal}).then(result=>{
       if(signal.aborted)return;
-      if(result.revision!==plan.revision)setError('The performance changed. Reopen it to review the latest floor.');
+      if(result.revision!==plan.revision)setError('The show changed. Reopen it to review the latest floor.');
       else setPreview(result);
     }).catch(err=>{if(!signal.aborted)setError(err.message);});
     return ()=>controller.abort();
@@ -101,7 +101,7 @@ export function Layouts({plan,dirty,disabled,apply}:{plan:Plan;dirty:boolean;dis
           {!different && current.places.length>0 && <p>Matches the saved floor.</p>}
         </div>
         <button className="primary" disabled={locked||!current.places.length||(!different&&!dirty)}
-          onClick={()=>apply(current)}>{original?'Restore reference positions':'Apply to this performance'}</button>
+          onClick={()=>apply(current)}>{original?'Restore reference positions':'Apply to this show'}</button>
       </> : !error && <p role="status">Checking tables…</p>}
       {dirty?<p>Save your floor before creating or updating a layout.</p>:<>
         <label>Layout name<input maxLength={60} value={name} placeholder="New name" disabled={locked}

@@ -9,8 +9,8 @@
 .row h2 svg { color:var(--accent-ink); width:21px; }
 .row p { color:var(--muted); margin-top:8px; line-height:1.65; }
 .empty { color:var(--muted); padding:16px var(--panel-pad,clamp(18px,3vw,28px)); }
-.remove,.error { color:var(--danger); }
-.success { color:var(--success); }
+.remove,.error { color:var(--ink); }
+.success { color:var(--ink); border-inline-start:3px solid var(--success); padding-inline-start:10px; }
 @media(max-width:540px) {
   .row>button,.actions,.notice a { width:100%; }
   .actions button { flex:auto; }

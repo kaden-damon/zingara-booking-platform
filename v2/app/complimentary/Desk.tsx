@@ -114,10 +114,10 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
     {show&&bookings&&totals?<>
 
       <form className={s.tools} action="/complimentary" method="get">
-        <select className="field" name="show" aria-label="Performance" defaultValue={show.id}>
+        <select className="field" name="show" aria-label="Show" defaultValue={show.id}>
           {data.choices.map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
         </select>
-        <button className="secondary" disabled={busy}>Open performance</button>
+        <button className="secondary" disabled={busy}>Open show</button>
       </form>
       <section className={s.tiles} aria-label="Internal cash-up">
         {Object.entries(totals).map(([key,count])=><div className={s.tile} key={key}>
@@ -130,7 +130,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
       {!fresh&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/complimentary?show='+show.id)}>Sign in again to manage bookings</Link>}
       <div className={s.grid}>
         <section className={s.card}><div className={s.bar}><h2>New booking</h2><span className={s.pill}>Guest payable {money(0)}</span></div>
-          {!show.eligible||show.fullOnly?<p>This performance is unavailable for new bookings.</p>:fresh&&
+          {!show.eligible||show.fullOnly?<p>This show is unavailable for new bookings.</p>:fresh&&
           <form className={s.form} onSubmit={create} ref={form}>
             {rows.length?<><AllocationFields show={show} rows={rows} change={change} busy={busy}/>
               <button type="button" className="secondary" disabled={busy} onClick={()=>change([])}>Use one section</button>
@@ -171,7 +171,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
           </form>}
         </section>
         <section className={w.reservations}><div className={s.bar}><h2>Reservations</h2><span className={s.pill}>{bookings.length}</span></div>
-          {!bookings.length&&<p className={s.card}>No internal complimentary bookings for this performance.</p>}
+          {!bookings.length&&<p className={s.card}>No internal complimentary bookings for this show.</p>}
           {bookings.map(b=>{
             const identity={ref:b.ref,revision:b.revision};
             return <article key={b.ref+'-'+b.revision} className={s.card}>
@@ -200,6 +200,6 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
           })}
         </section>
       </div>
-    </>:<p>No performances available.</p>}
+    </>:<p>No shows available.</p>}
   </div>;
 }

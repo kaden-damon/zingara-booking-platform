@@ -9,7 +9,7 @@
 .assistance>form,.assistance>div:has(form),.assistance form,.assistance fieldset {grid-template-columns:minmax(0,1fr)}
 .assistance button {font-size:14px}
 .assistance :global(.field) {min-height:46px}
-.assistance [role=alert] {padding:12px;background-color:color-mix(in srgb,var(--danger) 7%,transparent);border-radius:12px}
+.assistance [role=alert] {padding:12px;background-color:var(--soft);border-radius:12px}
 .wrap {max-width:530px}
 .wrap h1,.badge {display:flex;align-items:center;gap:8px}
 .wrap .fixture {border:1px solid var(--line);border-radius:12px;padding-inline:14px}
@@ -20,9 +20,10 @@
 .wrap .actions {justify-content:space-between;gap:6px}
 .wrap .actions button:only-child {margin:auto}
 .wrap footer {text-align:center}
-.green {color:var(--success)}
-.amber {color:var(--accent-ink)}
-.red {color:var(--danger)}
+.green {--signal:var(--success)}
+.amber {--signal:var(--warning)}
+.red {--signal:var(--danger)}
+.wrap svg:is(.green,.amber,.red),.badge svg {color:var(--black);background:var(--signal);border-radius:50%;padding:2px}
 .badge {font-size:12px;font-weight:750;padding:6px 10px;border-radius:24px;background:var(--raised);gap:6px}
 .totals {display:grid;gap:8px;margin:0;padding:14px;border-radius:12px;background:var(--bg)}
 .totals div {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}

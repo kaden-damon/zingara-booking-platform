@@ -19,7 +19,7 @@ export async function financialCheck(page){
   assert.equal(opened.headers()['x-z2-qa'],'1');
   await page.getByRole('heading',{name:'Box Office financials',exact:true}).waitFor();
   await page.getByRole('combobox',{name:'Venue',exact:true}).selectOption(first.location);
-  await page.getByRole('combobox',{name:'Performance',exact:true}).selectOption(first.showId);
+  await page.getByRole('combobox',{name:'Show',exact:true}).selectOption(first.showId);
   await page.getByRole('searchbox',{name:'Reference or name',exact:true}).fill(first.bookingReference);
   await page.getByRole('button',{name:'Apply',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/reports/financial'&&u.searchParams.get('search')===first.bookingReference);

@@ -1,3 +1,4 @@
+import {showWording} from './show-wording';
 import {getReconciledPaymentStatus,validateFinancialReconciliation} from '@/lib/bookingReconciliation';
 import {captureDietaryConfirmation} from './communications-dietary';
 import {confirmCorporatePromo,validatedPromo} from './promotions';
@@ -84,7 +85,7 @@ function extras(show:Show,input:unknown,guests:number,existingAddons:BookingAddo
     }
     validateDietaryAddonChange({date:show.date,time:show.time,requestedAddons:lines,existingAddons});
     return lines;
-  }catch(error){expectInput(false,error instanceof Error?error.message:invalid)}
+  }catch(error){expectInput(false,error instanceof Error?showWording(error.message):invalid)}
 }
 const lineTotal=(items:BookingAddon[])=>amount(items.reduce((sum,item)=>sum+cents(item.price),0));
 
@@ -117,7 +118,7 @@ function allocationTerms(user:Access['user'],show:Show,input:Input){
   let checkout:Terms['checkout'];
   if(input.option!==undefined){
     const option=input.option;
-    expectInput(option==='full'||option==='deposit'&&!show.fullOnly,'Full payment is required for this performance.');
+    expectInput(option==='full'||option==='deposit'&&!show.fullOnly,'Full payment is required for this show.');
     expectInput(show.review.reduce((n,b)=>n+b.guests,0)+input.guests<=getConfiguredVenueGuestCapacity(settings()),
       'Not enough seats remain.',409);
     const payment=option==='full'?total:cents(pricing.depositAmount);
@@ -251,7 +252,7 @@ function create(access:Access,input:Input,command:Command){
     if(source?.quote){
       expectInput(source.show===show.id&&source.date===show.date&&source.time===show.time&&source.guests===state.guests&&
         source.section===zones[state.seating[0].zoneId]&&source.quote.totalCents===state.total,
-        'Use the saved quotation terms, performance and guest count.',409);
+        'Use the saved quotation terms, show and guest count.',409);
     }
     if(state.basis==='invoice-outstanding'||state.basis==='invoice-paid'){
       const outstanding=paidInvoice?0:state.total/100;
@@ -419,7 +420,7 @@ function change(access:Access,input:Input,command:Command){
     expectInput(!state.buyout&&show.direct,'Fixed packages retain the original commercial terms.',409);
     expectInput(!state.distribution,'Preserve the saved Paid and COMP allocations.',409);
     const updated=reviewed(access.user,show,input,state);
-    expectInput(b.guests===2||updated.guests!==2||!show.pairLimit,'This performance has reached its two-guest limit.',409);
+    expectInput(b.guests===2||updated.guests!==2||!show.pairLimit,'This show has reached its two-guest limit.',409);
     if(origin.quote){
       expectInput(updated.total===state.total&&updated.guests===state.guests&&updated.ticket===state.ticket&&
         updated.gratuity===state.gratuity&&updated.discount===state.discount&&digest(updated.extras)===digest(state.extras)&&

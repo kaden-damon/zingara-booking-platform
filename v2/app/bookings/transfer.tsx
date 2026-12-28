@@ -25,14 +25,14 @@ export function Transfer({reference,show}:{reference:string;show:number}){
     try{
       const r=await fetch('/api/bookings/transfer?ref='+encodeURIComponent(reference),{cache:'no-store'});
       const result=await r.json();
-      if(!r.ok){setError(result.error||'Could not load performances.');return}
+      if(!r.ok){setError(result.error||'Could not load shows.');return}
       if(result.source!==show){
         refresh(()=>router.refresh());
-        setError('The booking moved. Check its new performance.');
+        setError('The booking moved. Check its new show.');
         return;
       }
       setOptions(result);
-    }catch{setError('Could not load performances. Try again.')}
+    }catch{setError('Could not load shows. Try again.')}
     finally{busy.current=false;setPending(false)}
   }
 
@@ -61,13 +61,13 @@ export function Transfer({reference,show}:{reference:string;show:number}){
 
   return <section className={s.transfer}>
     {options?<form className={s.editor} aria-label="Move booking" onSubmit={move}>
-      {options.shows.length?<label>Destination performance
+      {options.shows.length?<label>Destination show
         <select className="field" value={selected} required disabled={pending} onChange={e=>{
           setSelected(e.target.value);setError('');key.current='';
         }}>
-          <option value="">Choose a performance</option>
+          <option value="">Choose a show</option>
           {options.shows.map(d=><option key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}{d.restricted?' · Special event':''}</option>)}
-        </select></label>:<p>No eligible performances.</p>}
+        </select></label>:<p>No eligible shows.</p>}
       {choice?.restricted&&<label key={'approval'+selected}>Management approval reason
         <input name="approval" required minLength={3} maxLength={500} disabled={pending} className="field"
           onChange={()=>{key.current='';setError('')}}/></label>}
@@ -79,7 +79,7 @@ export function Transfer({reference,show}:{reference:string;show:number}){
         {!!options.shows.length&&<button className="primary" disabled={!selected||pending}>{pending?'Moving…':'Move booking'}</button>}
         <button type="button" className="secondary" disabled={pending} onClick={()=>{setOptions(undefined);setError('')}}>Cancel</button>
       </div>
-    </form>:<button className="secondary" disabled={pending||refreshing} onClick={load}>{pending?'Loading…':'Change performance'}</button>}
+    </form>:<button className="secondary" disabled={pending||refreshing} onClick={load}>{pending?'Loading…':'Change show'}</button>}
     {message&&<p role="status">{message}</p>}
     {error&&<p role="alert">{error} {error==='Sign in again to continue.'&&<a href={'/login?reauth=1&next='+encodeURIComponent('/bookings?selected='+reference)}>Sign in again</a>}</p>}
   </section>;

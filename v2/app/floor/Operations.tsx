@@ -35,8 +35,8 @@ function Inventory({unit,busy,submit}:{unit:Unit;busy:boolean;submit:(action:Flo
     <div><b>Table {unit.code} · {zones[unit.zone]}</b><p>{unit.capacity} chairs · {current.state}</p>
       {current.version>0&&<p>Configuration {current.version}</p>}</div>
     <label>Apply to<select disabled={disabled} value={scope} onChange={e=>setScope(e.target.value)}>
-      <option value="show">This performance</option>
-      <option value="venue">This performance and venue template</option>
+      <option value="show">This show</option>
+      <option value="venue">This show and venue template</option>
       {template&&<option value="adopt">Use venue template · {template.version}</option>}
     </select></label>
     {adopt?<p>{template.capacity} chairs · {template.state}. Blocked and hidden tables stay unavailable.</p>:<>
@@ -48,7 +48,7 @@ function Inventory({unit,busy,submit}:{unit:Unit;busy:boolean;submit:(action:Flo
         <option value="hidden">Hidden from plan</option>
       </select></label>
     </>}
-    <p>Public capacity and existing bookings stay unchanged. {publish?'Other performances must adopt this version separately.':''}</p>
+    <p>Public capacity and existing bookings stay unchanged. {publish?'Other shows must adopt this version separately.':''}</p>
     {confirm?<>
       <strong>{capacity} chairs · {status}</strong>
       <button className="primary" disabled={busy} onClick={()=>submit(adopt?
@@ -149,7 +149,7 @@ export function Operations({plan,panel,busy,lock,back,saved,selection,preview,op
       <label>Price per guest (R)<input name="price" type="number" min="0.01" step="0.01" disabled={busy}
         placeholder="Use zone price" defaultValue={unit?.price?(unit.price/100).toFixed(2):''}/></label>
       <label>Table notes<textarea name="note" maxLength={500} rows={3} defaultValue={unit?.note} disabled={busy}/></label>
-      <p>For this performance only. Existing bookings and public availability stay unchanged.{unit?' Zero seats blocks this table.':''}</p>
+      <p>For this show only. Existing bookings and public availability stay unchanged.{unit?' Zero seats blocks this table.':''}</p>
       <button className="primary" disabled={busy}>{unit?'Update table':'Create table'}</button>
     </form>}
     {view==='merge' && unit && <>

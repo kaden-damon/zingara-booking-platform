@@ -1,3 +1,4 @@
+import {workbookColour} from './palette';
 import ExcelJS from 'exceljs';
 import {exportHeadings,type ReportRows} from './reports';
 import {isExactBookingReferenceSearch} from '@/lib/adminBookingList';
@@ -21,8 +22,8 @@ export async function ledgerWorkbook(rows:ReportRows,filters:Filters,actor:strin
   for(const s of [sheet,summary]){
     const header=s.getRow(1);
     header.height=28;
-    header.font={bold:true,color:{argb:'FF111113'}};
-    header.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFDA33'}};
+    header.font={bold:true,color:{argb:workbookColour('black')}};
+    header.fill={type:'pattern',pattern:'solid',fgColor:{argb:workbookColour('yellow')}};
     header.alignment={vertical:'middle'};
   }
   const currency='"R"#,##0.00';

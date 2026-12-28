@@ -60,7 +60,7 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
       {history.filter(q=>q!==latest).map(q=><details key={q.version} className={w.disclosure}><summary>Version {q.version} · {q.status}</summary><Quotation quote={q}/></details>)}
     </>:ref!==undefined?<p role="alert">Enquiry unavailable.</p>:<>
       {!!enquiries.length&&<div className={s.list}>
-        <div className={q.heading}><span>Company</span><span>Performance</span><span>Quotation</span></div>
+        <div className={q.heading}><span>Company</span><span>Show</span><span>Quotation</span></div>
         {enquiries.map(item=><Link key={item.ref} className={q.record} prefetch={false} href={'/quotes?ref='+item.ref+'&page='+page}>
         <div><b>{item.company}</b><small>{item.ref} · {item.name}</small></div>
         <div>{showDate(item.date)}<small>{item.guests} guests · {venues[item.venue]}</small></div>

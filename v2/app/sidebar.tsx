@@ -8,7 +8,7 @@ import s from './shell.module.css';
 
 type Model=ReturnType<typeof destinations>;
 export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;documentLinks:boolean}){
-  const {sections,switcher,current,branch}=model;
+  const {start,sections,switcher,current,branch}=model;
   const [choice,setChoice]=useState<string|null>(null);
   const active=choice??branch?.label;
   const group=sections.flatMap(section=>section.links).find((link):link is Group=>'items' in link&&link.label===active);
@@ -24,8 +24,10 @@ export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;
     focus.current='';
   },[choice]);
   function link(d:Destination){
-    const content=<><d.icon size={16} aria-hidden/><span>{d.label}</span></>;
-    const attrs={href:d.href,'aria-current':d.href===current?'page' as const:undefined,onClick:close};
+    const content=<><d.icon size={16} aria-hidden/>{d!==start&&<span>{d.label}</span>}</>;
+    const home=d===start?{'aria-label':d.label,'data-tip':d.label,className:s.home}:undefined;
+    const attrs={href:d.href,...home,'aria-current':d.href===current?'page' as const:undefined,
+      onClick:()=>{if(home)setChoice(null);close()}};
     // Keep camera policy on the correct document. Native fragments also restore
     // settings sections on back/forward without losing edits on the same page.
     return documentLinks||d.href==='/arrivals'||d.href.startsWith('/settings#')||d.href==='/settings'
@@ -37,6 +39,7 @@ export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;
       event.preventDefault();move();
     }
   }}>
+    <div className={s.railTop}>{start&&link(start)}</div>
     <div className={s.pages} key={group?.label??'root'} data-level={choice===null?'initial':group?'child':'root'}>
       {group?<><button type="button" className={s.back} data-return onClick={()=>move()}>
         <ArrowLeft aria-hidden/>All workspaces</button>

@@ -2,6 +2,7 @@ import c from '../../mail.module.css';
 import r from '../../../reports/reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
+import {showWording} from '../../../../lib/show-wording';
 import {reviewCategories,reviewReportBasisLabel} from '@/lib/reviews/reviewRatingFilters';
 import {reviewScoreLabel} from '@/lib/reviews/monthlyGuestReviewReport';
 import {RequestError,todaySA} from '../../../../lib/access';
@@ -50,7 +51,7 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
           <option value="all">All venues</option>{scope.map(v=><option value={v} key={v}>{venues[v as Venue]}</option>)}
         </select>
         <select name="basis" className="field" aria-label="Date basis" defaultValue={report.basis}>
-          {(['performance','submission'] as const).map(key=><option value={key} key={key}>{reviewReportBasisLabel(key)}</option>)}
+          {(['performance','submission'] as const).map(key=><option value={key} key={key}>{showWording(reviewReportBasisLabel(key))}</option>)}
         </select>
         <select name="category" className="field" aria-label="Rating category" defaultValue={report.category}>
           {Object.entries(reviewCategories).map(([key,label])=><option value={key} key={key}>{label}</option>)}
@@ -62,7 +63,7 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         <button className="secondary">Apply filters</button><Link href={path}>Clear</Link>
       </div>
     </form>
-    <h2>{report.monthLabel} · {reviewReportBasisLabel(report.basis)}</h2>
+    <h2>{report.monthLabel} · {showWording(reviewReportBasisLabel(report.basis))}</h2>
     <div className={s.tiles}>
       <div className={s.tile}><span>Reviews received</span><strong>{report.total}</strong></div>
       <div className={s.tile}><span>{reviewCategories[report.category]} average</span><strong>{reviewScoreLabel(report.average)}</strong></div>
@@ -80,7 +81,7 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         {report[key].length?report[key].map(t=><p key={t.label}>{t.label} · {t.count} reviews</p>):<p>No theme repeated in at least two reviews.</p>}
       </div>)}
     </div>
-    <details className={s.list}><summary className={s.row}>Performance breakdown</summary>
+    <details className={s.list}><summary className={s.row}>Show breakdown</summary>
       {!detail.length&&<p className={s.row}>No reviews or invitations.</p>}
       {detail.map(row=><p className={s.row} key={row.id}>{showDate(row.date)} · {row.time} · {venues[row.venue]} · {row.reviewsReceived} reviews · {reviewScoreLabel(row.guestRating)} · {rate(row.responseRate)}</p>)}
     </details>

@@ -66,9 +66,9 @@ export function PromotionLibrary({data}:{data:PromotionDesk}){
         <label>Valid until (SAST)<input name="validUntil" className="field" type="datetime-local" defaultValue={current?.validUntil}/></label>
         <label>Venue<select className="field" value={location} onChange={e=>{choose(e.target.value);select('')}}>
           <option value="">All venues</option>{Object.entries(venues).map(([id,v])=><option key={id} value={id}>{v}</option>)}</select></label>
-        <label>Performance<select className="field" value={show} onChange={e=>select(e.target.value)}>
-          <option value="">All performances</option>
-          {show&&!shows.some(s=>s.id===Number(show))&&<option value={show}>Performance #{show}</option>}
+        <label>Show<select className="field" value={show} onChange={e=>select(e.target.value)}>
+          <option value="">All shows</option>
+          {show&&!shows.some(s=>s.id===Number(show))&&<option value={show}>Show #{show}</option>}
           {shows.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
         <label>Usage limit<input name="usageLimit" className="field" type="number" min="1" step="1" placeholder="Unlimited" defaultValue={current?.usageLimit??''}/></label>
       </div></div>

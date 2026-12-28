@@ -10,8 +10,8 @@
 .modules a:hover svg,.modules a[data-complete=true] svg{color:var(--accent-ink)}
 .modules progress,.exercise progress{appearance:none;border:0;border-radius:10px;overflow:hidden;height:5px;width:100%;background:var(--line)}
 .modules progress::-webkit-progress-bar,.exercise progress::-webkit-progress-bar{background:var(--line)}
-.modules progress::-webkit-progress-value,.exercise progress::-webkit-progress-value{background:var(--accent-ink)}
-.modules progress::-moz-progress-bar,.exercise progress::-moz-progress-bar{background:var(--accent-ink)}
+.modules progress::-webkit-progress-value,.exercise progress::-webkit-progress-value{background:var(--accent)}
+.modules progress::-moz-progress-bar,.exercise progress::-moz-progress-bar{background:var(--accent)}
 .exercise{width:min(820px,100%);justify-self:center}
 .exercise>button{justify-self:start}
 .exercise p[role=status]{border-inline-start:3px solid var(--accent-ink);padding:12px 16px;background:var(--soft)}

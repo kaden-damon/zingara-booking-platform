@@ -92,7 +92,7 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
       {record.recovery.code==='READY'?<Editor key={record.version} record={record}/>:
         <p className={s.error}>{record.recovery.code==='PAYMENT_REQUIRED'?'Full payment is required before reinstatement.':
           record.recovery.code==='CAPACITY_BLOCKED'?'Resolve the capacity conflict before reinstatement.':
-          'Check the performance, table assignments and ticket history before reinstating.'}</p>}
+          'Check the show, table assignments and ticket history before reinstating.'}</p>}
     </article>}
     {!state.released&&!record.recovery&&!record.cancelled&&<>
       <div className={s.grid}>

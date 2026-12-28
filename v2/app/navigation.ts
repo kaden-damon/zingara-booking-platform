@@ -12,7 +12,7 @@ export type Group={label:string;icon:LucideIcon;items:Destination[]};
 export type Section={label:string;links:(Destination|Group)[]};
 export type MenuAccess={permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
 const item=(href:string,label:string,icon:LucideIcon,area=label,keywords?:string):Destination=>({href,label,icon,area,keywords});
-const booking=item('/book','Guest booking',ArrowUpRight,'Guest booking');
+const booking=item('/book','Book',ArrowUpRight,'Guest booking');
 const mine=item('/book?mine=1','My bookings',Ticket,'Guest booking');
 const messages=item('/communications?mine=1','My messages',Mail,'Communications');
 const security=item('/security','Account security',ShieldCheck,'Security');
@@ -80,16 +80,16 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   ]};
   const groups=[...(can('/reports')?[{...reports,items:analytics?reports.items:reports.items.slice(0,1)}]:[]),
     finance,communications,platform].filter(group=>group.items.length);
+  const start=owner&&!guest?item('/','Home',House):null;
   const main:Section[]=guest?[
-    {label:'Booking',links:[item('/book','Book your evening',TicketPlus,'Guest booking'),...purchases]},
+    {label:'Booking',links:[item('/book','Book',TicketPlus,'Guest booking'),...purchases]},
     {label:'Personal',links:[...inbox,...safety,security]}
   ]:[
-    {label:'',links:owner?[item('/','Home',House)]:[]},
     {label:'Box Office',links:[item('/bookings','Bookings',NotebookTabs),item('/customers','Customers',ContactRound),
       item('/enquiries','Enquiries',Inbox),item('/quotes','Quotations',FileText,'Bookings'),
       item('/corporate','Corporate',Building2,'Bookings'),item('/complimentary','Complimentary',Gift)]
       .filter(d=>d.href==='/corporate'?manage:can(d.href))},
-    {label:'Performances',links:[item('/calendar','Calendar',CalendarDays),item('/floor','Floor Studio',Armchair),
+    {label:'Shows',links:[item('/calendar','Calendar',CalendarDays),item('/floor','Floor Studio',Armchair),
       item('/arrivals','Arrivals',ScanLine)].filter(d=>can(d.href))},
     {label:'Management',links:[...groups,settings]}
   ];
@@ -101,6 +101,7 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const all=sections.flatMap(s=>s.links.flatMap(link=>'items' in link?link.items:[link]));
   const commands=sections.flatMap(s=>s.links.flatMap(link=>'items' in link?
     link.items.map(d=>({...d,group:link.label})):[link]));
+  if(start){all.unshift(start);commands.unshift(start)}
   const entries=[...new Map([...actions,...commands,...account,...switcher?[switcher]:[]].map(d=>[d.href,d])).values()];
   let current=path;
   if(issues)current='/communications?issues=1';
@@ -119,6 +120,6 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const width=guest?'guest':
     ['/communications/compose','/communications/staff','/communications/reviews/notifications','/enquiries/secret','/operations/maintenance','/security','/verification'].includes(path)?'compact':
     ['/settings','/settings/promotions','/payments/accounts','/payments/reconciliation','/communications/reviews','/scam-reports','/training','/issues','/payments','/payments/reviews','/communications/daily','/communications/operations','/arrivals','/complimentary'].includes(path)?'medium':'wide';
-  return {width,sections,switcher,account,entries,guest,current,home,branch,parent,title,area:active?.area??'Home',
+  return {width,start,sections,switcher,account,entries,guest,current,home,branch,parent,title,area:active?.area??'Home',
     settingsHref:owner&&!guest?'/settings':'/security'};
 }

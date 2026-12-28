@@ -181,7 +181,7 @@ export function assignmentProblem(plan:Plan, edits:Edit[]):string {
   const releasing=new Set<number>(), seating=new Set<number>();
   for(const edit of edits) {
     const unit=byId.get(edit.id);
-    if(!unit)return 'Table unavailable for this performance.';
+    if(!unit)return 'Table unavailable for this show.';
     if(unit.kind && (edit.x!==unit.x || edit.y!==unit.y || edit.r!==unit.r || edit.shape))
       return 'Operational units do not have separate drawing positions.';
     if(unit.kind==='temporary' && edit.note.length>500)return 'Temporary table notes can contain up to 500 characters.';

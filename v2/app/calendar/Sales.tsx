@@ -22,7 +22,7 @@ export function Sales({show,zone,open,revision}:{show:number;zone:Zone;open:bool
       const result=await response.json();
       if(!response.ok){setError(result.error||'Review the sales control.');setBusy(false);return;}
       router.refresh();
-    }catch{setBusy(false);setError('Save could not be confirmed. Retry or refresh this performance.');}
+    }catch{setBusy(false);setError('Save could not be confirmed. Retry or refresh this show.');}
   }
   return confirm?<form className={s.form} onSubmit={e=>{
     e.preventDefault();void submit(String(new FormData(e.currentTarget).get('reason')));
@@ -34,6 +34,6 @@ export function Sales({show,zone,open,revision}:{show:number;zone:Zone;open:bool
       <button className="secondary" type="button" disabled={busy} onClick={()=>{setConfirm(false);setError('');}}>Cancel</button>
     </div>
     {error && <><p className={s.error} role="alert">{error}</p>
-      <button type="button" className="secondary" onClick={()=>window.location.reload()}>Refresh performance</button></>}
+      <button type="button" className="secondary" onClick={()=>window.location.reload()}>Refresh show</button></>}
   </form>:<button className="secondary" aria-label={action+' for '+zones[zone]} onClick={()=>setConfirm(true)}>{action}</button>;
 }

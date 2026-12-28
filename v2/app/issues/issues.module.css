@@ -1,7 +1,7 @@
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start;gap:16px}
 .workspace section{min-width:0}
 .queue{display:grid;gap:14px}
-.queue a[aria-current]{box-shadow:inset 3px 0 var(--accent-ink);background:var(--tint)}
+.queue a[aria-current]{box-shadow:inset 3px 0 var(--selected);background:var(--tint)}
 .queue strong{overflow-wrap:anywhere}
 .queue nav{padding:0 16px}
 .queue nav a{font-size:13px;font-weight:700;color:var(--accent-ink);min-height:36px;display:flex;align-items:center}

@@ -51,8 +51,8 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
             {permitted.length>1&&<option value="all">All venues</option>}
             {permitted.map(v=><option value={v} key={v}>{venues[v]}</option>)}
           </select></label>
-          <label>Performance<select name="showId" className="field" defaultValue={filters.showId}>
-            <option value="all">All performances</option>
+          <label>Show<select name="showId" className="field" defaultValue={filters.showId}>
+            <option value="all">All shows</option>
             {shows.map(show=><option value={show.id} key={show.id}>{show.date} · {show.time} · {venues[show.venue]}</option>)}
           </select></label>
         </div>
@@ -69,7 +69,7 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
       </form>
     </FilterPanel>
     <FilterChips path={path} params={new URLSearchParams(filters)}
-      labels={{location:'Venue',bookingType:'Type',paymentStatus:'Payment',showId:'Performance',search:'Search'}}
+      labels={{location:'Venue',bookingType:'Type',paymentStatus:'Payment',showId:'Show',search:'Search'}}
       skip={(['location','bookingType','paymentStatus','showId'] as const).filter(key=>filters[key]==='all'||key==='location'&&permitted.length<2)}
       values={{showId:performance?performance.date+' · '+performance.time:undefined,location:filters.location==='all'?undefined:venues[filters.location as keyof typeof venues],paymentStatus:filters.paymentStatus.replaceAll('_',' ')}}/>
     <p className={s.sub}>{coverage} All dates use South African time.</p>

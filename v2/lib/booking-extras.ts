@@ -1,3 +1,4 @@
+import {showWording} from './show-wording';
 import {getBookingAddonCatalogue,getBookingAddonTotal,normalizeInternalBookingAddons} from '@/lib/bookingAddons';
 import {validateDietaryAddonChange} from '@/lib/dietaryAddonOrdering';
 import type {BookingAddon} from '@/lib/zingaraDemo';
@@ -68,7 +69,7 @@ export function changeExtras(access:Access,value:unknown){
     try{
       selected=normalizeInternalBookingAddons(requested,{allowCustomPricing:false,existingAddons:items,location:b.venue as Venue});
       validateDietaryAddonChange({date:String(src.b.date),time:String(src.b.time),existingAddons:items,requestedAddons:selected});
-    }catch(error){throw new RequestError(error instanceof Error?error.message:invalid)}
+    }catch(error){throw new RequestError(error instanceof Error?showWording(error.message):invalid)}
     // The release RPC for a changed total rechecks the named staff identity.
     // A local role cannot replace that check, even with reconciliation access.
     expectInput(Math.round(getBookingAddonTotal(selected)*100)===before.addons,

@@ -171,7 +171,7 @@ async function checkLayouts(page,save,select,original) {
   const update=await operate('Update from current floor');
   assert.equal(update.revision,2);
   assert.equal(update.id,created.id);
-  const apply=button('Apply to this performance');
+  const apply=button('Apply to this show');
   await choice.selectOption(renamed.id);
   await apply.click();
   await button('Undo').click();

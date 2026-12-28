@@ -1,4 +1,4 @@
-.balance { display:inline-flex; border-radius:var(--radius); padding:8px 13px; font-size:14px; color:#412400; background:#ffbf49; }
+.balance { display:inline-flex; border-radius:var(--radius); padding:8px 13px; font-size:14px; color:var(--black); background:var(--warning); }
 .video { width:100%; max-height:50dvh; border-radius:var(--radius); background:var(--bg); object-fit:contain; }
 .wrap{max-width:1080px}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:var(--section-gap);align-items:start}

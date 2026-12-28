@@ -29,7 +29,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
     data=calendar(user,{month:value('month'),venue:value('venue'),show:value('show'),status:value('status')});
   }catch(error){
     if(!(error instanceof RequestError))throw error;
-    return <section className={s.wrap}><h1>Performance calendar</h1><p role="alert">{error.message}</p>
+    return <section className={s.wrap}><h1>Show calendar</h1><p role="alert">{error.message}</p>
       <Link className={s.link} href="/calendar">Return to this month</Link></section>;
   }
   const {month,venue,status,allowed,performances,selected,global}=data;
@@ -40,7 +40,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
   const across=performances.reduce((n,s)=>n+s.guests,0);
   const stats=selected?.financial;
   return <div className={s.wrap}>
-    <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Performance calendar</h1></div>
+    <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>Show calendar</h1></div>
       <Link className="secondary" href="/calendar" prefetch={false}>This month</Link>
     </div>
     <div className={c.toolbar}>
@@ -73,19 +73,23 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
           {Array.from({length:count},(_,i)=>{
             const date=month+'-'+String(i+1).padStart(2,'0');
             const shows=performances.filter(p=>p.date===date);
-            return shows.length?<Link key={date} prefetch={false} scroll={false} href={link(month,shows[0].id)}
-              title={shows.map(item=>venues[item.venue]+' · '+item.time).join(', ')}
-              aria-label={showDate(date)+' · '+shows.length+' performances'} aria-current={selected?.date===date?'date':undefined}>
+            const statuses=shows.map(s=>s.buyout?'unavailable':['sold-out','sold_out'].includes(s.status)?'sold-out':
+              s.status!=='active'||!s.sections.some(z=>z.open&&z.capacity>z.guests)?'unavailable':
+              s.sections.some(z=>!z.open||z.guests>=z.capacity)?'limited':'available');
+            const signal=statuses.every(status=>status===statuses[0])?statuses[0]:'limited';
+            return shows.length?<Link data-availability={signal} key={date} prefetch={false} scroll={false} href={link(month,shows[0].id)}
+              title={shows.map(item=>venues[item.venue]+' · '+item.time+' · '+item.status.replaceAll('_',' ')).join(', ')}
+              aria-label={showDate(date)+' · '+shows.length+(shows.length===1?' show':' shows')+' · '+shows.map(s=>s.status.replaceAll('_',' ')).join(', ')} aria-current={selected?.date===date?'date':undefined}>
               {i+1}<small aria-hidden>{shows.length} <span>{shows.length===1?'show':'shows'}</span></small>
             </Link>:<span key={date}>{i+1}</span>;
           })}
         </div>
-        <p className={s.sub}>{performances.length.toLocaleString('en-ZA')} performances · {across.toLocaleString('en-ZA')} guests this month</p>
-        {selected&&<nav aria-label="Performances on selected date" className={c.performances}>{performances.filter(p=>p.date===selected.date).map(p=>
+        <p className={s.sub}>{performances.length.toLocaleString('en-ZA')} {performances.length===1?'show':'shows'} · {across.toLocaleString('en-ZA')} guests this month</p>
+        {selected&&<nav aria-label="Shows on selected date" className={c.performances}>{performances.filter(p=>p.date===selected.date).map(p=>
           <Link aria-current={p.id===selected.id?'true':undefined} key={p.id} prefetch={false} scroll={false}
             href={link(month,p.id)}>{venues[p.venue]} · {p.time}</Link>)}</nav>}
       </section>
-      {selected?<section className={s.card} aria-label="Selected performance">
+      {selected?<section className={s.card} aria-label="Selected show">
         <div className={c.summary}>
         <div><p className="eyebrow">{venues[selected.venue]} · {selected.time}</p>
           <h2>{showDate(selected.date)}</h2>
@@ -103,7 +107,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
             <p role="alert">Receipt details are currently unavailable.</p>}
         </div>
         <div className={c.quick}>
-          <nav aria-label="Performance tools">
+          <nav aria-label="Show tools">
             {canStaff(user,'bookings:manage',selected.venue)&&<Link href={'/bookings?show='+selected.id} prefetch={false}><NotebookTabs size={16}/>Bookings</Link>}
             {canStaff(user,'tables:manage',selected.venue)&&!['archived','venue_closure'].includes(selected.status)&&
               <Link href={'/floor?show='+selected.id} prefetch={false}><Armchair size={16}/>Floor Studio</Link>}
@@ -123,12 +127,13 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
         <section className={c.sales} aria-label="Sales by section">
         {selected.sections.map(t=><div key={selected.id+'-'+t.zone+'-'+selected.revision} className={s.bar}>
           <div><b>{zones[t.zone]} · <span className={t.guests>t.capacity?s.error:'nowrap'}>{t.guests}/{t.capacity}</span></b>
-            {t.capacity>0&&<div className={c.bar} aria-hidden><span style={{width:Math.min(100,t.guests/t.capacity*100)+'%'}}/></div>}
+            {t.capacity>0&&<div className={c.bar} data-availability={t.guests>=t.capacity?'sold-out':!t.open?'unavailable':
+              data.offers.some(o=>o.zone===t.zone&&o.open)?'available':'unavailable'} aria-hidden><span style={{width:Math.min(100,t.guests/t.capacity*100)+'%'}}/></div>}
             <p className={s.sub}>{!t.open?'Zone closed':data.offers.some(o=>o.zone===t.zone&&o.open)?'Open for sale':'Unavailable for online booking'}</p></div>
           {data.canChange && <Sales show={selected.id} revision={selected.revision} open={t.open} zone={t.zone}/>}
         </div>)}
         </section>
-      </section>:<section className={s.card}><h2>No matching performances</h2></section>}
+      </section>:<section className={s.card}><h2>No matching shows</h2></section>}
     </div>
     <section className={s.card}>
       <div><h2>All dates · {allowed.map(v=>venues[v]).join(' and ')}</h2>

@@ -73,8 +73,8 @@ export default async function Communications({searchParams}:{searchParams:Promis
         {personal&&<input type="hidden" name="mine" value="1"/>}
         <input className="field" type="search" name="q" placeholder="Booking reference" aria-label="Booking reference" defaultValue={filter.q} maxLength={90}/>
         <input className="field" type="search" name="search" placeholder="Subject or message" aria-label="Message search" defaultValue={filter.search} maxLength={90}/>
-        <select className="field" name="show" defaultValue={filter.show} aria-label="Performance">
-          <option value="">All performances</option>
+        <select className="field" name="show" defaultValue={filter.show} aria-label="Show">
+          <option value="">All shows</option>
           {shows.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
         </select>
         <select className="field" name="topic" defaultValue={filter.topic} aria-label="Notification type"><option value="">All types</option>
@@ -86,7 +86,7 @@ export default async function Communications({searchParams}:{searchParams:Promis
       </form>
     </FilterPanel>
     <FilterChips path="/communications" params={new URLSearchParams({...filter,page:'',id:'',...(personal?{mine:'1'}:{})})}
-      labels={{q:'Reference',search:'Search',show:'Performance',topic:'Type',state:'Status'}}
+      labels={{q:'Reference',search:'Search',show:'Show',topic:'Type',state:'Status'}}
       values={{show:show?showDate(show.date)+' · '+show.time:undefined,topic:allowedTopics.find(([key])=>key===filter.topic)?.[1],state:labels[filter.state as keyof typeof labels]}}/>
     <div className={body?s.grid+' '+c.split+' '+c.mailbox:c.mailbox}><div className={s.list}>
       {!count&&<p className={c.empty}><Inbox size={24} aria-hidden/>No messages found.</p>}

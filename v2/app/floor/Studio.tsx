@@ -257,7 +257,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
         }}>
           {Object.entries(venues).filter(([id])=>shows.some(s=>s.venue===id)).map(([id,name])=><option key={id} value={id}>{name}</option>)}
         </select>
-        <select aria-label="Performance" disabled={saving||!!panel} value={performance.id} onChange={e=>switchShow(+e.target.value)}>
+        <select aria-label="Show" disabled={saving||!!panel} value={performance.id} onChange={e=>switchShow(+e.target.value)}>
           {shows.filter(s=>s.venue===performance.venue).map(s=><option value={s.id} key={s.id}>{showDate(s.date)} · {s.time}{s.buyout?' · Buyout':''}</option>)}
         </select>
       </div>

@@ -151,9 +151,9 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
   return <div className={css.desk}>
     <div className={s.card+' '+css.reader}>
       <form className={s.form} onSubmit={e=>{e.preventDefault();void check(text);}}>
-        <label>Performance<select className="field" required value={show} disabled={busy}
+        <label>Show<select className="field" required value={show} disabled={busy}
           onChange={e=>{reset();setShow(Number(e.target.value));}}>
-          <option value={0} disabled>Choose a performance</option>
+          <option value={0} disabled>Choose a show</option>
           {shows.map(p=><option key={p.id} value={p.id}>{venues[p.venue]} · {showDate(p.date)} · {p.time}</option>)}
         </select></label>
         <label>Ticket code or booking reference
@@ -182,14 +182,14 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
       {busy && <p role="status">Checking…</p>}
       {error && <p className={s.error} role="alert">{error}</p>}
       {retry && <button className="primary" disabled={busy} onClick={()=>check(last.current,retry)}>Retry check-in</button>}
-      {show>0&&(manage||floor)&&<nav className={css.manifests} aria-label="Performance manifests">
+      {show>0&&(manage||floor)&&<nav className={css.manifests} aria-label="Show manifests">
         {manage&&<a className={s.link} href={'/arrivals/manifest?show='+show}><ClipboardList size={16}/>Daily manifest</a>}
         {floor&&<a className={s.link} href={'/arrivals/manifest?show='+show+'&kind=floor'}><LayoutGrid size={16}/>Floor manifest</a>}
       </nav>}
     </div>
     {!current&&<div className={css.ready}>
       <ScanLine size={38} aria-hidden/>
-      <h2>{show?'Ticket details':'Choose a performance'}</h2>
+      <h2>{show?'Ticket details':'Choose a show'}</h2>
       <p>{show?'Scan a ticket or enter a booking reference to review the guest list and check-in status.':'Select the venue and date before scanning tickets.'}</p>
     </div>}
     {current && result && <section className={s.list} aria-label="Ticket details">

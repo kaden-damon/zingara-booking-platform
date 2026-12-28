@@ -55,7 +55,7 @@ export function staffShow(user:Actor,permission:Permission,showId:number){
   return !!show&&canStaff(user,permission,String(show.venue));
 }
 export function assertShow(user:Actor,permission:Permission,showId:number){
-  if(!staffShow(user,permission,showId))throw new AuthError(403,'Access required for this performance.');
+  if(!staffShow(user,permission,showId))throw new AuthError(403,'Access required for this show.');
 }
 export type StaffGrant={id:string;version:number;revision:number;role:AdminRole|'';venues:string[]};
 export function staffList(user:Actor):StaffGrant[]{

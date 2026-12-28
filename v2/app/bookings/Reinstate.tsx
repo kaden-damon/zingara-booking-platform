@@ -33,7 +33,7 @@ export function Reinstate({reference}:{reference:string}){
     {preview&&<div className={s.conflict}>
       <div>{showDate(preview.date)} · {preview.section} · {preview.guests} of {preview.available} available seats</div>
       <div>Paid {money(preview.paid)} · Balance {money(preview.balance)}</div>
-      <p>{preview.historical?'Historical performance. ':''}{preview.unpaid?'Restore the reservation without payment or tickets.':'Restore the original tickets.'} Table assignment required.</p>
+      <p>{preview.historical?'Historical show. ':''}{preview.unpaid?'Restore the reservation without payment or tickets.':'Restore the original tickets.'} Table assignment required.</p>
       {!!preview.reviews&&<p>Accounts review notes on file · {preview.reviews}</p>}
     </div>}
     {error&&<p role="alert">{error}</p>}

@@ -17,7 +17,7 @@ export async function floorOperationsCheck(page){
     assert.equal(result.status(),200,body.error);
     return body;
   };
-  const selector=page.getByRole('combobox',{name:'Performance',exact:true});
+  const selector=page.getByRole('combobox',{name:'Show',exact:true});
   const start=Number(await selector.inputValue());
   const options=await selector.locator('option').evaluateAll(options=>options.map(o=>Number(o.value)));
   let show,sources;
@@ -30,7 +30,7 @@ export async function floorOperationsCheck(page){
     sources=eligible.filter(t=>t.zone===eligible[0].zone);
     if(sources.length>=2){show=id;break;}
   }
-  assert.ok(show,'Need a QA performance with two available physical members');
+  assert.ok(show,'Need a QA show with two available physical members');
   if(show!==start)await page.goto('/floor?show='+show);
   const code='QA Floor '+Date.now();
   await side.getByRole('button',{name:/^Tables \d/}).click();

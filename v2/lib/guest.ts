@@ -20,6 +20,7 @@ import { normalizeBookingCustomer, validateBookingCreate, getFirstBookingCreateE
 import { calculatePublicBookingPricing } from '@/lib/pricing';
 import { calculatePayFastTransactionAmounts } from '@/lib/payfast/transactionFee';
 import { publicStandardPaymentPolicy, getPublicStandardDepositDue } from '@/lib/standardPaymentPolicy';
+import {showWording} from './show-wording';
 import { getGuestVenueInclusions, getSeatingPreviewTicketInclusion, standardPaymentAndGratuity } from '@/lib/guestDisclosures';
 import { getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@/lib/experienceTimes';
 import { createShortBookingReference } from '@/lib/zingaraDemo';
@@ -58,7 +59,7 @@ export function guestInfo(now = new Date()): GuestInfo {
     const schedule = getCustomerExperienceTimes(config, venue);
     return {
       shows, schedule: schedule ? getCustomerExperienceScheduleRows(schedule) : [],
-      inclusions: getGuestVenueInclusions(venue), seatingInclusion:getSeatingPreviewTicketInclusion(venue),
+      inclusions: getGuestVenueInclusions(venue).map(showWording), seatingInclusion:showWording(getSeatingPreviewTicketInclusion(venue)),
       meals: getPublicDietaryAddonCatalogue(venue).map(item => ({id:item.id, name:item.name, unit:cents(item.unitPrice ?? item.price)})),
       mealShows: shows.filter(show => getDietaryAddonOrderingState({...show,now}).isOrderable).map(show => show.id),
       opensAt: state.state === 'scheduled' ? state.opensAt : null,
@@ -76,7 +77,7 @@ export function guestInfo(now = new Date()): GuestInfo {
 
 function validateDraft(d: GuestDraft) {
   assertPublicAvailable('booking');
-  check(d && ['booking','corporate','waitlist'].includes(d.kind) && Number.isSafeInteger(d.showId), 'Choose a performance.');
+  check(d && ['booking','corporate','waitlist'].includes(d.kind) && Number.isSafeInteger(d.showId), 'Choose a show.');
   check(d.promoCode===undefined||typeof d.promoCode==='string'&&d.promoCode.length<=80&&(!d.promoCode.trim()||d.kind==='booking'),'Promo code is not valid for this booking.');
   check(d.secret===undefined||typeof d.secret==='boolean','Check the enquiry source.');
   if(d.secret)check(d.kind==='waitlist'&&secretEnabled(),'The Secret Guest List is currently unavailable.',409);
@@ -120,7 +121,7 @@ function validateDraft(d: GuestDraft) {
         'Complete all required Waitlist details.');
       summary.secret=true;
     }
-    check(isSoldOut(show), 'Check the current availability for this performance.', 409);
+    check(isSoldOut(show), 'Check the current availability for this show.', 409);
   } else {
     check(d.zone && Object.hasOwn(zones,d.zone), 'Choose a seating area.');
     const offer = show.offers.find(item => item.zone === d.zone);
@@ -288,7 +289,7 @@ export function ownOrder(actor: string, ref: string): GuestOrder {
   const link=active&&summary.balance>0?currentLinkDetails(actor,ref):undefined;
   return {...summary,ref,experience,amendment:amounts,balanceLink:link?.id,linkAmount:link?.amount,manageable,
     paymentRequired:pendingOverride||undefined,cancellation:cancellation?JSON.parse(String(cancellation.policy)):undefined,status:String(row.status),
-    inclusions:getGuestVenueInclusions(venue), paymentHeading:standardPaymentAndGratuity.heading,
+    inclusions:getGuestVenueInclusions(venue).map(showWording), paymentHeading:standardPaymentAndGratuity.heading,
     notice, schedule, tickets:tickets.map(ticket=>{
       const id=Number(ticket.id);
       return {id,name:String(ticket.name),revision:Number(ticket.revision),status:String(ticket.status),

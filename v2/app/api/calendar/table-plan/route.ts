@@ -8,7 +8,7 @@ export async function POST(request:Request){
   if(!access)return new Response(null,{status:401});
   try{
     const body=await request.json().catch(()=>null);
-    expectInput(body && typeof body.show==='number' && Object.keys(body).length===1,'Choose a performance.');
+    expectInput(body && typeof body.show==='number' && Object.keys(body).length===1,'Choose a show.');
     const {name,bytes}=await tablePlan(access,body.show);
     return new Response(bytes,{headers:{'Cache-Control':'private, no-store',
       'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -30,7 +30,7 @@ export async function ticketSalesCheck(page){
   assert.equal(await button('Download Excel').count(),0);
   await button('Last 30 Days').click();
   await select('Venue').selectOption(first.venue);
-  await select('Performance').selectOption(first.showId);
+  await select('Show').selectOption(first.showId);
   await select('Booking type').selectOption(first.bookingType);
   await select('Payment status').selectOption(first.paymentStatus==='fully_paid'?'paid':'partially-paid');
   await button('Generate Report').click();
@@ -43,7 +43,7 @@ export async function ticketSalesCheck(page){
   await page.reload();
   await table.getByText(first.bookingReference,{exact:true}).waitFor();
   assert.equal(await select('Venue').inputValue(),first.venue);
-  assert.equal(await select('Performance').inputValue(),first.showId);
+  assert.equal(await select('Show').inputValue(),first.showId);
   await checkWidth();
   const response=page.waitForResponse(r=>r.url().endsWith(route)&&r.request().method()==='POST');
   const pending=page.waitForEvent('download',{timeout:30000});

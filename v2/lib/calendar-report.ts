@@ -71,7 +71,7 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
   const store=db();
   installFloor();
   const row=store.prepare('SELECT date,time,venue,buyout FROM shows WHERE id=?').get(show);
-  expectInput(row&&Object.hasOwn(venues,String(row.venue)),'Performance unavailable.',404);
+  expectInput(row&&Object.hasOwn(venues,String(row.venue)),'Show unavailable.',404);
   const exclusive=row.buyout?exclusiveBooking(show):null;
   expectInput(!row.buyout||exclusive,'Verify the active Buyout agreement before export.',409);
   const config=settings();
@@ -176,7 +176,7 @@ function tablePlanInput(show:number,actor:Access['user']):TablePlanExportInput{
 }
 
 export function tablePlan(access:Access,show:number){
-  expectInput(Number.isSafeInteger(show)&&show>0,'Select a performance.');
+  expectInput(Number.isSafeInteger(show)&&show>0,'Select a show.');
   return generateReport(access,'table-plan',{show},()=>tablePlanInput(show,access.user),async input=>{
     const templateBuffer=await readFile(resolve('..','src','templates','Zingara_Table_Plan_Master_Template.xlsx'));
     const workbook=await buildTablePlanWorkbook({...input,templateBuffer});

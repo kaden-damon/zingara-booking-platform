@@ -215,7 +215,12 @@ import {cookiePrivacy,savePrivacy} from '../lib/privacy';
 import {defaultCookieConsentConfig} from '@/lib/cookieConsentConfig';
 test('consent configuration is versioned and independent from the customer profile and marketing',()=>{
   const initial=cookiePrivacy();
-  assert.deepEqual(initial.config,defaultCookieConsentConfig);
+  assert.deepEqual(initial.config,{...defaultCookieConsentConfig,...{
+    bannerHeading:'Your privacy matters',
+    bannerDescription:'We use essential cookies for secure bookings and optional cookies to improve your experience.',
+    acceptAllLabel:'Accept all',essentialOnlyLabel:'Essential only',
+    marketingDescription:'Allows Google Ads and Meta Pixel to measure advertising effectiveness and booking journeys.'
+  }});
   const update={...initial,reset:true};
   assert.throws(()=>savePrivacy(access,update),{status:403});
   assert.throws(()=>savePrivacy(admin,{...update,config:{...initial.config,acceptAllLabel:''}}),{status:400});

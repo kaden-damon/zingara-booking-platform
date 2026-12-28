@@ -1,3 +1,4 @@
+import {showWording} from './show-wording';
 import {getBookingAddonCatalogue,getBookingAddonTotal,normalizeInternalBookingAddons} from '@/lib/bookingAddons';
 import {dietaryAddonCutoffMessage,getDietaryAddonOrderingState,isRestrictedDietaryAddonId,
   validateDietaryAddonChange} from '@/lib/dietaryAddonOrdering';
@@ -39,14 +40,14 @@ export function staffSaleExtras(show:Performance,raw:unknown){
   const qty=staffExtraInput(raw);
   const choices=staffExtraChoices(show).filter(item=>Object.hasOwn(qty,item.id));
   expectInput(choices.length===Object.keys(qty).length,invalid);
-  expectInput(!choices.some(item=>item.unavailable),dietaryAddonCutoffMessage,409);
+  expectInput(!choices.some(item=>item.unavailable),showWording(dietaryAddonCutoffMessage),409);
   let items:BookingAddon[];
   try{
     items=normalizeInternalBookingAddons(choices.map(({id})=>({id,quantity:qty[id]})),{
       location:show.venue,allowCustomPricing:false,allowCorporateBarTab:false,allowCorporateBarTabPricing:false,
     });
     validateDietaryAddonChange({date:show.date,time:show.time,requestedAddons:items});
-  }catch(error){throw new RequestError(error instanceof Error?error.message:invalid,409)}
+  }catch(error){throw new RequestError(error instanceof Error?showWording(error.message):invalid,409)}
   const amount=Math.round(getBookingAddonTotal(items)*100);
   expectInput(Number.isSafeInteger(amount)&&amount===choices.reduce((total,c)=>total+c.unit*qty[c.id],0),invalid,409);
   return {items,amount};

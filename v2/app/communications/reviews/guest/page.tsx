@@ -17,7 +17,7 @@ export default async function MyReviews({searchParams}:{searchParams:Promise<{in
       <Link href={invitation?'/communications/reviews/guest':'/communications?mine=1'} className="secondary">{invitation?'My reviews':'My messages'}</Link>
     </div>
     {item?<article className={s.card}>
-      <p className={s.sub}>Your feedback helps us shape every performance and guest experience.</p>
+      <p className={s.sub}>Your feedback helps us shape every show and guest experience.</p>
       <div><p className="eyebrow">{item.verified?'Verified guest invitation':'Invited guest invitation'}</p>
         <h2>{settings().showTitle}</h2>
         <p>{venues[item.venue]} · {showDate(item.date)} · {item.time}</p>

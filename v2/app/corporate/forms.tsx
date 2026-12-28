@@ -49,7 +49,7 @@ function useSave(lock?:ReturnType<typeof useEditorAccess>){
       }
       let {response,result}=await post();
       if(data.action==='create'&&response.status===409&&result?.duplicateReview&&Array.isArray(result.duplicates)&&!attempt.duplicateReview){
-        if(!window.confirm('Potential duplicate booking found.\n\nA '+data.guests+'-guest booking already exists for this customer and performance ('+
+        if(!window.confirm('Potential duplicate booking found.\n\nA '+data.guests+'-guest booking already exists for this customer and show ('+
           result.duplicates.join(', ')+').\n\nReview the existing booking before continuing. Select OK only if this is a legitimate separate booking.')){
           setError('Booking creation stopped for duplicate review.');
           return;
@@ -328,7 +328,7 @@ export function Create({data,buyout}:{data:NewData;buyout:boolean}){
       {source&&<input type="hidden" name="enquiry" value={source.ref}/>}
       {buyout&&<input type="hidden" name="mode" value="buyout"/>}
       <div className={w.fields}>
-        <label>Performance<select name="show" className="field" defaultValue={show.id}>
+        <label>Show<select name="show" className="field" defaultValue={show.id}>
           {data.choices.map(c=><option key={c.id} value={c.id}>{showDate(c.date)} · {c.time} · {venues[c.venue]} · {c.buyout?'Buyout':c.status.replaceAll('_',' ')}</option>)}
         </select></label>
         {!source&&<label>Find company or contact<input name="q" className="field" defaultValue={data.search} maxLength={160}/></label>}
@@ -340,7 +340,7 @@ export function Create({data,buyout}:{data:NewData;buyout:boolean}){
       <span className={s.pill}>{show.buyout?'Buyout':show.status.replaceAll('_',' ')}</span>
     </div>
     {data.more&&<p className={s.sub}>Showing 50 matches. Narrow your search.</p>}
-    {!allowed?<p className={s.card} role="alert">Choose an eligible performance.</p>:!contacts.length?
+    {!allowed?<p className={s.card} role="alert">Choose an eligible show.</p>:!contacts.length?
       <section className={s.card}><h3>{data.search?'No matching contacts':'No linked contacts'}</h3>
         <p role="alert">Link the company and contact at this venue in Customers first.</p>
         <div className={s.actions}><Link className="secondary" href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link>
@@ -466,7 +466,7 @@ export function Editor({record}:{record:RecordData}){
       <button className="primary" disabled={props.busy}>{record.balance?'Set entitlement':'Issue tickets'}</button></form>}
     {panel==='release'&&<form className={fields} onSubmit={e=>props.save({action:'release',reason:form(e).reason})}>
       <label>Release reason<input className="field" required name="reason" maxLength={500}/></label>
-      <button className="primary" disabled={props.busy}>Release performance</button></form>}
+      <button className="primary" disabled={props.busy}>Release show</button></form>}
     {message}
   </>;
 }

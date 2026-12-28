@@ -270,7 +270,7 @@ function attendanceNotices(now:number,only?:number){
         const date=new Date(row.date+'T'+String(row.time).slice(0,5)+':00+02:00');
         const detail=[row.yes?'A guest has confirmed that they will attend.':'A guest has confirmed that they cannot attend.',
           '',`Booking: ${row.ref}`,`Guest: ${row.name||'Guest'}`,`Guests: ${row.guests}`,`Venue: ${venue}`,
-          `Performance: ${performanceTime.format(date)}`,'',
+          `Show: ${performanceTime.format(date)}`,'',
           row.yes?'The booking remains active. This response does not mark the guest as arrived.':
             'The booking remains active and requires Box Office review.'].join('\n');
         count+=file(attendance,venue,event,route.recipients,subject,detail,link,now);

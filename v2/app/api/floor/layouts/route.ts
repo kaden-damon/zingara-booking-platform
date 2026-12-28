@@ -13,7 +13,7 @@ async function handle(request:Request) {
     if(request.method==='GET'){
       const params=new URL(request.url).searchParams;
       const show=Number(params.get('show'));
-      if(!Number.isSafeInteger(show))throw new FloorError('Choose a performance.');
+      if(!Number.isSafeInteger(show))throw new FloorError('Choose a show.');
       const id=params.get('id');
       return reply(id?previewLayout(user,show,{id,revision:Number(params.get('revision'))}):layouts(user,show));
     }

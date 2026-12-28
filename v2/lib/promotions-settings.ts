@@ -101,10 +101,10 @@ function terms(input:Record<string,unknown>,current?:PromoRow){
   expectInput(usageLimit===null||usageLimit>=(current?.redemption_count??0),'The usage limit must cover existing bookings and holds.',409);
   expectInput(location===null||location==='cape-town'||location==='johannesburg','Choose a venue.');
   if(showId!==null){
-    expectInput(typeof showId==='number'&&Number.isSafeInteger(showId),'Choose a performance.');
+    expectInput(typeof showId==='number'&&Number.isSafeInteger(showId),'Choose a show.');
     const show=db().prepare('SELECT venue,status,buyout FROM shows WHERE id=?').get(showId);
     expectInput(show&&(!location||show.venue===location)&&(!show.buyout&&!['archived','venue_closure'].includes(String(show.status))
-      ||showId===Number(current?.show_id)),'Choose a performance at the selected venue.');
+      ||showId===Number(current?.show_id)),'Choose a show at the selected venue.');
   }
   expectInput(typeof validFrom==='string'&&typeof validUntil==='string','Check the promotion dates.');
   const from=parseJohannesburgDateTimeInput(validFrom),until=parseJohannesburgDateTimeInput(validUntil);

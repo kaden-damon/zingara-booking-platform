@@ -40,14 +40,12 @@
 .entry,.head{display:grid;grid-template-columns:minmax(0,1.4fr) 1.2fr .5fr 1fr 1fr minmax(max-content,1fr) 18px;gap:12px;align-items:center;padding:var(--row-pad);min-height:44px;line-height:1.34;font-size:13px;overflow-wrap:anywhere}
 .head{min-height:34px;font-size:12px;font-weight:750;color:var(--muted);background:var(--raised)}
 .entry{border-top:1px solid var(--line);transition:background .15s}.entry>svg{color:var(--muted)}.entry>span:nth-child(6){font-weight:700}
-.entry:hover,.entry:focus-visible{background:color-mix(in srgb,var(--accent) 5%,var(--panel));outline-offset:-3px}
+.entry:hover,.entry:focus-visible{background:var(--soft);outline-offset:-3px}
 .entry small{color:var(--muted);display:block;font-size:12px;margin-top:1px}
 .entry em{display:none}
 .entry>span:nth-child(4){text-transform:capitalize}
 .entry>span:nth-child(6),.head>span:last-child{text-align:right}
 .state{width:fit-content;background:var(--raised);border-radius:var(--curve);padding:3px 8px;font-size:12px;font-weight:700;color:var(--muted)}
-.state[data-state=deposit_paid],.state[data-state=pending_payment]{color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
-.state[data-state=fully_paid]{color:var(--success);background:color-mix(in srgb,var(--success) 10%,var(--panel))}
 .pager{justify-content:center;margin:18px 0}
 @keyframes slide{from{transform:translateX(50px);opacity:0}}
 @container workspace (min-width:761px) and (max-width:940px){
@@ -63,7 +61,7 @@
 }
 .service p{overflow-wrap:anywhere;white-space:pre-wrap}
 .activity article{position:relative;padding:6px 0 12px 20px;overflow-wrap:anywhere}
-.activity article::before{content:'';position:absolute;left:0;top:12px;border-radius:50%;background:var(--accent-ink);width:7px;height:7px}
+.activity article::before{content:'';position:absolute;left:0;top:12px;border-radius:50%;background:var(--selected);width:7px;height:7px}
 .activity p{font-size:13px;margin-top:3px}
 .activity a{margin:8px 6px 0 0}
 .addons>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:4px}
@@ -74,8 +72,8 @@
 .editor input,.editor textarea{font-weight:500;margin-top:5px;background:var(--bg)}
 .editor textarea{resize:vertical}
 .editor .actions,.editButton{display:flex;align-items:center;gap:10px;justify-content:flex-start;margin-top:14px;flex-wrap:wrap}
-.editButton span{font-size:13px;color:var(--success);font-weight:650}
-.editor [role=alert]{color:var(--danger);margin:12px 0}
+.editButton span{font-size:13px;color:var(--ink);font-weight:650}
+.editor [role=alert]{color:var(--ink);margin:12px 0}
 .conflict,.activity details{padding:12px;background:var(--raised);border-radius:var(--radius);overflow-wrap:anywhere;font-size:13px}
 .conflict>div,.activity details>div{margin-bottom:10px}
 .activity details{margin-top:8px;padding:0 10px}
@@ -84,8 +82,8 @@
 .transfer{margin-top:12px}
 .transfer select{margin-top:5px}
 .transfer p{font-size:13px;margin-top:8px}
-.transfer [role=alert]{color:var(--danger)}
-.transfer [role=status]{color:var(--success)}
+.transfer [role=alert]{color:var(--ink)}
+.transfer [role=status]{color:var(--ink);border-left:3px solid var(--success);padding-left:10px}
 
 .drawer{--pad:var(--panel-pad);margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(100%,530px);max-width:100%;padding:0;border-radius:var(--radius) 0 0 var(--radius);animation:slide .2s ease-out}
 .drawer[id]{width:min(100%,610px)}
@@ -97,7 +95,7 @@
 .tabs{display:flex;gap:4px;flex:none;padding:0 10px;color:var(--muted);border-bottom:1px solid var(--line)}
 .tabs button{flex:1;min-height:var(--control);font-size:13px;font-weight:680;position:relative;border-radius:var(--curve)}
 .tabs button[aria-selected=true]{color:var(--ink)}
-.tabs button[aria-selected=true]::after{content:'';position:absolute;inset:auto 6px -1px;height:2px;background:var(--accent-ink)}
+.tabs button[aria-selected=true]::after{content:'';position:absolute;inset:auto 6px -1px;height:2px;background:var(--selected)}
 .tabs button:hover{background:var(--soft)}
 .drawerBody[role=tabpanel]:not([hidden]){animation:revealPanel .14s ease-out}
 @keyframes revealPanel{from{opacity:0;transform:translateY(3px)}}
@@ -121,13 +119,13 @@
 .editor :is(input,textarea,select){min-width:0}
 .activity article:not(:last-child)::after{position:absolute;content:'';top:23px;bottom:-8px;left:3px;width:1px;background:var(--line)}
 @media(max-width:530px){.drawer{border-radius:0;border:0}.drawerTitle{padding-block:12px}.tabs button{font-size:12px}}
-.create{display:flex;align-items:center;background:var(--accent);border-radius:var(--radius);color:#1c1502}
+.create{display:flex;align-items:center;background:var(--accent);border-radius:var(--radius);color:var(--black)}
 .create>a{border-radius:var(--radius) 0 0 var(--radius);padding-inline:16px 12px}
 .create details{position:relative}
 .create summary{color:inherit;min-height:var(--control);width:var(--control);border-radius:0 var(--radius) var(--radius) 0;padding:0}
-.create summary::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:1px;background:#1c150242}
+.create summary::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:1px;background:#0004}
 .create summary::after{right:calc(50% - 4px)}
-.create summary:hover{background:#ffdf67;color:inherit}
+.create summary:hover{background:var(--accent);box-shadow:inset 0 0 0 1px var(--black);color:inherit}
 .create nav{position:absolute;top:calc(100% + 7px);right:0;padding:6px;width:min(232px,80vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);z-index:5}
 .create nav a{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;min-height:var(--control);padding:8px 12px;border-radius:var(--radius)}
 .create nav svg{color:var(--muted)}

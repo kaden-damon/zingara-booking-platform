@@ -1,5 +1,6 @@
 'use client';
 
+import {showWording} from '../../../lib/show-wording';
 import {dietaryAddonCutoffMessage} from '@/lib/dietaryAddonOrdering';
 import {money} from '../../../lib/common';
 import type {StaffExtraChoice} from '../../../lib/staff-sale-extras';
@@ -31,7 +32,7 @@ export function Extras({choices,value,onChange,disabled}:Props){
             onChange={event=>onChange({...value,[id]:Number(event.target.value)})}/></label>}
         </div>;
       })}
-      {choices.some(item=>item.unavailable)&&<p className={s.sub}>{dietaryAddonCutoffMessage}</p>}
+      {choices.some(item=>item.unavailable)&&<p className={s.sub}>{showWording(dietaryAddonCutoffMessage)}</p>}
     </div>
   </details>;
 }

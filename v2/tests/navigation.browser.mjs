@@ -30,6 +30,11 @@ export async function navigationCheck(page){
   const nav=page.getByRole('navigation',{name:'Main'});
   const current=()=>nav.locator('[aria-current="page"]').getAttribute('href');
   assert.equal(await current(),'/');
+  const home=nav.getByRole('link',{name:'Home',exact:true});
+  assert.equal(await home.getAttribute('data-tip'),'Home');
+  assert.equal(await home.innerText(),'');
+  await home.locator('svg').waitFor();
+  await page.getByRole('heading',{name:'Next Shows',exact:true}).waitFor();
   await button('Reports').press('ArrowRight');
   await button('All workspaces').waitFor();
   await page.keyboard.press('Escape');
@@ -100,7 +105,14 @@ export async function navigationCheck(page){
   await drawer.getByRole('link',{name:'Ticket sales'}).click();
   await page.waitForURL('**/reports/tickets');
   await drawer.waitFor({state:'hidden'});
-  await visit('/book');
+  await button('Navigation').click();
+  await drawer.getByRole('link',{name:'Home',exact:true}).click();
+  await page.waitForURL(host+'/');
+  await drawer.waitFor({state:'hidden'});
+  await button('Navigation').click();
+  await drawer.getByRole('link',{name:'Book',exact:true}).click();
+  await page.waitForURL(host+'/book');
+  await page.getByRole('heading',{name:'Step Into Zingara',exact:true}).waitFor();
   await button('Navigation').click();
   const menu=page.getByRole('dialog');
   await menu.getByRole('link',{name:'My bookings',exact:true}).waitFor();

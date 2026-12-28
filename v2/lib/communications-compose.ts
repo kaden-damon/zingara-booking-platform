@@ -81,9 +81,9 @@ function saveTemplate(user:Actor,input:Input){
 }
 function audience(user:Actor,input:Input){
   const {show,channel}=input;
-  expectInput(typeof show==='number'&&Number.isSafeInteger(show)&&['email','sms','push'].includes(String(channel)),'Select a performance and channel.');
+  expectInput(typeof show==='number'&&Number.isSafeInteger(show)&&['email','sms','push'].includes(String(channel)),'Select a show and channel.');
   const performance=db().prepare('SELECT id,venue,date,time FROM shows WHERE id=?').get(show);
-  expectInput(performance&&scope(user).includes(String(performance.venue)),'Performance unavailable.',404);
+  expectInput(performance&&scope(user).includes(String(performance.venue)),'Show unavailable.',404);
   const {subject,message}=validate(input);
   expectInput(!subject.includes('{{')&&!message.includes('{{'),'Enter a show-wide message without guest fields.');
   const rows=db().prepare('SELECT id,status,guests FROM bookings WHERE show_id=? AND archived=0').all(show);

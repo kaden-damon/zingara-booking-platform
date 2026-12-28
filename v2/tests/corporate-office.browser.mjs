@@ -179,7 +179,7 @@ export async function corporateOfficeCheck(page,qa){
   assert.equal(await main.getByRole('button',{name:'Reconcile Buyout'}).count(),0);
   await click('Release Buyout');
   await get('Release reason').fill('Fictional event moved');
-  await save('Release performance');
+  await save('Release show');
   await main.getByText('Released',{exact:true}).waitFor();
   assert.equal(flag(),0);
   await go('/corporate?mode=active');

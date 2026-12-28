@@ -86,10 +86,10 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
   }
   const Destination=documentLinks?'a':Link;
   const [reset,setReset]=useState(0);
-  const navigation=<Sidebar key={current+':'+reset} model={model} close={close} documentLinks={documentLinks}/>;
   const logo=<a href={guest?'/book':home} className={s.logo} aria-label="Zingara home">
-    <Image width={100} height={100} alt="Zingara" src="/brand/zingara-logo-landing.svg" priority/>
+    <Image width={20} height={20} alt="Zingara" src="/brand/HeaderZ.png" unoptimized loading="eager"/>
   </a>;
+  const navigation=<Sidebar key={current+':'+reset} model={model} close={close} documentLinks={documentLinks}/>;
   const utility=<>
     <button className="icon" data-tip="Feedback" aria-label="Feedback" onClick={()=>open('feedback')}><MessageCircle size={18}/></button>
     <button className={'icon '+s.theme} data-tip="Change theme" aria-label="Change theme" disabled={busy} onClick={()=>change('theme')}><Sun size={19}/><Moon size={18}/></button>
@@ -106,7 +106,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
       {!model.branch&&<div className={s.brand}>{logo}</div>}
       <div className={s.crumbs}>
         {parent&&<><span>{parent}</span><ChevronRight aria-hidden/></>}
-        <b>{title??'Zingara'}</b>
+        <b>{path==='/'?'Dashboard':title??'Zingara'}</b>
       </div>
       <div className={s.tools}>
         <button className={'icon '+s.search} aria-label="Quick search" aria-keyshortcuts="Meta+k Control+k" data-tip="Quick search · ⌘K / Ctrl K" onClick={()=>open('commands')}><Search size={16}/><span>Search</span><kbd>⌘K</kbd></button>
@@ -115,7 +115,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
         <a href={settingsHref==='/settings'?'/settings#windows':settingsHref}
           onClick={()=>setReset(value=>value+1)} className="icon" aria-label={settingsHref==='/security'?'Account security':'Settings'}
           data-tip={settingsHref==='/settings'?'Settings':'Account security'}><Settings size={16}/></a>
-        <button className={'icon '+s.profile} aria-label="Account menu" data-tip={user.name} onClick={()=>open('account')}>{user.name.trim().slice(0,1).toUpperCase()}</button>
+        <button className={'icon '+s.profile} aria-label="Account menu" aria-expanded={panel==='account'} data-tip={user.name} onClick={()=>open('account')}>{user.name.trim().slice(0,1).toUpperCase()}</button>
       </div>
     </div>
     {error&&!panel&&<div className={s.toast} role="alert">{error}</div>}
@@ -124,7 +124,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
         const r=e.currentTarget.getBoundingClientRect();
         if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()
       }}} onCancel={e=>{e.preventDefault();close()}}>
-      {panel&&<div className={s.row}><h2 className={panel==='commands'?s.hidden:undefined}>
+      {panel&&<div className={s.row}><h2 className={panel==='commands'||panel==='menu'?s.hidden:undefined}>
         {panel==='feedback'&&sent?'Feedback received':headings[panel]}</h2>
         {panel==='commands'&&<><Search size={20}/><input type="search" role="combobox" aria-label="Search destinations and actions"
           aria-expanded aria-autocomplete="list" aria-controls="commands" aria-activedescendant={results.length?'cmd-'+index:undefined}
@@ -145,7 +145,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
         </div><p className={s.hint}>↑ ↓ Navigate <span>↵ Open</span> <span>Esc Close</span></p>
       </>}
       {panel==='notifications'&&<Notifications staff={!guest} close={close} documentLinks={documentLinks}/>}
-      {panel==='menu'&&navigation}
+      {panel==='menu'&&<>{logo}{navigation}</>}
       {panel==='account'&&<>
         <div className={s.identity}><b>{user.name}</b><div>{utility}</div></div>
         {error&&<p role="alert">{error}</p>}

@@ -19,10 +19,10 @@ export default async function Arrivals({searchParams}:{searchParams:Promise<{sho
   const selected=choices.find(s=>s.id===Number(params.show));
   return <section className={s.wrap+' '+css.wrap}>
     <ArrivalRuntime/>
-    <div className={s.top}><div><p className="eyebrow">Performances</p><h1>Arrivals</h1></div>
+    <div className={s.top}><div><p className="eyebrow">Shows</p><h1>Arrivals</h1></div>
       {canManifest(staff,'floor')&&<a className={s.link} href="/communications/operations">Operational notices</a>}
     </div>
     {choices.length?<CheckIn manage={canStaff(staff,'bookings:manage')} owner={staff.role==='owner'} floor={canManifest(staff,'floor')}
-      shows={choices} initial={selected?.id??0}/>:<div className={s.card}><h2>No performances available</h2></div>}
+      shows={choices} initial={selected?.id??0}/>:<div className={s.card}><h2>No shows available</h2></div>}
   </section>;
 }

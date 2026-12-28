@@ -13,7 +13,7 @@ export async function failuresCheck(page,qa){
   for(const [name,value] of [['Venue',result.venue],['Seating Zone',result.zone],['Failure Reason',result.reason]]){
     await main.getByRole('combobox',{name,exact:true}).selectOption(value);
   }
-  await main.getByLabel('Performance Date',{exact:true}).fill(result.performanceDate);
+  await main.getByLabel('Show Date',{exact:true}).fill(result.performanceDate);
   await main.getByRole('button',{name:'Apply Filters'}).click();
   await page.waitForURL(url=>url.searchParams.get('reason')===result.reason);
   const table=main.getByRole('table',{name:'Booking failures'});

@@ -34,7 +34,7 @@ export function parseForecast(user:Actor,input:unknown){
     ['all','deposit_paid','fully_paid','comp_vip','pending_payment'].includes(selected.paymentStatus)&&
     ['all',...Object.values(zones)].includes(selected.seatingZone),invalid);
   expectInput((!performanceFrom||validDate(performanceFrom))&&(!performanceTo||validDate(performanceTo))&&
-    (!performanceFrom||!performanceTo||performanceFrom<=performanceTo),'Select a valid performance date range.');
+    (!performanceFrom||!performanceTo||performanceFrom<=performanceTo),'Select a valid show date range.');
   if(dayOfWeek){
     const days=dayOfWeek.split(',');
     expectInput(days.every(d=>/^[0-6]$/.test(d))&&new Set(days).size===days.length,invalid);
@@ -123,7 +123,7 @@ function snapshot({selected,filters,permitted,scope,locations}:ReturnType<typeof
       status:row.status==='sold-out'?'sold_out':String(row.status),
     }));
   expectInput(!filters.performanceId||options.some(s=>s.id===filters.performanceId&&locations.includes(s.venue)),
-    'Choose an eligible performance at the selected venue.');
+    'Choose an eligible show at the selected venue.');
   const config=settings();
   const capacity=seatingZones.reduce((n,z)=>n+(config.zonePricing[z.id]?.maxSeats??0),0);
   expectInput(Number.isSafeInteger(capacity)&&capacity>0,'Review configured venue capacity.',409);

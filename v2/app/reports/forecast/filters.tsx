@@ -40,13 +40,13 @@ export function Filters({selected,permitted,options,children,activity}:Props){
           {range?<>{(['bookingCreatedFrom','bookingCreatedTo'] as const).map(name=><label key={name}>{name==='bookingCreatedFrom'?'Booking from':'Booking to'}
             <input type="date" className="field" name={name} value={range[name]} onChange={e=>setRange({...range,[name]:e.target.value})}/></label>)}</>:
             select('scope','Show scope',{future:'Current & future',all:'All matching dates'})}
-          <label>Performance from<input type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
+          <label>Show from<input type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
             onChange={e=>update('performanceFrom',e.target.value)}/></label>
-          <label>Performance to<input type="date" className="field" name="performanceTo" value={draft.performanceTo}
+          <label>Show to<input type="date" className="field" name="performanceTo" value={draft.performanceTo}
             onChange={e=>update('performanceTo',e.target.value)}/></label>
-          <label>Performance<select className="field" name="performanceId" value={draft.performanceId}
+          <label>Show<select className="field" name="performanceId" value={draft.performanceId}
             onChange={e=>update('performanceId',e.target.value)}>
-            <option value="">All performances</option>
+            <option value="">All shows</option>
             {choices.map(o=><option value={o.id} key={o.id}>{o.date} · {o.time.slice(0,5)} · {venues[o.venue]}</option>)}
           </select></label>
         </div>
@@ -76,7 +76,7 @@ export function Filters({selected,permitted,options,children,activity}:Props){
         </div>
       </form>
     </FilterPanel>
-    {current?<>{!activity&&<div className={s.bar}><h2>Performance demand</h2><Download kind="forecast" filters={selected}/></div>}
+    {current?<>{!activity&&<div className={s.bar}><h2>Show demand</h2><Download kind="forecast" filters={selected}/></div>}
       {children}</>:<p className={s.sub} role="status">Generate the report to apply these filters.</p>}
   </>;
 }

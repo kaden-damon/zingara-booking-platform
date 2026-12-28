@@ -99,7 +99,7 @@ export async function admissionCheck(page,qa){
     assert.equal(await qr.count(),0);
     await page.setViewportSize(previous);
     await page.goto('/arrivals');
-    await page.getByRole('combobox',{name:'Performance'}).selectOption(String(show));
+    await page.getByRole('combobox',{name:'Show'}).selectOption(String(show));
     await page.getByLabel('Ticket code or booking reference').fill(ref);
     await page.getByRole('button',{name:'Check ticket',exact:true}).click();
     await page.getByText('1 of 2 checked in').waitFor();

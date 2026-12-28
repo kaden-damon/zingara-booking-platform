@@ -88,12 +88,12 @@ export function savePhrase(access:Access,input:Record<string,unknown>){
         let startDate=input.startDate,endDate=input.endDate;
         let showId=null;
         if(scopeType==='show'){
-          expectInput(typeof input.showId==='string'&&/^[1-9]\d*$/.test(input.showId)&&!startTime,'Choose a performance.');
+          expectInput(typeof input.showId==='string'&&/^[1-9]\d*$/.test(input.showId)&&!startTime,'Choose a show.');
           const show=db().prepare("SELECT date FROM shows WHERE id=? AND venue=? AND status NOT IN ('cancelled','archived')").get(input.showId,venue);
-          expectInput(show,'Choose a performance at this venue.');
+          expectInput(show,'Choose a show at this venue.');
           startDate=endDate=show.date;
           showId=input.showId;
-        }else expectInput(!input.showId,'Only performance overrides reference a show.');
+        }else expectInput(!input.showId,'Only show overrides reference a show.');
         expectInput(typeof startDate==='string'&&validDate(startDate)&&typeof endDate==='string'&&validDate(endDate)&&
           startDate<=endDate&&(scopeType!=='date'||startDate===endDate),'Choose valid dates in order.');
         value={id:target,venueLocation:venue,scopeType,showId,startDate,endDate,startTime,endTime,

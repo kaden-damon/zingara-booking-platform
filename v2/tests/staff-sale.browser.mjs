@@ -22,7 +22,7 @@ export async function staffSaleCheck(page,qa){
       !p.date.endsWith('-12-31')&&p.sections.some(s=>s.zone==='golden-circle'&&s.capacity-s.guests>=3));
     choice=eligible.find(p=>available.get(p.id))??eligible[0];
   }
-  assert.ok(choice,'Choose a future QA performance with three Golden Circle seats.');
+  assert.ok(choice,'Choose a future QA show with three Golden Circle seats.');
   const floor=await api(page.context(),'/api/floor?show='+choice.id);
   assert.equal(floor.status(),200);
   let plan=await floor.json();

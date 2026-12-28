@@ -75,7 +75,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
       clear();warn('Review the updated details before paying.');return;
     }
     if(review?.duplicates.length&&!uncertain&&!window.confirm(
-      'Potential duplicate booking found.\n\nA '+guests+'-guest booking already exists for this customer and performance ('+
+      'Potential duplicate booking found.\n\nA '+guests+'-guest booking already exists for this customer and show ('+
       review.duplicates.join(', ')+').\n\nReview the existing booking before continuing. Select OK only if this is a legitimate separate booking.'
     )){warn('Booking creation stopped for duplicate review.');return}
     sending.current=true;setWaiting(true);warn('');
@@ -108,7 +108,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
   }
   return <>
     <div className={s.tools}>
-      <select className="field" aria-label="Performance" value={show.id} disabled={busy||uncertain}
+      <select className="field" aria-label="Show" value={show.id} disabled={busy||uncertain}
         onChange={event=>{
           const id=Number(event.target.value);
           navigate(()=>router.replace('/bookings/new?show='+id));
@@ -118,7 +118,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
       <Link href={'/complimentary?show='+show.id} className="secondary" prefetch={false}>Complimentary booking</Link>
     </div>
     {reauth?<div className={s.card}><h2>Confirm your identity</h2><Link className={s.link} href={login}>Sign in again to manage bookings</Link></div>:
-      !show.eligible||!available.length?<p>This performance is unavailable for new bookings.</p>:
+      !show.eligible||!available.length?<p>This show is unavailable for new bookings.</p>:
     <form className={s.grid+' '+w.sale} method="post" onSubmit={post} onChange={clear} aria-busy={busy}>
       <div className={w.stack}>
       <section className={s.card} inert={busy||uncertain}>
@@ -165,7 +165,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
           {restricted&&<label>Management approval reason<input className="field" name="approval" required minLength={3} maxLength={500}/></label>}
           {guests===2&&show.twoLimit&&(canOverride?
             <label>Two-guest override reason<input className="field" name="override" required minLength={3} maxLength={500}/></label>:
-            <p role="alert">This performance has reached its two-guest limit.</p>)}
+            <p role="alert">This show has reached its two-guest limit.</p>)}
           <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
         </div>
         {review&&<div className={s.list+' '+w.review} role="status">

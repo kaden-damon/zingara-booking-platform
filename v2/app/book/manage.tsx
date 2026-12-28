@@ -1,4 +1,5 @@
 'use client';
+import {showWording} from '../../lib/show-wording';
 
 import {useRef,useState} from 'react';
 import type {BookingCancellationPolicy} from '@/lib/bookingManagementPolicy';
@@ -14,7 +15,7 @@ async function post(data:Record<string,unknown>){
 }
 export function Settlement({policy:p}:{policy:BookingCancellationPolicy}){
   return <div className={s.form}>
-    <p>{p.policySummary}</p>
+    <p>{showWording(p.policySummary)}</p>
     {([['Paid',p.paidAmount],['Refundable',p.refundableAmount],['Forfeited',p.forfeitedAmount]] as const).map(([label,value])=>
       <div className={s.bar} key={label}><span>{label}</span><strong>{money(Math.round(value*100))}</strong></div>)}
     <div className={s.bar}><span>Refund Handling</span><strong>{p.manualRefundRequired?'Accounts review':p.refundState.replaceAll('-',' ')}</strong></div>
@@ -102,12 +103,12 @@ export function ManageBooking({reference,staff=false,register=false,guests=0,sec
     </>}
     {preview?.shows&&<>
       <h4>Move Booking</h4>
-      {preview.shows.length?<label>New Performance
+      {preview.shows.length?<label>New Show
         <select className="field" disabled={busy} value={selected} onChange={e=>{request.current='';setSelected(e.target.value)}}>
           <option value="">Select a date</option>
           {preview.shows.map(show=><option value={show.id} key={show.id}>{showDate(show.date)} · {show.time} · {venues[show.venue]}</option>)}
         </select>
-      </label>:<p>No publicly available performance currently has enough capacity for this booking in the same seating zone.</p>}
+      </label>:<p>No publicly available show currently has enough capacity for this booking in the same seating zone.</p>}
       {destination&&<div><p>{guests} {guests===1?'guest':'guests'} · {section}</p>
         <p>Current value {money(total)} · New value {money(total)} · Difference {money(0)}</p></div>}
       <div className={s.actions}>

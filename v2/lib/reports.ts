@@ -13,7 +13,7 @@ export function reportFilters(params:Record<string,string|undefined|string[]>){
   delete filters.page;
   return filters;
 }
-export const headings=['Booking reference','Customer name','Created date','Performance date','Show time','Venue','Guests','Seating section','Table / floor state','Booking status','Payment status','Booking value','Amount paid','Outstanding','Archive state','Booking source'];
+export const headings=['Booking reference','Customer name','Created date','Show date','Show time','Venue','Guests','Seating section','Table / floor state','Booking status','Payment status','Booking value','Amount paid','Outstanding','Archive state','Booking source'];
 const withPromotion=(filter:Filters)=>!!filter.promo&&filter.promo!=='all';
 export function exportHeadings(rows:ReportRows){
   return (rows[0]?.length??0)>headings.length?[...headings,'Promo Code','Promo subtotal','Discount Value','Discount','Redemption status']:headings;

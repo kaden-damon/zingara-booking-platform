@@ -113,7 +113,7 @@ export function printWaitlist(actor:Actor,filter:EnquiryFilters){
       guestName:row.name,id:row.ref,partySize:row.guests,performanceLabel:showDate(row.date)+' · '+row.time+' · '+venues[row.venue],
       sourceLabel:row.secret?'Secret Guest List':'Waitlist',status:row.status as WaitlistStatus,
     })),
-    performanceLabel:filter.show&&rows[0]?showDate(rows[0].date)+' · '+venues[rows[0].venue]:'All performances',
+    performanceLabel:filter.show&&rows[0]?showDate(rows[0].date)+' · '+venues[rows[0].venue]:'All shows',
     printedAt:formatWaitlistTimestamp(new Date().toISOString()),filterSummary:summary,
   });
 }

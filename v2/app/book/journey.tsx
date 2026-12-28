@@ -18,6 +18,7 @@ import {ManageBooking,Settlement} from './manage';
 import {useBookingFunnel} from './funnel';
 import {CancellationTerms,CheckoutPayment,Evening,PaymentTerms} from './disclosures';
 import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
+import {dateSignal,offerSignal} from '../availability-signal';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
 import s from './book.module.css';
 
@@ -36,7 +37,7 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
   const [selectedMonth,setMonth] = useState(initial?.slice(0,7) ?? months[0]);
   const [selected,setSelected] = useState(initial ?? '');
   const month = months.includes(selectedMonth) ? selectedMonth : months[0];
-  if (!month) return <div className={s.empty}><CalendarDays size={25} aria-hidden/><p>No upcoming performances available.</p></div>;
+  if (!month) return <div className={s.empty}><CalendarDays size={25} aria-hidden/><p>No upcoming shows available.</p></div>;
   const index = months.indexOf(month);
   const [year,number] = month.split('-').map(Number);
   const first = new Date(Date.UTC(year,number-1,1));
@@ -55,21 +56,25 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
       {Array.from({length:days},(_,i) => {
         const value = month + '-' + String(i+1).padStart(2,'0');
         const dayShows = active.filter(show => show.date === value);
-        const sold = !!dayShows.length && dayShows.every(isSoldOut);
+        const signal=dateSignal(dayShows);
         return <button type="button" key={value} data-date={value} disabled={!dayShows.length}
           style={i===0 ? {gridColumnStart:offset+1} : undefined} aria-pressed={value===date}
-          data-sold={sold} aria-label={showDate(value)+(sold ? ', sold out' : '')}
+          data-availability={signal} aria-label={showDate(value)+', '+signal.replace('-',' ')}
           onClick={() => setSelected(value)}>{i+1}</button>;
       })}
     </div>
     <div aria-live="polite" className={s.list}>
-      {!date && <p className={s.empty}>No performances available this month.</p>}
+      {!date && <p className={s.empty}>No shows available this month.</p>}
       {active.filter(show => show.date===date).map(show => {
         const sold = isSoldOut(show);
+        const signal=dateSignal([show]);
         return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice} onClick={() => choose(show)}>
           <span><b className="nowrap">{showDate(show.date)}</b>
             {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
-            <small>{sold ? 'Sold out' : show.fullOnly ? 'Full payment required' : 'The Royal Countess'}</small></span>
+            <small data-availability={signal}>{sold?'Sold out':<>
+              {signal==='limited'?'Limited availability':'The Royal Countess'}
+              {show.fullOnly&&' · Full payment required'}
+            </>}</small></span>
           <span className={sold ? s.wait : 'primary'}>{sold ? 'Join Waitlist' : 'Continue'}<ArrowRight size={15}/></span>
         </button>
         {sold&&secretGuestList&&<div className={s.terms}>
@@ -325,7 +330,7 @@ export function Confirmation({initial,quotations}:{initial: GuestOrder;quotation
         {order.manageable&&order.tickets.every(t=>t.status==='valid')&&<ManageBooking reference={order.ref} guests={order.guests} total={order.total} section={order.section}/>}
       </div>
     </div>}
-    <Link href={'/book?venue='+order.venue} className={order.balanceLink?'secondary':'primary'}>Book another evening <ArrowRight size={16}/></Link>
+    <Link href={'/book?venue='+order.venue} className={order.balanceLink?'secondary':'primary'}>Book <ArrowRight size={16}/></Link>
   </article>;
 }
 
@@ -521,7 +526,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
   }
   if(duplicate)return <article className={s.document}>
     <h1>Request received</h1>
-    <p role="status">You&apos;re already on the list for this performance. We&apos;ll be in touch if room opens up.</p>
+    <p role="status">You&apos;re already on the list for this show. We&apos;ll be in touch if room opens up.</p>
     <p>Reference: {duplicate}</p>
     <Link className="primary" href={'/book?ref='+encodeURIComponent(duplicate)}>Done</Link>
   </article>;
@@ -573,7 +578,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
           {index<stage&&<Check size={13} aria-hidden/>}{label}
         </li>)}
       </ol>
-      <h1 tabIndex={-1} ref={heading}>{step===0?'Book your evening':step===1?'Choose your seats':step===2 ?
+      <h1 tabIndex={-1} ref={heading}>{step===0?'Step Into Zingara':step===1?'Choose your seats':step===2 ?
         draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
         <div className={s.tabs} role="group" aria-label="Venue">{(Object.keys(venues) as Venue[]).map(venue =>
@@ -582,24 +587,27 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
         {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
-          <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another performance'}</p>
+          <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another show'}</p>
           {step>=2 && <p><UsersRound size={15} aria-hidden/>{draft.guests} {selected && ' · '+selected.name}</p>}
         </div>
         {step===1 && <>
           {count}
           <p className={s.subtle}>{data.seatingInclusion}</p>
           {show?.twoLimit && draft.guests===2 && <>
-            <p role="alert">Bookings for two are full. Choose another performance.</p>
+            <p role="alert">Bookings for two are full. Choose another show.</p>
             {alternative && <button className="secondary" onClick={() => choose(alternative)}>Try {showDate(alternative.date)} <ArrowRight size={14}/></button>}
           </>}
           <div className={s.list}>{show?.offers.map(offer => {
             const allowed = group || fits(show,offer.zone,draft.guests);
+            const signal=offerSignal(show,offer);
+            const availability=signal==='sold-out'?'Sold out':signal==='unavailable'?'Unavailable':
+              offer.min+'–'+offer.max+' guests · '+offer.remaining+' available';
             return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={() => {
               if(purchase)funnel('seating_selected',draft.venue,offer.zone);
               update({zone:offer.zone});
             }}>
-              <span><b>{offer.name}</b><small>{group ? 'Seating preference' : !offer.open || offer.remaining<offer.min ? 'Sold out' :
-                offer.min+'–'+offer.max+' guests · '+offer.remaining+' available'}</small></span>
+              <span><b>{offer.name}</b><small data-availability={group?undefined:allowed||signal==='sold-out'?signal:'unavailable'}>
+                {group?'Seating preference':availability}</small></span>
               <span>{!group && money(offer.price)} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>
             </button>;
           })}</div>
@@ -624,7 +632,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
               <label className={s.check}><input type="checkbox" checked={draft.callback} onChange={e=>update({callback:e.target.checked})}/>Request a call from a corporate booking agent</label></>}
             {purchase && <details className={s.fold}>
               <summary>Dietary requirements and special requests</summary>
-              {data.meals.length>0 && !data.mealShows.includes(draft.showId) && <p>Kosher and Strictly Halaal meals must be ordered at least 72 hours before the performance.</p>}
+              {data.meals.length>0 && !data.mealShows.includes(draft.showId) && <p>Kosher and Strictly Halaal meals must be ordered at least 72 hours before the show.</p>}
               {data.meals.map(meal => data.mealShows.includes(draft.showId) || draft.meals[meal.id] ? <label className={s.meal} key={meal.id}><span>{meal.name} · <span className="money">{money(meal.unit)}</span></span>
                 <input className="field" type="number" aria-label={meal.name} min={0} max={draft.guests} value={draft.meals[meal.id] ?? 0} onChange={e=>{
                   const meals={...draft.meals};
@@ -670,7 +678,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
           <label className={s.check}><input type="checkbox" disabled={waiting} checked={accepted} onChange={e=>accept(e.target.checked)}/>
             {purchase?agreement:<span>I have reviewed the request and <a href="/book?policy=booking-and-cancellation-policy" target="_blank" rel="noreferrer">cancellation policy</a>.</span>}
           </label>
-          <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?(quote.summary.total===0?'Confirm Booking':'Pay '+money(quote.summary.payment+quote.summary.fee)):draft.secret?"See If There's Room":'Send request'} <ArrowRight size={16}/></button>
+          <button className={'primary '+s.next} disabled={!accepted || waiting} onClick={finish}>{waiting?'Confirming…':purchase?(quote.summary.total===0?'Book':'Pay '+money(quote.summary.payment+quote.summary.fee)):draft.secret?"See If There's Room":'Send request'} <ArrowRight size={16}/></button>
         </>}
         {error && <p role="alert">{error}</p>}
       </>}

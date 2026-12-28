@@ -16,7 +16,7 @@ async function handle(request: Request) {
   try {
     if (request.method==='GET') {
       const show = Number(new URL(request.url).searchParams.get('show'));
-      if (!Number.isSafeInteger(show)) throw new FloorError('Choose a performance.');
+      if (!Number.isSafeInteger(show)) throw new FloorError('Choose a show.');
       if(new URL(request.url).searchParams.get('review')==='1')return reply(floorReview(staff,show));
       return reply(readFloor(staff,show));
     }

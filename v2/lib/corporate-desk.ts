@@ -126,7 +126,7 @@ export function corporateCreate(access:Access,showId?:number,enquiry?:string,sea
     (SELECT value FROM json_each(?)) AND date>=? AND status NOT IN ('archived','venue_closure') ORDER BY date,time,id`)
     .all(JSON.stringify(scope),todaySA()).map(row=>({...row})) as unknown as Show[];
   const selected=showId??source?.show??choices.find(c=>c.status==='active'&&!c.buyout&&Date.parse(c.date+'T'+c.time+'+02:00')>Date.now())?.id;
-  expectInput(selected&&choices.some(c=>c.id===selected),'Choose an available performance.',409);
+  expectInput(selected&&choices.some(c=>c.id===selected),'Choose an available show.',409);
   const show=corporateShow(user,selected,0,!source);
   const query=source?.email??search.trim().slice(0,160);
   const directory=contacts(show.venue,query);

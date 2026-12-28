@@ -211,7 +211,7 @@ function seatNote(staff:Actor,plan:Plan,data:Extract<FloorOperation,{action:'sea
 export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,holder?:ReturnType<typeof requiredHolder>):Plan{
   const {show,revision,key,action}=data;
   if(!Number.isSafeInteger(show) || !Number.isSafeInteger(revision) || typeof key!=='string' || !/^[a-f0-9-]{36}$/i.test(key))
-    throw new FloorError('Check the selected performance and revision.');
+    throw new FloorError('Check the selected show and revision.');
   requireFloorAccess(staff,show);
   if((action==='configure'||action==='adopt')&&(staff.id!=='owner'||staff.role!=='owner'))
     throw new FloorError('Owner access is required for physical table configuration.',403);
@@ -221,7 +221,7 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
     const plan=readFloorInTransaction(staff,show);
     const zoneChange=action==='zone-tables'||action==='release-zone';
     if('reviewedPlan' in data&&(!holder||!plan.canSeat))throw new FloorError('Open this booking to review seating.',403);
-    if(!plan.editable&&!zoneChange)throw new FloorError('Review the performance before changing operational tables.',409);
+    if(!plan.editable&&!zoneChange)throw new FloorError('Review the show before changing operational tables.',409);
     if((action==='allocate'||action==='capacity')&&!plan.canSeat)throw new FloorError('Booking and table management access is required.',403);
     const digest=createHash('sha256').update(JSON.stringify([staff.id,data])).digest('hex');
     const replay=store.prepare('SELECT digest,revision FROM floor_changes WHERE key=?').get(key);

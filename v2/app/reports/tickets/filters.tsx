@@ -48,8 +48,8 @@ export function SalesFilters({permitted,filters,performances,ranges,pageSize,chi
           </select></label>
         </div>
         <div className={s.tools}>
-          <label>Performance<select className="field" name="performanceId" value={draft.performanceId} onChange={e=>update('performanceId',e.target.value)}>
-            <option value="">All performances</option>
+          <label>Show<select className="field" name="performanceId" value={draft.performanceId} onChange={e=>update('performanceId',e.target.value)}>
+            <option value="">All shows</option>
             {draft.performanceId&&!options.some(p=>p.id===draft.performanceId)&&<option value={draft.performanceId}>No sales in this range</option>}
             {options.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
           </select></label>

@@ -31,7 +31,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
   const pages=Math.max(1,Math.ceil(records.length/30));
   const page=Math.min(pages,Math.max(1,Math.trunc(Number(params.page)||1)));
   const link=(p=1,mode:string=basis)=>'/reports?'+new URLSearchParams({...filters,basis:mode,page:String(p)});
-  const labels={q:'Search',show:'Performance',addons:'Add-ons'};
+  const labels={q:'Search',show:'Show',addons:'Add-ons'};
   const names=Object.fromEntries(Object.keys(filters).map(key=>[key,labels[key as keyof typeof labels]??(key.charAt(0).toUpperCase()+key.slice(1).replace(/[A-Z]/g,c=>' '+c.toLowerCase()))]));
   const back='/bookings?'+new URLSearchParams(filters);
   return <div className={s.wrap}>
@@ -67,8 +67,8 @@ export default async function Reports({searchParams}:{searchParams:Promise<Recor
           href={'/bookings?'+new URLSearchParams({...filters,status})}>{formatBookingExportStatus(status)}</Link>:formatBookingExportStatus(status)}</td><Cells v={v}/></tr>)}</tbody></table></div>
       <div className={s.bar}><h2>Breakdown</h2><div className={s.actions+' '+r.basis}>
         {(['performance','created'] as const).map(mode=><Link key={mode} href={link(1,mode)} aria-current={basis===mode?'true':undefined} className={basis===mode?'primary':'secondary'}
-           prefetch={false}>{mode==='created'?'Booking date':'Performance date'}</Link>)}</div></div>
-      <div className={s.list+' '+s.tabular}><table aria-label="Booking breakdown"><thead><tr><th>{basis==='created'?'Booked on':'Performance'}</th><th>Venue</th><th>Status</th>{columns}</tr></thead>
+           prefetch={false}>{mode==='created'?'Booking date':'Show date'}</Link>)}</div></div>
+      <div className={s.list+' '+s.tabular}><table aria-label="Booking breakdown"><thead><tr><th>{basis==='created'?'Booked on':'Show'}</th><th>Venue</th><th>Status</th>{columns}</tr></thead>
         <tbody>{records.slice((page-1)*30,page*30).map(row=>{
           const date=basis==='created'?{createdFrom:row.day,createdTo:row.day}:{show:String(row.id)};
           const destination='/bookings?'+new URLSearchParams({...filters,...date,venue:row.venue,status:row.status});

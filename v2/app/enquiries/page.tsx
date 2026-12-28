@@ -54,8 +54,8 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
       <form className={register.filters} key={href(page)} action="/enquiries">
         <div className={register.criteria}>
         <label className={register.search}><Search size={17}/><input className="field" name="q" aria-label="Reference" placeholder="Name, reference or contact" maxLength={90} defaultValue={filters.q}/></label>
-        <select className="field" name="show" aria-label="Performance" defaultValue={filters.show}>
-          <option value="">All performances</option>
+        <select className="field" name="show" aria-label="Show" defaultValue={filters.show}>
+          <option value="">All shows</option>
           {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
         </select>
         <select className="field" name="kind" aria-label="Enquiry type" defaultValue={filters.kind}>
@@ -100,13 +100,13 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
       </form>
     </FilterPanel>
     <ActiveFilters path="/enquiries" filters={filters}
-      names={{q:'Search',kind:'Type',source:'Source',venue:'Venue',show:'Performance',status:'Status',size:'Guest count',
+      names={{q:'Search',kind:'Type',source:'Source',venue:'Venue',show:'Show',status:'Status',size:'Guest count',
         follow:'Follow-up',owner:'Assignment',archive:'Archive'}}
       display={{show:performance?showDate(performance.date)+' · '+venues[performance.venue]+' · '+performance.time:undefined,
         venue:Object.entries(venues).find(([key])=>key===filters.venue)?.[1],
         status:Object.entries(enquiryLabels).find(([key])=>key===filters.status)?.[1]}}/>
     {rows.length ? <div className={register.list}>
-      <div className={s.columns}><span>Guest or company</span><span>Performance</span><span>Party</span><span>Enquiry</span></div>
+      <div className={s.columns}><span>Guest or company</span><span>Show</span><span>Party</span><span>Enquiry</span></div>
       {rows.map(item=><details key={item.ref+expanded} open={expanded||undefined} className={s.row}>
         <summary>
           <span><strong>{item.company || item.name}</strong><small>{item.ref}</small></span>

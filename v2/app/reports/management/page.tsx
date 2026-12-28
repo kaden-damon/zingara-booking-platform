@@ -92,7 +92,7 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
         {report.unknown>0&&<p className={s.sub}>{report.unknown} bookings have no dated profile in this scope.</p>}
       </section>
       <Conversion data={report.conversion}/>
-      <h2>Performance demand</h2>
+      <h2>Show demand</h2>
       <p className={s.sub}>Includes historical demand. Archived bookings are excluded. Seating groups use the primary section.</p>
       {matching.length>0&&peak&&<p>Most guests · {peak.date} · {peak.showTime} · {venues[peak.venue]} · {peak.guests} guests</p>}
       <Results title="Booking sources" labels={['Source','Bookings','Guests','Value','Paid','Outstanding']}
@@ -106,7 +106,7 @@ export default async function Management({searchParams}:{searchParams:Promise<Re
         rows={report.performanceMonths.map(r=>[r.month,r.performances,r.bookings,r.guests,currency(r.bookingValue),percent(r.averageOccupancy),r.inventoryState])}/>
       <Results title="Booking lead time" labels={['Days ahead','Bookings']} rows={leadTime.buckets.map(r=>[r.label,r.bookings])}/>
       {leadTime.includedBookings>0&&<p className={s.sub}>{leadTime.includedBookings} bookings · Average {leadTime.averageDaysAhead.toFixed(1)} days · Median {leadTime.medianDaysAhead} days</p>}
-      <Link className="secondary" prefetch={false} href={'/reports/forecast?'+new URLSearchParams(selected)}>Open performance forecast</Link>
+      <Link className="secondary" prefetch={false} href={'/reports/forecast?'+new URLSearchParams(selected)}>Open show forecast</Link>
     </Filters>
   </div>;
 }

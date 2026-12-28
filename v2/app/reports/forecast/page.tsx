@@ -25,10 +25,10 @@ export default async function Forecast({searchParams}:{searchParams:Promise<Reco
     <div className={s.top}>
       <div><p className="eyebrow">Reports</p><h1>Management Forecast</h1></div>
     </div>
-    <p className={s.sub}>Performance dates in SAST. Occupancy uses configured capacity. Payment figures reflect saved booking records.</p>
+    <p className={s.sub}>Show dates in SAST. Occupancy uses configured capacity. Payment figures reflect saved booking records.</p>
     <Filters key={JSON.stringify(selected)} selected={selected} options={options} permitted={permitted}>
-      {!rows.length?<p className={r.empty}>No matching performances.</p>:<>
-        <p className={s.sub}>{rows.length} {rows.length===1?'performance':'performances'}
+      {!rows.length?<p className={r.empty}>No matching shows.</p>:<>
+        <p className={s.sub}>{rows.length} {rows.length===1?'show':'shows'}
           {selected.bookingStatus==='cancelled'?' · Cancelled bookings only':''}
           {selected.seatingZone!=='all'?' · Primary section filter includes all recorded guest allocations for matching bookings.':''}</p>
         <div className={s.list+' '+s.tabular} role="region" aria-label="Forecast results" tabIndex={0}>

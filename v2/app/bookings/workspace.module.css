@@ -34,7 +34,7 @@
 .checkout{position:sticky;top:calc(var(--header) + 16px)}
 .sale .numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .review>div{padding:12px 15px}
-.review>div:has(>strong+strong){background:var(--tint);color:var(--accent-ink)}
+.review>div:has(>strong+strong){background:var(--selected);color:var(--black)}
 .review>div>:last-child:is(b,strong){white-space:nowrap}
 .extra{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .extra+.extra{border-top:1px solid var(--line);padding-top:12px}

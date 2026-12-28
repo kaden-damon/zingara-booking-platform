@@ -44,7 +44,7 @@ const destinationIdentity=(s:Destination)=>({
   restricted:restricted(s),twoSeaterOverride:s.pairs>=TWO_SEATER_BOOKING_LIMIT,
 });
 const changed='This booking changed. Reopen the transfer to review it.';
-const outside='One of these performances is outside your assigned location.';
+const outside='One of these shows is outside your assigned location.';
 function staffScope(actor:Actor,ref:string){
   assertStaff(actor,'bookings:manage');
   assertStaffAvailable(actor);
@@ -122,9 +122,9 @@ function unavailable({b,meals,unpaidFull}:Source,dest:Destination,special=false)
   const decision=getInternalShowBookingDecision({status:dest.status,hasActiveBuyout:!!dest.buyout});
   if(!decision.allowed||decision.requiresManagementApproval&&!special||dest.buyout||dest.id===b.show_id||
     (getPerformanceStartTimestamp(dest.date,dest.time)??0)<=Date.now())
-    return 'Choose another available performance.';
+    return 'Choose another available show.';
   if(requiresFullPayment(dest.date,normalizeShowCustomPricing(JSON.parse(dest.pricing)))&&b.payment!=='fully_paid'&&!unpaidFull)
-    return 'Settle the booking before moving it to a full-payment performance.';
+    return 'Settle the booking before moving it to a full-payment show.';
   if(meals.length){
     // No meal is added or increased during a transfer. Existing quantities
     // survive the 72-hour cutoff at a venue that offers those meals.
@@ -178,7 +178,7 @@ export function transferBooking(access:Access,body:Record<string,unknown>,mobile
   const keys=['ref','revision','request','destination','signature',...(staff?['restrictedShowApprovalReason','twoSeaterOverrideReason']:[])];
   expectInput(typeof ref==='string'&&typeof revision==='string'&&typeof signature==='string'&&
     typeof request==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(request)&&
-    typeof destination==='number'&&Number.isSafeInteger(destination)&&Object.keys(body).every(k=>keys.includes(k)),'Choose another performance.');
+    typeof destination==='number'&&Number.isSafeInteger(destination)&&Object.keys(body).every(k=>keys.includes(k)),'Choose another show.');
   const approval=normalizeInternalShowApprovalReason(body.restrictedShowApprovalReason);
   const override=normalizeTwoSeaterOverrideReason(body.twoSeaterOverrideReason);
   if(body.restrictedShowApprovalReason!==undefined)
@@ -202,7 +202,7 @@ export function transferBooking(access:Access,body:Record<string,unknown>,mobile
     scope=staffScope(access.user,ref);
     assertShow(access.user,'bookings:manage',destination);
     checkOrigin();
-    expectInput(!approval||scope.special,'Authorised management approval is required for this performance.',403);
+    expectInput(!approval||scope.special,'Authorised management approval is required for this show.',403);
     expectInput(!override||scope.pairs,'You are not authorised to override the two-guest booking limit.',403);
   };
   installFloor();
@@ -231,17 +231,17 @@ export function transferBooking(access:Access,body:Record<string,unknown>,mobile
     expectInput(dest,changed,409);
     const available=destinationIdentity(dest);
     if(available.twoSeaterOverride){
-      expectInput(scope?.pairs&&override,'This performance has reached its two-guest limit. Review the override before continuing.',409);
+      expectInput(scope?.pairs&&override,'This show has reached its two-guest limit. Review the override before continuing.',409);
     }else expectInput(!override,'This move does not need a two-guest override.',409);
     expectInput(available.signature===signature,'The destination changed. Reopen the transfer and choose again.',409);
     if(mobile!==undefined){
       manageable(src);
-      expectInput(guestDestination(src,performanceById(destination)),'That performance is no longer publicly available for this booking.',409);
+      expectInput(guestDestination(src,performanceById(destination)),'That show is no longer publicly available for this booking.',409);
     }
     const issue=unavailable(src,dest,scope?.special);
     expectInput(!issue,issue,409);
     if(available.restricted)expectInput(approval,'Enter the management approval reason before continuing.');
-    else expectInput(!approval,'This move does not require restricted performance approval.',409);
+    else expectInput(!approval,'This move does not require restricted show approval.',409);
     const unsafe=store.prepare(`SELECT count(*) FILTER(
         WHERE coalesce(json_array_length(entitlements),0)=0 AND (zone IS NULL OR zone NOT IN ('golden-circle','middle-ring','royal-booths','royal-balcony'))
       ) unresolved FROM bookings WHERE show_id=? AND archived=0 AND status IN ('confirmed','new','pending_payment','checked_in')`).get(destination)!;
@@ -253,7 +253,7 @@ export function transferBooking(access:Access,body:Record<string,unknown>,mobile
       AND json_extract(data,'$.show')=?`).get(ref,destination);
     const oldReminder=exists('message_deliveries')&&store.prepare(`SELECT 1 FROM message_deliveries
       WHERE ref=? AND topic='pre-show' AND show_id=?`).get(ref,destination);
-    expectInput(!response&&!oldReminder,'Review the previous attendance request for this performance.',409);
+    expectInput(!response&&!oldReminder,'Review the previous attendance request for this show.',409);
 
     const {table}=moveOwnPartyInTransaction(access.user,ref,destination,()=>{
       const moved=store.prepare('UPDATE bookings SET show_id=? WHERE id=? AND show_id=? AND archived=0')

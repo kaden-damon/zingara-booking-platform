@@ -24,7 +24,7 @@ const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 
 const refFormat=/^ZNG-[A-Z0-9]{6}$/;
 const buyoutRef=/^ZNG-[A-F0-9]{8}$/;
-const missing='This ticket is unavailable for the selected performance.';
+const missing='This ticket is unavailable for the selected show.';
 const denied='Review the booking and payment evidence before admitting guests.';
 const stale='The ticket or booking changed. Check it again.';
 const has=(table:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table);
@@ -296,7 +296,7 @@ export function processAdmission(access:Access,body:Record<string,unknown>):Admi
   const raw=typeof body.entry==='string'?body.entry.trim():'';
   const entry=issued.test(raw)?raw:raw.toUpperCase();
   expectInput((action==='inspect'||action==='admit')&&typeof show==='number'&&Number.isSafeInteger(show)&&show>0 &&
-    (issued.test(raw)||importedTicketCode.test(entry)||refFormat.test(entry)||buyoutRef.test(entry)),'Choose a performance and enter the exact booking reference or ticket code.');
+    (issued.test(raw)||importedTicketCode.test(entry)||refFormat.test(entry)||buyoutRef.test(entry)),'Choose a show and enter the exact booking reference or ticket code.');
   access.check();
   if(action==='inspect'){
     const store=db();

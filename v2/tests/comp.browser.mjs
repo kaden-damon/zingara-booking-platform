@@ -17,7 +17,7 @@ export async function compCheck(page,qa){
       qa.prepare(`SELECT count(DISTINCT zone) n FROM tables WHERE show_id=? AND zone IN ('golden-circle','middle-ring')
         AND physical=1 AND status='available' AND parent_id IS NULL AND configured=1 AND booking_id IS NULL AND capacity>=2`).get(p.id).n===2);
   }
-  assert.ok(choice,'A future QA performance with four open Golden Circle seats is required');
+  assert.ok(choice,'A future QA show with four open Golden Circle seats is required');
   const opened=await page.goto('/complimentary?show='+choice.id);
   assert.equal(opened.headers()['x-z2-qa'],'1');
   const main=page.getByRole('main');
@@ -30,7 +30,7 @@ export async function compCheck(page,qa){
   };
   await main.getByRole('heading',{name:'Complimentary bookings'}).waitFor();
   assert.equal(await main.getByText('Sign in again to manage bookings').count(),0,'Requires fresh sign-in');
-  assert.equal(await main.getByText('This performance is unavailable for new bookings.').count(),0,'Not eligible');
+  assert.equal(await main.getByText('This show is unavailable for new bookings.').count(),0,'Not eligible');
   await main.locator('select[name=category]').selectOption('media');
   await main.locator('select[name=zone]').selectOption('golden-circle');
   await main.getByLabel('Guests',{exact:true}).fill('3');

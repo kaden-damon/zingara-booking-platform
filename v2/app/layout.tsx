@@ -1,5 +1,6 @@
 import '@fontsource-variable/manrope';
 import './globals.css';
+import {paletteProperties} from '../lib/palette';
 import {actor} from '../lib/auth';
 import {db} from '../lib/db';
 import {canStaff,staffLinks} from '../lib/staff';
@@ -17,7 +18,7 @@ export default async function Layout({children}:{children:React.ReactNode}){
   const user=await actor();
   const theme=user?db().prepare('SELECT theme FROM preferences WHERE actor=?').get(user.id)?.theme:'dark';
   const status=user?staffMaintenance(user):null;
-  return <html lang="en-ZA" data-theme={theme==='light'?'light':'dark'}>
+  return <html lang="en-ZA" style={paletteProperties} data-theme={theme==='light'?'light':'dark'}>
     <body>{user&&<><a href="#content" className="skip">Skip to content</a><Suspense><Header user={user} access={{
       permitted:staffLinks(user),analytics:canStaff(user,'analytics:read'),accounts:!!accountVenues(user).length,
       notices:!!noticeScope(user).length,operational:operationalAccess(user),secret:managesSecret(user),packages:canStaff(user,'settings:manage')

@@ -62,10 +62,10 @@ export function Automatic({show,busy,lock,back}:{show:number;busy:boolean;lock:(
         <b>{states[status.state]} · {status.percent}% occupied</b>
         <p>{status.guests} of {status.baseline} guests · {status.waiting} waiting</p>
         <p>{status.available} verified tables available · {status.seats} seats</p>
-        {status.reminder&&<p role="status">This performance needs a seating review.</p>}
+        {status.reminder&&<p role="status">This show needs a seating review.</p>}
         {status.override&&<p>Box Office approved placement above the limit.</p>}
         {!status.global&&<p>Venue automation is off or needs renewed authorisation.</p>}
-        {!status.editable&&<p>Performance unavailable for placement.</p>}
+        {!status.editable&&<p>Show unavailable for placement.</p>}
         {status.global&&status.editable&&status.state==='enabled'&&!status.active&&
           <p>Staff access has changed. Disable and enable again to authorise placement.</p>}
       </div>

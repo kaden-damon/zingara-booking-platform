@@ -48,7 +48,7 @@
 }
 .segment{display:inline-flex;gap:3px;padding:4px;border-radius:var(--radius);border:1px solid var(--line);background:var(--panel)}
 .segment button{border:0;background:none;color:var(--muted);font-size:13px;padding:6px 16px;min-height:36px}
-.segment button[aria-pressed=true]{color:var(--accent-ink);background:var(--tint)}
+.segment button[aria-pressed=true]{color:var(--black);background:var(--selected)}
 .empty{display:grid;justify-items:center;padding:40px 20px;text-align:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 .empty svg{color:var(--muted)}
 .empty h2{font-size:18px}

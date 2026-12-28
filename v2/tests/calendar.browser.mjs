@@ -18,8 +18,8 @@ export async function calendarCheck(page){
   const value=await first.locator('summary .money').innerText();
   const outstanding=await first.locator('p').filter({hasText:/^Outstanding/}).locator('.money').innerText();
   assert.ok(value.length && outstanding.length);
-  await first.getByRole('link',{name:'Performance calendar'}).click();
-  const card=home.getByRole('region',{name:'Selected performance'});
+  await first.getByRole('link',{name:'Show calendar'}).click();
+  const card=home.getByRole('region',{name:'Selected show'});
   assert.equal(await card.locator('p').filter({hasText:/^Booking value/}).locator('.money').innerText(),value);
   assert.equal(await card.locator('p').filter({hasText:/^Outstanding/}).locator('.money').innerText(),outstanding);
   const current=await call('');
@@ -33,12 +33,12 @@ export async function calendarCheck(page){
     if(show)available=show;
     date.setUTCMonth(date.getUTCMonth()+1);
   }
-  assert.ok(available,'QA fixture requires a future active performance');
+  assert.ok(available,'QA fixture requires a future active show');
   const target=new URL('/calendar?show='+available.id,page.url());
   assert.equal(target.hostname,'localhost');
   const opened=await page.goto(target.href);
   assert.equal(opened.headers()['x-z2-qa'],'1');
-  const selected=page.getByRole('region',{name:'Selected performance'});
+  const selected=page.getByRole('region',{name:'Selected show'});
   const close=selected.getByRole('button',{name:/^Close public sales for /}).first();
   const zone=(await close.getAttribute('aria-label')).replace('Close public sales for ','');
   const reopen=selected.getByRole('button',{name:'Reopen public sales for '+zone,exact:true});
@@ -87,7 +87,7 @@ export async function calendarCheck(page){
     await panel.getByRole('button',{name:'Review changes'}).click();
     const pending=page.waitForResponse(r=>r.url().endsWith('/api/calendar')&&r.request().method()==='POST');
     const reloaded=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
-    await panel.getByRole('button',{name:'Save performance'}).click();
+    await panel.getByRole('button',{name:'Save show'}).click();
     const response=await pending;
     assert.equal(response.status(),200);
     await reloaded;
@@ -101,9 +101,9 @@ export async function calendarCheck(page){
     assert.equal(saved.id,show);
     return {show,revision:saved.revision};
   };
-  const create=await edit('Add performance');
-  await create.getByRole('combobox',{name:'Performance venue',exact:true}).selectOption(available.venue);
-  await create.getByLabel('Performance date').fill(dateIso);
+  const create=await edit('Add show');
+  await create.getByRole('combobox',{name:'Show venue',exact:true}).selectOption(available.venue);
+  await create.getByLabel('Show date').fill(dateIso);
   await create.getByLabel('Local time').fill(time);
   const added=await save(create);
   await selected.getByText(/inactive · Public bookings closed/).waitFor();

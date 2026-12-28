@@ -26,7 +26,7 @@ function parse(actor:Actor,input:Input){
   const zone=Object.entries(zones).find(([,name])=>name===input.zone)?.[0]??input.zone??'all';
   expectInput(validDate(from)&&validDate(to)&&from<=to,'Choose a valid reporting date range.');
   expectInput(Date.parse(to)-Date.parse(from)<=92*day,'Booking failure reporting is limited to 93 days.');
-  expectInput(!performanceDate||validDate(performanceDate),'Choose a valid performance date.');
+  expectInput(!performanceDate||validDate(performanceDate),'Choose a valid show date.');
   expectInput((venue==='all'||Object.hasOwn(venues,venue))&&(reason==='all'||Object.hasOwn(bookingFailureReasonLabels,reason))
     &&typeof zone==='string'&&(zone==='all'||Object.hasOwn(zones,zone))&&/^\d+$/.test(page)&&Number.isSafeInteger(Number(page)*pageSize),invalid);
   const permitted=staffVenues(actor,'analytics:read') as Venue[];

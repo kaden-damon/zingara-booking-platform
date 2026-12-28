@@ -13,25 +13,25 @@ export async function floorAutomaticCheck(page){
   };
   const {performances}=await get('/api/calendar?month=2098-10');
   const fixture=performances.find(p=>p.status==='inactive'&&!p.buyout&&p.guests===0&&p.date==='2098-10-16');
-  assert.ok(fixture,'Run calendarCheck first to create the inactive fictional performance');
+  assert.ok(fixture,'Run calendarCheck first to create the inactive fictional show');
   // Calendar explicitly sets the first performance to full-only. Verify that
   // rejection and use a separate, ordinary show for automatic seating.
   await page.goto('/complimentary?show='+fixture.id);
-  await page.getByText('This performance is unavailable for new bookings.',{exact:true}).waitFor();
+  await page.getByText('This show is unavailable for new bookings.',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Create complimentary booking'}).count(),0);
   await page.goto('/calendar?month=2098-10');
-  const heading=page.locator('summary').filter({hasText:'Add performance'});
+  const heading=page.locator('summary').filter({hasText:'Add show'});
   await heading.click();
   const create=heading.locator('..');
-  await create.getByRole('combobox',{name:'Performance venue',exact:true}).selectOption(fixture.venue);
-  await create.getByLabel('Performance date').fill('2098-10-17');
+  await create.getByRole('combobox',{name:'Show venue',exact:true}).selectOption(fixture.venue);
+  await create.getByLabel('Show date').fill('2098-10-17');
   const time=Array.from({length:60},(_,i)=>'18:'+String(i).padStart(2,'0'))
     .find(t=>!performances.some(s=>s.date==='2098-10-17'&&s.time===t));
   assert.ok(time);
   await create.getByLabel('Local time').fill(time);
   await create.getByRole('button',{name:'Review changes'}).click();
   const pending=page.waitForResponse(r=>r.url().endsWith('/api/calendar')&&r.request().method()==='POST');
-  await create.getByRole('button',{name:'Save performance'}).click();
+  await create.getByRole('button',{name:'Save show'}).click();
   assert.equal((await pending).status(),200);
   await page.waitForURL(u=>u.pathname==='/calendar'&&u.searchParams.has('show'));
   const show=Number(new URL(page.url()).searchParams.get('show'));

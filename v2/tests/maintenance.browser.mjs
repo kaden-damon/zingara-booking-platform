@@ -81,7 +81,7 @@ export async function maintenanceCheck(page){
     await confirm();
     await page.goto('/book');
     await main.getByText('Secure online payments are temporarily unavailable. Existing bookings and tickets remain accessible.',{exact:true}).waitFor();
-    await main.getByRole('heading',{name:'Book your evening',exact:true}).waitFor();
+    await main.getByRole('heading',{name:'Step Into Zingara',exact:true}).waitFor();
     assert.equal(await button('Submit Enquiry').count(),0);
     await page.goto('/operations/maintenance');
     assert.equal(await select.inputValue(),'resolved');
@@ -92,7 +92,7 @@ export async function maintenanceCheck(page){
     await confirm();
     assert.deepEqual((await state()).config,original.config);
     await page.goto('/book');
-    await main.getByRole('heading',{name:'Book your evening',exact:true}).waitFor();
+    await main.getByRole('heading',{name:'Step Into Zingara',exact:true}).waitFor();
     return {confirmed:true,stale:true,scopes:true,bothVenues:true,captive:true,reopened:true};
   }finally{
     const current=await state();
@@ -146,7 +146,7 @@ export async function staffMaintenanceCheck(owner,page,role){
     await main.getByRole('heading',{name:'My bookings',exact:true}).waitFor();
     assert.equal(await notice.count(),0);
     await visit('/book');
-    await main.getByRole('heading',{name:'Book your evening',exact:true}).waitFor();
+    await main.getByRole('heading',{name:'Step Into Zingara',exact:true}).waitFor();
     assert.equal(await notice.count(),0);
     await visit('/security');
     assert.equal(await notice.count(),0);

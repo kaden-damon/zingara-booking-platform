@@ -36,7 +36,7 @@ function sales(ids:number[],venues:string[],options:CustomerExportOptions){
   const scopes=options.scopes!;
   let count=0;
   for(const raw of rows){
-    expectInput(++count<=100000,'Too many bookings. Narrow the performance dates.',413);
+    expectInput(++count<=100000,'Too many bookings. Narrow the show dates.',413);
     const b=raw as unknown as Sale;
     if(options.kind!=='all'&&!(options.kind==='corporate'?b.corporate:b.kind===options.kind))continue;
     if(!scopes.includes('all')&&!(scopes.includes('booked')&&active(b))&&

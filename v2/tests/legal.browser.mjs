@@ -65,8 +65,8 @@ export async function legalCheck(page) {
       await link('Back To Royal Decrees').press('Enter');
       await title('Legal Centre');
     }
-    await link('Book your evening').press('Enter');
-    await title('Book your evening');
+    await link('Book').press('Enter');
+    await title('Step Into Zingara');
     assert.equal(await link('Legal Centre').getAttribute('href'),'/book?policy=all');
   } finally { if(viewport)await page.setViewportSize(viewport); }
 }

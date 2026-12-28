@@ -103,8 +103,8 @@ export function ExportCustomers({filter,crm}:{filter:DirectoryFilter;crm:boolean
           .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
         <select className="field" name="format" aria-label="Export format"><option value="csv">CSV</option><option value="xlsx">Excel</option></select>
       </div>
-      <div className={w.fields}><label>Performance from<input className="field" name="from" type="date"/></label>
-        <label>Performance to<input className="field" name="to" type="date"/></label></div>
+      <div className={w.fields}><label>Show from<input className="field" name="from" type="date"/></label>
+        <label>Show to<input className="field" name="to" type="date"/></label></div>
       <h3>Columns</h3><div className={w.choices}>{availableColumns(crm).map(key=><label key={key}>
         <input type="checkbox" name="columns" value={key} defaultChecked={defaultColumns.includes(key)}/> {customerExportColumns[key]}
       </label>)}</div>

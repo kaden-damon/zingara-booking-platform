@@ -15,7 +15,7 @@ export async function operationsCheck(page){
   await main.getByText(/Anonymous visitors and public booking journeys are not measured/).waitFor();
   await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Maintenance controls',exact:true}).waitFor();
   await (await open('Live Activity')).getByText(/authenticated request/).waitFor();
-  await (await open('System Health & Performance')).getByText(/Overview read/).waitFor();
+  await (await open('System health and diagnostics')).getByText(/Overview read/).waitFor();
   await (await open('Advanced Tools')).getByRole('link',{name:'Payment reconciliation'}).waitFor();
   const payment=await open('Bookings & Payments');
   await payment.getByText(/PayFast activity, provider confirmations and ITNs are unverified/).waitFor();

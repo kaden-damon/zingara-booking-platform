@@ -12,7 +12,7 @@
 .chevron{color:var(--muted);transition:transform .15s}
 .row summary::-webkit-details-marker {display:none}
 .row summary:is(:hover,:focus-visible),.row[open] summary {
-  background:color-mix(in srgb,var(--accent) 5%,var(--panel));
+  background:var(--soft);
   outline-offset:-3px;
 }
 .row small,.row dt,.kind span {display:block;font-size:12px;color:var(--muted);margin-top:1px}
@@ -20,7 +20,7 @@
 .row dl {margin:0;align-items:start;grid-template-columns:1fr 1.45fr 1fr 1fr}
 .row dd {margin:0;white-space:pre-wrap}
 .kind {color:var(--accent-ink);font-weight:700}
-.kind[data-kind=waitlist] {color:var(--success)}
+.kind[data-kind=waitlist] {color:var(--ink);border-left:3px solid var(--warning)}
 .kind span {display:flex;align-items:center;gap:6px}
 .requests {grid-column:1/-1}
 .row[open] .chevron {transform:rotate(180deg)}
@@ -38,7 +38,7 @@
 .action{margin:0 16px 16px;border-radius:var(--radius);background:var(--raised);display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:12px 20px 18px}
 .action label{display:grid;flex:1 1 185px;gap:6px;min-width:0;font-size:13px;color:var(--muted)}
 .action input,.action select,.action textarea{font-size:16px;min-width:0;width:100%;color:var(--ink)}
-.action small{flex:1 1 165px}.error{color:var(--danger)}
+.action small{flex:1 1 165px}.error{color:var(--ink)}
 .history{padding:0 20px 20px;margin:0;list-style:none;font-size:14px}
 .history li{padding:10px 0;border-top:1px solid var(--line)}
 .history p{margin-top:6px;white-space:pre-wrap}

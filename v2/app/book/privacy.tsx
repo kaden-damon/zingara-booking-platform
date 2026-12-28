@@ -55,7 +55,6 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
       <div className={book.actions}>
         <button className="primary" onClick={()=>save(true,true)}>{c.acceptAllLabel}</button>
         <button className="secondary" onClick={()=>save(false,false)}>{c.essentialOnlyLabel}</button>
-        <button className={s.link} onClick={()=>setEdit(true)}>{c.managePreferencesLabel||'Manage preferences'}</button>
       </div>
     </section>}
     {error&&<p role="alert">Unable to save on this device. Optional tracking is off.</p>}

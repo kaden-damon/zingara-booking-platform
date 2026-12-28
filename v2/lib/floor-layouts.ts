@@ -23,7 +23,7 @@ export function layouts(staff:Actor,show:number) {
 
 function geometry(plan:Plan,original=false) {
   const physical=plan.units.filter(t=>!t.kind);
-  if(!physical.length)throw new FloorError('This performance has no mapped tables.');
+  if(!physical.length)throw new FloorError('This show has no mapped tables.');
   if(new Set(physical.map(identity)).size!==physical.length)throw new FloorError('Review duplicate table numbers first.',409);
   return physical.map(table=>{
     const {zone,code}=table;
@@ -77,7 +77,7 @@ export function saveLayout(staff:Actor,command:LayoutCommand,checkAccess?:()=>vo
   if(!name || name.length>60 || !Number.isSafeInteger(command.show) || !Number.isSafeInteger(command.revision) ||
      typeof command.key!=='string' || !/^[a-f0-9-]{36}$/i.test(command.key) ||
      !['create','rename','duplicate','update'].includes(command.action))
-    throw new FloorError('Choose a performance and a name of 1 to 60 characters.');
+    throw new FloorError('Choose a show and a name of 1 to 60 characters.');
   const {action,key,source,show}=command;
   const amend=action==='rename' || action==='update';
   if((action==='create')!==(source===undefined) || (amend && source?.id===reference.id))
@@ -95,7 +95,7 @@ export function saveLayout(staff:Actor,command:LayoutCommand,checkAccess?:()=>vo
       return result;
     }
     const plan=readFloorInTransaction(staff,show);
-    if(plan.revision!==command.revision)throw new FloorError('The performance changed. Reopen it before saving a layout.',409);
+    if(plan.revision!==command.revision)throw new FloorError('The show changed. Reopen it before saving a layout.',409);
     const previous=source===undefined?null:version(plan,source);
     const id=amend?previous!.id:randomUUID();
     const revision=amend?previous!.revision+1:1;

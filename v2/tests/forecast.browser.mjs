@@ -13,7 +13,7 @@ export async function forecastCheck(page){
   };
   const all=await read('scope=all');
   const first=all.rows.find(r=>r.guests>0);
-  assert.ok(first,'Requires a saved booking on an eligible performance.');
+  assert.ok(first,'Requires a saved booking on an eligible show.');
   const opened=await page.goto('/reports');
   assert.equal(opened.headers()['x-z2-qa'],'1');
   const main=page.getByRole('main');
@@ -29,8 +29,8 @@ export async function forecastCheck(page){
   await main.getByRole('status').filter({hasText:'Generate the report'}).waitFor();
   assert.equal(await button('Download Excel').count(),0);
   await select('Venue').selectOption(first.venue);
-  await select('Performance').selectOption(first.id);
-  for(const label of ['Performance from','Performance to'])await main.getByLabel(label,{exact:true}).fill(first.date);
+  await select('Show').selectOption(first.id);
+  for(const label of ['Show from','Show to'])await main.getByLabel(label,{exact:true}).fill(first.date);
   const weekday=new Date(first.date+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',timeZone:'Africa/Johannesburg'});
   await button(weekday).click();
   await button('Generate Report').click();
@@ -72,10 +72,10 @@ export async function forecastCheck(page){
     }finally{await file.delete()}
     await button('Report filters').click();
     await select('Show scope').selectOption('future');
-    await main.getByLabel('Performance from',{exact:true}).fill('2000-01-01');
-    await main.getByLabel('Performance to',{exact:true}).fill('2000-01-01');
+    await main.getByLabel('Show from',{exact:true}).fill('2000-01-01');
+    await main.getByLabel('Show to',{exact:true}).fill('2000-01-01');
     await button('Generate Report').click();
-    await main.getByText('No matching performances.',{exact:true}).waitFor();
+    await main.getByText('No matching shows.',{exact:true}).waitFor();
     assert.equal((await api(page.context(),route+'?venue=all&venue=cape-town')).status(),400);
     assert.equal((await api(page.context(),route+'?view=all')).status(),400);
     return {shows:all.rows.length,filtered:1,columns:14,weekday:true,mobile:true,empty:true};

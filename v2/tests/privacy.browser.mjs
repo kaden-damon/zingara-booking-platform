@@ -6,10 +6,14 @@ export async function privacyCheck(page){
   page.on('request',observed);
   const response=await page.goto('/book');
   assert.equal(response.headers()['x-z2-qa'],'1');
-  const footer=page.locator('footer').filter({has:page.getByRole('button',{name:/ALL|PREFERENCES/})});
+  const footer=page.locator('footer').filter({has:page.getByRole('button',{name:/Accept all|PREFERENCES/})});
   const click=name=>footer.getByRole('button',{name,exact:true}).click();
   const category=name=>footer.getByRole('checkbox',{name});
-  await click('ESSENTIAL ONLY');
+  await footer.getByRole('heading',{name:'Your privacy matters',exact:true}).waitFor();
+  assert.equal(await footer.locator('p').innerText(),'We use essential cookies for secure bookings and optional cookies to improve your experience.');
+  assert.deepEqual(await footer.getByRole('button').allTextContents(),['Accept all','Essential only']);
+  assert.equal(events,0);
+  await click('Essential only');
   await page.reload();await click('COOKIE PREFERENCES');
   assert.equal(await category(/Analytics/).isChecked(),false);
   assert.equal(await category(/Marketing/).isChecked(),false);
@@ -18,7 +22,7 @@ export async function privacyCheck(page){
   assert.equal(await category(/Analytics/).isChecked(),true);
   assert.equal(await category(/Marketing/).isChecked(),false);
   await category(/Analytics/).uncheck();await click('SAVE PREFERENCES');
-  await page.goto('/settings');
+  await page.goto('/settings#experience');
   const preferences=page.locator('details').filter({hasText:'Cookie & Privacy'});
   await preferences.locator('summary').click();
   await preferences.getByLabel('Ask visitors to choose again').check();
@@ -29,7 +33,7 @@ export async function privacyCheck(page){
   const stale=await api(page.context(),'/api/settings',{method:'POST',data:request,headers:{origin:'http://localhost:4270'}});
   assert.equal(stale.status(),409);
   await page.goto('/book');
-  await click('ACCEPT ALL');
+  await click('Accept all');
   await click('COOKIE PREFERENCES');
   assert.equal(await category(/Marketing/).isChecked(),true);
   await category(/Marketing/).uncheck();await category(/Analytics/).uncheck();

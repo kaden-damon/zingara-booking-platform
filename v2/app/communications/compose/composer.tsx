@@ -64,8 +64,8 @@ export function Composer({manage,versions,venues:scope,shows,resendVenues}:Optio
         }}>
           {scope.map(id=><option value={id} key={id}>{venues[id]}</option>)}
         </select></label>
-        {broadcast?<><label>Performance<select className="field" name="show" onChange={clear} required defaultValue="">
-          <option value="">Choose a performance</option>
+        {broadcast?<><label>Show<select className="field" name="show" onChange={clear} required defaultValue="">
+          <option value="">Choose a show</option>
           {shows.filter(item=>item.venue===venue).map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time}</option>)}
         </select></label>
         <label>Channel<select className="field" name="channel" onChange={clear}>

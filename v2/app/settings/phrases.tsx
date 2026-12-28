@@ -55,10 +55,10 @@ export function Phrases({desk}:{desk:Desk}){
     <form className={s.form} key={editing?.id??'new'} onSubmit={save}>
       <label>Phrase<input className="field" required name="phrase" minLength={2} maxLength={80} defaultValue={editing?.phrase}/></label>
       <label>Applies to<select className="field" value={scope} onChange={e=>choose(e.target.value)}>
-        <option value="date">Single day</option><option value="range">Date range</option><option value="show">Performance override</option>
+        <option value="date">Single day</option><option value="range">Date range</option><option value="show">Show override</option>
       </select></label>
-      {scope==='show'?<label>Performance<select className="field" required name="showId" defaultValue={editing?.showId??''}>
-        <option value="">Select a performance</option>{shows.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
+      {scope==='show'?<label>Show<select className="field" required name="showId" defaultValue={editing?.showId??''}>
+        <option value="">Select a show</option>{shows.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
       </select></label>:<>
         <label>{scope==='date'?'Date':'From date'}<input className="field" required name="startDate" type="date" defaultValue={editing?.startDate}/></label>
         {scope==='range'&&<label>To date<input className="field" required name="endDate" type="date" defaultValue={editing?.endDate}/></label>}

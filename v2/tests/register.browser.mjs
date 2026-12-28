@@ -13,7 +13,7 @@ export async function registerCheck(page,qa){
   const dialog=page.getByRole('dialog');
   await page.goto('/bookings');
   await search.fill(secondary.ref);
-  for(const [name,id] of [['Booking type','corporate'],['Venue',secondary.venue],['Performance',String(secondary.show_id)],
+  for(const [name,id] of [['Booking type','corporate'],['Venue',secondary.venue],['Show',String(secondary.show_id)],
     ['Payment',secondary.payment],['Seating','middle-ring']]){
     await page.getByRole('combobox',{name,exact:true}).selectOption(id);
   }
@@ -177,8 +177,8 @@ export async function registerTransferCheck(page,qa){
   const r=await page.goto('/bookings?selected='+order.ref);
   assert.equal(r.headers()['x-z2-qa'],'1');
   const dialog=page.getByRole('dialog',{name:'Booking details'});
-  await dialog.getByRole('button',{name:'Change performance',exact:true}).click();
-  const choices=dialog.getByRole('combobox',{name:'Destination performance',exact:true});
+  await dialog.getByRole('button',{name:'Change show',exact:true}).click();
+  const choices=dialog.getByRole('combobox',{name:'Destination show',exact:true});
   await choices.waitFor();
   const ids=await choices.locator('option').evaluateAll(options=>options.map(o=>Number(o.value)).filter(Boolean));
   const dest=qa.prepare(`SELECT s.id FROM shows s LEFT JOIN bookings b ON b.show_id=s.id AND b.archived=0
@@ -193,7 +193,7 @@ export async function registerTransferCheck(page,qa){
   assert.equal(saved.status(),200);
   await dialog.getByRole('status').filter({hasText:'Moved to'}).waitFor();
   await page.reload();
-  await dialog.getByText('Performance changed',{exact:true}).first().waitFor();
+  await dialog.getByText('Show changed',{exact:true}).first().waitFor();
   assert.deepEqual(before(),evidence);
   assert.equal(qa.prepare('SELECT show_id FROM bookings WHERE id=?').get(order.id).show_id,dest);
   assert.equal(qa.prepare("SELECT json_extract(summary,'$.showId') id FROM guest_orders WHERE booking_id=?").get(order.id).id,dest);

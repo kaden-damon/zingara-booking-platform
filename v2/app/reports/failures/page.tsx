@@ -44,7 +44,7 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
             {permitted.length>1&&<option value="all">All venues</option>}
             {permitted.map(venue=><option key={venue} value={venue}>{venues[venue]}</option>)}
           </select></label>
-          <label>Performance Date<input name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
+          <label>Show Date<input name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
           <label>Seating Zone<select name="zone" className="field" defaultValue={filters.zone}>
             <option value="all">All zones</option>
             {Object.entries(zones).map(([key,name])=><option key={key} value={key}>{name}</option>)}
@@ -70,7 +70,7 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
       Potential value is an estimate. Actual revenue and confirmed losses require separate evidence.</p>
     {!rows.length?<p className={r.empty}>No tracked failures match these filters.</p>:
       <div className={s.list+' '+s.tabular}><table aria-label="Booking failures">
-        <thead><tr>{['Last Failure','Venue / Performance','Zone','Reason','Attempts','Guests','Potential','Outcome','Booking']
+        <thead><tr>{['Last Failure','Venue / Show','Zone','Reason','Attempts','Guests','Potential','Outcome','Booking']
           .map(heading=><th key={heading}>{heading}</th>)}</tr></thead>
         <tbody>{rows.map((row,index)=><tr key={index}>
           <td>{sast(row.lastFailedAt)}

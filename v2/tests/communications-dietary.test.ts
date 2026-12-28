@@ -57,7 +57,7 @@ test('only a confirmed saved restricted order produces one held claim without st
   assert.equal(held(ref)?.body,null);
   const preview=details(ref)!;
   assert.equal(preview.subject,'Zingara | Dietary Order — '+ref);
-  assert.match(preview.message,/^Hi Fatima,\nA confirmed booking includes a dietary meal order.\nBooking: ZNG-[A-Z0-9]{6}\nCustomer: Pat Guest\nVenue: johannesburg\nPerformance: 2099-03-03 at 19:30\nAll dietary meals: .+\nStrictly Halaal: 1\nKosher: 1\nConfirmed change: Strictly Halaal \+1, Kosher \+1$/);
+  assert.match(preview.message,/^Hi Fatima,\nA confirmed booking includes a dietary meal order.\nBooking: ZNG-[A-Z0-9]{6}\nCustomer: Pat Guest\nVenue: johannesburg\nShow: 2099-03-03 at 19:30\nAll dietary meals: .+\nStrictly Halaal: 1\nKosher: 1\nConfirmed change: Strictly Halaal \+1, Kosher \+1$/);
   assert.equal(preview.message.includes('No extra salt'),false);
   assert.throws(()=>heldDietary(alias),{status:403});
   assert.equal(operationalDesk(alias).history.length,0);
@@ -231,7 +231,7 @@ test('increases after a recorded transfer belong to its destination and require 
   transferBooking(owner,{ref,revision:options.revision,destination:3,signature:next.signature,request:randomUUID()});
   assert.equal(claimsFor(ref).length,0);
   const change=changeMeals(ref,[kosher(2)],{show:3});
-  assert.match(messageFor(change.key)!,/Performance: 2099-03-11 at 19:30[\s\S]*Confirmed change: Kosher \+2$/);
+  assert.match(messageFor(change.key)!,/Show: 2099-03-11 at 19:30[\s\S]*Confirmed change: Kosher \+2$/);
   const switched=blank();
   store.prepare('UPDATE bookings SET show_id=3 WHERE ref=?').run(switched);
   changeMeals(switched,[kosher(1)],{show:3});

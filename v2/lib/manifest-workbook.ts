@@ -1,3 +1,4 @@
+import {workbookColour} from './palette';
 import ExcelJS from 'exceljs';
 import {expectInput,type Access} from './access';
 import {generateReport} from './calendar-report';
@@ -32,7 +33,7 @@ function checked(input:unknown):Filters{
 
 function snapshot(access:Access,{show,kind,query,status,section,reply,sort}:Filters){
   const data=dailyManifest(access.user,show,kind);
-  expectInput(data,'Performance unavailable.',404);
+  expectInput(data,'Show unavailable.',404);
   const {selected,totals}=manifestView(data.rows,query,status,section,reply,sort);
   const pages:{name:string;rows:Data;summary:Data}[]=[];
   if(kind==='daily'){
@@ -80,8 +81,8 @@ async function render({show,kind,pages}:ReturnType<typeof snapshot>){
     sheet.addRows(page.rows);
     const header=sheet.getRow(1);
     header.height=26;
-    header.font={bold:true,color:{argb:'FF111113'}};
-    header.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFDA33'}};
+    header.font={bold:true,color:{argb:workbookColour('black')}};
+    header.fill={type:'pattern',pattern:'solid',fgColor:{argb:workbookColour('yellow')}};
     if(page.rows.length)sheet.autoFilter={from:'A1',to:sheet.getCell(page.rows.length+1,headings.length).address};
     else sheet.addRow(['No matching records']);
     for(const heading of ['Deposit Paid','Balance Due','Bar Credit']){

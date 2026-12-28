@@ -28,7 +28,7 @@ export function dietaryContent(order:Order,previous:BookingAddon[]=[]){
   // The source's fallback name is for copy preview only.
   const message=['Hi Fatima,','','A confirmed booking includes a dietary meal order.',`Booking: ${order.ref}`,
     `Customer: ${order.name||'Customer not recorded'}`,order.company?`Company: ${order.company}`:null,
-    `Venue: ${order.venue}`,`Performance: ${order.date} at ${order.time.slice(0,5)}`,
+    `Venue: ${order.venue}`,`Show: ${order.date} at ${order.time.slice(0,5)}`,
     meals?`All dietary meals: ${meals}`:null,halaal?`Strictly Halaal: ${halaal}`:null,kosher?`Kosher: ${kosher}`:null,
     `Confirmed change: ${changes.join(', ')}`].filter(Boolean).join('\n');
   return {subject,message};

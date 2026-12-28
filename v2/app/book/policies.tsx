@@ -1,3 +1,4 @@
+import {showWording} from '../../lib/show-wording';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
@@ -12,7 +13,7 @@ export function LegalCentre({slug,terms=false}:{slug:string|string[];terms?:bool
   if (!policy && slug!=='all') notFound();
   return <article className={s.document+' '+s.decree}>
     <Link className={s.back} href={terms?'/terms':policy?'/book?policy=all':'/book'} prefetch={false}>
-      <ArrowLeft size={16}/>{terms?'Back to terms':policy?'Back To Royal Decrees':'Book your evening'}
+      <ArrowLeft size={16}/>{terms?'Back to terms':policy?'Back To Royal Decrees':'Book'}
     </Link>
     <header>
       <span className="eyebrow">Royal Decrees</span>
@@ -21,8 +22,8 @@ export function LegalCentre({slug,terms=false}:{slug:string|string[];terms?:bool
     </header>
     {policy ? policy.sections.map(section=><section key={section.heading}>
       <h2>{section.heading}</h2>
-      {section.body.map((text,i)=><p key={i}>{text}</p>)}
-      {section.items?.length ? <ul>{section.items.map((item,i)=><li key={i}>{item}</li>)}</ul> : null}
+      {section.body.map((text,i)=><p key={i}>{showWording(text)}</p>)}
+      {section.items?.length ? <ul>{section.items.map((item,i)=><li key={i}>{showWording(item)}</li>)}</ul> : null}
     </section>) : <nav aria-label="Royal Decrees">
       {royalDecrees.map(item=><Link key={item.slug} className={s.choice} prefetch={false}
         aria-label={item.title} href={'/book?policy='+item.slug}>

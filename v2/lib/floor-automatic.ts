@@ -131,7 +131,7 @@ function review(user:Actor,show:number){
 
 export type AutomaticStatus=ReturnType<typeof review>['status'];
 export function automaticStatus(access:Access,show:number){
-  expectInput(Number.isSafeInteger(show)&&show>0,'Choose a performance.');
+  expectInput(Number.isSafeInteger(show)&&show>0,'Choose a show.');
   assertShow(access.user,'tables:manage',show);
   assertShow(access.user,'bookings:manage',show);
   installFloor();
@@ -190,7 +190,7 @@ export function controlAssignment(access:Access,input:unknown){
       const active=status.state==='enabled';
       const paused=status.state==='manual_paused'||status.state==='threshold_paused';
       if(action==='enable'||action==='resume')expectInput(status.editable&&status.global&&status.available>0&&
-        (action==='enable'?status.state==='disabled':paused),'Automatic assignment is unavailable for this performance.',409);
+        (action==='enable'?status.state==='disabled':paused),'Automatic assignment is unavailable for this show.',409);
       else expectInput(action==='pause'?active:status.state!=='disabled',changed,409);
       const limit=action==='threshold'?Number(threshold):c.threshold;
       let state:State=action==='disable'?'disabled':action==='pause'?'manual_paused':

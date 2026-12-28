@@ -39,10 +39,10 @@ const parse=(actor:Actor,input:unknown)=>{
   if(location!=='all')assertStaff(actor,'analytics:read',location);
   const selected=location==='all'&&permitted.length===1?permitted[0]:location;
   if(showId!=='all'){
-    expectInput(/^[1-9]\d*$/.test(showId)&&Number.isSafeInteger(Number(showId)),'Select a performance.');
+    expectInput(/^[1-9]\d*$/.test(showId)&&Number.isSafeInteger(Number(showId)),'Select a show.');
     assertShow(actor,'analytics:read',Number(showId));
     expectInput(selected==='all'||db().prepare('SELECT venue FROM shows WHERE id=?').get(Number(showId))?.venue===selected,
-      'Choose a performance at the selected venue.');
+      'Choose a show at the selected venue.');
   }
   const filters:Required<BoxOfficeReportFilters>={from,to,bookingType,location:selected,paymentStatus,showId,search:search.trim()};
   return {permitted,filters,venues:selected==='all'?permitted:[selected]};

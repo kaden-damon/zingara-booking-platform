@@ -113,7 +113,7 @@ for(const venue of ['cape-town','johannesburg'] as const)test(venue+' ticket and
         'Please arrive after grounds open and allow sufficient time to be seated before the show begins.',
         'Seating section: Golden Circle','Table: TBC',ticket?'Guest information: Ticket 1 of 2':'Guest information: 2 guests',
         'YOUR EXPERIENCE INCLUDES',cape?'A welcome drink and canapés on arrival.':'A welcome drink on arrival.',
-        cape?'A decadent 3 course dinner.':'A decadent 4 course dinner.','2½-hour performance experience.',
+        cape?'A decadent 3 course dinner.':'A decadent 4 course dinner.','2½-hour show experience.',
         'Payment and gratuity:',notice,
       ];
       const plain=['ZINGARA · THE ROYAL COUNTESS','YOUR TICKET',...details,'Open live ticket: '+url,footer,'',...age].join('\n');

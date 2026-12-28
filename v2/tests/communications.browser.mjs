@@ -69,20 +69,20 @@ export async function reviewsCheck(page){
   await main.getByRole('combobox',{name:'Message type',exact:true}).selectOption('template');
   await field('Template name').fill('Example '+ref);
   await field('Subject').fill('Guest update · {{bookingRef}}');
-  await field('Message').fill('Hello {{customerName}}, the performance starts at {{showTime}}.');
+  await field('Message').fill('Hello {{customerName}}, the show starts at {{showTime}}.');
   await compose('Save custom template');
   await go('/communications/compose');
   await main.getByRole('combobox',{name:'Template version',exact:true}).selectOption('Example '+ref+'#1');
   await field('Booking reference').fill(ref);
   const checked=await compose('Preview message');
-  const expected=['Hello Lake Guest, the performance starts at 18:00.','','AGE RESTRICTION',
+  const expected=['Hello Lake Guest, the show starts at 18:00.','','AGE RESTRICTION',
     'No children under 13 will be admitted. Guests aged 13–18 require parental guidance.',
     'The Royal Countess is an adult-oriented dinner show and may include strong language, sexual innuendo and mature themes.'];
   assert.equal(checked.message,expected.join('\n'));
   const filed=await compose('File in guest inbox');
   assert.equal(filed.reason,null);
   await go('/communications?mine=1&topic=custom-message&q='+ref);
-  await field('Message search').fill('the performance starts');
+  await field('Message search').fill('the show starts');
   await press('Search');
   await main.getByRole('link',{name:'Open',exact:true}).click();
   for(const line of expected.filter(Boolean))await main.getByText(line,{exact:true}).waitFor();

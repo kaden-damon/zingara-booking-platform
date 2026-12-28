@@ -32,8 +32,8 @@
 .links svg{width:16px;height:16px;color:var(--muted)}
 .events article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
 .events time{white-space:nowrap}
-.events [data-outcome=success]{background:color-mix(in srgb,var(--success) 9%,var(--panel));color:var(--success)}
-.events [data-outcome=failed]{background:color-mix(in srgb,var(--danger) 9%,var(--panel));color:var(--danger)}
+.events [data-outcome=success]{color:var(--black);background:var(--success)}
+.events [data-outcome=failed]{color:var(--black);background:var(--danger)}
 .events article>div+div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .events p{margin-top:6px;font-size:13px}
 .events p span{white-space:nowrap}
