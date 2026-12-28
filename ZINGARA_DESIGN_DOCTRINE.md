@@ -11,7 +11,8 @@ Before implementation, identify the user's goal, permitted roles, route home,
 entry and return paths, primary action, secondary tasks and existing components.
 Use the approved gallery, original implementation and Z2 programme for identity.
 Vercel Dashboard is the permanent, authoritative benchmark for application
-structure, hierarchy, density, proportions, components and interactions. Linear, Stripe
+structure and for Admin hierarchy, density, proportions, components and interactions.
+The approved native iOS experience governs Guest control shapes and proportions. Linear, Stripe
 Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
 supersedes the legacy control and colour guidance in `AGENTS.md`. Preserve Manrope,
 light and dark modes and a distinct guest journey.
@@ -78,9 +79,35 @@ light and dark modes and a distinct guest journey.
   disclosures and retain accessible preferences and withdrawal. Optional
   tracking requires current, explicit consent for its category.
 
+## Admin and Guest controls
+
+- Choose the control style from the active workspace in `v2/app/navigation.ts`.
+  The header exposes `data-guest` for this purpose, including when staff open
+  Guest. Keep separate token definitions in `v2/app/globals.css` under
+  `header[data-guest=false]` and `header[data-guest=true]`. Share accessibility,
+  focus, semantic colour and layout behaviour. Never apply compact Admin control
+  dimensions or radii through a selector matching both values.
+- Admin keeps the compact Vercel-inspired treatment. Default to 34px controls
+  with 6px corners and 8px panels. Preserve touch sizing.
+- Guest keeps the rounded iOS design throughout booking, retrieval, account,
+  messages, reviews, security, support and nested views. Use fully rounded
+  pill buttons, venue and segmented selectors, filters, searches and single-line
+  fields. Icon-only actions and step controls are circular. Use 44px controls,
+  40px desktop segments and 44px touch segments, 18px cards and dialogs,
+  22–24px booking panels and softer multiline fields. Keep compact account
+  layouts, readable labels and the approved 8px show date geometry.
+- Under the selected venue artwork, the isolated demonstration pill reads
+  **Enter the Tent**, with cube and external-link arrow. Preserve the
+  **3D seating** sidebar label and separate tab. Keep both links limited to
+  the isolated opt-in preview. In both venue descriptions use an outlined
+  cocktail glass for the welcome drink, utensils for dinner and a clock for
+  duration, with matching size, stroke, colour and alignment.
+- Review shared-control changes in both workspaces at desktop and touch widths.
+  Check the Guest account and booking states as well as the Admin register.
+
 ## Structure, navigation and density
 
-- Use the shared operational tokens and primitives, including nested, expanded
+- In Admin use the shared operational tokens and primitives, including nested, expanded
   and modal states. Desktop targets in CSS pixels are 13–14 body/navigation,
   20–24 page headings, 14–16 section headings, 12–13 labels and supporting
   text, 14–16 icons, 32–36 controls, 40–48 typical rows, 6–8 corners and

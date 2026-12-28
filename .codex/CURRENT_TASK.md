@@ -1,6 +1,14 @@
+# Zingara 2.0 · Guest styling · 28 December 2026
+
+**Owner visual approval pending. Functional parity remains paused.** The Guest styling review reopened at `fbee41fb`. Application `4030aaa0` on `codex/zingara-2` is running on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [Screenshot selection](../local-evidence/design-review/guest-round.html) · [Permanent distinction](../ZINGARA_DESIGN_DOCTRINE.md#admin-and-guest-controls) · [Verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
+
+- Restored the rounded Guest styling from `27fd6438` through explicit workspace tokens in `v2/app/globals.css`, the existing shell, booking, inbox and picker styles. Follow the active Guest workspace through booking, retrieval, inbox, reviews, security, support and contextual views. Admin retains compact controls.
+- Both venue descriptions use an outlined glass, utensils and clock. The demonstration pill now reads **Enter the Tent**. Keep the existing cube, arrow, sidebar link and independent launcher rules below. Calendar selection, account layouts and all functional decisions stand.
+- Prior compiled output is retained in ignored `local-evidence/guest-rounded/previous`. Keep the isolated data, owner authentication and TLS listener. No Production, iOS or viewer changes. Continue with owner visual feedback only. Retain the suspended checkpoint and outstanding programme below until explicitly authorised.
+
 # Zingara 2.0 · Owner corrections · 28 December 2026
 
-**Awaiting owner visual approval. Functional parity remains paused.** Owner review reopened at `897df35d`. Application `6bc42883` on `codex/zingara-2` is now running on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [11 comparisons and 24 additional views](../local-evidence/design-review/owner.html) · [Affected routes](archive/Z2_INDEX_2026-12-26.md#owner-corrections) · [Verification and limits](archive/Z2_EVIDENCE_2026-12-26.md#design-verification) · [Permanent doctrine](../ZINGARA_DESIGN_DOCTRINE.md)
+**Awaiting owner visual approval. Functional parity remains paused.** Owner review reopened at `897df35d`. Application `6bc42883` on `codex/zingara-2` previously ran on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [11 comparisons and 24 additional views](../local-evidence/design-review/owner.html) · [Affected routes](archive/Z2_INDEX_2026-12-26.md#owner-corrections) · [Verification and limits](archive/Z2_EVIDENCE_2026-12-26.md#design-verification) · [Permanent doctrine](../ZINGARA_DESIGN_DOCTRINE.md)
 
 - Admin and Guest share centred rail branding. Joburg is the display label. Book uses one selected venue, its artwork and its shows. The old combined guest view is retired. Keep the Admin filters and calendar treatment.
 - Reused the consent store, calendar, inbox, reviews, shared modules and contextual editors. Retain server paging for the directory and selection scope for export. Floor Studio uses the booked or held surface, outline and accessible status. The white lines used to repeat that state.

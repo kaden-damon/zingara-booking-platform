@@ -18,7 +18,9 @@ marks, paged selection and export scope, and notification editor states when
 affected. See [owner corrections](archive/Z2_INDEX_2026-12-26.md#owner-corrections).
 
 Vercel Dashboard is the permanent authority for Z2 application structure,
-sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
+sidebar hierarchy and Admin density, components and interaction. Guest uses
+the rounded iOS controls in the doctrine. Check both explicit workspace
+scopes before accepting a change to shared styles. In CURRENT_TASK, map
 the feature to a permitted sidebar group or contextual entry, its active URL
 and its return path. Record why a compact module grid, aligned table or
 grouped form fits the task. Check essential status, editor access, save

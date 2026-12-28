@@ -13,7 +13,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Read and comply with [ZINGARA_DESIGN_DOCTRINE.md](ZINGARA_DESIGN_DOCTRINE.md)
 for every current and future task. It is the authoritative Z2 design standard
 and supersedes legacy layout, control and colour guidance for this worktree.
-Vercel Dashboard is the primary benchmark. Use the approved Z2 module grids,
+Vercel Dashboard governs Admin. Preserve its compact 6–8px corners. Guest uses
+the approved rounded iOS style throughout, including pill actions, segments,
+filters and inputs, circular icon buttons and softer panels and dialogs.
+Scope control proportions to the active header's explicit `data-guest` value
+in the shared system. Inspect both workspaces when changing shared controls.
+Use the approved Z2 module grids,
 shared controls, accessible contextual editors and compact operational tables.
 Preserve the iOS identity, exact palette, zone mapping, Show wording, guest
 consent and navigation decisions in the doctrine. Honour the Admin and Guest
