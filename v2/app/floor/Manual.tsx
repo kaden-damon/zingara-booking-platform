@@ -83,7 +83,7 @@ export function MoveZone({plan,party,busy,submit}:Props){
     {group&&checking&&!confirm&&<>
       {!reviewed&&<p role="status">Checking available tables…</p>}
       {reviewed?.error&&<p role="alert">{reviewed.error}</p>}
-      {selected&&<strong>{zones[group.zone]} · {selected.code}</strong>}
+      {selected&&<strong className="zone-key" data-zone={group.zone}>{zones[group.zone]} · {selected.code}</strong>}
       <button className="secondary" disabled={busy} onClick={()=>{
         checkSet(undefined);quoteSet(undefined);adjustPrice(false);
       }}>Back to selection</button>
@@ -129,7 +129,7 @@ export function ZoneTables({plan,party,busy,submit}:Props){
   return <>
     <div><b>{party.name}</b><p>{party.ref} · {party.guests} guests</p></div>
     {editor.controls}
-    {manual?<strong>{zones[zone]}</strong>:<label>Allocated zone<select value={zone} disabled={!enabled||!!confirm} onChange={e=>{
+    {manual?<strong className="zone-key" data-zone={zone}>{zones[zone]}</strong>:<label>Allocated zone<select value={zone} disabled={!enabled||!!confirm} onChange={e=>{
       const match=agreement.zones.find(a=>a.zone===e.target.value)!;
       changeZone(match.zone);select(match.tables);
     }}>

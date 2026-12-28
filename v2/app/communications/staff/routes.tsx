@@ -3,6 +3,9 @@ import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import type {reviewNoticeDesk} from '../../../lib/communications-review-notices';
 import type {staffNotices} from '../../../lib/communications-staff';
+import {Users} from 'lucide-react';
+import {SettingsModule} from '../../settings/module';
+import grid from '../../settings/settings.module.css';
 import {venues} from '../../../lib/common';
 import c from '../mail.module.css';
 import s from '../../desk.module.css';
@@ -13,6 +16,12 @@ function label(topic:string){return topic==='review-alert'?'New Review Alerts':'
 export function NoticeEditor({subscriptions,routes,workflows}:Options){
   const [error,setError]=useState(''),[saved,setSaved]=useState(''),[busy,setBusy]=useState(false);
   const router=useRouter();
+  const [target,select]=useState('');
+  const feedback=<>
+    {saved&&<p role="status" className={s.ok}>{saved}</p>}
+    {error==='reauth'?<a href="/login?reauth=1" target="_blank" rel="noopener" className={s.link}>Sign in again ↗</a>:
+      error&&<p role="alert" className={s.error}>{error}</p>}
+  </>;
   async function save(event:FormEvent<HTMLFormElement>,item:Options['routes'][number]|Options['subscriptions'][number]|Workflows[number]){
     event.preventDefault();
     if(busy)return;
@@ -22,6 +31,7 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
       const copy=data.get('recipient'+index);
       return copy?[{copy,id:member.id,version:member.version}]:[];
     })}:{action:'subscription',enabled:!item.enabled};
+    select('venue' in item?item.venue+item.topic:'');
     setError('');setSaved('');setBusy(true);
     try{
       const response=await fetch('/api/communications/staff',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -52,23 +62,25 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
         <button className="secondary" disabled={busy}>Save {label(item.topic)}</button>
       </form>)}
     </section>}
-    {saved&&<p role="status" className={s.ok}>{saved}</p>}
-    {error==='reauth'?<a href="/login?reauth=1" target="_blank" rel="noopener" className={s.link}>Sign in again ↗</a>:
-      error&&<p role="alert" className={s.error}>{error}</p>}
-    {!!routes.length&&<section className={s.list}>
-      <div className={s.row}><h2>Recipient settings</h2><small>Local staff inboxes only</small></div>
-      {routes.map(item=><details key={item.venue+item.topic+item.revision} className={s.row}>
-        <summary>{item.label} · {venues[item.venue]} · {item.members.filter(m=>m.copy).length} selected</summary>
-        <form className={s.form+' '+c.recipients} onSubmit={e=>save(e,item)}>
+    {!target&&feedback}
+    {!!routes.length&&<>
+      <div className={s.bar}><h2>Recipient settings</h2><small className={s.sub}>Local staff inboxes only</small></div>
+      <div className={grid.modules+' '+c.routing}>
+      {routes.map(item=><SettingsModule key={item.venue+item.topic} title={item.label} context={venues[item.venue]}
+        icon={Users} busy={busy} onDismiss={()=>{select('');setError('');setSaved('')}}
+        summary={item.members.filter(m=>m.copy==='to').length+' To · '+item.members.filter(m=>m.copy==='cc').length+' CC'}>
+        <form key={item.revision} className={s.form+' '+c.recipients} onSubmit={e=>save(e,item)}>
           {!!item.unavailable&&<p>{item.unavailable} unavailable recipients will be removed on save.</p>}
           {item.members.map((person,index)=><label key={person.id}>{person.name}
             <select className="field" name={'recipient'+index} defaultValue={person.copy}>
               <option value="">Off</option><option value="to">To</option><option value="cc">CC</option>
             </select>
           </label>)}
-          <button className="secondary" disabled={busy}>Save recipients</button>
+          {target===item.venue+item.topic&&feedback}
+          <div className={grid.footer}><button className="primary" disabled={busy}>Save recipients</button></div>
         </form>
-      </details>)}
-    </section>}
+      </SettingsModule>)}
+      </div>
+    </>}
   </>
 }

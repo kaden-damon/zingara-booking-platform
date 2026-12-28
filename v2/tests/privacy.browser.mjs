@@ -23,8 +23,8 @@ export async function privacyCheck(page){
   assert.equal(await category(/Marketing/).isChecked(),false);
   await category(/Analytics/).uncheck();await click('SAVE PREFERENCES');
   await page.goto('/settings#experience');
-  const preferences=page.locator('details').filter({hasText:'Cookie & Privacy'});
-  await preferences.locator('summary').click();
+  await page.getByRole('button',{name:'Cookie & Privacy',exact:true}).click();
+  const preferences=page.getByRole('dialog',{name:'Cookie & Privacy'});
   await preferences.getByLabel('Ask visitors to choose again').check();
   const saved=page.waitForResponse(r=>r.url().endsWith('/api/settings')&&r.request().method()==='POST');
   await preferences.getByRole('button',{name:'Save privacy settings'}).click();

@@ -19,7 +19,8 @@ export async function reviewsCheck(page){
     await press(name);assert.equal((await status).status(),200);
   }
   await go('/communications');
-  await main.locator('summary').filter({hasText:'Guest notification schedule'}).click();
+  await main.getByRole('link',{name:'Notification settings',exact:true}).click();
+  await main.getByRole('button',{name:'Guest notification schedule'}).click();
   const preview=page.waitForResponse(r=>r.url().endsWith('/api/communications')&&r.request().method()==='POST');
   await press('Preview batch');
   const response=await preview;
@@ -35,7 +36,8 @@ export async function reviewsCheck(page){
   assert.equal(reviewRule.enabled,false);
   const original=String(reviewRule.timingOffsetDays);
   const timing=main.getByRole('combobox',{name:'Days after show',exact:true});
-  const settings=main.locator('summary').filter({hasText:'Notification settings'});
+  await page.keyboard.press('Escape');
+  const settings=main.getByRole('button',{name:'Guest notifications',exact:true});
   await settings.click();
   assert.equal(await timing.inputValue(),original);
   const outside=await api(page.context(),'/api/communications',{method:'POST',headers:{origin:'http://localhost:4270'},
@@ -48,10 +50,10 @@ export async function reviewsCheck(page){
     ]);
     assert.equal(saved.status(),200);
     assert.equal(saved.request().postDataJSON().enabled,false);
-    await go('/communications');
+    await go('/communications?preferences=1');
     await settings.click();
     assert.equal(await timing.inputValue(),delay);
-    await main.getByRole('button',{name:'Turn on review invitations',exact:true}).waitFor();
+    await main.getByRole('button',{name:'Review invitations',pressed:false,exact:true}).waitFor();
     await main.getByText('Off · '+Number(delay)*24+' hours after show start · 24-hour window',{exact:true}).waitFor();
   }
   const path='/communications/reviews';
@@ -166,11 +168,11 @@ async function checkReviewNotices(page,go,submit){
     await go(path);
   }
   async function recipient(name,copy){
-    const summary=main.locator('summary').filter({hasText:name+' · Cape Town'});
+    const summary=main.getByRole('button',{name:name+' · Cape Town',exact:true});
     await summary.click();
-    const form=summary.locator('..');
+    const form=main.getByRole('dialog',{name:name+' · Cape Town',exact:true});
     const owner=form.getByRole('combobox',{name:'Owner',exact:true});
-    if(await owner.inputValue()===copy){await summary.click();return;}
+    if(await owner.inputValue()===copy){await page.keyboard.press('Escape');return;}
     await owner.selectOption(copy);
     await save(form.getByRole('button',{name:'Save recipients'}));
   }

@@ -86,7 +86,9 @@ export function SignIn({next='/'}:{next?:string}) {
 
   return <section className={styles.login} aria-label="Private access">
     <div className={styles.venue}>
-      <Image src="/brand/Mark.png" alt="Zingara" width={76} height={76} unoptimized loading="eager" className={styles.mark}/>
+      <div className={styles.focal}>
+        <Image src="/brand/Mark.png" alt="Zingara" width={98} height={98} unoptimized loading="eager" className={styles.mark}/>
+      </div>
     </div>
     <div className={styles.inner}>
       <div className={styles.content}>

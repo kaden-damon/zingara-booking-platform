@@ -1,71 +1,107 @@
-.sections{display:grid;gap:var(--section-gap);min-width:0}
-.sections>section{min-width:0;display:grid;gap:13px;scroll-margin-top:calc(var(--header) + 16px)}
-.sections>section>p{margin-top:-6px}
-.sections form>button{justify-self:start}
-.sections .venue{gap:14px}
-.venue>div:first-child{padding-bottom:12px;border-bottom:1px solid var(--line)}
-.venue label:has(input[type=checkbox]){color:var(--ink);font-weight:650}
-.venue label:has(input[type=checkbox]) span{display:flex;gap:8px;align-items:center;cursor:pointer}
-.venue label+p{margin-top:-10px}
-.venue>button{margin-top:3px}
-.sections .staff {padding-inline:0;align-items:center;gap:16px}
-.staff label:first-child{display:grid;gap:6px;flex:1 1 204px;overflow-wrap:anywhere}
+/* The fragment names the heading. Browser focus stays on the heading while
+   Back/Forward changes the visible category without discarding other drafts. */
+.sections{min-width:0}
+.sections>section{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--section-gap)}
+.sections:has(>section>h1:target)>section:not(:has(>h1:target)),
+.sections:not(:has(>section>h1:target))>section:not(:first-child){display:none}
+.sections>section:has(>h1:target){animation:category .15s ease-out}
+@keyframes category{from{opacity:0}}
+.sections>section>h1{width:fit-content;scroll-margin-top:14px;margin-bottom:4px}
+/* Native cross-document fragments can match :focus-visible on pointer
+   entry. Indicate heading focus with a short underline in both modalities. */
+.sections>section>h1:focus-visible{outline:none;text-decoration:underline 2px var(--accent-ink);text-underline-offset:5px}
+
+.sections>section>h1+p{margin-top:-8px}
+.sections>section:not(:has(.modules)){max-width:880px}
+.modules{min-width:0;width:100%;display:grid;gap:var(--section-gap);grid-template-columns:repeat(auto-fill,minmax(min(264px,100%),1fr));align-items:stretch}
+.modules:has(>button:nth-of-type(2)):not(:has(>button:nth-of-type(3))){max-width:696px}
+button.module{
+  position:relative;display:flex;align-items:stretch;flex-direction:column;gap:14px;
+  min-width:0;padding:var(--panel-pad);border-radius:var(--radius);background:var(--panel);
+  border:1px solid var(--line);text-align:left;line-height:1.42;
+  transition:border-color .15s,background-color .15s;
+}
+.module:hover,.module[aria-expanded=true]{border-color:var(--muted);background:var(--soft)}
+.cap,.cap [data-enabled]{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.cap{min-height:22px}
+.cap [data-enabled],.cap small{font-size:12px;font-weight:650}
+.cap [data-enabled]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--unavailable);box-shadow:0 0 0 1px var(--edge)}
+.cap [data-enabled=true]::before{background:var(--success)}
+.cap small,.name small,.facts,.forward{color:var(--muted)}
+.name{display:grid;gap:2px;font-size:15px;font-weight:720;letter-spacing:-.02em;overflow-wrap:anywhere}
+.name small{font-size:13px;font-weight:550;letter-spacing:0}
+.facts{display:grid;gap:3px;margin-top:auto;padding-right:20px;font-size:12px;font-weight:550}
+.facts b{color:var(--ink);font-size:13px;font-weight:650}
+.facts b:global(.money){font-size:16px;letter-spacing:-.02em}
+.forward{position:absolute;right:var(--panel-pad);bottom:var(--panel-pad);transition:transform .15s}
+.module:hover .forward{transform:translateX(2px);color:var(--ink)}
+@container workspace (max-width:625px){
+  .modules{grid-template-columns:minmax(0,1fr)}
+  button.module{display:grid;gap:6px 12px;grid-template-columns:auto minmax(0,1fr);padding:14px}
+  .cap{display:contents}
+  .cap>svg{margin-top:3px}
+  .cap>:is(small,span){position:absolute;right:14px;top:15px}
+  .module:has(.cap small) .name{padding-right:78px}
+  .module:has(.cap svg:only-child) .name{padding-right:0}
+  .name{padding-right:50px;font-size:14px}
+  .facts{grid-column:2}
+}
+.sections .staff{align-items:center;gap:12px}
+.staff label:first-child{display:grid;gap:5px;flex:1 1 185px;overflow-wrap:anywhere}
 .staff>button{margin-inline-start:auto}
-.sections details>summary{font-size:15px;font-weight:700}
-.sections details[open]>summary{margin-bottom:16px}
-.sections details form{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));align-items:end}
-.sections details form>div,.sections details form>p,.sections details form>button{grid-column:1/-1}
-.sections details form+div,.sections details div+form{margin-top:20px}
-.sections details form label:has(input[name=reset]){grid-column:1/-1}
-.sections details form label:has(textarea){align-self:stretch}
-.sections details form textarea{min-height:7em}
-.sections details form>label:has(input[type=checkbox]){min-height:36px;align-content:center}
-.scheduleHeading{margin-top:20px}
-.scheduleHeading+form{margin-top:12px}
+.sections details>summary{font-size:13px}
+.sections details[open]>summary{margin-bottom:12px}
+.sections details{justify-self:start;max-width:min(100%,660px)}
+.sections details p+p{margin-top:8px}
 .library article>div:first-child{display:grid;gap:5px}
 .library [data-code]{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
-@media(max-width:600px){
-  .staff>button{margin-inline-start:0}
-  .sections{gap:22px}
-}
+@media(max-width:600px){.staff>button{margin-inline-start:0}}
 .editor{
-  margin:0 0 0 auto;
-  width:min(650px,100%);
-  height:100dvh;
-  max-width:100%;
-  max-height:100dvh;
-  padding:0;
-  border-radius:var(--radius) 0 0 var(--radius);
-  overflow-y:auto;
-  overscroll-behavior:contain;
-  --inset:var(--panel-pad);
+  margin:0 0 0 auto;width:min(650px,100%);height:100dvh;max-width:100%;max-height:100dvh;
+  padding:0;border-radius:var(--radius) 0 0 var(--radius);overflow-y:auto;overscroll-behavior:contain;
+  --inset:var(--panel-pad);scroll-padding-block:64px 75px;
 }
 .editor[open]{animation:reveal .18s ease-out}
 @keyframes reveal{from{opacity:0;transform:translateX(20px)}}
 .heading,.footer{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:10px var(--inset);
-  background:var(--panel);
-  position:sticky;
-  z-index:1;
-  gap:10px;
+  display:flex;align-items:center;justify-content:space-between;padding:10px var(--inset);
+  background:var(--panel);position:sticky;z-index:2;gap:10px;
 }
 .heading{top:0;border-bottom:1px solid var(--line)}
-.footer{bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap;margin-inline:calc(-1 * var(--inset))}
+.heading h2{min-width:0;overflow-wrap:anywhere}
+.heading button{flex:none}
+.footer{bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap;margin-inline:calc(-1 * var(--inset));padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .editor form{padding:var(--inset) var(--inset) 0;gap:16px}
 .editor form>div:not(.footer){display:grid;gap:12px}
 .editor form h3{color:var(--muted)}
-.editor input,.editor select{scroll-margin:90px 0}
-@media(max-width:650px){
-  .editor{border-radius:0}
+.editor input,.editor select{scroll-margin:12px 0}
+.editor[data-compact=true]{width:min(480px,100%)}
+.body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--inset)}
+.body form{padding:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.body>form:last-child{margin-bottom:calc(-1 * var(--inset))}
+.body form>label:has(input[type=checkbox]) span{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--ink);min-height:var(--control)}
+.body form>label:has(input[type=checkbox]) input{flex:none}
+.body form>label+p{margin-top:-9px}
+.body form>button{justify-self:start}
+.body form>div:not(.footer){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.body form>.footer{margin-top:4px}
+.body .footer [role=status]{margin-right:auto}
+.body fieldset{padding:0;margin:0;border:none;min-width:0}
+.body fieldset:not([hidden]){display:grid;gap:12px}
+.body fieldset textarea{min-height:92px}
+.body .choice{display:flex;gap:3px;padding:3px;background:var(--bg);border-radius:var(--radius)}
+.choice button{flex:1;min-height:var(--control);color:var(--muted);font-weight:650;font-size:13px;border-radius:var(--curve)}
+.choice button[aria-pressed=true]{color:var(--black);background:var(--selected)}
+.body .choice button:focus-visible{outline-color:var(--ink)}
+.body [role=alert]{overflow-wrap:anywhere}
+@media(max-width:650px){.editor{border-radius:0}}
+
+.body [hidden]{display:none}
+.schedules{display:grid;gap:16px}
+.schedules form{margin-bottom:calc(-1 * var(--inset))}
+.schedules h3{margin-top:2px}
+.schedules b{overflow-wrap:anywhere}
+.schedules button{white-space:nowrap}
+@container workspace (min-width:700px){
+  .modules:has(>button:nth-of-type(3):last-of-type){max-width:1040px;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(min-width:680px) and (max-width:800px){
-  .sections>section>div:has(.venue){grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-/* Native fragments keep direct links and Back working without unmounting editors. */
-.sections:has(>section:target)>section:not(:target),
-.sections:not(:has(>section:target))>section:not(:first-child){display:none}
-.sections>section:target{animation:category .15s ease-out}
-@keyframes category{from{opacity:0}}

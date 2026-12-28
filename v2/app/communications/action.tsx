@@ -1,18 +1,20 @@
 'use client';
-import {CalendarClock} from 'lucide-react';
+import {SettingsModule} from '../settings/module';
+import c from './mail.module.css';
+import {Bell,CalendarClock,Users} from 'lucide-react';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
-import type {dryRunSchedule} from '../../lib/communications';
+import type {dryRunSchedule,schedulePreview} from '../../lib/communications';
 import s from '../desk.module.css';
 
-export function MessageAction({body,label,review}:{body:Record<string,unknown>,label:string,review?:{days:number;enabled:boolean}}){
+export function MessageAction({body,label,review,lock}:{lock?:(active:boolean)=>void;body:Record<string,unknown>,label:string,review?:{days:number;enabled:boolean}}){
   const router=useRouter();
   const [days,setDays]=useState(review?.days);
   const [refreshing,transition]=useTransition();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
   async function run(timingOnly=false){
     if(busy||refreshing)return;
-    setBusy(true);setError('');setMessage('');
+    lock?.(true);setBusy(true);setError('');setMessage('');
     try{
       const payload=review?{...body,timingOffsetDays:days,enabled:timingOnly?review.enabled:body.enabled}:body;
       const response=await fetch('/api/communications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -22,7 +24,7 @@ export function MessageAction({body,label,review}:{body:Record<string,unknown>,l
       else setMessage(result.saved?'Saved':result.delivered+' filed · '+result.failed+' failed · '+result.suppressed+' suppressed');
       transition(()=>router.refresh());
     }catch{setError('Could not check the queue. Refresh to check the saved state.')}
-    finally{setBusy(false)}
+    finally{setBusy(false);lock?.(false)}
   }
   return <div className={s.actions}>
     {review&&<label className={s.sub}>Days after show
@@ -33,7 +35,8 @@ export function MessageAction({body,label,review}:{body:Record<string,unknown>,l
     {review&&days!==review.days&&<button className="secondary" onClick={()=>run(true)}
       disabled={busy||refreshing}>Save timing</button>}
     <button className={body.action==='dispatch'?'primary':'secondary'} onClick={()=>run()}
-      disabled={busy||refreshing}>{busy||refreshing?'Updating…':label}</button>
+      aria-label={label} aria-pressed={lock?!body.enabled:undefined}
+      disabled={busy||refreshing}>{busy||refreshing?'Updating…':lock?(body.enabled?'Off':'On'):label}</button>
     {message&&<span role="status" className={s.sub}>{message}</span>}
     {error==='reauth'?<a href="/login?reauth=1" className={s.link} target="_blank" rel="noopener">Sign in again before continuing ↗</a>:
       error&&<span role="alert" className={s.error}>{error}</span>}
@@ -41,7 +44,29 @@ export function MessageAction({body,label,review}:{body:Record<string,unknown>,l
 }
 
 const clock=(value:number)=>new Date(value).toLocaleTimeString('en-ZA',{timeZone:'Africa/Johannesburg',hour:'2-digit',minute:'2-digit',hour12:false});
-export function ScheduleCheck(){
+
+type Rules=ReturnType<typeof schedulePreview>['config'];
+export function NotificationRules({staff=false,rules}:{staff?:boolean;rules:Rules}){
+  const [pending,setPending]=useState(0);
+  const lock=(active:boolean)=>setPending(count=>count+(active?1:-1));
+  return <SettingsModule icon={staff?Users:Bell} title={staff?'Staff notifications':'Guest notifications'}
+    caption={rules.filter(r=>r.enabled).length+' of '+rules.length+' on'} busy={pending>0}
+    summary={staff?'Enquiries and daily Waitlist summary':'Booking updates, reminders and reviews'}>
+    <div className={c.rules}>
+      {rules.map(r=><div key={r.topic}><div><b>{r.label}</b>
+        {r.topic==='pre-show'?<small>24 hours before show start · 20-minute window</small>:
+          r.topic==='post-show-review'?<small>{r.enabled?'On':'Off'} · {r.timingOffsetDays! * 24} hours after show start · 24-hour window</small>:
+          r.topic==='daily-waitlist'?<small>08:00–09:00 SAST</small>:null}</div>
+        <MessageAction lock={lock} key={r.topic==='post-show-review'?r.revision:r.topic}
+          review={r.topic==='post-show-review'?{days:r.timingOffsetDays!,enabled:r.enabled}:undefined}
+          label={r.label}
+          body={{action:'configure',topic:r.topic,enabled:!r.enabled,revision:r.revision}}/>
+      </div>)}
+    </div>
+  </SettingsModule>;
+}
+
+export function ScheduleCheck({reminders,reviews}:{reminders:number;reviews:number}){
   const [report,setReport]=useState<ReturnType<typeof dryRunSchedule>|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -58,8 +83,8 @@ export function ScheduleCheck(){
     }catch{setError('Could not check the schedule.');}
     finally{setBusy(false);}
   }
-  return <details className={s.list}>
-    <summary className={s.row}><b><CalendarClock size={17} aria-hidden/>Guest notification schedule</b></summary>
+  return <SettingsModule icon={CalendarClock} title="Guest notification schedule" busy={busy}
+    caption="Preview" summary={reminders+' reminders due · '+reviews+' reviews due'}>
     <div className={s.row}>
       <p className={s.sub}>Check the current reminder and review batches without filing messages.</p>
       <button className="secondary" disabled={busy} onClick={check}>{busy?'Checking…':'Preview batch'}</button>
@@ -78,5 +103,5 @@ export function ScheduleCheck(){
         {row.enabled&&<p>{row.eligible} eligible · {row.suppressed} suppressed · {row.failed} failed · {row.pending} remaining</p>}
       </div>)}
     </div>}
-  </details>;
+  </SettingsModule>;
 }

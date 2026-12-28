@@ -1,6 +1,8 @@
 import {FilterPanel} from '../filter-panel';
 import {FilterChips} from '../filter-chips';
-import c from '../operations/operations.module.css';
+import {activityName} from './activity';
+import {EventDetails} from './event';
+import c from './events.module.css';
 import r from '../reports/reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
@@ -24,7 +26,7 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
   const {rows,scope,older,platform}=auditLog(actor,filters);
   const search=new URLSearchParams(filters);search.delete('older');
   return <section className={s.wrap}>
-    <div className={s.top}><div><p className="eyebrow">Platform Operations</p><h1>Audit Trail</h1></div><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
+    <div className={s.top}><h1>Audit Trail</h1><Link href="/audit" className={s.link} prefetch={false}>Clear filters</Link></div>
     <FilterPanel>
       <form className={s.form+' '+r.filters} key={search.toString()} action="/audit">
         <div className={s.tools}>
@@ -48,20 +50,36 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
       </form>
     </FilterPanel>
     <FilterChips path="/audit" params={search} labels={{actor:'Actor',action:'Action',category:'Category',reference:'Reference',from:'From',to:'To',venue:'Venue',outcome:'Outcome',q:'Search'}} values={{venue:venues[filters.venue as keyof typeof venues]}}/>
-    <div className={s.list+' '+c.events}>
+    <div className={c.events}>
       {!rows.length&&<p className={s.row}>No matching activity.</p>}
-      {rows.map(row=><article className={s.row} key={row.id}>
-        <div><b>{row.action}</b>
-          <small>{row.actor||'Unknown actor'} · <time title={row.created+' UTC'} dateTime={row.created.replace(' ','T')+'Z'}>{when(row.created)} SAST</time></small>
-          <small>{row.target} · {row.venue?venues[row.venue]:'Platform'} · #{row.id}</small>
+      {!!rows.length&&<table aria-label="Audit events">
+        <thead><tr>{['Activity','User','Date and time · SAST','Location','Outcome'].map(title=>
+          <th key={title} scope="col">{title}</th>)}</tr></thead>
+        <tbody>{rows.map(row=><tr key={row.id}>
+          <td><EventDetails label={activityName(row.action)} id={row.id}>
+            <dl>
+              <dt>Event</dt><dd>#{row.id}</dd>
+              <dt>Action</dt><dd><code>{row.action}</code></dd>
+              <dt>Category</dt><dd>{row.category}</dd>
+              <dt>Target</dt><dd>{row.target||'—'}</dd>
+              <dt>User</dt><dd>{row.actor||'Unknown actor'}</dd>
+              <dt>Location</dt><dd>{row.venue?venues[row.venue]:'Platform'}</dd>
+              <dt>Recorded</dt><dd>{row.created} UTC</dd>
+              <dt>Outcome</dt><dd>{row.outcome}</dd>
+            </dl>
           {row.amount!==null&&<p>Payment <span className="money">{money(row.amount)}</span> · Fee <span className="money">{money(row.fee??0)}</span></p>}
           {row.beforeBalance!==null&&row.afterBalance!==null&&<p>Balance <span className="money">{money(row.beforeBalance)}</span> → <span className="money">{money(row.afterBalance)}</span></p>}
           {row.refund!==null&&<p>Refundable <span className="money">{money(row.refund)}</span> · Forfeited <span className="money">{money(row.forfeited??0)}</span></p>}
-          {row.ack&&<small>Acknowledged by {row.ack} · {when(row.acknowledged!)} SAST</small>}
-        </div>
-        <div><span className={s.pill} data-outcome={row.outcome}>{row.outcome}</span>
-        {platform&&!!row.alert&&!row.ack&&<Acknowledge id={row.id}/>}</div>
-      </article>)}
+          </EventDetails></td>
+          <td>{row.actor||'Unknown actor'}</td>
+          <td><time title={row.created+' UTC'} dateTime={row.created.replace(' ','T')+'Z'}>{when(row.created)}</time></td>
+          <td>{row.venue?venues[row.venue]:'Platform'}</td>
+          <td><div className={c.result}><span className={s.pill} data-outcome={row.outcome}>{row.outcome}</span>
+            {platform&&!!row.alert&&!row.ack&&<Acknowledge id={row.id}/>}
+          </div>
+          {row.ack&&<small>Acknowledged by {row.ack} · {when(row.acknowledged!)} SAST</small>}</td>
+        </tr>)}</tbody>
+      </table>}
     </div>
     <nav className={s.bar} aria-label="Activity pages">
       {filters.older&&<Link className="secondary" prefetch={false} href={'/audit?'+search}>Latest activity</Link>}

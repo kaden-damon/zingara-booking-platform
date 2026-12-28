@@ -94,7 +94,7 @@ export function Sheet({data:{show,rows,tables},kind,daily}:{data:Manifest;kind:M
       {empty&&<p className={s.row}>No matching tables.</p>}
       {lines.map(({zone,code,status,guests,party,notes,primary},i)=><div key={i} className={s.row+' '+m.item}>
         <div><b>{code==='Requires floor assignment'?code:'Table '+code}</b>
-          <small>{zone?zones[zone]:'Unallocated'}</small></div>
+          <small className="zone-key" data-zone={zone}>{zone?zones[zone]:'Unallocated'}</small></div>
         <div>{party?.name??'Vacant'}<small>{party?.company}</small><small>{party?.ref}</small></div>
         <div>{status!==code&&status}{guests>0&&<small>{guests} {guests===1?'guest':'guests'}</small>}</div>
         <div>{party&&arrivalLabel(party)}<small>{notes}</small></div>

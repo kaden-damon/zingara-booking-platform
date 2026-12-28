@@ -8,6 +8,7 @@ import {venues} from '../../../lib/common';
 import {operationalAccess,operationalDesk} from '../../../lib/communications-operational';
 import {NoticeEditor} from '../staff/routes';
 import {ScheduleEditor} from './settings';
+import grid from '../../settings/settings.module.css';
 import s from '../../desk.module.css';
 
 export default async function Operations({searchParams}:{searchParams:Promise<{dietary?:string}>}){
@@ -49,7 +50,7 @@ export default async function Operations({searchParams}:{searchParams:Promise<{d
     {routes.length>0&&<NoticeEditor routes={routes} subscriptions={[]}/>}
     {configurations.length>0&&<>
       <h2>Schedules</h2>
-      <div className={s.grid}>
+      <div className={grid.modules}>
         {configurations.map(item=><ScheduleEditor key={item.venue} item={item}/>)}
       </div>
     </>}

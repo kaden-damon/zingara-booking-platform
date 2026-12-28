@@ -15,6 +15,7 @@ export async function openingCheck(page){
     assert.equal((await saved).status(),200);
   }
   await go('/settings');
+  await page.getByRole('button',{name:'Cape Town · Online bookings',exact:true}).click();
   const before=await input.inputValue();
   assert.equal(await form.getByRole('checkbox',{name:'Online bookings'}).isChecked(),true);
   const opening=Math.ceil((Date.now()+12000)/60000)*60000;
@@ -47,8 +48,10 @@ export async function openingCheck(page){
   } finally {
     page.off('request',watch);
     await go('/settings');
+    await page.getByRole('button',{name:'Cape Town · Online bookings',exact:true}).click();
     await save(before);
     await go('/settings');
+    await page.getByRole('button',{name:'Cape Town · Online bookings',exact:true}).click();
     assert.equal(await input.inputValue(),before);
   }
   console.log('Scheduled sales passed. SAST, ticking, venue switch, one expiry refresh, open dates and original settings restored.');

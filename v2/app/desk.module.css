@@ -44,12 +44,17 @@ a.row{transition:background-color .15s}a.row:hover{background:var(--soft)}
 .tools>*{min-width:0;max-width:100%;flex:1 1 145px}.tools button,.tools a{flex:0 1 auto}
 .tools input[type=search],.tools label:has(input[type=search]){flex-grow:2;flex-basis:210px}
 .notice,.error,.ok{font-size:14px}.error{color:var(--ink)}.error:not([role=alert]){border-inline-start:3px solid var(--danger);padding-inline-start:8px}.ok{color:var(--ink);border-inline-start:3px solid var(--success);padding-inline-start:10px}
-.pill{display:inline-flex;align-items:center;padding:3px 8px;background:var(--tint);border-radius:var(--curve,20px);font-weight:750;font-size:12px;line-height:1.5}
+.pill{display:inline-flex;vertical-align:middle;align-items:center;padding:3px 8px;background:var(--tint);border-radius:var(--curve,20px);font-weight:750;font-size:12px;line-height:1.5}
 .tabular{min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border-radius:var(--radius);border:1px solid var(--line);scrollbar-width:thin}
 .tabular table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}
-.tabular th,.tabular td{text-align:right;padding:var(--row-pad,13px 15px);height:42px;border-bottom:1px solid var(--line)}
+.tabular th,.tabular td{vertical-align:middle;text-align:right;padding:var(--row-pad,13px 15px);height:42px;border-bottom:1px solid var(--line)}
 .tabular th{height:36px;font-weight:700;color:var(--muted);font-size:12px;background:var(--soft)}
 .tabular :is(th,td):first-child{text-align:left}
+.tabular td :is(button,a,svg){vertical-align:middle}
+/* Dense registers keep their full values. Contain unavoidable scroll locally. */
+.tabular table:has(th:nth-child(10)) :is(th,td){padding-inline:9px}
+.tabular table:has(th:nth-child(10)) th{white-space:normal;line-height:1.35}
+.tabular table:has(th:nth-child(10)) th:global(.zone-key){white-space:nowrap}
 .tabular tbody tr:hover{background:var(--soft)}
 .tabular tr:last-child td{border-bottom:0}
 .tabular tfoot{background:var(--soft);font-weight:750}

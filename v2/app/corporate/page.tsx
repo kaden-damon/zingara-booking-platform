@@ -13,6 +13,7 @@ import {getCorporateOperationsReadiness} from '@/lib/corporateBookingOperations'
 import {Create,Editor,PackageEditor} from './forms';
 import s from '../desk.module.css';
 import {SectionNav} from '../section-nav';
+import config from '../settings/settings.module.css';
 import w from '../bookings/workspace.module.css';
 
 const localTime=(at:number|string)=>new Date(at).toLocaleString('en-ZA',{
@@ -37,7 +38,7 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
     </div>
     <article className={s.card}><h2>{showDate(show.date)} · {show.time} · {venues[show.venue]}</h2>
       <p>{record.customer} · {state.guests} guests{record.attending&&' · Attending guest '+record.attending}</p>
-      <div className={s.actions}>{state.seating.map(a=><span key={a.zoneId}>{zones[a.zoneId]} × {a.pax}</span>)}
+      <div className={s.actions}>{state.seating.map(a=><span key={a.zoneId} className="zone-key" data-zone={a.zoneId}>{zones[a.zoneId]} × {a.pax}</span>)}
         {spent<state.guests&&<span className={s.pill}>{state.guests-spent} unallocated</span>}</div>
       {state.distribution&&<p>{formatGuestAllocationSummary(state.distribution.allocations)}</p>}
       {!!record.tables.length&&<p>Tables {record.tables.map(t=>t.code).join(', ')}</p>}
@@ -87,7 +88,7 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
     {record.recovery&&<article className={s.card}>
       <h2>Corporate reinstatement</h2>
       <p>Expired · {localTime(record.recovery.expiredAt)} SAST</p>
-      {record.recovery.seats.map(a=><p key={a.zoneId}>{zones[a.zoneId]} · {a.pax} required · {a.available} available
+      {record.recovery.seats.map(a=><p key={a.zoneId} className="zone-key" data-zone={a.zoneId}>{zones[a.zoneId]} · {a.pax} required · {a.available} available
         {a.deficit>0&&<strong> · Shortfall {a.deficit}</strong>}</p>)}
       {record.recovery.code==='READY'?<Editor key={record.version} record={record}/>:
         <p className={s.error}>{record.recovery.code==='PAYMENT_REQUIRED'?'Full payment is required before reinstatement.':
@@ -162,10 +163,10 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
       if(!scope.includes(current))notFound();
       access.check();
       const packages=packagesFor(current);
-      content=<><h1>Buyout packages</h1><div className={s.actions}>{scope.map(k=><Link key={k} href={'/corporate?mode=packages&venue='+k}
-        className="secondary" aria-current={current===k?'page':undefined} prefetch={false}>{venues[k as Venue]}</Link>)}</div>
+      content=<><div className={s.bar}><h1>Buyout packages</h1><div className={s.actions}>{scope.map(k=><Link key={k} href={'/corporate?mode=packages&venue='+k}
+        className="secondary" aria-current={current===k?'page':undefined} prefetch={false}>{venues[k as Venue]}</Link>)}</div></div>
         <p className={s.sub}>New versions apply to future agreements at {venues[current]}.</p>
-        {packages.map(p=><PackageEditor key={current+p.id} item={p} venue={current}/>)}</>;
+        <div className={config.modules}>{packages.map(p=><PackageEditor key={current+p.id} item={p} venue={current}/>)}</div></>;
   }
   return <div className={s.wrap}>
     <SectionNav label="Corporate" items={[

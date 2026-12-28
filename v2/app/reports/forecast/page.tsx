@@ -34,8 +34,8 @@ export default async function Forecast({searchParams}:{searchParams:Promise<Reco
         <div className={s.list+' '+s.tabular} role="region" aria-label="Forecast results" tabIndex={0}>
           <table aria-label="Management Forecast">
             <thead><tr><th>Date</th><th>Venue</th><th>Guests booked</th>
-              <th title="Golden Circle" aria-label="Golden Circle">GC</th><th title="Middle Ring" aria-label="Middle Ring">MR</th>
-              <th title="Private Booths" aria-label="Private Booths">PB</th><th title="Royal Balcony" aria-label="Royal Balcony">RB</th>
+              <th className="zone-key" data-zone="golden-circle" title="Golden Circle" aria-label="Golden Circle">GC</th><th className="zone-key" data-zone="middle-ring" title="Middle Ring" aria-label="Middle Ring">MR</th>
+              <th className="zone-key" data-zone="royal-booths" title="Private Booths" aria-label="Private Booths">PB</th><th className="zone-key" data-zone="royal-balcony" title="Royal Balcony" aria-label="Royal Balcony">RB</th>
               <th>Occupancy</th><th>Amount paid</th><th>Confirmed</th><th>Deposit-paid</th><th>Fully-paid</th>
               <th>Complimentary</th><th>Attention</th></tr></thead>
             <tbody>{rows.map(row=><tr key={row.id}>

@@ -1,8 +1,4 @@
-.preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-.preferences details[open]{grid-column:1/-1}
-.preferences:has(details[open]){grid-template-columns:100%}
-.preferences summary b{display:inline-flex;align-items:center;gap:10px}
-.preferences summary svg,.mailbox svg{color:var(--muted);flex:none}
+.mailbox svg{color:var(--muted);flex:none}
 .mailbox,.reviewBoard{align-items:start}
 .mailbox>div:first-child>div[data-selected=true],.reviewBoard div[data-selected=true]{
   box-shadow:inset 3px 0 var(--selected);
@@ -37,13 +33,17 @@
 .compose fieldset :is(button,label:has(textarea),label:has(input[maxlength="180"]),small){grid-column:1/-1}
 .compose section{padding-top:14px;border-top:1px solid var(--line)}
 .compose section p{overflow-wrap:anywhere}
-.recipients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));padding-top:14px;align-items:end}
-.recipients>button,.recipients>p{grid-column:1/-1;justify-self:start}
+.routing[class]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.routing>button{gap:7px}
+.routing>button>span:first-child{min-height:16px}
+@container workspace (min-width:900px){.routing[class]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container workspace (max-width:625px){.routing[class]{grid-template-columns:100%}}
+.recipients label{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,1fr) 100px;overflow-wrap:anywhere}
 @container workspace (min-width:1080px){
   .compose fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container workspace (max-width:850px){
-  .preferences,.compose{grid-template-columns:100%}
+  .compose{grid-template-columns:100%}
   .mailbox.split,.reviewBoard.split{display:flex;flex-direction:column;align-items:stretch}
   .split article{order:-1;position:static;max-height:unset}
   .compose>form+aside{position:static}
@@ -58,3 +58,22 @@
 .stars label{cursor:pointer;white-space:nowrap}
 .stars:has(:checked){border-color:var(--selected);background:var(--selected);color:var(--black)}
 .stars:has(:checked) label{color:var(--accent-ink)}
+
+.rules>div{display:grid;gap:8px;padding:12px 0}
+.rules>div:first-child{padding-top:0}
+.rules>div+div{border-top:1px solid var(--line)}
+.rules>div>div:first-child{display:grid;gap:4px}
+.rules small{color:var(--muted);line-height:1.5;font-size:12px}
+.rules button[aria-pressed]{gap:7px;min-width:66px}
+.rules button[aria-pressed]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--unavailable);box-shadow:0 0 0 1px var(--edge)}
+.rules button[aria-pressed=true]::before{background:var(--success)}
+.rules label{display:flex;align-items:center;gap:8px}
+.rules select{width:auto}
+.rules>div:not(:has(select)){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rules>div>div:last-child{align-items:center}
+.rules>div:not(:has(select))>div:last-child{justify-content:flex-end}
+
+.schedule{display:grid;gap:16px}
+.schedule form+form{border-top:1px solid var(--line);padding-top:16px}
+.schedule small{color:var(--muted)}
+.schedule :is([role=status],[role=alert]){position:sticky;bottom:0;background:var(--panel);padding-block:12px}

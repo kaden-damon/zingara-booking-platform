@@ -126,7 +126,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
         </>}
         <section className={c.sales} aria-label="Sales by section">
         {selected.sections.map(t=><div key={selected.id+'-'+t.zone+'-'+selected.revision} className={s.bar}>
-          <div><b>{zones[t.zone]} · <span className={t.guests>t.capacity?s.error:'nowrap'}>{t.guests}/{t.capacity}</span></b>
+          <div><b className="zone-key" data-zone={t.zone}>{zones[t.zone]} · <span className={t.guests>t.capacity?s.error:'nowrap'}>{t.guests}/{t.capacity}</span></b>
             {t.capacity>0&&<div className={c.bar} data-availability={t.guests>=t.capacity?'sold-out':!t.open?'unavailable':
               data.offers.some(o=>o.zone===t.zone&&o.open)?'available':'unavailable'} aria-hidden><span style={{width:Math.min(100,t.guests/t.capacity*100)+'%'}}/></div>}
             <p className={s.sub}>{!t.open?'Zone closed':data.offers.some(o=>o.zone===t.zone&&o.open)?'Open for sale':'Unavailable for online booking'}</p></div>

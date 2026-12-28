@@ -69,7 +69,7 @@ export function PerformanceForm(props:Props){
           <label>Pricing<select name="enabled" className="field" defaultValue={prices?.enabled?'yes':'no'}>
             <option value="no">Venue prices</option><option value="yes">Custom prices</option>
           </select></label>
-          {(Object.keys(zones) as Zone[]).map(zone=><label key={zone}>{zones[zone]} (R)
+          {(Object.keys(zones) as Zone[]).map(zone=><label key={zone}><span className="zone-key" data-zone={zone}>{zones[zone]} (R)</span>
             <input name={zone} className="field" type="number" min="0.01" max={1000000} step="0.01"
               placeholder={money(props.configuration.defaults[zone])} defaultValue={prices?.zonePrices[zone]}/>
           </label>)}

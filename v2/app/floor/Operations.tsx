@@ -153,7 +153,7 @@ export function Operations({plan,panel,busy,lock,back,saved,selection,preview,op
       <button className="primary" disabled={busy}>{unit?'Update table':'Create table'}</button>
     </form>}
     {view==='merge' && unit && <>
-      <div><b>{zones[unit.zone]} · {unit.code}</b><p>{unit.capacity} chairs{unit.price?' · '+money(unit.price):''}</p></div>
+      <div><b className="zone-key" data-zone={unit.zone}>{zones[unit.zone]} · {unit.code}</b><p>{unit.capacity} chairs{unit.price?' · '+money(unit.price):''}</p></div>
       {!confirm && sources.length>0 && <>
         <label>Add physical tables<select multiple value={members.map(String)} disabled={busy} size={Math.min(7,sources.length+1)}
           onChange={e=>setMembers(Array.from(e.currentTarget.selectedOptions,o=>Number(o.value)))}>

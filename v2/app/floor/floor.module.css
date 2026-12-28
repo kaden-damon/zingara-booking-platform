@@ -64,19 +64,15 @@
 .architecture text { fill: var(--muted); stroke: none; text-anchor: middle; font-size: 15px; font-weight: 720; letter-spacing: .2em; }
 .architecture .stage { fill: var(--raised); stroke-width: 3; }
 .architecture text:first-of-type { fill: var(--ink); font-size: 19px; }
-.studio [data-zone='golden-circle'] { --tone: var(--accent); }
-.studio [data-zone='middle-ring'] { --tone: var(--available); }
-.studio [data-zone='royal-booths'] { --tone: var(--amber); }
-.studio [data-zone='royal-balcony'] { --tone: var(--grey); }
 .target { cursor: grab; touch-action: none; }
 .target:active { cursor: grabbing; }
 .target:focus-visible { outline: none; }
 .unit { color: var(--ink); }
-.unit .chair { fill: var(--tone); }
-.unit .wood { stroke: var(--tone); stroke-width: 1.8; fill: var(--panel); }
+.unit .chair { fill: var(--zone-colour); }
+.unit .wood { stroke: var(--zone-colour); stroke-width: 1.8; fill: var(--panel); }
 .unit text { fill: currentColor; font-size: 15px; font-weight: 780; }
 .unit[data-booked=true] .wood { fill: var(--raised); stroke-width:3; }
-.unit[data-blocked=true] { --tone: var(--unavailable)!important; color: var(--muted); }
+.unit[data-blocked=true] { color: var(--muted); }
 .unit[data-blocked=true] .wood { stroke-dasharray: 4 4; }
 .unit[data-fit=true] .wood, .target:hover .wood, .target:focus-visible .wood, .unit[data-selected=true] .wood {
   fill: var(--accent); stroke: var(--accent); stroke-width: 3;
@@ -85,7 +81,7 @@
 .halo { fill: none; stroke: var(--accent-ink); stroke-width: 2; }
 .unit[data-error=true] .halo { fill: none; stroke: var(--danger); }
 .legend { flex-wrap: wrap; justify-content: center; gap: 6px 19px; padding: 12px 8px 20px; color: var(--muted); font-size: 12px; }
-.legend i { display: inline-block; border-radius: 50%; margin-right: 6px; background: var(--tone); width: 9px; height: 9px; }
+.legend i { display: inline-block; box-shadow:0 0 0 1px #0004; border-radius: 2px; margin-right: 6px; background: var(--zone-colour); width: 9px; height: 9px; }
 .side { background: var(--panel); border-left: 1px solid var(--line); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y:auto; }
 .tabs { padding: 8px 16px 0; gap: clamp(10px,1.3vw,22px); border-bottom: 1px solid var(--line); justify-content:space-between; }
 .tabs button { min-height: 48px; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 700; }

@@ -1,7 +1,7 @@
 .header{height:var(--header);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .bar,.row,.tools,.utility,.identity,.identity>div,.inboxes,.notice{display:flex;align-items:center}
 .bar{height:100%;gap:12px;padding:0 var(--gutter);margin:auto}
-.logo{display:grid;place-items:center;width:40px;height:100%}
+.logo{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding-inline:10px;min-width:40px;height:100%;font-size:14px;font-weight:720;letter-spacing:-.025em}
 .logo img{display:block;width:20px;height:20px}
 :global(html[data-theme=light]) .logo img{content:url('/brand/MarkBlack.png')}
 .rail>.logo,.mobileDrawer>.logo{position:absolute;top:0;left:10px;height:var(--header);z-index:1}
@@ -68,7 +68,7 @@
 .crumbs svg{width:14px;height:14px}
 .bar .tools .profile{border-radius:50%}
 .bar .tools .profile[aria-expanded=true]{color:var(--black);background:var(--selected)}
-.tree .home[aria-current]:focus-visible,.results button[aria-selected=true]:focus-visible{outline-color:var(--black)}
+.results button[aria-selected=true]:focus-visible{outline-color:var(--black)}
 .search span{font-size:13px;font-weight:550}
 .search kbd{border:1px solid var(--line);padding:1px 5px;border-radius:4px;font-size:11px;margin-left:18px}
 .tree{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;font-size:13px;line-height:1.35}
@@ -87,6 +87,11 @@
 .tree :is(a[aria-current],button[data-active=true]){background:var(--selected);color:var(--black);font-weight:720}
 .tree :is(a[aria-current],button[data-active=true]) svg{color:inherit}
 .tree :is(button,a):focus-visible{outline-offset:-2px}
+.tree .railTop a.home:is(:hover,[aria-current],:focus-visible){background:transparent;border:0}
+.tree .railTop a.home svg{width:19px;height:19px}
+.tree .railTop a.home:is(:hover,:focus-visible) svg{color:var(--ink)}
+.tree .railTop a.home[aria-current] svg{color:var(--selected)}
+:global(html[data-theme=light]) .tree .railTop a.home[aria-current] svg{stroke:var(--black);stroke-width:1.25;stroke-linejoin:round}
 .tree .back{margin-bottom:18px;font-weight:680}
 .switcher{border-top:1px solid var(--line);padding:10px 10px max(10px,env(safe-area-inset-bottom))}
 .switcher a{justify-content:space-between;flex-direction:row-reverse}
@@ -122,5 +127,6 @@
  .bar{padding-inline:6px;gap:2px}
  .tools .profile{margin-left:2px}
 }
+@media(max-width:360px){.bar .logo{padding-inline:2px;gap:5px;font-size:13px}.tools .profile{margin:0}}
 @media(forced-colors:active){.tree [aria-current]{border:1px solid Highlight}}
 @media(min-width:1060px){.bar .mobile{display:none}}

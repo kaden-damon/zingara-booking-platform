@@ -2,6 +2,9 @@
 import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import type {operationalDesk} from '../../../lib/communications-operational';
+import {CalendarClock} from 'lucide-react';
+import {SettingsModule} from '../../settings/module';
+import c from '../mail.module.css';
 import {venues} from '../../../lib/common';
 import s from '../../desk.module.css';
 
@@ -26,8 +29,11 @@ export function ScheduleEditor({item}:{item:Config}){
     }catch{setError('Check saved settings before retrying.')}
     finally{setBusy(false);router.refresh()}
   }
-  return <section className={s.card} aria-label={venues[venue]}>
-    <h3>{venues[venue]}</h3>
+  const count=[invoice,attendance,corporate].filter(rule=>rule.enabled).length;
+  return <SettingsModule title={venues[venue]} context="Notice schedules" icon={CalendarClock}
+    summary="Invoices, attendance and corporate follow-up" caption={count+' of 3 on'}
+    onDismiss={()=>{setError('');setSaved('')}} busy={busy}>
+    <section className={c.schedule} aria-label={venues[venue]}>
     <form key={'invoice'+invoice.revision+':'+item.route} className={s.form} onSubmit={event=>submit(event,'invoice-route')}>
       <label className={s.actions}>Invoice Request Reminders
         <input type="checkbox" name="enabled" defaultChecked={invoice.enabled} disabled={busy}/></label>
@@ -57,5 +63,6 @@ export function ScheduleEditor({item}:{item:Config}){
     {saved&&<p role="status" className={s.ok}>{saved}</p>}
     {error==='reauth'?<a href="/login?reauth=1" target="_blank" rel="noopener" className={s.link}>Sign in again ↗</a>:
       error&&<p role="alert" className={s.error}>{error}</p>}
-  </section>
+    </section>
+  </SettingsModule>
 }

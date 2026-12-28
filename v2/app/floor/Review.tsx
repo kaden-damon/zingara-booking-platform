@@ -56,7 +56,7 @@ export function Review({plan,review,busy,submit,refresh,openTables}:Props){
   if(adding){
     const capacities=adding.proposals.flatMap(p=>p.extra);
     return <>
-      <div><b>{zones[adding.zone]} · {adding.extra} seats</b>
+      <div><b className="zone-key" data-zone={adding.zone}>{zones[adding.zone]} · {adding.extra} seats</b>
         {adding.suggested.map(t=><p key={t.capacity}>{t.count} × {t.capacity}-seat temporary table{t.count===1?'':'s'}</p>)}
         <p>{adding.unused} unused seats · Public availability stays unchanged.</p>
       </div>
@@ -85,7 +85,7 @@ export function Review({plan,review,busy,submit,refresh,openTables}:Props){
       onClick={()=>submit({action:'allocate',snapshot:review.snapshot})}>Approve assignments</button>}
     <h3>Capacity by zone</h3>
     {review.zones.map(area=><div key={area.zone} className={style.card}>
-      <b>{zones[area.zone]}</b>
+      <b className="zone-key" data-zone={area.zone}>{zones[area.zone]}</b>
       <p>{area.active} of {area.capacity} seats · {area.guests} waiting · {area.shortfall} without a fit</p>
       <p>{area.available} assignable seats · {area.reserved} reserved</p>
       {!!area.unconfigured&&<p>Tables with seats not set · {area.unconfigured}</p>}

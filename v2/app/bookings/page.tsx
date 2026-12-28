@@ -121,7 +121,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <div><strong>{row.name}</strong><small>{row.ref}</small>{row.promoCode&&<small>{label(row.source)} · {row.promoCode} · {promoStateLabel(row.promoState)}</small>}{!!row.archived&&<small>Archived</small>}</div>
         <div>{venues[row.venue]}<small>{showDate(row.date)}</small></div>
         <span>{row.guests}<em> {row.guests===1?'guest':'guests'}</em></span>
-        <span>{zones[row.zone]??label(row.zone)}</span>
+        <span className="zone-key" data-zone={row.zone}>{zones[row.zone]??label(row.zone)}</span>
         <span className={s.state} data-payment={row.payment}>{states[row.payment]??label(row.payment)}</span>
         <span className="money">{money(row.balance)}</span><ChevronRight size={16}/>
       </Link>)}
@@ -147,7 +147,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         </section>}
         <h3>Reservation</h3>
         <dl><dt>Status</dt><dd>{label(b.status)}{b.archived?' · Archived':''}</dd><dt>Source</dt><dd>{label(b.source)}</dd>
-          <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd>{zones[b.zone]??label(b.zone)}</dd>
+          <dt>Guests</dt><dd>{b.guests}</dd><dt>Seating</dt><dd className="zone-key" data-zone={b.zone}>{zones[b.zone]??label(b.zone)}</dd>
           {detail.distribution&&<><dt>Guest allocation</dt><dd>{detail.distribution.summary}</dd>
             <dt>Paid / COMP</dt><dd>{detail.distribution.paidPax} / {detail.distribution.complimentaryPax}</dd></>}
           {detail.needsAllocationReview&&<><dt>Guest allocation</dt><dd role="alert">{b.source==='admin'?'Review the staff booking and receipt.':'Review the Corporate agreement.'}</dd></>}

@@ -10,7 +10,8 @@ import {redirect} from 'next/navigation';
 import {requireActor} from '../../lib/auth';
 import {mailbox,schedulePreview,topics,type MessageKind} from '../../lib/communications';
 import {canStaff,staffAuthority} from '../../lib/staff';
-import {MessageAction,ScheduleCheck} from './action';
+import grid from '../settings/settings.module.css';
+import {MessageAction,ScheduleCheck,NotificationRules} from './action';
 import s from '../desk.module.css';
 
 const stamp=(n:number)=>new Date(n).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short'});
@@ -36,6 +37,21 @@ export default async function Communications({searchParams}:{searchParams:Promis
   const personal=params.mine==='1';
   const manager=!personal&&user.role==='owner';
   if(!personal&&!canStaff(user,'communications:manage'))redirect('/');
+  if(manager&&params.preferences==='1'){
+    const schedule=schedulePreview(user);
+    const config=schedule.config.filter(r=>!r.topic.startsWith('secret-'));
+    const internal=(r:typeof config[number])=>r.topic.endsWith('-staff')||r.topic==='daily-waitlist';
+    return <section className={s.wrap}>
+      <div className={s.top}><h1>Notification settings</h1>
+        <Link href="/communications" className="secondary">Communication history</Link></div>
+      <div className={grid.modules}>
+        <NotificationRules rules={config.filter(r=>!internal(r))}/>
+        <NotificationRules rules={config.filter(internal)} staff/>
+        <ScheduleCheck reminders={schedule.due} reviews={schedule.reviews}
+          key={config.filter(r=>r.timingOffsetDays).map(r=>r.revision).join('-')}/>
+      </div>
+    </section>;
+  }
   const get=(key:string)=>typeof params[key]==='string'?params[key].trim().slice(0,90):'';
   const filter={q:get('q'),search:get('search'),show:get('show'),state:personal?'':get('state'),topic:get('topic'),page:get('page'),id:get('id')};
   const {rows,count,pages,page,body,shows,pending}=mailbox(user,filter,personal);
@@ -45,7 +61,10 @@ export default async function Communications({searchParams}:{searchParams:Promis
   const schedule=manager?schedulePreview(user):null;
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">{personal?'Guest booking':'Box Office'}</p><h1>{personal?'My messages':'Communications'}</h1></div>
-      {manager&&<MessageAction body={{action:'dispatch'}} label="Process queue"/>}
+      {manager&&<div className={s.actions}>
+        <Link href="/communications?preferences=1" className="secondary"><Settings2 size={15} aria-hidden/>Notification settings</Link>
+        <MessageAction body={{action:'dispatch'}} label="Process queue"/>
+      </div>}
       {personal&&<div className={s.actions}>
         <Link href="/book?mine=1" className="secondary">My bookings</Link>
         <Link href="/communications/reviews/guest" className="secondary">My reviews</Link>
@@ -57,15 +76,6 @@ export default async function Communications({searchParams}:{searchParams:Promis
         <div className={s.tile}><span>Reminders due</span><strong>{schedule.due}</strong></div>
         <div className={s.tile}><span>Next three calendar days</span><strong>{schedule.count} eligible</strong></div>
         <div className={s.tile}><span>Review invitations due</span><strong>{schedule.reviews}</strong></div></div>
-      <div className={c.preferences}>
-      <ScheduleCheck key={schedule.config.filter(r=>r.timingOffsetDays).map(r=>r.revision).join('-')}/>
-      <details className={s.list} open={params.preferences==='1'||undefined}><summary className={s.row}><b><Settings2 size={17} aria-hidden/>Notification settings</b></summary>
-        {schedule.config.filter(r=>!r.topic.startsWith('secret-')).map(r=><div key={r.topic} className={s.row}><div><b>{r.label}</b><small>{r.enabled?'On':'Off'}
-          {r.topic==='pre-show'?' · 24 hours before show start · 20-minute window':r.topic==='post-show-review'?' · '+r.timingOffsetDays! * 24+' hours after show start · 24-hour window':r.topic==='daily-waitlist'?' · 08:00–09:00 SAST':''}</small></div>
-          <MessageAction key={r.topic==='post-show-review'?r.revision:r.topic} review={r.topic==='post-show-review'?{days:r.timingOffsetDays!,enabled:r.enabled}:undefined}
-            label={(r.enabled?'Turn off ':'Turn on ')+r.label.toLowerCase()} body={{action:'configure',topic:r.topic,enabled:!r.enabled,revision:r.revision}}/></div>)}
-      </details>
-      </div>
     </>}
     <div className={c.head}><h2>{personal?'Inbox':'Communication history'}</h2><span>{count.toLocaleString('en-ZA')} {count===1?'message':'messages'}</span></div>
     <FilterPanel>

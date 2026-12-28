@@ -98,6 +98,7 @@ export async function followupCheck(page,qa,ref){
     await fn();assert.equal((await result).status(),200);
   };
   await go('/settings');
+  await page.getByRole('button',{name:'Cape Town · Online bookings',exact:true}).click();
   const form=page.getByRole('form',{name:'Cape Town'});
   const enabled=form.getByRole('checkbox',{name:'Online bookings'});
   assert.equal(await enabled.isChecked(),true);
@@ -105,7 +106,8 @@ export async function followupCheck(page,qa,ref){
   await status(()=>form.getByRole('button',{name:'Save changes'}).click(),'/api/settings');
   await go('/book?venue=cape-town');
   await main.getByText(/Online bookings are closed/).waitFor();
-  await go('/settings');assert.equal(await enabled.isChecked(),false);
+  await go('/settings');
+  await page.getByRole('button',{name:'Cape Town · Online bookings',exact:true}).click();assert.equal(await enabled.isChecked(),false);
   await enabled.check();
   await status(()=>form.getByRole('button',{name:'Save changes'}).click(),'/api/settings');
   await go('/book?venue=cape-town');await main.getByRole('button',{name:'Next month'}).waitFor();
@@ -135,10 +137,11 @@ export async function followupCheck(page,qa,ref){
     ORDER BY b.id DESC LIMIT 1`).get();
   assert.ok(other,'A second eligible booking is required.');
   await go('/communications');
-  await main.locator('summary').filter({hasText:'Notification settings'}).click();
-  const activate=button('Turn on pre-show reminders');
+  await main.getByRole('link',{name:'Notification settings',exact:true}).click();
+  await main.getByRole('button',{name:'Guest notifications',exact:true}).click();
+  const activate=main.getByRole('button',{name:'Pre-show reminders',pressed:false,exact:true});
   if(await activate.isVisible())await status(()=>activate.click(),'/api/communications');
-  await button('Turn off pre-show reminders').waitFor();
+  await main.getByRole('button',{name:'Pre-show reminders',pressed:true,exact:true}).waitFor();
   // Drive the real dispatcher with a fixture clock. No external transport or browser bypass.
   execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',`
     import {db} from './lib/db.ts';import {dispatch} from './lib/communications.ts';

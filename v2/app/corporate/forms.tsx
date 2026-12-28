@@ -1,5 +1,8 @@
 'use client';
 
+import {Gift} from 'lucide-react';
+import {SettingsModule} from '../settings/module';
+import c from '../settings/settings.module.css';
 import {EftFields} from '../payments/eft-fields';
 import {saleSection,StaffPricing} from '../bookings/new/StaffPricing';
 import {StaffAgreement} from '../book/agreement';
@@ -79,21 +82,18 @@ export function PackageEditor({venue,item}:{venue:Venue;item:CorporateBuyoutPack
     const v=form(e);
     save({action:'package',venue,package:item.id,displayName:v.title,description:v.description,total:toCents(v.total)});
   }
-  return <details className={w.disclosure}>
-    <summary className={w.package}>
-      <span>{item.displayName} · v{item.version}
-        <small>{item.venueKey==='all'?'Shared package':'Venue package'} · {item.includedGuestCount} included</small></span>
-      <span className="money">{money(Math.round(item.totalAmount*100))}</span>
-    </summary>
-    <form className={s.form} onSubmit={submit}>
-    <div className={s.grid}>
+  return <SettingsModule title={item.displayName} icon={Gift} caption={'v'+item.version}
+    context={item.venueKey==='all'?'Shared package':venues[venue]} busy={busy}
+    summary={<><b className="money">{money(Math.round(item.totalAmount*100))}</b>
+      <span>{item.includedGuestCount} guests included</span></>}>
+    <p className={s.sub}>{venues[venue]} · Version {item.version} · {item.includedGuestCount} guests included</p>
+    <form key={item.version} className={s.form} onSubmit={submit}>
       <label>Package name<input className="field" required name="title" defaultValue={item.displayName} maxLength={120}/></label>
       <label>Package total (R)<input className="field" name="total" type="number" required min="0.01" step="0.01" defaultValue={item.totalAmount}/></label>
-    </div>
     <label>Description<textarea className="field" rows={4} maxLength={1000} name="description" defaultValue={item.description}/></label>
-    {message}<div className={s.actions}><button className="primary" disabled={busy}>{busy?'Saving…':'Save new version'}</button></div>
+    {message}<div className={c.footer}><button className="primary" disabled={busy}>{busy?'Saving…':'Save new version'}</button></div>
     </form>
-  </details>;
+  </SettingsModule>;
 }
 
 type SeatingProps={show:Pick<NewData['show'],'sections'>;seating:Split[];set:(value:Split[])=>void;assigned?:string[];rates?:NewData['rates'];rateKey?:string};
@@ -105,7 +105,7 @@ function Seating({show,seating,set,assigned,rates=[],rateKey=''}:SeatingProps){
     else set(seating.map(a=>a.zoneId===zoneId?{zoneId,pax}:a));
   }
   return <><h3>Seating · {seating.reduce((n,a)=>n+a.pax,0)} allocated</h3>
-    <div className={w.fields}>{show.sections.map(a=>saleSection(a,rates,rateKey)).map(({zone,limit,hint})=><label key={zone}>{zones[zone]} · {limit} available{hint}
+    <div className={w.fields}>{show.sections.map(a=>saleSection(a,rates,rateKey)).map(({zone,limit,hint})=><label key={zone}><span className="zone-key" data-zone={zone}>{zones[zone]} · {limit} available{hint}</span>
       <input className="field" type="number" min={0} max={limit} readOnly={assigned?.includes(zone)} aria-label={zones[zone]} value={seating.find(a=>a.zoneId===zone)?.pax??''}
         onChange={e=>update(zone,Number(e.target.value))}/></label>)}</div>
     {seating.length>1&&<label>Primary seating<select className="field" value={seating[0].zoneId}

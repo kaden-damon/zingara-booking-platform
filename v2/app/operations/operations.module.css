@@ -30,13 +30,6 @@
 .links a{display:inline-flex;gap:6px;align-items:center;justify-content:space-between;padding:0 4px;font-weight:700;font-size:13px;min-height:36px}
 .links a:hover{color:var(--accent-ink)}
 .links svg{width:16px;height:16px;color:var(--muted)}
-.events article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
-.events time{white-space:nowrap}
-.events [data-outcome=success]{color:var(--black);background:var(--success)}
-.events [data-outcome=failed]{color:var(--black);background:var(--danger)}
-.events article>div+div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.events p{margin-top:6px;font-size:13px}
-.events p span{white-space:nowrap}
 .controls>section{gap:14px}
 .controls>section label:has(input[type=checkbox]){color:var(--ink)}
 .save{padding:14px 18px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
@@ -47,7 +40,7 @@
   .evidence:has(details[open] .log){grid-template-columns:100%}
 }
 @container workspace (max-width:800px){
-  .evidence,.events article{grid-template-columns:minmax(0,1fr)}
+  .evidence{grid-template-columns:minmax(0,1fr)}
   .status,.feed,.evidence section{padding:16px}
   .status{align-items:start}
 }

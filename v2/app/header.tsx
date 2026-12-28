@@ -86,8 +86,9 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
   }
   const Destination=documentLinks?'a':Link;
   const [reset,setReset]=useState(0);
-  const logo=<a href={guest?'/book':home} className={s.logo} aria-label="Zingara home">
+  const logo=<a href={guest?'/book':home} className={s.logo} aria-label={guest?'Zingara home':'Zingara Admin'}>
     <Image width={20} height={20} alt="Zingara" src="/brand/HeaderZ.png" unoptimized loading="eager"/>
+    {!guest&&<span>Admin</span>}
   </a>;
   const navigation=<Sidebar key={current+':'+reset} model={model} close={close} documentLinks={documentLinks}/>;
   const utility=<>

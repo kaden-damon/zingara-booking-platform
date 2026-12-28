@@ -8,6 +8,8 @@ export async function auditCheck(page){
   await main.getByRole('link',{name:'Latest activity'}).waitFor();
   await main.getByLabel('Search activity').fill('booking.cancel');
   await main.getByRole('button',{name:'Apply'}).click();
+  await page.waitForURL(url=>url.searchParams.get('q')==='booking.cancel');
+  await main.getByRole('table',{name:'Audit events'}).locator('button[aria-haspopup="dialog"]').first().click();
   await main.getByText('booking.cancel',{exact:true}).first().waitFor();
   await main.getByText(/Refundable .*Forfeited /).first().waitFor();
   await page.goto('/audit?category=auth');

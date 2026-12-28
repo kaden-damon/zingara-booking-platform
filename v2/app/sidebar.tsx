@@ -24,7 +24,9 @@ export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;
     focus.current='';
   },[choice]);
   function link(d:Destination){
-    const content=<><d.icon size={16} aria-hidden/>{d!==start&&<span>{d.label}</span>}</>;
+    const content=d===start?<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M2 10.5 11 3a1.6 1.6 0 0 1 2 0l3.5 2.9V3.6h3V8.4l2.5 2.1a1 1 0 0 1-.64 1.77H20V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-7.73H2.64A1 1 0 0 1 2 10.5Z"/>
+    </svg>:<><d.icon size={16} aria-hidden/><span>{d.label}</span></>;
     const home=d===start?{'aria-label':d.label,'data-tip':d.label,className:s.home}:undefined;
     const attrs={href:d.href,...home,'aria-current':d.href===current?'page' as const:undefined,
       onClick:()=>{if(home)setChoice(null);close()}};

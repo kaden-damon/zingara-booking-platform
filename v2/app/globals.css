@@ -10,6 +10,18 @@
  color-scheme:light; --bg:#f7f7f7; --panel:var(--white); --raised:#ededed; --ink:var(--black); --muted:#545454;
  --line:#dedede; --accent-ink:var(--black); --shadow:0 14px 42px #0001;
 }
+/* Zone identity stays independent of availability and payment signals. */
+[data-zone="golden-circle"],select:has(option[value="golden-circle"]:checked){--zone-colour:var(--yellow)}
+[data-zone="middle-ring"],select:has(option[value="middle-ring"]:checked){--zone-colour:var(--green)}
+[data-zone="royal-booths"],select:has(option[value="royal-booths"]:checked){--zone-colour:var(--red)}
+[data-zone="royal-balcony"],select:has(option[value="royal-balcony"]:checked){--zone-colour:var(--amber)}
+.zone-key[data-zone]::before{
+ content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-inline-end:6px;
+ background:var(--zone-colour);box-shadow:0 0 0 1px #0004;vertical-align:.05em
+}
+select:not([multiple]):has(option:is([value="golden-circle"],[value="middle-ring"],[value="royal-booths"],[value="royal-balcony"]):checked){
+ box-shadow:inset 4px 0 var(--zone-colour)
+}
 /* Semantic colour accompanies readable copy in both themes. */
 [data-availability=available]{--signal:var(--available)}
 [data-availability=limited]{--signal:var(--limited)}

@@ -63,7 +63,7 @@ export default async function Home(){
           <div className={s.zones}>{offers.map(o=>{
             const signal=offerSignal(show,o);
             return <div key={o.zone}>
-              <div className={s.strip} data-availability={signal}/><span>{o.name}</span><b data-open={o.open}>{o.open?o.remaining:signal==='sold-out'?'Sold out':'Closed'}</b>
+              <div className={s.strip} data-availability={signal}/><span className="zone-key" data-zone={o.zone}>{o.name}</span><b data-open={o.open}>{o.open?o.remaining:signal==='sold-out'?'Sold out':'Closed'}</b>
             </div>;
           })}</div>
         </div>

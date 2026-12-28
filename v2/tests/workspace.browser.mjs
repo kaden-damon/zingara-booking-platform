@@ -25,6 +25,8 @@ export async function workspaceCheck(page,qa,observe=async()=>{}){
     await main.locator('h1,h2,[role=alert]').first().waitFor({state:'attached',timeout:3000});
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await main.getByText('We couldn’t open this page.').count(),0);
+    // Wait for the streamed shell before measuring drawers or active links.
+    if(!['/login','/terms'].includes(url.pathname))await nav.waitFor({state:'visible'});
     const audit=()=>page.evaluate(async()=>{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1&&a.playState==='running'&&a.effect.getTiming().duration<400).map(a=>a.finished.catch(()=>{})));

@@ -296,7 +296,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
           <button className="secondary" type="button" onClick={()=>replace(conflict.latest)}>Discard my draft</button>
         </div> : table ? <div className={style.detail}>
           <button className={style.back} onClick={()=>setSelected(null)}><ArrowLeft size={16}/> Back to {tab==='queue'?'bookings':tab}</button>
-          <div><div className="eyebrow">{zones[table.zone]}</div><h2>Table {table.code}</h2>
+          <div><div className="eyebrow zone-key" data-zone={table.zone}>{zones[table.zone]}</div><h2>Table {table.code}</h2>
             <p>{status(table)} · {table.capacity} chairs {table.max>0 && ' · Fits '+table.min+'–'+table.max}</p></div>
           {table.parent!==null && units.some(t=>t.id===table.parent) && <button className="secondary"
             onClick={()=>choose(lookup(units,table.parent!))}>Open merged table</button>}
@@ -427,7 +427,7 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
               </div>
               : <>
                 {visible.map(t=><button className={style.row} key={t.id} onClick={()=>choose(t)}>
-                  <span><b>Table {t.code}</b><small>{zones[t.zone]} · {t.capacity} chairs{t.kind?' · '+t.kind:''}</small></span>
+                  <span><b>Table {t.code}</b><small className="zone-key" data-zone={t.zone}>{zones[t.zone]} · {t.capacity} chairs{t.kind?' · '+t.kind:''}</small></span>
                   <small>{status(t)}</small><ChevronRight size={15}/>
                 </button>)}
                 {plan.inventory.length>0 && <details><summary>Outside the plan · {plan.inventory.length}</summary>

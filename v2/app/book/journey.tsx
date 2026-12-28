@@ -606,7 +606,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
               if(purchase)funnel('seating_selected',draft.venue,offer.zone);
               update({zone:offer.zone});
             }}>
-              <span><b>{offer.name}</b><small data-availability={group?undefined:allowed||signal==='sold-out'?signal:'unavailable'}>
+              <span><b className="zone-key" data-zone={offer.zone}>{offer.name}</b><small data-availability={group?undefined:allowed||signal==='sold-out'?signal:'unavailable'}>
                 {group?'Seating preference':availability}</small></span>
               <span>{!group && money(offer.price)} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>
             </button>;

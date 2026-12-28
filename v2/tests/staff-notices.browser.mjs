@@ -10,8 +10,8 @@ export async function routingCheck(page){
     await main.getByRole('heading',{name:'Enquiry notifications'}).waitFor();
   };
   await load();
-  const summary=main.locator('summary').filter({hasText:'New Waitlist Enquiry · Cape Town'});
-  const row=main.locator('details').filter({has:page.locator('summary').filter({hasText:'New Waitlist Enquiry · Cape Town'})});
+  const summary=main.getByRole('button',{name:'New Waitlist Enquiry · Cape Town',exact:true});
+  const row=main.getByRole('dialog',{name:'New Waitlist Enquiry · Cape Town'});
   const first=row.getByRole('combobox').first();
   async function save(button,status=200){
     const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/communications/staff')&&r.request().method()==='POST'),button.click()]);
@@ -30,6 +30,7 @@ export async function routingCheck(page){
   await save(button);
   await load();await summary.click();
   assert.equal(await first.inputValue(),'');
+  await page.keyboard.press('Escape');
   const personal=main.getByRole('switch',{name:'New Waitlist Enquiry'});
   const initial=await personal.getAttribute('aria-checked');
   await save(personal);
@@ -64,15 +65,16 @@ export async function withCorporateNotice(page,qa,journey){
   const next=(current?.revision??0)+1;
   const revision=(setting()?.revision??0)+1;
   try{
-    const summary=main.locator('summary').filter({hasText:'New Corporate Enquiries · Johannesburg'});
+    const summary=main.getByRole('button',{name:'New Corporate Enquiries · Johannesburg',exact:true});
     await summary.click();
-    const row=summary.locator('..');
+    const row=main.getByRole('dialog',{name:'New Corporate Enquiries · Johannesburg'});
     await row.getByRole('combobox',{name:'Owner',exact:true}).selectOption('to');
     await click(row.getByRole('button',{name:'Save recipients'}),channel+'/staff');
     assert.equal(route()?.revision,next);
     await page.goto('/communications');
-    await main.locator('summary').filter({hasText:'Notification settings'}).click();
-    await click(main.getByRole('button',{name:'Turn on corporate enquiry staff notifications',exact:true}),channel);
+    await main.getByRole('link',{name:'Notification settings',exact:true}).click();
+    await main.getByRole('button',{name:'Staff notifications',exact:true}).click();
+    await click(main.getByRole('button',{name:'Corporate enquiry staff notifications',pressed:false,exact:true}),channel);
     assert.equal(setting().revision,revision);
     await journey(async ref=>{
       await post(channel,{action:'dispatch'});

@@ -9,9 +9,10 @@ export async function phraseCheck(page,qa){
   const result=await page.goto('/settings#experience');
   assert.equal(result.headers()['x-z2-qa'],'1');
   const label='Secret Password · '+venuesForTest[order.venue];
-  const panel=page.locator('details').filter({has:page.locator('summary').filter({hasText:label})});
+  const panel=page.getByRole('dialog',{name:label,exact:true});
+  const schedules=()=>panel.getByRole('button',{name:'Schedules',exact:true}).click();
   async function open(){
-    if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();
+    if(!await panel.isVisible())await page.getByRole('button',{name:label,exact:true}).click();
   }
   async function apply(name){
     const response=page.waitForResponse(r=>r.url().endsWith('/api/settings')&&r.request().method()==='POST');
@@ -23,6 +24,7 @@ export async function phraseCheck(page,qa){
   await open();
   await panel.getByLabel('Show on tickets').check();
   await apply('Save preferences');
+  await schedules();
   await panel.getByLabel('Phrase',{exact:true}).fill('Fictional silver curtain');
   await panel.getByLabel('Applies to').selectOption('show');
   await panel.locator('select[name=showId]').selectOption(String(order.show_id));
@@ -30,12 +32,13 @@ export async function phraseCheck(page,qa){
   await page.goto('/book?ref='+order.ref);
   const phrase=page.getByText('Fictional silver curtain',{exact:true});
   await phrase.waitFor();
-  await page.goto('/settings#experience');await open();await apply('Disable');
+  await page.goto('/settings#experience');await open();await schedules();await apply('Disable');
+  await schedules();
   await panel.getByRole('button',{name:'Reactivate'}).waitFor();
   await page.goto('/book?ref='+order.ref);
   await page.getByRole('heading',{name:'Booking confirmed'}).waitFor();
   assert.equal(await phrase.count(),0);
-  await page.goto('/settings#experience');await open();await apply('Reactivate');
+  await page.goto('/settings#experience');await open();await schedules();await apply('Reactivate');
   await panel.getByLabel('Show on tickets').uncheck();
   await apply('Save preferences');
   assert.equal(await panel.getByLabel('Show on tickets').isChecked(),false);

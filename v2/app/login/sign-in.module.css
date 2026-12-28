@@ -8,6 +8,7 @@
 .venue {
   position:sticky; top:0; height:100svh;
   display:grid; place-items:center; isolation:isolate; container-type:size;
+  mask-image:linear-gradient(to right,black 53%,rgb(0 0 0 / .96) 65%,rgb(0 0 0 / .68) 78%,rgb(0 0 0 / .16) 93%,transparent);
   background:var(--black); overflow:hidden;
 }
 /* Keep each original scene proportional, with the printed frames outside the
@@ -18,13 +19,17 @@
 }
 .venue::before {
   top:0; background-image:url('/brand/cape-town.webp'); background-position:43% 53%;
-  mask-image:linear-gradient(black 48%,rgb(0 0 0 / .25) 82%,transparent 98%);
+  mask-image:linear-gradient(black 45%,rgb(0 0 0 / .84) 60%,rgb(0 0 0 / .4) 78%,transparent 100%);
 }
 .venue::after {
   bottom:0; background-image:url('/brand/johannesburg.webp'); background-position:56% 51%;
-  mask-image:linear-gradient(transparent 4%,rgb(0 0 0 / .08) 24%,black 56%);
+  mask-image:linear-gradient(transparent,rgb(0 0 0 / .18) 20%,rgb(0 0 0 / .74) 43%,black 66%);
 }
-.mark { width:clamp(56px,10cqh,86px); height:auto; filter:drop-shadow(0 2px 10px #0009); }
+.focal {
+  width:100%;height:100%;display:grid;place-items:center;
+  background:radial-gradient(ellipse 40% 29% at center,#000c, #0007 38%,transparent 100%);
+}
+.mark {width:clamp(64px,11cqh,98px);height:auto}
 .inner {
   display:flex;
   padding:clamp(1.5rem,5vw,5rem);
@@ -78,10 +83,10 @@
 .check input { width:18px; height:18px; flex:none; accent-color:var(--accent); }
 @media (max-width:760px), (max-aspect-ratio:1/1) {
   .login {display:flex;flex-direction:column}
-  .venue {position:relative;height:clamp(164px,35svh,450px)}
+  .venue {position:relative;height:clamp(164px,35svh,450px);mask-image:linear-gradient(black 62%,rgb(0 0 0 / .85) 73%,transparent)}
   .inner {flex:1;padding:1.5rem clamp(16px,6vw,44px) 2rem}
   .label input::placeholder {font-size:.87rem}
-  .mark {width:clamp(52px,18cqh,74px)}
+  .mark {width:clamp(58px,21cqh,84px)}
 }
 @media (max-height:680px) {
   .inner {padding-block:1rem}
