@@ -14,7 +14,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowLeft, ArrowRight, Box, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
-  CircleX, Download, MapPin, Minus, Plus, ReceiptText, Ticket, UsersRound, Utensils,
+  CircleX, Download, MapPin, Martini, Minus, Plus, ReceiptText, Ticket, UsersRound, Utensils,
 } from 'lucide-react';
 import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
 import {CorporateFields,Preference} from './corporate';
@@ -25,6 +25,8 @@ import { money, showDate, venues, type Performance, type Venue } from '../../lib
 import {dateSignal,offerSignal} from '../availability-signal';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
 import s from './book.module.css';
+
+const inclusionIcons = [Martini, Utensils, Clock3];
 
 async function post<T>(payload: unknown):Promise<T> {
   const response = await fetch('/api/book', {
@@ -562,13 +564,16 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
     <div className={s.cover}>
       <div className={s.art}><Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
         {demo&&<a href="/book/seating" target="_blank" rel="noopener noreferrer" className={s.demo}>
-          <Box size={15} aria-hidden/>View in 3D<ArrowUpRight size={14} aria-hidden/>
+          <Box size={15} aria-hidden/>Enter the Tent<ArrowUpRight size={14} aria-hidden/>
         </a>}
       </div>
       <div className={s.poster}>
         <span><MapPin size={15}/> {venues[draft.venue]}</span>
         <h2>{draft.venue==='cape-town' ? 'The Night Court' : 'The Spring Court'}</h2>
-        <div className={s.about}>{data.inclusions.map((text,index) => <p key={text}>{index===2?<Clock3 size={15}/>:<Utensils size={15}/>} {text}</p>)}</div>
+        <div className={s.about}>{data.inclusions.map((text,index) => {
+          const Icon = inclusionIcons[index];
+          return <p key={text}>{Icon && <Icon size={15} aria-hidden/>} {text}</p>;
+        })}</div>
       </div>
     </div>
     <div className={s.panel}>

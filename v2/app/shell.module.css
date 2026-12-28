@@ -85,7 +85,7 @@
 .pages section{display:grid;gap:1px}
 .pages section+section{margin-top:15px}
 .header .tree section h2{font-size:12px;letter-spacing:.01em;color:var(--muted);font-weight:650;margin:3px 10px 6px}
-.tree :is(button,a){display:flex;align-items:center;gap:10px;min-height:34px;border-radius:6px;width:100%;padding:6px 10px;text-align:left;font-size:13px;font-weight:590;transition:background-color .14s,color .14s}
+.tree :is(button,a){display:flex;align-items:center;gap:10px;min-height:var(--segment,34px);border-radius:var(--curve);width:100%;padding:6px 10px;text-align:left;font-size:13px;font-weight:590;transition:background-color .14s,color .14s}
 .tree svg{width:16px;height:16px;color:var(--muted)}
 .tree button span+svg,.demo a span+svg{margin-left:auto;width:14px;height:14px}
 .tree :is(button,a):hover{background:var(--soft)}
@@ -101,6 +101,7 @@
 .switcher{border-top:1px solid var(--line);padding:10px 10px max(10px,env(safe-area-inset-bottom))}
 .switcher a{justify-content:space-between;flex-direction:row-reverse}
 .mobileDrawer{margin:0 auto 0 0;height:100dvh;max-height:100dvh;width:min(316px,92vw);padding:0;border-radius:0;border-block:0;border-left:0}
+.header[data-guest=true] .mobileDrawer{border-radius:0 var(--radius) var(--radius) 0}
 .mobileDrawer[open]{display:flex;flex-direction:column;animation:returning .18s ease-out}
 .mobileDrawer .row{position:absolute;inset:0 10px auto auto;height:var(--header);margin:0;z-index:1}
 .mobileDrawer .tree :is(button,a){min-height:44px;font-size:14px}
@@ -109,7 +110,7 @@
 .mobileDrawer .pages section+section{margin-top:8px}
 .mobileDrawer .pages section h2{margin-block:2px 4px}
 @media(max-height:790px) and (pointer:fine){
- .rail .tree :is(button,a){min-height:32px}
+ .rail .tree :is(button,a){min-height:var(--segment,32px)}
  .pages section+section{margin-top:10px}
 }
 @media(pointer:coarse){.tree :is(button,a){min-height:44px}}

@@ -20,6 +20,9 @@
 .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tools :is(input,select){flex:1 1 154px;min-width:0}
 .tools input[type=search]:nth-of-type(2){flex-grow:1.4}
+@container workspace (min-width:761px){
+ :global(body:has(>header[data-guest=true])) .tools>select{flex-basis:120px}
+}
 .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .head span{font-size:13px;color:var(--muted)}
 .compose{display:grid;gap:18px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}

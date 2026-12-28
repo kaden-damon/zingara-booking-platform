@@ -43,6 +43,14 @@ input.field[class]{padding-right:30px!important;background-repeat:no-repeat!impo
  .popup{width:min(366px,100vw - 16px)}
 }
 
+:global(body:has(>header[data-guest=true])) .popup{
+ border-radius:var(--radius);
+}
+:global(body:has(>header[data-guest=true])) .popup :is(button,input):not(.grid button){
+ border-radius:var(--curve);min-height:var(--segment)
+}
+:global(body:has(>header[data-guest=true])) .popup :is(.head button,.nav>button){width:var(--segment)}
+
 /* In a guest date field only move options carry an availability decision.
    Historical inbox filters mark matching dates without implying inventory. */
 :global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button[aria-pressed=true]:enabled{
