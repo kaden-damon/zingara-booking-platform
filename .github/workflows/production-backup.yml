@@ -67,23 +67,27 @@ jobs:
         run: |
           set -Eeuo pipefail
           pulled=false
-          for delay in 0 5 15; do
-            sleep "${delay}"
-            if timeout 120 docker pull "${POSTGRES_IMAGE}"; then
-              pulled=true
-              break
-            fi
+          # A registry quota must not change which image receives database access.
+          for image in "${POSTGRES_IMAGE}" "mirror.gcr.io/library/postgres@${POSTGRES_IMAGE##*@}"; do
+            for delay in 0 5 15; do
+              sleep "${delay}"
+              if timeout 120 docker pull "${image}"; then
+                pulled=true
+                break 2
+              fi
+            done
           done
           if [[ "${pulled}" != true ]]; then
-            echo "::error::The pinned PostgreSQL backup client could not be downloaded from ECR."
+            echo "::error::Neither mirror supplied the pinned PostgreSQL backup client."
             exit 1
           fi
-          client_version="$(docker run --rm --pull=never "${POSTGRES_IMAGE}" pg_dump --version)"
+          client_version="$(docker run --rm --pull=never "${image}" pg_dump --version)"
           if [[ "${client_version}" != "pg_dump (PostgreSQL) 17."* ]]; then
             echo "::error::The backup client must be PostgreSQL 17."
             exit 1
           fi
           echo "${client_version}"
+          echo "POSTGRES_IMAGE=${image}" >> "${GITHUB_ENV}"
 
       - name: Prepare backup paths
         id: paths

@@ -56,15 +56,25 @@ exercise; perform the separate isolated recovery validation below when required.
 
 ## Backup client and failure alerts
 
-The job uses Docker's official PostgreSQL 17 image from its Amazon ECR Public
-mirror, pinned by digest. The initial recovery pin matches the exact image used
+The job uses Docker's official PostgreSQL 17 image from Amazon ECR Public,
+with Google's mirror.gcr.io as a fallback for the very same digest.
+The initial recovery pin matches the exact image used
 by the verified 17 December 2026 backup. Image updates require explicit review
 of the official source, PG17 version and backup verification; never silently
 fall back to an untrusted image or unauthenticated Docker Hub.
 
-The image pull has three bounded attempts; subsequent containers use
-`--pull=never`. Database TLS, read-only session settings, schema coverage,
+Each mirror gets up to three bounded attempts. Only the downloaded and
+version-checked image is passed to subsequent containers via `GITHUB_ENV`
+with `--pull=never`. Both mirrors failing or a wrong client major stops the
+job before database access. Database TLS, read-only session settings, schema coverage,
 timeouts, existing secret identities and private R2 storage remain mandatory.
+
+Run `node scripts/verify-production-backup.cjs` to check the workflow and
+its offline client-selection fixtures. On 28 December 2026, scheduled run
+[52238754927](https://github.com/kaden-damon/zingara-booking-platform/actions/runs/52238754927)
+stopped before creating a dump: ECR returned "Data limit exceeded" on all
+three attempts. This supersedes the single-mirror dependency from 17 December
+without introducing any new credentials, floating tags or Docker Hub pulls.
 
 Failures fail the GitHub job and use existing GitHub Actions notifications;
 there is no additional application email sender. Keep the owner's GitHub
