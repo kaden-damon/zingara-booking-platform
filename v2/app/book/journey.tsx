@@ -48,6 +48,7 @@ function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today
   const first = calendarDate(month+'-01');
   const active = shows.filter(show => show.date.startsWith(month) && (show.bookable || isSoldOut(show)));
   const date = active.some(show => show.date === selected) ? selected : active.find(show => show.bookable)?.date ?? active[0]?.date;
+  const selectedShows = active.filter(show => show.date===date);
   return <>
     <div className={s.month}>
       <button type="button" aria-label="Previous month" disabled={!index} onClick={() => setMonth(months[index-1])}><ChevronLeft size={17}/></button>
@@ -68,18 +69,24 @@ function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today
     <AvailabilityLegend/>
     <div aria-live="polite" className={s.list}>
       {!date && <p className={s.empty}>No shows available this month.</p>}
-      {active.filter(show => show.date===date).map(show => {
+      {selectedShows.map(show => {
         const sold = isSoldOut(show);
         const signal=dateSignal([show]);
-        const {schedule}=openings[show.venue];
-        return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice} onClick={() => choose(show)}>
-          <span><b>{venues[show.venue]} · {show.time.slice(0,5)}</b><small>{showDate(show.date)}</small>
-            {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
-            <small data-availability={signal}><AvailabilityMark state={signal}/>{sold?'Sold out':<>
-              {signal==='limited'?'Limited availability':'The Royal Countess'}
-              {show.fullOnly&&' · Full payment required'}
-            </>}</small></span>
-          <span className={sold ? s.wait : 'primary'}>{sold ? 'Join Waitlist' : 'Continue'}<ArrowRight size={15}/></span>
+        const timings = openings[show.venue].schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts');
+        const slot = show.time.slice(0,5);
+        const showSlot = selectedShows.length>1 || !timings.some(([,value])=>value===slot);
+        return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice+' '+s.showCard} onClick={() => choose(show)}>
+          <span className={s.showDetails}>
+            <span className={s.showHeading}>
+              <b><AvailabilityMark state={signal}/><span className={s.statusLabel}>{availabilityLabels[signal]}, </span>{venues[show.venue]}</b>
+              <span><time dateTime={show.date}>{showDate(show.date)}</time>{showSlot && <> · <time>{slot}</time></>}</span>
+            </span>
+            {timings.length>0 && <span className={s.timings}>
+              {timings.map(([label,value])=><small key={label}>{label}<span> · </span><time>{value}</time></small>)}
+            </span>}
+            {!sold && show.fullOnly && <small className={s.paymentNote}>Full payment required</small>}
+          </span>
+          <span className={s.showAction} data-waitlist={sold}>{sold ? 'Join Waitlist' : 'Continue'}<ArrowRight size={14} aria-hidden/></span>
         </button>
         {sold&&secretGuestList&&<div className={s.terms}>
           <strong>The Secret Guest List</strong>

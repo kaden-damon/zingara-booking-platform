@@ -91,6 +91,14 @@
 .tree :is(button,a):hover{background:var(--soft)}
 .tree :is(a[aria-current],button[data-active=true]){background:var(--selected);color:var(--black);font-weight:720}
 .tree :is(a[aria-current],button[data-active=true]) svg{color:inherit}
+.header[data-guest=true] .tree :is(a[aria-current],button[data-active=true]){
+  background:var(--guest-current,transparent);color:var(--yellow);
+  box-shadow:inset 0 0 0 1px currentColor;
+}
+:global(html[data-theme=light]) .header[data-guest=true]{--guest-current:#242424}
+.header[data-guest=true] .tree :is(a[aria-current],button[data-active=true]):focus-visible{
+  outline:2px solid var(--white);outline-offset:-5px
+}
 .tree :is(button,a):focus-visible{outline-offset:-2px}
 .tree .railTop a.home:is(:hover,[aria-current],:focus-visible){background:transparent;border:0}
 .tree .railTop a.home svg{width:19px;height:19px}

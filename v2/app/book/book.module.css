@@ -132,7 +132,6 @@
 }
 .calendar [data-weekday] {font-size:12px;font-weight:500;color:var(--muted);padding-block:7px}
 .calendar{gap:4px}
-.choice small[data-availability]:has(svg){display:flex;gap:5px;align-items:center}
 .choice small[data-availability]:not(:has(svg))::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--signal);margin-right:6px}
 .panel button:not(:disabled),.document button {cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
 @media (hover:hover) {
@@ -157,7 +156,42 @@
 .choice[aria-pressed=true] {border-color:var(--selected);background:var(--mark-selected) var(--soft);}
 .panel .choice:disabled {opacity:1;border-style:dashed;color:var(--muted)}
 .choice small,.party small {display:block;font-size:12px;margin-top:2px}
-.wait {border:1px solid var(--edge);border-radius:var(--curve);color:var(--ink);padding:9px 13px}
+/* The entire card is the touch target. Adapt the summary to its own column. */
+.choice.showCard {padding:12px 14px;gap:14px}
+.showDetails {flex:1;min-width:0;container:show-details / inline-size}
+.showHeading,.showHeading b {display:flex;align-items:center;gap:6px;line-height:1.4;font-size:13px}
+.showHeading b {font-weight:740;white-space:nowrap}
+.showHeading>span {font-weight:600}
+.showHeading time {white-space:nowrap}
+.showHeading>span::before {content:"·";color:var(--muted);margin-right:6px}
+.statusLabel {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.timings {display:grid;grid-template-columns:repeat(2,max-content);gap:16px;border-top:1px solid var(--line);margin-top:7px;padding-top:7px}
+.timings small {margin:0;white-space:nowrap;line-height:1.4}
+.timings time {color:var(--ink);font-weight:680}
+.showDetails .paymentNote {margin-top:6px;color:var(--ink)}
+.showCard .showAction:last-child {
+  justify-content:center;gap:5px;padding:0 12px;min-height:34px;
+  border-radius:var(--curve);background:var(--yellow);color:var(--black);font-size:13px;font-weight:720
+}
+.showCard .showAction[data-waitlist=true] {background:transparent;color:var(--ink);border:1px solid var(--edge)}
+.showCard .showAction svg:global(.lucide) {width:14px;height:14px}
+@container show-details (max-width:260px){
+  .timings {grid-template-columns:repeat(2,1fr);gap:8px}
+  .timings small span {display:none}
+  .timings time {display:block;font-size:13px}
+  .showHeading:has(time+time) {flex-direction:column;gap:2px;align-items:start}
+  .showHeading:has(time+time)>span::before {display:none}
+}
+@container show-details (max-width:210px){
+  .showHeading {flex-direction:column;gap:2px;align-items:start}
+  .showHeading>span::before {display:none}
+  .showHeading>span {font-size:12px}
+}
+@container show-details (max-width:180px){
+  .timings {grid-template-columns:1fr;gap:2px}
+  .timings small {display:flex;justify-content:space-between;align-items:baseline}
+  .timings time {font-size:12px}
+}
 .meta {flex-wrap:wrap;margin:-6px 0 18px;gap:8px 18px;font-size:13px}
 .meta p,.document .meta p,.document .location {display:flex;align-items:center;gap:7px;margin:0}
 .meta a {display:inline-flex;align-items:center;gap:7px;color:var(--accent-ink);min-height:40px;font-weight:650}
@@ -383,12 +417,11 @@ footer.privacy {max-width:1070px;padding:0;margin:0 auto 28px;font-size:13px}
   .choice {padding:12px 10px;gap:6px}
   .choice b {font-size:13px}
   .choice>span:last-child {font-size:12px;gap:4px}
-  .choice :global(.primary),.wait {padding-inline:9px}
+  .showCard .showAction:last-child {padding-inline:10px;font-size:12px}
+  .choice.showCard {padding:11px 10px;gap:8px}
   .search button {width:100%}
   .columns:has(select),.preferences>div {grid-template-columns:minmax(0,1fr)}
   .preferences>div {gap:3px}
-  .choice[data-show-id] {flex-wrap:wrap}
-  .choice[data-show-id]>span:last-child {min-width:min(42%,140px);justify-content:center}
   .nav :global(.eyebrow) {font-size:10px}
   .nav .back {font-size:12px;gap:5px}
   .tabs button {font-size:12px}
@@ -397,9 +430,9 @@ footer.privacy {max-width:1070px;padding:0;margin:0 auto 28px;font-size:13px}
   .collection .choice {padding:13px 14px}
 }
 @media (max-width:360px) {
+  .showCard .showAction:last-child {padding-inline:7px;gap:3px}
   .directory .surface .tabs button {flex:1 1 0;text-wrap:balance}
   .nav :global(.eyebrow) {letter-spacing:.06em}
-  .choice[data-show-id]>span {flex-basis:100%}
 }
 @media (prefers-reduced-motion:no-preference) {
   .panel .fields,.panel .meta,.surface .fields,.pass {animation:reveal .18s ease-out both}
