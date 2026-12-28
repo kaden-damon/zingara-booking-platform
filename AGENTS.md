@@ -17,9 +17,31 @@ Use the approved gallery, original implementation and Z2 programme for identity.
 Vercel Dashboard is the permanent, authoritative benchmark for application
 structure, hierarchy, density, proportions, components and interactions. Linear, Stripe
 Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
-supersedes the legacy pill-control guidance below.
-Preserve Zingara's Manrope, venue art, gold, restrained cerise, light and dark
-surfaces and the distinct guest journey.
+supersedes the legacy control and colour guidance below. Preserve Manrope,
+light and dark modes and a distinct guest journey.
+
+- Use the approved iOS originals in `v2/public/brand`. Use HeaderZ in navigation,
+  the supplied monochrome variants for contrast and Mark centred between the
+  original Cape Town and Johannesburg scenes on sign-in. Preserve their aspect
+  ratios, artwork and identity. Never trace, retype, recolour or approximate a Z.
+  Keep Home as the house icon with a tooltip, accessible name and current state.
+- Use **Show** and **Shows** throughout the guest and Admin interfaces, including
+  controls, accessible names, validation, filters and new correspondence. The
+  dashboard heading is **Next Shows**, the guest heading **Step Into Zingara**
+  and booking shortcuts **Book**. Retain explicit payment amounts and action
+  labels, internal names, stable API keys and historical records.
+- Use the exact approved base colours from `v2/lib/palette.ts` and the semantic
+  roles in `v2/app/globals.css`. Yellow `#FFD437` is primary and selected,
+  green `#00FF66` available and successful, red `#FF0000` sold out and errors,
+  amber `#FF9500` limited and warnings, grey `#B0B0B0` unavailable, black
+  `#000000` and white `#FFFFFF` for contrast. Use neutral surfaces, visible focus
+  and text or shape alongside status colours. No pastel or champagne UI accents.
+  Check both themes, calendars, tables, charts, status and interactive states.
+- The guest banner says “Your privacy matters” and “We use essential cookies
+  for secure bookings and optional cookies to improve your experience.” Offer
+  only “Accept all” and “Essential only”. Keep provider details in the full
+  disclosures and retain accessible preferences and withdrawal. Optional
+  tracking requires current, explicit consent for its category.
 
 - Use the shared operational tokens and primitives, including nested, expanded
   and modal states. Desktop targets in CSS pixels are 13–14 body/navigation,

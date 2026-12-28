@@ -1,8 +1,16 @@
+# Zingara 2.0 · Owner visual refinements · 28 December 2026
+
+**Await owner visual approval. Functional parity remains suspended.** Application `3f2ce8e0` on `codex/zingara-2` is running on [this Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). Keep the existing preview, data, authentication and private listener intact. [Compare the login, Home and guest screens](../local-evidence/design-review/brand.html) using fictional data.
+
+- Reused the compact permission-filtered sidebar and mobile drawer, official iOS Z variants, both original venue scenes, shared tokens and consent settings. Home is an accessible house icon. Next Shows leads to the existing register and reports. Book opens Step Into Zingara. Cookie preferences remain available after either choice.
+- Authenticated owner navigation on localhost passed through Bookings, Reports, Management Forecast, All workspaces and Home. This closes the prior session check. The Wi-Fi sign-in page and assets matched with the existing private CA. Chrome on this Mac flagged the certificate as untrusted. No certificate or trust change, Wi-Fi credential entry or physical-device verification. Use localhost on the Mac and only use Wi-Fi on devices that already trust the owner certificate.
+- See [verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification) and [design integration](archive/Z2_INDEX_2026-12-26.md#design-integration). The only next step is the owner's visual review. Preserve the 26 December functional checkpoint and reconciliation order below.
+
 # Zingara 2.0 · Sidebar architecture and access review · 27 December 2026
 
-**Functional parity suspended.** Application `c2547eec` on `codex/zingara-2` is running on the [owner preview](http://localhost:4270/login) in the isolated worktree. Keep the listener available and preserve its private state. [Compare ten views](../local-evidence/design-review/sidebar.html) with the previous compact build `373c93fa` using private fictional data.
+Historical checkpoint. Application `c2547eec` on `codex/zingara-2` ran on the [owner preview](http://localhost:4270/login) in the isolated worktree. Keep the listener available and preserve its private state. [Compare ten views](../local-evidence/design-review/sidebar.html) with the previous compact build `373c93fa` using private fictional data.
 
-The prior owner session exceeded its 30-minute idle limit. The remaining gate is a normal owner sign-in in Chrome and read-only verification of Home, Bookings, a secondary branch and return on the actual 4270 listener. Keep MFA, credentials and expiry policy intact.
+The prior sign-in gate was closed on 28 December with the existing authenticated owner session.
 
 The owner requested a compact icon-led left sidebar, contextual sliding groups, intentional back controls, a minimal utility header and persistent Settings access. Reuse `v2/app/navigation.ts`, the shared sidebar, mobile drawer, fields, register tabs and content widths. Vercel Dashboard is the permanent authority for navigation, density and interaction quality. See [acceptance](archive/Z2_PROGRAMME_2026-12-26.md#product-design-acceptance), [route ownership](archive/Z2_INDEX_2026-12-26.md#design-integration) and [verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification). All 51 page paths were checked with isolated fixtures. Keep the functional and visual gates together.
 

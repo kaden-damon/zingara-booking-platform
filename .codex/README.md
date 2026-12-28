@@ -9,6 +9,9 @@ and reuse decision in CURRENT_TASK before coding. Update the relevant Z2 index
 and evidence entries with rendered outcomes, affected workflow checks, gaps and
 continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
+Check the iOS assets, Show wording, Book shortcuts, consent choices and
+approved semantic colours against AGENTS on each affected surface. Reuse
+`v2/lib/palette.ts` and shared CSS roles across both themes.
 
 Vercel Dashboard is the permanent authority for Z2 application structure,
 sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
