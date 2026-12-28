@@ -13,9 +13,9 @@ async function checkJourney(page,qa,verify){
     await page.goto('/book?expectedLocation=cpt&location=joburg');
     await main.locator('button[aria-pressed="true"]').filter({hasText:'Cape Town'}).waitFor();
     if(group) {
-      await button('Johannesburg').click();
+      await button('Joburg').click();
       await page.goto('/book');
-      await main.locator('button[aria-pressed="true"]').filter({hasText:'Johannesburg'}).waitFor();
+      await main.locator('button[aria-pressed="true"]').filter({hasText:'Joburg'}).waitFor();
     }
     await main.locator('[data-date="'+(group?'2026-12-27':'2026-12-29')+'"]').click();
     await main.locator('[data-show-id="'+(group?180:183)+'"]').click();
@@ -34,7 +34,7 @@ async function checkJourney(page,qa,verify){
       await main.getByText('Corporate Add-Ons',{exact:true}).click();
       await main.getByLabel('VIP Bar').check();
       await main.getByLabel(/Pre-authorised Bar Tab/).selectOption('R500 pp');
-      await main.getByLabel(/I confirm this booking request is for: Johannesburg/).check();
+      await main.getByLabel(/I confirm this booking request is for: Joburg/).check();
       await main.getByText('Full payment is required upfront to confirm the booking.').waitFor();
       await main.getByLabel(/Dietary needs/).fill('Vegetarian options');
     }

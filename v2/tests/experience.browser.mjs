@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-const venuesForTest={'cape-town':'Cape Town',johannesburg:'Johannesburg'};
+const venuesForTest={'cape-town':'Cape Town',johannesburg:'Joburg'};
 
 export async function phraseCheck(page,qa){
   const order=qa.prepare(`SELECT b.ref,b.show_id,s.venue FROM bookings b JOIN shows s ON s.id=b.show_id

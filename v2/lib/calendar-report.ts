@@ -14,7 +14,7 @@ import {contractClaims,staffSaleClaims} from './floor-contract';
 import {expectInput,type Access} from './access';
 import {installFloor} from './floor-store';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
-import {venues,zones,type Zone,type Venue} from './common';
+import {formalVenues as venues,zones,type Zone,type Venue} from './common';
 
 const lock='analytics-heavy-report';
 function lastReport(){

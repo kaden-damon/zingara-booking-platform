@@ -42,7 +42,7 @@ export function reassignCustomer(access:Access,input:unknown){
     const version=digest([row,readBookingContact(user,ref).revision]);
     if(action==='search'){
       expectInput(typeof query==='string'&&query.trim().length>=2&&query.length<=120,'Enter a name, email or mobile.');
-      const result=customerDirectory(user,'customers',{venue,search:query.trim()});
+      const result=customerDirectory(user,'customers',{venue,search:query.trim()},25);
       const current=row.profile_venue&&!canStaff(user,'bookings:manage',String(row.profile_venue))?'Restricted profile':String(row.name);
       return {revision:version,current,matches:result.customers.filter(c=>c.id!==row.linked).map(option),
         more:result.pages>1} satisfies CustomerChoices;

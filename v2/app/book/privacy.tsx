@@ -1,4 +1,6 @@
 'use client';
+import {Editor} from '../settings/editor';
+import {ShieldCheck} from 'lucide-react';
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import type {CookieConsentConfig} from '@/lib/cookieConsentConfig';
 import {cookieConsentStorageKey,parseStoredConsent,createConsent,isConsentCurrent,cookieConsentChangedEvent,cookieConsentReadyEvent} from '@/lib/cookieConsent';
@@ -37,10 +39,11 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
   }
   if(value===null)return null;
   return <footer className={s.wrap+' '+book.privacy}>
-    {edit?<form className={s.card} onSubmit={event=>{
+    {edit?<Editor title={c.preferencesHeading||'Cookie preferences'} compact busy={false} onDismiss={()=>setEdit(false)}>
+      <form className={s.form} onSubmit={event=>{
       event.preventDefault();const form=new FormData(event.currentTarget);save(form.has('analytics'),form.has('marketing'));
     }}>
-      <h2>{c.preferencesHeading||'Cookie preferences'}</h2>
+
       <p><b>Essential</b> · {c.essentialDescription}</p>
       <label><input name="analytics" type="checkbox" defaultChecked={analytics}/> Analytics · {c.analyticsDescription}</label>
       <label><input name="marketing" type="checkbox" defaultChecked={marketing}/> Marketing · {c.marketingDescription}</label>
@@ -48,7 +51,12 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
         <button className="primary">{c.savePreferencesLabel||'Save preferences'}</button>
         <button type="button" className="secondary" onClick={()=>setEdit(false)}>Cancel</button>
       </div>
-    </form>:current?<button className={s.link} onClick={()=>setEdit(true)}>{c.footerLinkLabel||'Cookie preferences'}</button>:
+      {error&&<p role="alert">Unable to save on this device. Optional tracking is off.</p>}
+      </form></Editor>:null}
+    {current?<nav className={book.privacyLinks} aria-label="Privacy">
+      <a href="/book?policy=privacy-policy"><ShieldCheck size={14} aria-hidden/>Privacy policy</a>
+      <button aria-haspopup="dialog" aria-expanded={edit} onClick={()=>setEdit(true)}>{c.footerLinkLabel||'Cookie preferences'}</button>
+    </nav>:
     <section className={s.card}>
       {c.bannerHeading&&<h2>{c.bannerHeading}</h2>}
       <p>{c.bannerDescription}</p>
@@ -57,6 +65,6 @@ export function Choices({config:c}:{config:CookieConsentConfig}){
         <button className="secondary" onClick={()=>save(false,false)}>{c.essentialOnlyLabel}</button>
       </div>
     </section>}
-    {error&&<p role="alert">Unable to save on this device. Optional tracking is off.</p>}
+    {error&&!edit&&<p role="alert">Unable to save on this device. Optional tracking is off.</p>}
   </footer>;
 }

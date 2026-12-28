@@ -122,7 +122,7 @@ export async function reviewsCheck(page){
     await main.getByRole('combobox',{name,exact:true}).selectOption(name==='Your rating'?'3':'5');
   }
   await main.getByLabel('Your review',{exact:true}).fill('The show was wonderful. Service was slow during dinner.');
-  await main.getByLabel('Request Review Private').check();
+  await main.getByLabel('Keep my review private').check();
   await main.getByLabel(/Would you like a member/).selectOption('yes');
   await press('Submit review');await press('Edit Rating');await press('Submit review');await save('Yes, Submit');
   await main.getByRole('heading',{name:'Thank you. Your review has been received.'}).waitFor();
@@ -131,13 +131,13 @@ export async function reviewsCheck(page){
   });
   const admin=path+'?contact=contact_requested&privacy=private&q='+ref;
   await go(admin);
-  await main.getByRole('link',{name:new RegExp(ref)}).click();
+  await main.getByRole('link',{name:new RegExp('^'+ref+' · ')}).click();
   const action=main.getByLabel('Review action');
   assert.equal(await action.locator('option[value="publish"]').count(),0);
   await action.selectOption('publish_anonymous');
   await save('Save action');
   await go(path+'?status=published&q='+ref);
-  await main.getByRole('link',{name:new RegExp(ref)}).click();
+  await main.getByRole('link',{name:new RegExp('^'+ref+' · ')}).click();
   await main.getByLabel('Reply to guest').fill('Thank you for telling us about dinner.');
   await save('File reply in guest inbox');
   await go('/communications?mine=1&topic=review-reply&q='+ref);
@@ -176,22 +176,32 @@ async function checkReviewNotices(page,go,submit){
     await owner.selectOption(copy);
     await save(form.getByRole('button',{name:'Save recipients'}));
   }
+  async function inspect(name){
+    if(!await workflow(name).count()){
+      if(await main.getByRole('dialog').count())await page.keyboard.press('Escape');
+      await main.getByRole('button',{name,exact:true}).click();
+    }
+    return workflow(name);
+  }
   async function enable(name,on){
-    const flag=workflow(name);
-    if(await flag.isChecked()===on)return;
+    const flag=await inspect(name);
+    if(await flag.isChecked()===on){await page.keyboard.press('Escape');return}
     await flag.setChecked(on);
     await save(main.getByRole('button',{name:'Save '+name,exact:true}));
-    assert.equal(await flag.isChecked(),on);
+    assert.equal(await (await inspect(name)).isChecked(),on);
+    await page.keyboard.press('Escape');
   }
   await go(path);
-  assert.equal(await workflow(alert).isChecked(),false);
-  assert.equal(await workflow(daily).isChecked(),false);
+  assert.equal(await (await inspect(alert)).isChecked(),false);
+  assert.equal(await (await inspect(daily)).isChecked(),false);
+  await page.keyboard.press('Escape');
   assert.equal(await subscription.getAttribute('aria-checked'),'false');
   try{
     await save(subscription);
     assert.equal(await subscription.getAttribute('aria-checked'),'true');
     await recipient(daily,'to');
     await enable(daily,true);
+    await inspect(daily);
     assert.equal(await main.getByLabel('Summary time (SAST)').inputValue(),'08:00');
     await enable(daily,false);
     await recipient(alert,'to');

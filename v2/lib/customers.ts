@@ -119,11 +119,11 @@ function select(user:Actor,tab:DirectoryTab,filter:DirectoryFilter){
   const sql=' FROM ('+source+')'+(where.length?' WHERE '+where.join(' AND '):'');
   return {sql,params,order:people?'name':'legalName'};
 }
-export function customerDirectory(user:Actor,tab:DirectoryTab,filter:DirectoryFilter){
+export function customerDirectory(user:Actor,tab:DirectoryTab,filter:DirectoryFilter,size:10|25=10){
   const {sql,params,order}=select(user,tab,filter);
   const total=Number(db().prepare('SELECT count(*) n'+sql).get(params)?.n);
-  const pages=Math.max(1,Math.ceil(total/25)),page=Math.max(1,Math.min(pages,Math.trunc(Number(filter.page)||1)));
-  const rows=db().prepare('SELECT *'+sql+' ORDER BY '+order+' COLLATE NOCASE,id LIMIT 25 OFFSET $skip').all({...params,skip:(page-1)*25});
+  const pages=Math.max(1,Math.ceil(total/size)),page=Math.max(1,Math.min(pages,Math.trunc(Number(filter.page)||1)));
+  const rows=db().prepare('SELECT *'+sql+' ORDER BY '+order+' COLLATE NOCASE,id LIMIT $size OFFSET $skip').all({...params,size,skip:(page-1)*size});
   return {total,pages,page,customers:tab==='customers'?rows as unknown as Customer[]:[],companies:tab==='companies'?rows as unknown as Company[]:[]};
 }
 export function exportCustomers(user:Actor,filter:DirectoryFilter){

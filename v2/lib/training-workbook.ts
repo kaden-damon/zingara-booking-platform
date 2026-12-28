@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import {trainingStatusLabels} from '@/lib/staffTraining';
 import {expectInput,todaySA,type Access} from './access';
-import {venues} from './common';
+import {formalVenues as venues} from './common';
 import {trainingExportRows} from './training';
 
 export async function trainingWorkbook(access:Access,input:unknown){

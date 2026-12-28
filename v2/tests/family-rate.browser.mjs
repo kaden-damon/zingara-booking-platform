@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 export async function setFamilyRate(page,venue,rate){
   assert.equal(process.env.Z2_QA,'1');
-  const cities={'cape-town':'Cape Town',johannesburg:'Johannesburg'};
+  const cities={'cape-town':'Cape Town',johannesburg:'Joburg'};
   assert.ok(Object.hasOwn(cities,venue)&&Number.isFinite(rate)&&rate>=0);
   const result=await page.goto('/settings#family-rate',{waitUntil:'networkidle'});
   assert.equal(result.headers()['x-z2-qa'],'1');

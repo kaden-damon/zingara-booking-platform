@@ -32,7 +32,7 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
       const copy=data.get('recipient'+index);
       return copy?[{copy,id:member.id,version:member.version}]:[];
     })}:{action:'subscription',enabled:!item.enabled};
-    select('venue' in item?item.venue+item.topic:'');
+    select('venue' in item?item.venue+item.topic:'routes' in item?item.topic:'');
     setError('');setSaved('');setBusy(true);
     try{
       const response=await fetch('/api/communications/staff',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -42,43 +42,53 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
     }catch{setError('Check saved preferences before retrying.')}
     finally{router.refresh();setBusy(false)}
   }
+  function dismiss(){select('');setError('');setSaved('')}
   return <>
-    {!!subscriptions.length&&<>
-      <div className={s.bar}><h2>My subscriptions</h2><small className={s.sub}>Copies require a configured route and an active primary recipient.</small></div>
-      <div className={grid.modules+' '+c.routing}>
-      {subscriptions.map(item=><Surface icon={<Bell aria-hidden/>} title={item.label} key={item.topic}
-        status={<form onSubmit={e=>save(e,item)}>
-          <button role="switch" aria-label={item.label} aria-checked={item.enabled} className="secondary" disabled={busy}>{item.enabled?'On':'Off'}</button>
-        </form>}/>)}
-      </div>
-    </>}
-    {!!workflows?.length&&<>
-      <div className={s.bar}><h2>Review delivery</h2><small className={s.sub}>Choose recipients below before enabling a notification.</small></div>
-      <div className={grid.modules}>
-      {workflows.map(item=><Surface key={item.topic+item.revision} title={label(item.topic)}
-        icon={item.topic==='daily-review'?<CalendarClock aria-hidden/>:<Mail aria-hidden/>}
-        status={<span data-enabled={item.enabled}>{item.enabled?'On':'Off'}</span>}>
-        <form className={s.form} onSubmit={e=>save(e,item)}>
-        <div>
-          <label className={s.actions}><input type="checkbox" name="enabled" defaultChecked={item.enabled} disabled={busy}/>
-            Enable {label(item.topic)}</label>
-          {item.routes.map(row=><p key={row.venue}>{venues[row.venue]} · {row.primary} To · {row.copies} CC</p>)}
+    {(!!subscriptions.length||!!workflows?.length)&&<div className={c.noticeGroups}>
+      {!!subscriptions.length&&<section className={c.noticeGroup}>
+        <h2>My subscriptions</h2>
+        <div className={grid.modules+' '+c.subscriptionGrid}>
+          {subscriptions.map(item=><Surface icon={<Bell aria-hidden/>} title={item.label} key={item.topic}
+            status={<form onSubmit={e=>save(e,item)}>
+              <button role="switch" aria-label={item.label} aria-checked={item.enabled} className="secondary" disabled={busy}>{item.enabled?'On':'Off'}</button>
+            </form>}>
+            {workflows?'Copies require an active primary recipient.':item.enabled?'Subscribed to copies':'No personal copies'}
+          </Surface>)}
         </div>
-        {item.topic==='daily-review'&&<label>Summary time (SAST)
-          <input type="time" className="field" required name="time" defaultValue={item.time} disabled={busy}/></label>}
-        <button className="secondary" disabled={busy}>Save {label(item.topic)}</button>
-        </form>
-      </Surface>)}
-      </div>
-    </>}
-    {!target&&feedback}
-    {!!routes.length&&<>
-      <div className={s.bar}><h2>Recipient settings</h2><small className={s.sub}>Local staff inboxes only</small></div>
+        {!target&&feedback}
+      </section>}
+      {!!workflows?.length&&<section className={c.noticeGroup}>
+        <h2>Notification delivery</h2>
+        <div className={grid.modules+' '+c.deliveryGrid}>
+        {workflows.map(item=><SettingsModule key={item.topic} title={label(item.topic)}
+          enabled={item.enabled} icon={item.topic==='daily-review'?CalendarClock:Mail}
+          busy={busy} onDismiss={dismiss}
+          summary={<>{item.topic==='daily-review'?item.time+' SAST':'On submission'}
+            <br/>{item.routes.filter(row=>row.primary>0).length} of {item.routes.length} venues routed</>}>
+          <form key={item.revision} className={s.form+' '+c.delivery} onSubmit={e=>save(e,item)}>
+            <label><input type="checkbox" name="enabled" defaultChecked={item.enabled} disabled={busy}/>
+              Enable {label(item.topic)}</label>
+            {item.topic==='daily-review'&&<label>Summary time (SAST)
+              <input type="time" className="field" required name="time" defaultValue={item.time} disabled={busy}/></label>}
+            <section className={s.list} aria-label="Current recipients">
+              {item.routes.map(row=><p className={s.row} key={row.venue}><b>{venues[row.venue]}</b><span>{row.primary} To · {row.copies} CC</span></p>)}
+            </section>
+            <p className={s.sub}>At least one venue needs an active primary recipient to enable delivery.</p>
+            {target===item.topic&&feedback}
+            <div className={grid.footer}><button className="primary" aria-label={'Save '+label(item.topic)} disabled={busy}>Save delivery</button></div>
+          </form>
+        </SettingsModule>)}
+        </div>
+      </section>}
+    </div>}
+    {!!routes.length&&<section className={c.noticeGroup}>
+      <h2>Recipients</h2>
       <div className={grid.modules+' '+c.routing}>
       {routes.map(item=><SettingsModule key={item.venue+item.topic} title={item.label} context={venues[item.venue]}
-        icon={Users} busy={busy} onDismiss={()=>{select('');setError('');setSaved('')}}
+        icon={Users} busy={busy} onDismiss={dismiss}
         summary={item.members.filter(m=>m.copy==='to').length+' To · '+item.members.filter(m=>m.copy==='cc').length+' CC'}>
         <form key={item.revision} className={s.form+' '+c.recipients} onSubmit={e=>save(e,item)}>
+          <p className={s.sub}>Local staff inboxes only. Copies require an active primary recipient.</p>
           {!!item.unavailable&&<p>{item.unavailable} unavailable recipients will be removed on save.</p>}
           {item.members.map((person,index)=><label key={person.id}>{person.name}
             <select className="field" name={'recipient'+index} defaultValue={person.copy}>
@@ -90,6 +100,6 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
         </form>
       </SettingsModule>)}
       </div>
-    </>}
+    </section>}
   </>
 }

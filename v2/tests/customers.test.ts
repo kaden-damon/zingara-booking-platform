@@ -163,7 +163,11 @@ test('only a rendered file with current field and venue access and fresh proof r
 test('paging and literal search work across a second 500-row batch and reject excessive sets',()=>{
   store.exec("WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<501) INSERT INTO customers(name) SELECT 'Batch contact '||i FROM n");
   const result=customerDirectory(owner,'customers',{search:'Batch',page:'99'});
-  assert.equal(result.pages,21);assert.equal(result.customers.length,1);
+  const first=customerDirectory(owner,'customers',{search:'Batch'});
+  const next=customerDirectory(owner,'customers',{search:'Batch',page:'2'});
+  assert.equal(first.customers.length,10);
+  assert.equal(new Set([...first.customers,...next.customers].map(c=>c.id)).size,20);
+  assert.equal(result.pages,51);assert.equal(result.customers.length,1);
   assert.equal(customerDirectory(owner,'customers',{search:'%'}).total,0);
   assert.equal(customerExtract(access(),{...query,search:'Batch'}).rows.length,501);
   store.exec("WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<20001) INSERT INTO customers(name) SELECT 'Huge '||i FROM n");

@@ -1,3 +1,4 @@
+import {Pagination} from '../pagination';
 import {EditorAction} from '../settings/editor';
 import {ClipboardList} from 'lucide-react';
 import {ShowField} from '../picker';
@@ -5,7 +6,7 @@ import {FilterPanel} from '../filter-panel';
 import {showPreference} from '../../lib/corporate-request';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronDown, ChevronLeft, ChevronRight, PhoneIncoming, Search, ListFilter, Inbox } from 'lucide-react';
+import { ChevronDown, PhoneIncoming, Search, ListFilter, Inbox } from 'lucide-react';
 import { requireActor } from '../../lib/auth';
 import {staffVenues,canStaff} from '../../lib/staff';
 import {enquiryLabels,actionLabels} from '../../lib/enquiry-labels';
@@ -148,10 +149,6 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
       {Object.keys(filters).length ? <><h2>No matching enquiries</h2><Link prefetch={false} href="/enquiries" className="secondary">Clear filters</Link></> :
         <><h2>No enquiries yet</h2><p>Corporate and Waitlist requests will appear here.</p></>}
     </section>}
-    {pages>1 && <nav className={register.pager} aria-label="Enquiry pages">
-      {page>1 && <Link prefetch={false} className="icon" href={href(page-1)} aria-label="Previous page"><ChevronLeft size={18}/></Link>}
-      <span>{page} of {pages}</span>
-      {page<pages && <Link prefetch={false} className="icon" href={href(page+1)} aria-label="Next page"><ChevronRight size={18}/></Link>}
-    </nav>}
+    <Pagination label="Enquiry pages" page={page} pages={pages} total={total} href={href}/>
   </div>;
 }

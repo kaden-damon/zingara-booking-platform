@@ -124,6 +124,7 @@ export async function assignmentCheck(page,show,ref) {
     const timeline=page.getByRole('region',{name:'Booking activity'});
     await timeline.getByText('Table '+current+' released',{exact:true}).first().waitFor();
     if(current!==initial)await timeline.getByText('Moved from table '+initial+' to '+current,{exact:true}).first().waitFor();
+    await page.getByRole('tab',{name:'Booking',exact:true}).click();
     await page.getByRole('dialog').getByRole('link',{name:'Floor Studio'}).click();
     await side.getByText(ref,{exact:true}).first().waitFor();
     await side.getByRole('button',{name:new RegExp('^Assign to '+initial+' ·')}).click();

@@ -1,5 +1,6 @@
 'use client';
 
+import {venueCopy} from '../lib/show-wording';
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {ArrowRight,Bell,Inbox,Mail} from 'lucide-react';
@@ -30,7 +31,7 @@ export function Notifications({staff,close,documentLinks}:{staff:boolean;close:(
     <h3 className="eyebrow">Recent activity</h3>
     {feed===undefined?<p role="status">Loading notifications…</p>:feed===null?<p role="alert">Notifications unavailable. <button className="secondary" onClick={()=>{setFeed(undefined);setAttempt(n=>n+1)}}>Retry</button></p>:
     feed.items.length?feed.items.map((item,i)=><Destination className={s.notice} href={item.href} key={i} data-unread={item.unread} onClick={close}>
-      <span><small>{item.unread&&'Unread · '}{item.source} · {date.format(item.at)}</small>{item.title}</span><ArrowRight size={16}/>
+      <span><small>{item.unread&&'Unread · '}{item.source} · {date.format(item.at)}</small>{venueCopy(item.title)}</span><ArrowRight size={16}/>
     </Destination>):<div className={s.empty}><Bell size={24}/><b>No recent notifications</b><p>New messages{feed.operational?' and staff updates':feed.resolutions?' and issue resolutions':''} will appear here.</p></div>}
   </>
 }

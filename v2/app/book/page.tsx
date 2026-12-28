@@ -1,6 +1,8 @@
+import {todaySA} from '../../lib/access';
+import {seatingPreview} from '../../lib/seating-preview';
 import Link from 'next/link';
 import {publicMaintenance} from '../../lib/maintenance';
-import { ArrowLeft, ArrowRight, ChevronRight, ClipboardList, Search, ShieldAlert, ShieldCheck, Ticket } from 'lucide-react';
+import { CalendarDays, History, ChevronRight, ClipboardList, Search, ShieldAlert, ShieldCheck, Ticket } from 'lucide-react';
 import {canPreview} from '../../lib/scam-access';
 import {guestQuotes} from '../../lib/quotes';
 import { requireActor,requestAccess } from '../../lib/auth';
@@ -54,11 +56,23 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
       }
     }
     const orders = ownOrders(user.id);
-    const empty=!orders.length&&!query.ref;
+    const today=todaySA();
+    const upcoming=orders.filter(({summary,status})=>summary.date>=today&&!['cancelled','refunded','checked_in'].includes(status))
+      .sort((a,b)=>(a.summary.date+a.summary.time).localeCompare(b.summary.date+b.summary.time));
+    const history=orders.filter(order=>!upcoming.includes(order));
+    const render=({ref,summary,status}:typeof orders[number])=>
+      <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
+        <span><b>{venues[summary.venue]} · {showDate(summary.date)} · {summary.time.slice(0,5)}</b>
+          <small>{ref} · {summary.kind==='booking'?summary.section:summary.kind==='waitlist'?'Waitlist':'Corporate enquiry'}</small>
+          {summary.kind==='booking'&&(status==='cancelled'?<small>Booking cancelled</small>:status==='refunded'?<small>Refunded</small>:
+            (status==='confirmed'||status==='checked_in')&&summary.total>0&&<small>
+              <span className="money">Paid {money(summary.payment)}</span> · <span className="money">Balance due {money(summary.balance)}</span>
+            </small>)}
+        </span><ChevronRight size={16} aria-hidden/>
+      </Link>;
     const bookingLink=venue?'/book?venue='+venue:'/book';
     return <article className={s.document+' '+s.directory}>
-      {!empty&&<Link className={s.back} href={bookingLink}><ArrowLeft size={16}/> Book</Link>}
-      <h1>My bookings</h1>
+      <div className={s.nav}><h1>My bookings</h1><Link className="primary" href={bookingLink}><Ticket size={15} aria-hidden/>Book</Link></div>
       <div className={s.library}>
         <div>
           <section className={s.surface}>
@@ -72,27 +86,18 @@ export default async function Book({searchParams}: {searchParams: Promise<Record
           </nav>}
         </div>
         <div className={s.collection}>
+          <section>
+            <h2><CalendarDays size={16} aria-hidden/>Upcoming bookings</h2>
+            {upcoming.length?upcoming.map(render):<p className={s.vacant}>No upcoming bookings.</p>}
+          </section>
           {links.length>0&&<section><h2>Quotations</h2>{links}</section>}
-          {orders.length>0&&<h2>Booking history</h2>}
-          {empty&&<div className={s.empty}>
-            <Ticket size={28} aria-hidden/>
-            <p>No bookings yet.</p>
-            <Link className="secondary" href={bookingLink}>Book <ArrowRight size={16} aria-hidden/></Link>
-          </div>}
-          {orders.map(({ref,summary,status}) => <Link className={s.choice} key={ref} prefetch={false} href={'/book?ref='+ref}>
-            <span><b>{venues[summary.venue]} · <span className="nowrap">{showDate(summary.date)}</span></b>
-              <small>{ref} · {summary.kind === 'booking' ? summary.section : summary.kind === 'waitlist' ? 'Waitlist' : 'Corporate enquiry'}</small>
-              {summary.kind==='booking'&&(status==='cancelled'?<small>Booking cancelled</small>:
-                status==='refunded'?<small>Refunded</small>:
-                (status==='confirmed'||status==='checked_in')&&summary.total>0&&<small>
-                  <span className="money">Paid {money(summary.payment)}</span> · <span className="money">Balance due {money(summary.balance)}</span>
-                </small>)}</span>
-            <ChevronRight size={16}/>
-          </Link>)}
+          <section><h2><History size={16} aria-hidden/>Booking history</h2>
+            {history.length?history.map(render):<p className={s.vacant}>No past bookings.</p>}
+          </section>
         </div>
       </div>
     </article>;
   }
   const scope = guestJourneyScope(user.id);
-  return <Journey funnelVersion={qaFunnelVersion(user)} maintenance={publicMaintenance()} agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
+  return <Journey demo={seatingPreview()} funnelVersion={qaFunnelVersion(user)} maintenance={publicMaintenance()} agreement={<BookingAgreement/>} brands={brands} key={scope+venue} scope={scope} info={guestInfo()} initial={venue}/>;
 }

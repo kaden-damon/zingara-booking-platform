@@ -91,7 +91,7 @@ function BookingEnquiry({revision}:{revision:number}){
           <label>Preferred City *<select className="field" name="preferredCity" required>
             <option value="">Select city</option>
             <option>Cape Town</option>
-            <option>Johannesburg</option>
+            <option value="Johannesburg">Joburg</option>
           </select></label>
         </div>
         <label>Notes<textarea className="field" rows={4} name="notes" maxLength={2000}/></label>

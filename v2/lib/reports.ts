@@ -1,7 +1,7 @@
 import {promoReport,promoAmounts,promoDiscountLabel,promoStateLabel,type PromoEvidence} from './register-promo';
 import {formatBookingExportFloorState,formatBookingExportPaymentStatus,formatBookingExportSeating,formatBookingExportSource,formatBookingExportStatus} from '@/lib/bookingsExport';
 import {db} from './db';
-import {venues,zones,type Actor,type Zone,type Venue} from './common';
+import {formalVenues as venues,zones,type Actor,type Zone,type Venue} from './common';
 import {canStaff,scopedFilters} from './staff';
 import {expectInput} from './access';
 import {allocationCandidate,bookingDistribution} from './booking-distribution';

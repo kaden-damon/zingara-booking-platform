@@ -25,7 +25,6 @@ const FloatingTable = memo(function FloatingTable({unit,selected,active,invalid}
     </g>
     <text y="5" textAnchor="middle">{code}</text>
     {unit.note && <circle r="5" cx="23" cy="-24" fill="var(--accent)" stroke="var(--bg)"/>}
-    {booked && <path d="M-7,10 H7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>}
     <circle r="32" fill="transparent"/>
     {selected&&<g transform={`rotate(${r})`} data-rotate="true" className={style.handle}>
       <line x1="0" x2="0" y1={-height/2-10} y2={-height/2-26}/>
@@ -163,7 +162,7 @@ export function FloorMap({units,selected,fits,select,move,disabled,choosing,seat
             stroke="var(--muted)" strokeWidth={2} strokeDasharray="5 4"/>:null;
         })}
         {[...units.filter(t=>t.id!==selected),...units.filter(t=>t.id===selected)].map(unit=><g key={unit.id} role="button" aria-disabled={disabled} tabIndex={disabled?-1:0}
-          aria-label={`Table ${unit.code}, ${zones[unit.zone]}, ${unit.capacity} chairs, ${unit.assignment?'booked':unit.status}`}
+          aria-label={`Table ${unit.code}, ${zones[unit.zone]}, ${unit.capacity} chairs, ${unit.assignment?'booked':unit.locked?'held':unit.status}`}
           aria-pressed={selected===unit.id} className={style.target}
           onPointerDown={e=>start(e,unit)}
           onClick={e=>{if(e.detail===0 && !disabled) select(unit);}}

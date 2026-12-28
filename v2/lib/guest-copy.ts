@@ -16,7 +16,7 @@ import { getGuestPaymentDisclosures, getGuestVenueInclusions, isStandardPaymentD
 import { getCommunicationTemplate, getShowLocationOption, renderCommunicationTemplate, type DemoBooking } from '@/lib/zingaraDemo';
 import { settings } from './availability';
 import { validDate } from './access';
-import { venues, zones, type Venue, type Zone } from './common';
+import { formalVenues as venues, zones, type Venue, type Zone } from './common';
 import { db } from './db';
 import type { Summary } from './guest-types';
 

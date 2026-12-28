@@ -154,7 +154,7 @@ export default function Controls({initial}:{initial:Desk}){
       </div>
       <div>
         <p>{details.email} · {details.mobile}</p>
-        <p>{details.preferredCity} · {details.preferredShowDate||'Date not specified'} · {details.pax} pax</p>
+        <p>{details.preferredCity==='Johannesburg'?'Joburg':details.preferredCity} · {details.preferredShowDate||'Date not specified'} · {details.pax} pax</p>
         {details.seatingPreference&&<p>Seating · {details.seatingPreference}</p>}
         {details.notes&&<p className={s.copy}>{details.notes}</p>}
       </div>

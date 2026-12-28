@@ -1,3 +1,4 @@
+import {Pagination} from '../pagination';
 import {EditorAction} from '../settings/editor';
 import {Bell,FilePenLine,FileText} from 'lucide-react';
 import Link from 'next/link';
@@ -72,10 +73,7 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
         <FileText size={28} aria-hidden/><h2>No Corporate enquiries yet.</h2>
         <p className={s.sub}>Corporate enquiries will appear here when you can prepare a quotation.</p>
       </section>}
-      {pages>1&&<div className={q.pager}>
-        {page>1&&<Link href={'/quotes?page='+(page-1)} prefetch={false} className="secondary">Previous</Link>}
-        <span>{page} of {pages}</span>{page<pages&&<Link href={'/quotes?page='+(page+1)} prefetch={false} className="secondary">Next</Link>}
-      </div>}
+      <Pagination label="Quotation pages" page={page} pages={pages} total={desk.total} href={n=>'/quotes?page='+n}/>
     </>}
   </div>;
 }

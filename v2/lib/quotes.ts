@@ -75,7 +75,7 @@ function generation(actor:string){
 function sources(access:Access,guest:boolean,ref?:string,page=1){
   const scope=guest?[]:staffVenues(access.user,'bookings:manage');
   if(!guest)assertStaff(access.user,'bookings:manage');
-  const empty={rows:[] as Source[],page:1,pages:1};
+  const empty={rows:[] as Source[],page:1,pages:1,total:0};
   if(!hasEnquiryTable('guest_orders')||(ref!==undefined&&!/^ZNG-[A-Z0-9]{6}$/.test(ref)))return empty;
   const cases=hasEnquiryTable('enquiry_cases'),versions=hasEnquiryTable('quote_versions');
   const audience=guest?generation(access.user.id):null;
@@ -98,7 +98,7 @@ function sources(access:Access,guest:boolean,ref?:string,page=1){
     ${cases?"c.assignee assigned,coalesce(c.archived,0) archived,coalesce(c.status,'corporate-tentative') state":"NULL assigned,0 archived,'corporate-tentative' state"},
     ${versions?'coalesce((SELECT max(q.version) FROM quote_versions q WHERE q.ref=o.ref),0)':0} version
     ${query} ORDER BY o.rowid DESC ${list?'LIMIT ? OFFSET ?':'LIMIT 50'}`).all(...args,...(list?[pageSize,(page-1)*pageSize]:[]));
-  return {page,pages,rows:rows.map((row):Source=>{
+  return {page,pages,total:count,rows:rows.map((row):Source=>{
     const summary=JSON.parse(String(row.summary)),{customer,company}=JSON.parse(String(row.enquiry));
     const start=Date.parse(row.date+'T'+row.time+'+02:00');
     const decision=getInternalShowBookingDecision({status:String(row.status),hasActiveBuyout:!!row.buyout});
@@ -211,7 +211,7 @@ export function quoteDesk(access:Access,ref?:string,page=1){
   const acceptance=selected&&quotes[0]?.status==='accepted'&&hasEnquiryTable('quote_acceptance_evidence')?
     db().prepare(`SELECT m.accepted_by acceptedBy,m.evidence,a.staff_name recorder FROM quote_acceptance_evidence m
       JOIN quote_actions a ON a.request=m.request AND a.action='accept' WHERE a.ref=? AND a.version=?`).get(selected.ref,selected.version) as {acceptedBy:string;evidence:string;recorder:string}|undefined:undefined;
-  const result={acceptance,page:list.page,pages:list.pages,enquiries:ref===undefined?list.rows.map(displayed):[],current:selected?displayed(selected):null,
+  const result={acceptance,total:list.total,page:list.page,pages:list.pages,enquiries:ref===undefined?list.rows.map(displayed):[],current:selected?displayed(selected):null,
     quotes,canRequestInvoice,notifications};
   access.check();
   return result;

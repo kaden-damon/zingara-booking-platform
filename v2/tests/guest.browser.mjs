@@ -84,9 +84,9 @@ async function lookupCheck(page,ref){
   const contact=mode=>main.getByRole('textbox',{name:mode,exact:true});
   const failure=main.getByText("We couldn't locate a booking matching those details.",{exact:true});
   await page.goto('/find-booking?reference='+ref.toLowerCase()+'&location=Cape+Town');
-  await main.getByRole('heading',{name:'Find My Booking'}).waitFor();
+  await main.getByRole('heading',{name:'Find a booking'}).waitFor();
   await main.getByText('Both fields must match your booking record.',{exact:true}).waitFor();
-  await main.getByText('Your booking reference and contact detail must both match before any booking information is shown.',{exact:true}).waitFor();
+  await main.getByRole('form',{name:'Find My Booking'}).waitFor();
   assert.equal(await contact('Booking Reference').inputValue(),ref);
   assert.equal(await main.getByText(/Ticket 1 of 2/).count(),0);
   assert.equal(await button('Reference').count(),0);

@@ -1,8 +1,8 @@
 .wrap{width:min(calc(100% - 2 * var(--gutter)),var(--desk));margin:var(--page-space) auto 44px}
-.heading,.heading>div,.filters,.check,.pager,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.heading,.heading>div,.filters,.check,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .heading{justify-content:space-between}
 .heading>div:first-child{align-items:baseline}
-.heading>div:first-child span,.pager{color:var(--muted);font-weight:650}
+.heading>div:first-child span{color:var(--muted);font-weight:650}
 .actions{gap:8px}
 .filters{margin:14px 0 10px;gap:10px;justify-content:space-between}
 .criteria{flex-basis:100%;min-width:0;display:grid;align-items:center;gap:8px;grid-template-columns:1.6fr 1.35fr repeat(4,1fr)}
@@ -46,7 +46,6 @@
 .entry>span:nth-child(4){text-transform:capitalize}
 .entry>span:nth-child(6),.head>span:last-child{text-align:right}
 .state{width:fit-content;background:var(--raised);border-radius:var(--curve);padding:3px 8px;font-size:12px;font-weight:700;color:var(--muted)}
-.pager{justify-content:center;margin:18px 0}
 @keyframes slide{from{transform:translateX(50px);opacity:0}}
 @container workspace (min-width:761px) and (max-width:940px){
  .head,.entry{grid-template-columns:minmax(0,1.25fr) 1.1fr .52fr 1fr 1fr minmax(max-content,.95fr);gap:8px;padding-inline:10px}
@@ -57,7 +56,6 @@
  .entry>:nth-child(even){text-align:right;justify-self:end}
  .entry>:nth-child(4){overflow-wrap:normal}
  .entry em{display:inline;font-style:normal}.entry>svg{display:none}
- .pager{gap:6px}
 }
 .service p{overflow-wrap:anywhere;white-space:pre-wrap}
 .activity article{position:relative;padding:6px 0 12px 20px;overflow-wrap:anywhere}

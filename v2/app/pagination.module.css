@@ -1,0 +1,11 @@
+.pager{position:sticky;bottom:0;z-index:2;display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;
+ padding:6px 10px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;container-type:inline-size}
+.pager>div{display:flex;align-items:center;gap:3px}
+.pager>div>*{min-width:var(--control);min-height:var(--control);padding-inline:4px;display:grid;place-items:center;border-radius:var(--curve);font-weight:680;color:var(--ink)}
+.pager>div button:disabled{color:var(--muted)}
+.pager [aria-current]{background:var(--selected);color:var(--black)}
+.pager a:hover{background:var(--raised)}
+.pager a:focus-visible{outline-offset:-2px}
+.pager svg{width:15px;height:15px}
+@container(max-width:470px){.pager>span{width:100%;text-align:center}.pager>div{margin-inline:auto}.pager>div .edge{display:none}}
+@container(max-width:245px){.pager>div{gap:1px}.pager>div>*{min-width:38px}}

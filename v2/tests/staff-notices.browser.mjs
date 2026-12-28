@@ -65,9 +65,9 @@ export async function withCorporateNotice(page,qa,journey){
   const next=(current?.revision??0)+1;
   const revision=(setting()?.revision??0)+1;
   try{
-    const summary=main.getByRole('button',{name:'New Corporate Enquiries · Johannesburg',exact:true});
+    const summary=main.getByRole('button',{name:'New Corporate Enquiries · Joburg',exact:true});
     await summary.click();
-    const row=main.getByRole('dialog',{name:'New Corporate Enquiries · Johannesburg'});
+    const row=main.getByRole('dialog',{name:'New Corporate Enquiries · Joburg'});
     await row.getByRole('combobox',{name:'Owner',exact:true}).selectOption('to');
     await click(row.getByRole('button',{name:'Save recipients'}),channel+'/staff');
     assert.equal(route()?.revision,next);

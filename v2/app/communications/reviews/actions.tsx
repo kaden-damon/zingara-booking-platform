@@ -1,6 +1,7 @@
 'use client';
 import {useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
+import {Bell} from 'lucide-react';
 import Link from 'next/link';
 import s from '../../desk.module.css';
 
@@ -34,10 +35,13 @@ function useReview(){
 }
 export function Preference({enabled,revision}:{enabled:boolean;revision:number}){
   const {save,busy,feedback}=useReview();
-  return <div className={s.actions}>
-    <button className="secondary" disabled={busy} onClick={()=>save({action:'preference',enabled:!enabled,revision})}>
-      {enabled?'Turn off review invitations':'Turn on review invitations'}</button>{feedback}
-  </div>
+  return <section className={s.card}>
+    <div className={s.bar}>
+      <h2 className={s.actions}><Bell size={16} aria-hidden/>Review invitations</h2>
+      <button role="switch" aria-checked={enabled} aria-label="Review invitations" className="secondary" disabled={busy}
+        onClick={()=>save({action:'preference',enabled:!enabled,revision})}>{enabled?'On':'Off'}</button>
+    </div>{feedback}
+  </section>
 }
 export function Invite(){
   const {save,busy,feedback}=useReview();
@@ -78,7 +82,7 @@ export function Submission({id}:{id:string}){
         </div>
         <label>Your review<textarea name="reviewText" className="field" required rows={5} minLength={20} maxLength={2000}
           placeholder="Tell us what stood out about your Zingara experience."/></label>
-        <div><label><span><input type="checkbox" name="private"/> Request Review Private</span></label></div>
+        <div><label><span><input type="checkbox" name="private"/> Keep my review private</span></label></div>
         {overall>0&&overall<=3&&<label>Would you like a member of our team to contact you?
           <select name="contact" defaultValue="no" className="field"><option value="no">No</option><option value="yes">Yes</option></select>
         </label>}

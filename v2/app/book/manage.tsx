@@ -105,7 +105,7 @@ export function ManageBooking({reference,staff=false,register=false,guests=0,sec
     {preview?.shows&&<>
       <h4>Move Booking</h4>
       {preview.shows.length?<label>New Show
-        <ShowField className="field" disabled={busy} value={selected} onChange={e=>{request.current='';setSelected(e.target.value)}}>
+        <ShowField data-guest-transfer={!staff} className="field" disabled={busy} value={selected} onChange={e=>{request.current='';setSelected(e.target.value)}}>
           <option value="">Select a date</option>
           {preview.shows.map(show=><option data-day={show.date} value={show.id} key={show.id}>{showDate(show.date)} · {show.time} · {venues[show.venue]}</option>)}
         </ShowField>

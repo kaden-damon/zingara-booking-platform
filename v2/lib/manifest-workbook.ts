@@ -2,7 +2,7 @@ import {workbookColour} from './palette';
 import ExcelJS from 'exceljs';
 import {expectInput,type Access} from './access';
 import {generateReport} from './calendar-report';
-import {zones,venues,type Zone} from './common';
+import {zones,formalVenues as venues,type Zone} from './common';
 import {db} from './db';
 import {dailyManifest} from './manifest';
 import {arrivalLabel,manifestFloor,manifestView} from './manifest-filter';

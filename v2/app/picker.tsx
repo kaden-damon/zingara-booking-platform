@@ -3,6 +3,8 @@
 import {useId,useLayoutEffect,useRef,useState,type ComponentPropsWithoutRef,type KeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {Check,ChevronLeft,ChevronRight,X} from 'lucide-react';
+import dates from './book/availability.module.css';
+import {AvailabilityMark,AvailabilityLegend} from './book/availability';
 import {CalendarGrid} from './calendar-grid';
 import {calendarDate,monthLength} from './calendar-days';
 import c from './picker.module.css';
@@ -72,6 +74,7 @@ function Picker({id,field,kind,close}:{id:string;field:Source;kind:Kind;close:()
   const allowedMonth=(m:string)=>shows?shows.months.includes(m):(!min||m>=min.slice(0,7))&&(!max||m<=max.slice(0,7));
   const allowedYear=(y:string)=>shows?shows.months.some(m=>m.startsWith(y)):(!min||y>=min.slice(0,4))&&(!max||y<=max.slice(0,4));
   const options=shows?.dates.get(picked);
+  const transfer=shows&&field.dataset.guestTransfer==='true';
   const hint=kind==='show'?'Choose a show':timed?'Date and time · SAST':monthOnly?'Choose a month':'Choose a date';
   useLayoutEffect(()=>{
     const box=panel.current!;
@@ -173,14 +176,17 @@ function Picker({id,field,kind,close}:{id:string;field:Source;kind:Kind;close:()
           onClick={()=>{if(monthOnly)return commit(m);point(shows?.days.find(d=>d.startsWith(m))??m+'-01');showMonths(false);focusDay.current=true}}>
           {label.slice(0,3)}
         </button>;
-      })}</div>:<div className={c.grid} role="group" aria-label={title} onKeyDown={keys}>
+      })}</div>:<div className={transfer?c.grid+' '+dates.calendar:c.grid} role="group" data-transfer={!!transfer} aria-label={title} onKeyDown={keys}>
         <CalendarGrid month={month}>{(day,i)=>{
           const ok=available(day);
           return <button type="button" key={day} tabIndex={cursor===day?0:-1} data-cursor={cursor===day}
-            aria-label={i+1+' '+title} aria-pressed={day===picked} aria-disabled={!ok} aria-current={day===now?'date':undefined}
-            data-show={!!shows&&ok} onClick={()=>choose(day)}>{i+1}</button>;
+            aria-label={i+1+' '+title+(transfer?(ok?', Available':', Unavailable'):'')} aria-pressed={day===picked} aria-disabled={!ok} aria-current={day===now?'date':undefined}
+            data-show={!!shows&&ok} data-scheduled={transfer?ok:undefined} onClick={()=>choose(day)}>
+              {i+1}{transfer&&ok&&<AvailabilityMark state="available"/>}
+            </button>;
         }}</CalendarGrid>
       </div>}
+      {transfer&&!months&&!years&&<AvailabilityLegend/>}
       {!!shows&&!months&&!years&&<div className={c.choices} aria-live="polite">
         {options&&picked.startsWith(month)?options.map(o=><button key={o.value} type="button" data-choice=""
           aria-pressed={field.value===o.value} onClick={()=>commit(o.value)}>{o.label}{field.value===o.value&&<Check size={15}/>}</button>):

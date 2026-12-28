@@ -1,3 +1,4 @@
+import {Pagination} from '../pagination';
 import {FilterPanel} from '../filter-panel';
 import {pauses} from '../../lib/communications-pauses';
 import {Pauses} from './pauses';
@@ -44,7 +45,7 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
   const base={tab,id:row?.id??null,revision:row?.revision??0} as const;
   const duplicates=manage&&get('duplicates')==='1'?potentialDuplicates(user):null;
   const lookup=get('company');
-  const options=detail?.customer&&writable&&lookup?customerDirectory(user,'companies',{search:lookup,venue:detail.customer.location??'all'}).companies:[];
+  const options=detail?.customer&&writable&&lookup?customerDirectory(user,'companies',{search:lookup,venue:detail.customer.location??'all'},25).companies:[];
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>{title}</h1></div>
       <div className={s.actions}>
@@ -96,7 +97,7 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
       </div>
       {customers.map(c=><div key={c.id} className={d.person}>
         <Link href={path(c.id)} scroll={false} prefetch={false} className={d.record}>
-          <div><strong>{c.name}</strong>{c.archived&&<small>Archived</small>}{c.companies&&<small>{c.companies}</small>}</div>
+          <div><strong>{c.name}</strong>{!!c.archived&&<small>Archived</small>}{c.companies&&<small>{c.companies}</small>}</div>
           <div><span>{c.email||c.mobile||<span className={d.missing}>—</span>}</span>{c.email&&c.mobile&&<small>{c.mobile}</small>}</div>
           <span>{c.visits.toLocaleString('en-ZA')} <em>{c.visits===1?'booking':'bookings'}</em></span><ChevronRight size={16} aria-hidden/>
         </Link>
@@ -104,13 +105,12 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
       </div>)}
       {companies.map(c=><div className={d.person} key={c.id}>
         <Link className={d.record} href={path(c.id)} scroll={false} prefetch={false}>
-          <div><strong>{c.legalName}</strong>{c.archived&&<small>Archived</small>}</div>
+          <div><strong>{c.legalName}</strong>{!!c.archived&&<small>Archived</small>}</div>
           <span>{venues[c.location]}</span><span>{c.contacts.toLocaleString('en-ZA')} <em>{c.contacts===1?'contact':'contacts'}</em></span><ChevronRight size={16} aria-hidden/>
         </Link>
       </div>)}
       {!total&&<p className={d.empty}>No matching records.</p>}
-      {pages>1&&<nav aria-label="Directory pages" className={d.pager}>{page>1&&<Link className={s.link} href={path('',page-1)}>Previous</Link>}<span>{page} of {pages}</span>
-        {page<pages&&<Link className={s.link} href={path('',page+1)}>Next</Link>}</nav>}
+      <Pagination label="Directory pages" page={page} pages={pages} total={total} href={n=>path('',n)}/>
     </div>
     {(row||creating)&&<Detail key={tab+id+'-'+lookup} tabs={row&&detail?['Profile','Connections','History']:undefined}
       initial={lookup&&row&&detail?'Connections':undefined} label={people?'Customer profile':'Company profile'} back={path()} id="profile"

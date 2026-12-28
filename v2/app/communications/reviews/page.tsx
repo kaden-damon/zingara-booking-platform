@@ -1,3 +1,4 @@
+import {Pagination} from '../../pagination';
 import {EditorAction} from '../../settings/editor';
 import {MailPlus} from 'lucide-react';
 import {FilterChips} from '../../filter-chips';
@@ -95,8 +96,7 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
               value={JSON.stringify({action,id:row.id,revision:row.revision})}/> {allowed.named?'Named':'Anonymous'}</label>}
           </div>
         })}
-        {pages>1&&<div className={s.row}>{page>1&&<Link href={link('',page-1)}>Previous</Link>}<span>{page} of {pages}</span>
-          {page<pages&&<Link href={link('',page+1)}>Next</Link>}</div>}
+        <Pagination label="Review pages" page={page} pages={pages} total={count} href={n=>link('',n)}/>
       </div>
       {item&&content&&<article className={s.card} id="review" tabIndex={-1}>
         <div className={s.top}><h2>{item.display} · {content.rating} ★</h2><Link className="secondary" href={link()}>Close</Link></div>

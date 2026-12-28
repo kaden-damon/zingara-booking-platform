@@ -1,10 +1,10 @@
-.page { width:min(100% - 2 * var(--gutter),var(--workspace,1280px)); padding:var(--page-space,32px) 0; margin:auto; display:grid; gap:var(--section-gap,20px); }
+.page { width:min(100% - 2 * var(--gutter),var(--workspace,880px)); padding:var(--page-space,32px) 0; margin:auto; display:grid; gap:var(--section-gap,20px); }
 .panel,.notice { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
 .row,.notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; padding:var(--panel-pad,clamp(18px,3vw,28px)); }
 .row>div:first-child { flex:1 1 280px; }
 .row+.row {border-top:1px solid var(--line)}
 .row h2,.row strong,.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-.row h2 { font-size:19px; }
+.row h2 { font-size:15px; }
 .row h2 svg { color:var(--accent-ink); width:21px; }
 .row p { color:var(--muted); margin-top:8px; line-height:1.65; }
 .remove,.error { color:var(--ink); }
@@ -14,9 +14,9 @@
   .actions button { flex:auto; }
 }
 .terms{max-width:760px;line-height:1.7}
-.terms h1{font-size:clamp(24px,3vw,32px)}
+.terms h1{font-size:22px}
 .terms svg{color:var(--accent-ink)}
-.terms>div{padding:clamp(18px,3.6vw,42px);gap:15px}
+.terms>div{padding:var(--panel-pad,18px);gap:15px}
 .terms label{border-radius:12px;background:var(--soft);padding:16px}
 .page>*,.row>div,.row strong,.notice>*{min-width:0;overflow-wrap:anywhere}
 .empty{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:0 0 var(--radius) var(--radius);font-size:13px}

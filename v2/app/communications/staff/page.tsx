@@ -1,3 +1,4 @@
+import {venueCopy} from '../../../lib/show-wording';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
@@ -18,7 +19,7 @@ export default async function Staff(){
       <div className={s.row}><h2>My latest notifications</h2></div>
       {!history.length&&<p className={s.row}>No personal notices.</p>}
       {history.map(item=><div key={item.event+item.topic+item.venue} className={s.row}>
-        <div><b>{item.subject}</b>
+        <div><b>{venueCopy(item.subject)}</b>
           <small>{item.copy.toUpperCase()} · {venues[item.venue]} · {new Date(item.at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})} SAST</small>
           {item.replyTo&&<small>Reply-To · {item.replyTo}</small>}
         </div>

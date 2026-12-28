@@ -135,8 +135,8 @@ dialog[open]::backdrop{animation:veil .18s ease-out}
 .active-filters svg{color:var(--muted)}
 .active-filters a:is(:hover,:focus-visible){background:var(--mark-selected) var(--raised);border-color:var(--accent-ink)}
 
-/* Staff workspace. The header owns route classification, including signed-in guest journeys. */
-body:has(>header[data-guest=false]){
+/* Shared signed-in controls. Guest artwork, show calendar and checkout retain their own composition. */
+body:has(>header[data-guest]){
  --header:56px;--desk:1380px;--gutter:clamp(16px,3.4vw,52px);
  --radius:8px;--curve:6px;--control:34px;--panel-pad:16px;--section-gap:12px;
  --page-space:22px;--body-size:13px;--label-size:12px;--section-size:16px;
@@ -157,7 +157,7 @@ body:has(>header[data-guest=false]){
  & .icon{min-width:var(--control);gap:6px}
  & .field[type=file]{padding-block:3px}
  & .field[type=file]::file-selector-button{padding:3px 8px;border-radius:var(--curve)}
- & button[aria-pressed]{padding-inline:8px}
+ & button[aria-pressed]:not([data-date]){padding-inline:8px}
  & :is(summary,[role=tab],.icon,.primary,.secondary):focus-visible{outline-style:solid}
  & :is(a,button):focus-visible{outline-color:var(--accent-ink)}
  & .primary:focus-visible{box-shadow:0 0 0 2px var(--panel)}
@@ -212,6 +212,7 @@ body:has(>header[data-guest]){--rail:clamp(212px,16vw,236px);--header:56px}
 @media screen and (min-width:1060px){
  body:has(>header[data-guest]){padding-inline-start:var(--rail)}
 }
+body:has(>header[data-guest=true]){--desk:960px;--gutter:clamp(16px,2.2vw,36px)}
 body:has(>header[data-guest=false]){--desk:1240px;--gutter:clamp(16px,2.2vw,36px)}
 body:has(>header[data-width=medium]){--desk:1040px}
 body:has(>header[data-width=compact]){--desk:840px}

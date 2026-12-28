@@ -1,5 +1,7 @@
 'use client';
 
+import dates from './availability.module.css';
+import {AvailabilityMark,AvailabilityLegend,availabilityLabels} from './availability';
 import {CalendarGrid} from '../calendar-grid';
 import {calendarDate} from '../calendar-days';
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -11,7 +13,7 @@ import type {publicMaintenance} from '../../lib/maintenance';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
+  ArrowLeft, ArrowRight, Box, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3,
   CircleX, Download, MapPin, Minus, Plus, ReceiptText, Ticket, UsersRound, Utensils,
 } from 'lucide-react';
 import {blankCorporate,type CorporatePreference} from '../../lib/corporate-request';
@@ -50,16 +52,18 @@ function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today
       <b aria-live="polite">{first.toLocaleDateString('en-ZA',{month:'long',year:'numeric',timeZone:'UTC'})}</b>
       <button type="button" aria-label="Next month" disabled={index===months.length-1} onClick={() => setMonth(months[index+1])}><ChevronRight size={17}/></button>
     </div>
-    <div className={s.calendar}>
+    <div className={s.calendar+' '+dates.calendar}>
       <CalendarGrid month={month} monday>{(value,i) => {
         const dayShows = active.filter(show => show.date === value);
         const signal=dateSignal(dayShows);
+        const hasShow=dayShows.length>0||shows.some(show=>show.date===value);
         return <button type="button" key={value} data-date={value} disabled={!dayShows.length}
           aria-current={value===today?'date':undefined} aria-pressed={value===date}
-          data-availability={signal} aria-label={showDate(value)+', '+signal.replace('-',' ')}
-          onClick={() => setSelected(value)}>{i+1}</button>;
+          data-availability={signal} data-scheduled={hasShow} aria-label={showDate(value)+', '+availabilityLabels[signal]}
+          onClick={() => setSelected(value)}><span>{i+1}</span>{hasShow&&<AvailabilityMark state={signal}/>}</button>;
       }}</CalendarGrid>
     </div>
+    <AvailabilityLegend/>
     <div aria-live="polite" className={s.list}>
       {!date && <p className={s.empty}>No shows available this month.</p>}
       {active.filter(show => show.date===date).map(show => {
@@ -69,7 +73,7 @@ function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today
         return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice} onClick={() => choose(show)}>
           <span><b>{venues[show.venue]} · {show.time.slice(0,5)}</b><small>{showDate(show.date)}</small>
             {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
-            <small data-availability={signal}>{sold?'Sold out':<>
+            <small data-availability={signal}><AvailabilityMark state={signal}/>{sold?'Sold out':<>
               {signal==='limited'?'Limited availability':'The Royal Countess'}
               {show.fullOnly&&' · Full payment required'}
             </>}</small></span>
@@ -169,7 +173,6 @@ export function BookingSearch({missing,venue:initial,lookupScope}:{missing:strin
         <button className="primary" type="submit">{searching?'Searching...':'Find Booking'}</button>
       </fieldset>
       {error&&<p role="alert">{error}</p>}
-      {lookupScope&&<p className={s.subtle}>Your booking reference and contact detail must both match before any booking information is shown.</p>}
     </form>}
     {failed && <p role="alert">No matching booking found.</p>}
   </>;
@@ -363,11 +366,10 @@ function SalesClock({observed,opensAt}:{observed:number;opensAt:string|null}) {
   </div>:null;
 }
 
-export function Journey({info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
+export function Journey({demo,info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{demo:boolean;maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
   const router = useRouter();
   const funnel=useBookingFunnel(funnelVersion,initial);
   const [step,setStep] = useState(0);
-  const [both,showBoth]=useState(!initial&&!Object.values(info.venues).some(v=>v.sales));
   const [draft,set] = useState<GuestDraft>({
     showId:0, venue:initial??'cape-town', zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
     requests:'',company:'',callback:false,attending:'',meals:{},consent:false,ageVersion:info.policy.version,
@@ -386,14 +388,13 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
       else {
         const venue=localStorage.getItem(preference);
         if (venue==='cape-town' || venue==='johannesburg') queueMicrotask(()=>{
-          if (active){showBoth(false);set(current=>current.showId?current:{...current,venue});}
+          if (active){set(current=>current.showId?current:{...current,venue});}
         });
       }
     } catch { /* Venue selection remains usable without preference storage. */ }
     return ()=>{active=false;};
   },[initial,preference]);
   function chooseVenue(venue:Venue) {
-    showBoth(false);
     try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
     window.history.replaceState(null,'','/book?venue='+venue);
     update({venue,showId:0,kind:'booking',secret:false,corporate:undefined,zone:'',meals:{},promoCode:'',consent:false});
@@ -439,10 +440,6 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
   },[recover]);
   const heading = useRef<HTMLHeadingElement>(null);
   const data = info.venues[draft.venue];
-  const openVenues=Object.values(info.venues).filter(v=>!v.sales);
-  const combined=both&&openVenues.length>1;
-  const availableShows=step===0&&combined?openVenues.flatMap(v=>v.shows)
-    .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)):data.shows;
   const show = data.shows.find(item => item.id===draft.showId);
   const group = draft.kind==='corporate';
   const alternative = data.shows.find(option => option.bookable && !option.twoLimit &&
@@ -462,7 +459,6 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
     requestAnimationFrame(() => heading.current?.focus({preventScroll:false}));
   }
   function choose(show:Performance,secret=false) {
-    if(combined&&show.venue!==draft.venue)chooseVenue(show.venue);
     if(!secret&&!isSoldOut(show)&&draft.guests<info.corporateThreshold)
       funnel('show_selected',show.venue,String(show.id));
     if (draft.showId===show.id && isSoldOut(show)===waitingList && !!draft.secret===secret) {
@@ -564,7 +560,11 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
   const stage=waitingList&&step>0?step-1:step;
   return <MaintenanceFallback initial={maintenance}><div className={s.frame}>
     <div className={s.cover}>
-      <Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
+      <div className={s.art}><Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
+        {demo&&<a href="/book/seating" target="_blank" rel="noopener noreferrer" className={s.demo}>
+          <Box size={15} aria-hidden/>View in 3D<ArrowUpRight size={14} aria-hidden/>
+        </a>}
+      </div>
       <div className={s.poster}>
         <span><MapPin size={15}/> {venues[draft.venue]}</span>
         <h2>{draft.venue==='cape-town' ? 'The Night Court' : 'The Spring Court'}</h2>
@@ -587,13 +587,12 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
         draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
         <div className={s.tabs} role="group" aria-label="Venue">
-          {openVenues.length>1&&<button aria-pressed={combined} onClick={()=>showBoth(true)}>Both venues</button>}
           {(Object.keys(venues) as Venue[]).map(venue =>
-          <button aria-pressed={!combined&&draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
+          <button aria-pressed={draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
         {data.sales && <p>{data.sales}</p>}
-        {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={combined?'both':draft.venue}
+        {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue}
           today={new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Johannesburg'}).format(info.observed)}
-          shows={availableShows} openings={info.venues} initial={show?.date} choose={choose}/>}
+          shows={data.shows} openings={info.venues} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
           <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another show'}</p>

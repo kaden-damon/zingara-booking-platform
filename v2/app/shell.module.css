@@ -60,6 +60,13 @@
 .tree .railTop .home{width:36px;height:34px;justify-content:center;padding:0}
 .mobileDrawer .railTop .home{width:44px;height:44px}
 .mobileDrawer .railTop{padding-right:60px}
+/* The Z ends at 40px. Balance the label up to the visible left edge
+   of the 19px house, independent of rail width and tap area. */
+.rail>.logo,.mobileDrawer>.logo{right:46px;gap:0;padding-right:0}
+.mobileDrawer>.logo{right:104px}
+.rail>.logo span,.mobileDrawer>.logo span{flex:1;text-align:center;margin-right:-8.5px}
+.mobileDrawer>.logo span{margin-right:-12.5px}
+.demo{display:contents}
 .logo:focus-visible{outline-offset:-3px}
 .crumbs{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
 .crumbs span,.crumbs svg{color:var(--muted)}
@@ -80,7 +87,7 @@
 .header .tree section h2{font-size:12px;letter-spacing:.01em;color:var(--muted);font-weight:650;margin:3px 10px 6px}
 .tree :is(button,a){display:flex;align-items:center;gap:10px;min-height:34px;border-radius:6px;width:100%;padding:6px 10px;text-align:left;font-size:13px;font-weight:590;transition:background-color .14s,color .14s}
 .tree svg{width:16px;height:16px;color:var(--muted)}
-.tree button span+svg{margin-left:auto;width:14px;height:14px}
+.tree button span+svg,.demo a span+svg{margin-left:auto;width:14px;height:14px}
 .tree :is(button,a):hover{background:var(--soft)}
 .tree :is(a[aria-current],button[data-active=true]){background:var(--selected);color:var(--black);font-weight:720}
 .tree :is(a[aria-current],button[data-active=true]) svg{color:inherit}

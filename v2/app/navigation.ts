@@ -10,7 +10,7 @@ import type {Actor} from '../lib/common';
 export type Destination={href:string;label:string;icon:LucideIcon;area:string;group?:string;keywords?:string};
 export type Group={label:string;icon:LucideIcon;items:Destination[]};
 export type Section={label:string;links:(Destination|Group)[]};
-export type MenuAccess={permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
+export type MenuAccess={seatingDemo?:boolean;permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
 const item=(href:string,label:string,icon:LucideIcon,area=label,keywords?:string):Destination=>({href,label,icon,area,keywords});
 const booking=item('/book','Book',ArrowUpRight,'Guest booking');
 const mine=item('/book?mine=1','My bookings',Ticket,'Guest booking');
@@ -35,8 +35,9 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const manage=can('/bookings'),communicate=can('/communications');
   const issues=path==='/communications'&&params.get('issues')==='1';
   const personal=path==='/communications'&&!issues&&params.get('mine')==='1';
-  const guest=!staff||path==='/book'||path.startsWith('/book/')||personal||
+  const guest=!staff||(path==='/security'&&params.get('guest')==='1')||path==='/book'||path.startsWith('/book/')||personal||
     ['/find-booking','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path);
+  const guestSecurity={...security,href:'/security?guest=1'};
   const home=owner?'/':permitted[0]??'/book';
   const purchases=[mine,item('/find-booking','Find a booking',Search,'Guest booking')];
   const inbox=[messages,item('/communications/reviews/guest','My reviews',Star,'Communications'),
@@ -83,7 +84,7 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const start=owner&&!guest?item('/','Home',House):null;
   const main:Section[]=guest?[
     {label:'Booking',links:[item('/book','Book',TicketPlus,'Guest booking'),...purchases]},
-    {label:'Personal',links:[...inbox,...safety,security]}
+    {label:'Personal',links:[...inbox,...safety,guestSecurity]}
   ]:[
     {label:'Box Office',links:[item('/bookings','Bookings',NotebookTabs),item('/customers','Customers',ContactRound),
       item('/enquiries','Enquiries',Inbox),item('/quotes','Quotations',FileText,'Bookings'),
@@ -104,7 +105,8 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   if(start){all.unshift(start);commands.unshift(start)}
   const entries=[...new Map([...actions,...commands,...account,...switcher?[switcher]:[]].map(d=>[d.href,d])).values()];
   let current=path;
-  if(issues)current='/communications?issues=1';
+  if(guest&&path==='/security')current=guestSecurity.href;
+  else if(issues)current='/communications?issues=1';
   else if(personal)current=messages.href;
   else if(path==='/communications'&&owner&&params.get('preferences')==='1')current='/communications?preferences=1';
   else if(path==='/book'&&(params.get('mine')==='1'||params.has('ref'))||path.startsWith('/book/'))current=mine.href;
@@ -121,5 +123,5 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
     ['/communications/compose','/communications/staff','/communications/reviews/notifications','/enquiries/secret','/operations/maintenance','/security','/verification'].includes(path)?'compact':
     ['/settings','/settings/promotions','/payments/accounts','/payments/reconciliation','/communications/reviews','/scam-reports','/training','/issues','/payments','/payments/reviews','/communications/daily','/communications/operations','/arrivals','/complimentary'].includes(path)?'medium':'wide';
   return {width,start,sections,switcher,account,entries,guest,current,home,branch,parent,title,area:active?.area??'Home',
-    settingsHref:owner&&!guest?'/settings':'/security'};
+    seatingDemo:guest&&access.seatingDemo,settingsHref:guest?guestSecurity.href:owner?'/settings':'/security'};
 }

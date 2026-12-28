@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {ArrowLeft,ChevronRight} from 'lucide-react';
+import {ArrowLeft,Box,ChevronRight,ArrowUpRight} from 'lucide-react';
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {destinations,Destination,Group} from './navigation';
 import s from './shell.module.css';
@@ -32,6 +32,12 @@ export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;
       onClick:()=>{if(home)setChoice(null);close()}};
     // Keep camera policy on the correct document. Native fragments also restore
     // settings sections on back/forward without losing edits on the same page.
+    if(model.seatingDemo&&d.href==='/book')return <span key={d.href} className={s.demo}>
+      <Link prefetch={false} {...attrs}>{content}</Link>
+      <a href="/book/seating" target="_blank" rel="noopener noreferrer" onClick={close} aria-label="3D seating (opens separately)">
+        <Box aria-hidden/><span>3D seating</span><ArrowUpRight aria-hidden/>
+      </a>
+    </span>;
     return documentLinks||d.href==='/arrivals'||d.href.startsWith('/settings#')||d.href==='/settings'
       ?<a key={d.href} {...attrs} href={d.href==='/settings'?'/settings#windows':d.href}>{content}</a>
       :<Link key={d.href} prefetch={false} {...attrs}>{content}</Link>;

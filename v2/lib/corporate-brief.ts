@@ -5,7 +5,7 @@ import {getBookingDietaryAddonId} from '@/lib/bookingAddons';
 import {admissionCode,verifyTicketBooking} from './admission';
 import {expectInput,type Access} from './access';
 import {readCorporate} from './corporate-desk';
-import {venues,zones} from './common';
+import {formalVenues as venues,zones} from './common';
 import {db} from './db';
 
 export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfContext{

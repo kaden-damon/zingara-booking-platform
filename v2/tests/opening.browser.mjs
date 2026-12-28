@@ -35,7 +35,7 @@ export async function openingCheck(page){
     page.on('request',watch);
     await page.waitForTimeout(1350);
     assert.notEqual(await clock.innerText(),first);
-    await page.getByRole('button',{name:'Johannesburg',exact:true}).click();
+    await page.getByRole('button',{name:'Joburg',exact:true}).click();
     await dates.waitFor();
     assert.equal(await clock.count(),0);
     await page.getByRole('button',{name:'Cape Town',exact:true}).click();

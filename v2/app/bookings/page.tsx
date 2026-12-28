@@ -1,3 +1,4 @@
+import {Pagination} from '../pagination';
 import {ShowField,DateField} from '../picker';
 import {FilterPanel} from '../filter-panel';
 import {PromoFilter} from './promo-filter';
@@ -5,7 +6,7 @@ import {promoDiscountLabel,promoStateLabel} from '../../lib/register-promo';
 import {StaffTickets} from './StaffTickets';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {ArrowUpRight,ChevronFirst,ChevronLast,ChevronLeft,ChevronRight,Building2,Gift,Tickets,Search,ListFilter,SearchX} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,Building2,Gift,Tickets,Search,ListFilter,SearchX} from 'lucide-react';
 import {getDisplayZoneTitle} from '@/lib/zingaraDemo';
 import {bookingSalesSourceLabels} from '@/lib/bookingSalesFilters';
 import {requireActor} from '../../lib/auth';
@@ -127,13 +128,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         <span className="money">{money(row.balance)}</span><ChevronRight size={16}/>
       </Link>)}
     </div>:<section className={s.empty}><SearchX size={28} aria-hidden/><h2>No matching bookings</h2><Link href="/bookings" className="secondary">Clear filters</Link></section>}
-    <nav className={s.pager} aria-label="Booking pages">
-      {[1,page-1,0,page+1,pages].map((n,i)=>{
-        const Icon=[ChevronFirst,ChevronLeft,ChevronLeft,ChevronRight,ChevronLast][i];
-        if(i===2)return <span key={i}>{page} of {pages}</span>;
-        return (i<2?page>1:page<pages)?<Link key={i} prefetch={false} className="icon" href={href({page:String(n)})} aria-label={['First page','Previous page','','Next page','Last page'][i]}><Icon size={18}/></Link>:<button key={i} className="icon" disabled aria-hidden><Icon size={18}/></button>;
-      })}
-    </nav>
+    <Pagination label="Booking pages" page={page} pages={pages} total={total} href={n=>href({page:String(n)})}/>
     {b&&detail&&<Detail key={b.ref} back={href()}
       heading={<><p className="eyebrow">{b.ref}</p><h2>{b.name}</h2><p>{venues[b.venue]} · {showDate(b.date)}</p></>}
       tabs={['Booking','Payment','Tickets','Activity']} initial={cursor?'Activity':undefined}>

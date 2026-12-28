@@ -1,3 +1,4 @@
+import {seatingPreview} from '../lib/seating-preview';
 import '@fontsource-variable/manrope';
 import './globals.css';
 import {paletteProperties} from '../lib/palette';
@@ -20,7 +21,7 @@ export default async function Layout({children}:{children:React.ReactNode}){
   const status=user?staffMaintenance(user):null;
   return <html lang="en-ZA" style={paletteProperties} data-theme={theme==='light'?'light':'dark'}>
     <body>{user&&<><a href="#content" className="skip">Skip to content</a><Suspense><Header user={user} access={{
-      permitted:staffLinks(user),analytics:canStaff(user,'analytics:read'),accounts:!!accountVenues(user).length,
+      seatingDemo:seatingPreview(),permitted:staffLinks(user),analytics:canStaff(user,'analytics:read'),accounts:!!accountVenues(user).length,
       notices:!!noticeScope(user).length,operational:operationalAccess(user),secret:managesSecret(user),packages:canStaff(user,'settings:manage')
     }}/></Suspense></>}<main id="content" tabIndex={-1}>{status?<Suspense fallback={<p role="status">Loading…</p>}>
       <StaffMaintenanceBoundary key={status.actor} initial={status}>{children}</StaffMaintenanceBoundary>

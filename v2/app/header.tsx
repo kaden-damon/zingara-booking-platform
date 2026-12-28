@@ -86,9 +86,9 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
   }
   const Destination=documentLinks?'a':Link;
   const [reset,setReset]=useState(0);
-  const logo=<a href={guest?'/book':home} className={s.logo} aria-label={guest?'Zingara home':'Zingara Admin'}>
+  const logo=<a href={guest?'/book':home} className={s.logo} aria-label={guest?'Zingara Guest':'Zingara Admin'}>
     <Image width={20} height={20} alt="Zingara" src="/brand/HeaderZ.png" unoptimized loading="eager"/>
-    {!guest&&<span>Admin</span>}
+    <span>{guest?'Guest':'Admin'}</span>
   </a>;
   const navigation=<Sidebar key={current+':'+reset} model={model} close={close} documentLinks={documentLinks}/>;
   const utility=<>
@@ -114,7 +114,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
         <button className="icon" data-tip="Notifications" aria-label="Notifications" onClick={()=>open('notifications')}><Bell size={18}/></button>
         <div className={s.utility}>{utility}</div>
         <a href={settingsHref==='/settings'?'/settings#windows':settingsHref}
-          onClick={()=>setReset(value=>value+1)} className="icon" aria-label={settingsHref==='/security'?'Account security':'Settings'}
+          onClick={()=>setReset(value=>value+1)} className="icon" aria-label={settingsHref.startsWith('/security')?'Account security':'Settings'}
           data-tip={settingsHref==='/settings'?'Settings':'Account security'}><Settings size={16}/></a>
         <button className={'icon '+s.profile} aria-label="Account menu" aria-expanded={panel==='account'} data-tip={user.name} onClick={()=>open('account')}>{user.name.trim().slice(0,1).toUpperCase()}</button>
       </div>
