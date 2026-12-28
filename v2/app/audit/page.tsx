@@ -1,3 +1,4 @@
+import {DateField} from '../picker';
 import {FilterPanel} from '../filter-panel';
 import {FilterChips} from '../filter-chips';
 import {activityName} from './activity';
@@ -43,7 +44,7 @@ export default async function Audit({searchParams}:{searchParams:Promise<Record<
           <summary>More filters</summary>
           <div className={s.tools}>
             {(['actor','category','action','reference','from','to'] as const).map(key=><label key={key}>
-              {key[0].toUpperCase()+key.slice(1)}<input className="field" type={key==='from'||key==='to'?'date':'text'} name={key} defaultValue={filters[key]}/>
+              {key[0].toUpperCase()+key.slice(1)}{key==='from'||key==='to'?<DateField className="field" type="date" name={key} defaultValue={filters[key]}/>:<input className="field" name={key} defaultValue={filters[key]}/>}
             </label>)}
           </div>
         </details>

@@ -20,7 +20,7 @@
 .row dl {margin:0;align-items:start;grid-template-columns:1fr 1.45fr 1fr 1fr}
 .row dd {margin:0;white-space:pre-wrap}
 .kind {color:var(--accent-ink);font-weight:700}
-.kind[data-kind=waitlist] {color:var(--ink);border-left:3px solid var(--warning)}
+.kind[data-kind=waitlist] {color:var(--ink);background:var(--mark-warning)}
 .kind span {display:flex;align-items:center;gap:6px}
 .requests {grid-column:1/-1}
 .row[open] .chevron {transform:rotate(180deg)}

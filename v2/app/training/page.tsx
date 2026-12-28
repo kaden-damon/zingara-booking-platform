@@ -1,3 +1,5 @@
+import {EditorAction} from '../settings/editor';
+import {History} from 'lucide-react';
 import {ArrowRight,CircleCheck} from 'lucide-react';
 import c from './academy.module.css';
 import Link from 'next/link';
@@ -81,9 +83,9 @@ export default async function Training({searchParams}:{searchParams:Promise<Reco
           {' · '}{m.count} steps{m.earned>0?' · '+m.earned+' completed':''}</p>
         <progress value={m.completed?m.count:m.earned} max={m.count} aria-label={m.title+' progress'}/>
       </Link>)}</div>
-      {!!history.length&&<details className={s.card}><summary>Training history</summary>
+      {!!history.length&&<EditorAction title="Training history" icon={<History size={15} aria-hidden/>}>
         {history.map((item,i)=><p key={i}>{modules.find(m=>m.id===item.module)?.title??item.module} · {item.version} · {item.action==='skip'?'Skipped':'Completed'} · {timestamp(item.date)}</p>)}
-      </details>}
+      </EditorAction>}
       <h2>Quick Start</h2><QuickStart sections={data.sections}/>
     </>}
   </div>;

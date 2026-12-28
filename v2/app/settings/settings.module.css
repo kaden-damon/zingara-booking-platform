@@ -14,7 +14,7 @@
 .sections>section>h1+p{margin-top:-8px}
 .sections>section:not(:has(.modules)){max-width:880px}
 .modules{min-width:0;width:100%;display:grid;gap:var(--section-gap);grid-template-columns:repeat(auto-fill,minmax(min(264px,100%),1fr));align-items:stretch}
-.modules:has(>button:nth-of-type(2)):not(:has(>button:nth-of-type(3))){max-width:696px}
+.modules:has(>:nth-child(2 of button,section)):not(:has(>:nth-child(3 of button,section))){max-width:696px}
 button.module{
   position:relative;display:flex;align-items:stretch;flex-direction:column;gap:14px;
   min-width:0;padding:var(--panel-pad);border-radius:var(--radius);background:var(--panel);
@@ -24,6 +24,12 @@ button.module{
 .module:hover,.module[aria-expanded=true]{border-color:var(--muted);background:var(--soft)}
 .cap,.cap [data-enabled]{display:flex;align-items:center;justify-content:space-between;gap:7px}
 .cap{min-height:22px}
+.cap>svg{width:16px;height:16px;flex:none}
+.body>article+article{border-top:1px solid var(--line);padding-top:12px}
+.body>article small{display:block;color:var(--muted)}
+.body>p,.body article p{font-size:13px;line-height:1.5}
+.body article p+p{margin-top:4px}
+.body article form{margin-block:12px}
 .cap [data-enabled],.cap small{font-size:12px;font-weight:650}
 .cap [data-enabled]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--unavailable);box-shadow:0 0 0 1px var(--edge)}
 .cap [data-enabled=true]::before{background:var(--success)}
@@ -71,14 +77,14 @@ button.module{
 .heading h2{min-width:0;overflow-wrap:anywhere}
 .heading button{flex:none}
 .footer{bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap;margin-inline:calc(-1 * var(--inset));padding-bottom:max(10px,env(safe-area-inset-bottom))}
-.editor form{padding:var(--inset) var(--inset) 0;gap:16px}
-.editor form>div:not(.footer){display:grid;gap:12px}
+.editor>form{padding:var(--inset) var(--inset) 0;gap:16px}
+.editor>form>div:not(.footer){display:grid;gap:12px}
 .editor form h3{color:var(--muted)}
 .editor input,.editor select{scroll-margin:12px 0}
 .editor[data-compact=true]{width:min(480px,100%)}
 .body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--inset)}
-.body form{padding:0;gap:14px;grid-template-columns:minmax(0,1fr)}
-.body>form:last-child{margin-bottom:calc(-1 * var(--inset))}
+.body form:not(.staff){padding:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.body>form:last-child:has(.footer){margin-bottom:calc(-1 * var(--inset))}
 .body form>label:has(input[type=checkbox]) span{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--ink);min-height:var(--control)}
 .body form>label:has(input[type=checkbox]) input{flex:none}
 .body form>label+p{margin-top:-9px}
@@ -103,5 +109,39 @@ button.module{
 .schedules b{overflow-wrap:anywhere}
 .schedules button{white-space:nowrap}
 @container workspace (min-width:700px){
-  .modules:has(>button:nth-of-type(3):last-of-type){max-width:1040px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .modules:has(>:nth-child(3 of button,section)):not(:has(>:nth-child(4 of button,section))){max-width:1040px;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.modules>.surface,.surface{display:flex;flex-direction:column;min-width:0;gap:12px;
+ border:1px solid var(--line);border-radius:var(--radius);padding:var(--panel-pad);background:var(--panel);overflow-wrap:anywhere}
+.surface>.cap svg{flex:none;width:16px;height:16px}
+.surface .caption{font-size:12px;color:var(--muted);line-height:1.5}
+.surface .action{min-width:0;max-width:100%;align-self:flex-start;margin-top:auto}
+.surface>h2{font-size:15px}
+.surface .caption strong{font-size:16px;color:var(--ink)}
+.surface .action:empty{display:none}
+@container workspace (max-width:625px){
+ .surface .cap{display:flex}
+ .surface .cap>:is(small,span){position:static}
+ .surface{padding:14px;gap:8px}
+}
+
+.task{display:grid;gap:14px;padding:var(--inset);grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.task form>button{justify-self:start}
+.task article+article{border-top:1px solid var(--line);padding-top:12px}
+.task article{display:grid;gap:6px}
+@container workspace (min-width:700px){
+  .modules:has(>:nth-child(6 of button,section)):not(:has(>:nth-child(7 of button,section))){max-width:1040px;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+.task>button{justify-self:start}
+.surface .caption p+p{margin-top:6px}
+
+@container workspace (min-width:626px){
+  .modules:has(>:nth-child(4 of button,section)):not(:has(>:nth-child(5 of button,section))){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container workspace (min-width:950px){
+  .modules:has(>:nth-child(4 of button,section)):not(:has(>:nth-child(5 of button,section))){grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.surface .caption form>button{justify-self:start}
+.task form :is(label,button){min-width:0}

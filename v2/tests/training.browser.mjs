@@ -63,9 +63,9 @@ export async function trainingCheck(page){
   await region.getByRole('link',{name:'Exit'}).click();
   await main.getByRole('link',{name:'Training register',exact:true}).click();
   const title='Fictional self-study '+Date.now();
-  const summary=main.locator('summary').filter({hasText:'Record training'});
+  const summary=main.getByRole('button',{name:'Record training'});
   await summary.click();
-  const form=summary.locator('..');
+  const form=main.getByRole('dialog',{name:'Record training'});
   await form.getByRole('combobox',{name:'Staff member',exact:true}).selectOption(me);
   assert.equal(await form.getByRole('checkbox').count(),0);
   await form.getByLabel('Training topic').fill(title);
@@ -74,6 +74,7 @@ export async function trainingCheck(page){
   await form.getByLabel('Description').fill('Isolated guided review');
   await form.getByLabel('Competencies, one per line').fill('Buyout review');
   await submit(form.getByRole('button',{name:'Save training'}));
+  if(await form.isVisible())await page.keyboard.press('Escape');
   const card=main.getByRole('article').filter({hasText:title});
   await submit(card.getByRole('button',{name:'I need further training'}));
   await card.getByText('Further Training Required',{exact:true}).waitFor();

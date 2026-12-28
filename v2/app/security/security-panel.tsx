@@ -1,5 +1,7 @@
 'use client';
 
+import grid from '../settings/settings.module.css';
+import {Surface} from '../settings/surface';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
@@ -65,15 +67,20 @@ export function SecurityPanel({keys,fresh}:{keys:PasskeyInfo[];fresh:boolean}) {
     </div>}
     {!stale && error && <p className={styles.error} role="alert">{error}</p>}
     {message && <p className={styles.success} role="status">{message}</p>}
-    <section className={styles.panel}>
-      <div className={styles.row}>
-        <div>
-          <h2><Fingerprint aria-hidden="true"/>Passkeys</h2>
-          <p>Use your device lock instead of a password. You’ll still need a code from your authenticator.</p>
-        </div>
-        <button className="primary" disabled={disabled} onClick={()=>change('add')}><Plus size={18}/>Add passkey</button>
-      </div>
-      {!keys.length && <div className={styles.empty}>No passkeys added yet.</div>}
+    <div className={grid.modules}>
+      <Surface title="Passkeys" icon={<Fingerprint aria-hidden/>} status={<small>{keys.length} added</small>}
+        action={<button className="primary" disabled={disabled} onClick={()=>change('add')}><Plus size={15}/>Add passkey</button>}>
+        Use your device lock instead of a password. You’ll still need a code from your authenticator.
+      </Surface>
+      <Surface title="Other devices" icon={<MonitorSmartphone aria-hidden/>}
+        action={<button className="secondary" disabled={disabled} onClick={()=>change('revoke-others')}>Sign out other devices</button>}>
+        End all other sessions and keep this one open.
+      </Surface>
+      <Surface title="Account recovery" icon={<ShieldCheck aria-hidden/>}>
+        If you lose a passkey, sign in with your password. If you lose your authenticator, choose “Use a recovery code” at verification. After recovery, add your passkeys again.
+      </Surface>
+    </div>
+    {!!keys.length&&<section className={styles.panel} aria-label="Registered passkeys">
       {keys.map(key=><div key={key.id} className={styles.row}>
         <div>
           <strong><KeyRound size={16}/>{key.backed_up?'Backed-up passkey':'Passkey'} · {key.id.slice(0,6)}</strong>
@@ -84,21 +91,6 @@ export function SecurityPanel({keys,fresh}:{keys:PasskeyInfo[];fresh:boolean}) {
           <button className={'secondary '+styles.remove} disabled={disabled} onClick={()=>change('remove')}>Confirm removal</button>
         </div>:<button className="secondary" disabled={disabled} onClick={()=>setRemoving(key.id)}>Remove passkey</button>}
       </div>)}
-    </section>
-    <section className={styles.panel}>
-      <div className={styles.row}>
-        <div>
-          <h2><MonitorSmartphone aria-hidden="true"/>Other devices</h2>
-          <p>End all other sessions and keep this one open.</p>
-        </div>
-        <button className="secondary" disabled={disabled} onClick={()=>change('revoke-others')}>Sign out other devices</button>
-      </div>
-      <div className={styles.row}>
-        <div>
-          <h2><ShieldCheck aria-hidden="true"/>Account recovery</h2>
-          <p>If you lose a passkey, sign in with your password. If you lose your authenticator, choose “Use a recovery code” at verification. After recovery, add your passkeys again.</p>
-        </div>
-      </div>
-    </section>
+    </section>}
   </>;
 }

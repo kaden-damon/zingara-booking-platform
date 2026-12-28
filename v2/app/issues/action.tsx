@@ -1,4 +1,7 @@
 'use client';
+import {Editor} from '../settings/editor';
+import grid from '../settings/settings.module.css';
+import {DateField} from '../picker';
 import {useState,useRef,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -10,6 +13,12 @@ import {IssuePicker,sendAttachments} from './media';
 type Desk=ReturnType<typeof issueDesk>;
 type Props={venues:string[];item?:Desk['item'];subscription?:Desk['subscription'];manager?:boolean};
 const route='/api/admin/issues';
+export function IssuePanel({title,back,children}:{title:string;back:string;children:React.ReactNode}){
+  const router=useRouter();
+  return <Editor title={title} busy={false} onDismiss={()=>router.replace(back,{scroll:false})}>
+    <div className={grid.body}>{children}</div>
+  </Editor>;
+}
 export function IssueAction({item,manager,subscription,venues}:Props){
   const router=useRouter(),prior=useRef({key:'',request:''});
   const [pending,wait]=useState(false),[error,fail]=useState(''),[status,select]=useState(item?.status??'');
@@ -46,22 +55,22 @@ export function IssueAction({item,manager,subscription,venues}:Props){
     }catch{fail('Check the issue before retrying.')}finally{wait(false)}
   }
   const alert=error&&<p role="alert">{error}</p>;
-  if(subscription)return <form className={s.form} onSubmit={e=>send(e)}>
+  if(subscription)return <form aria-busy={pending} className={s.form} onSubmit={e=>send(e)}>
     <label><span><input type="checkbox" name="enabled" defaultChecked={subscription.enabled}/> Notify me when my issues are resolved</span></label>
     <button className="secondary" disabled={pending}>Save notification preference</button>{alert}</form>;
   const picker=<IssuePicker files={files} item={item} disabled={pending} change={choose}/>;
-  if(saved)return <form className={s.form} onSubmit={e=>send(e,true)}>
+  if(saved)return <form aria-busy={pending} className={s.form} onSubmit={e=>send(e,true)}>
     {alert}{picker}
     <button className="secondary" disabled={pending||!files.length}>Retry attachments</button>
     <Link className={s.link} prefetch={false} href={'/issues?id='+saved+'#report'}
       onClick={()=>{if(item){setSaved('');choose([]);fail('');router.refresh()}}}>Open saved issue</Link>
   </form>;
   return <>
-    {item?.allowUpload&&<form className={s.form} onSubmit={e=>send(e,true)}>
+    {item?.allowUpload&&<form aria-busy={pending} className={s.form} onSubmit={e=>send(e,true)}>
       {picker}
       <button className="secondary" disabled={pending||!files.length}>Attach files</button>
     </form>}
-    {(!item||manager)&&<form className={s.form} onSubmit={e=>send(e)}>
+    {(!item||manager)&&<form aria-busy={pending} className={s.form} onSubmit={e=>send(e)}>
       {!item&&<>
         <label>Venue<select name="venue" className="field" required>{venues.map(v=><option value={v} key={v}>{labels[v as Venue]}</option>)}</select></label>
         <label>Category<select name="category" className="field" required>{staffIssueCategories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
@@ -72,7 +81,7 @@ export function IssueAction({item,manager,subscription,venues}:Props){
       <label>Priority<select name="priority" className="field" required defaultValue={item?.priority??'normal'}>{staffIssuePriorities.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
       {item&&<>
         <label>Status<select className="field" name="status" defaultValue={item.status} onChange={e=>select(e.target.value)}>{staffIssueStatuses.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
-        <label>Scheduled time · SAST<input className="field" type="datetime-local" name="scheduledAt" defaultValue={item.scheduledAt}/></label>
+        <label>Scheduled time · SAST<DateField className="field" type="datetime-local" name="scheduledAt" defaultValue={item.scheduledAt}/></label>
         <label>Internal notes<textarea name="adminNotes" className="field" maxLength={5000} defaultValue={item.adminNotes}/></label>
         <label>Resolution for reporter<textarea name="resolutionNotes" className="field" required={status==='completed'} maxLength={300} defaultValue={item.resolutionNotes}/></label>
         {status==='completed'&&item.status!=='completed'&&<label><span><input type="checkbox" name="resolutionVerified" required/> I verified the fix</span></label>}

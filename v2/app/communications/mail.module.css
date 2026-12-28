@@ -1,8 +1,7 @@
 .mailbox svg{color:var(--muted);flex:none}
 .mailbox,.reviewBoard{align-items:start}
 .mailbox>div:first-child>div[data-selected=true],.reviewBoard div[data-selected=true]{
-  box-shadow:inset 3px 0 var(--selected);
-  background:var(--soft);
+  background:var(--mark-selected) var(--soft);
 }
 .mailbox .entry{display:flex;align-items:center;gap:14px;justify-content:space-between}
 .entry>div:first-child{min-width:0;flex:1 1 220px}
@@ -57,7 +56,11 @@
 .stars{display:flex;align-items:center;gap:4px;background:var(--bg);padding:7px 10px;border-radius:var(--radius);border:1px solid var(--line)}
 .stars label{cursor:pointer;white-space:nowrap}
 .stars:has(:checked){border-color:var(--selected);background:var(--selected);color:var(--black)}
-.stars:has(:checked) label{color:var(--accent-ink)}
+.stars:has(:checked) label{color:var(--black)}
+@media(max-width:600px){
+  .stars{padding:5px 4px;min-height:42px;flex:1 1 16%;justify-content:center}
+  .ratings{width:100%;justify-content:space-between}
+}
 
 .rules>div{display:grid;gap:8px;padding:12px 0}
 .rules>div:first-child{padding-top:0}
@@ -77,3 +80,5 @@
 .schedule form+form{border-top:1px solid var(--line);padding-top:16px}
 .schedule small{color:var(--muted)}
 .schedule :is([role=status],[role=alert]){position:sticky;bottom:0;background:var(--panel);padding-block:12px}
+
+.ratings{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

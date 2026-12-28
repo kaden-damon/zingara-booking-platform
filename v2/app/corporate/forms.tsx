@@ -1,6 +1,8 @@
 'use client';
 
-import {Gift} from 'lucide-react';
+import {ShowField} from '../picker';
+import {Surface} from '../settings/surface';
+import {Gift,CalendarDays,Building2} from 'lucide-react';
 import {SettingsModule} from '../settings/module';
 import c from '../settings/settings.module.css';
 import {EftFields} from '../payments/eft-fields';
@@ -324,30 +326,30 @@ export function Create({data,buyout}:{data:NewData;buyout:boolean}){
       {source.quote&&<Link className={s.link} prefetch={false} href={'/quotes?ref='+source.ref}>
         {source.quote.reference} · v{source.quote.version} · {money(source.quote.totalCents)} · {source.quote.status}</Link>}
     </section>}
-    <form className={fields} method="get" action="/corporate">
+    <div className={w.context}>
+    <Surface title={showDate(show.date)+' · '+show.time} icon={<CalendarDays aria-hidden/>}
+      status={<small>{show.buyout?'Buyout':show.status.replaceAll('_',' ')}</small>}>
+      <form className={s.form} method="get" action="/corporate">
       {source&&<input type="hidden" name="enquiry" value={source.ref}/>}
       {buyout&&<input type="hidden" name="mode" value="buyout"/>}
-      <div className={w.fields}>
-        <label>Show<select name="show" className="field" defaultValue={show.id}>
-          {data.choices.map(c=><option key={c.id} value={c.id}>{showDate(c.date)} · {c.time} · {venues[c.venue]} · {c.buyout?'Buyout':c.status.replaceAll('_',' ')}</option>)}
-        </select></label>
+        <label>Show<ShowField name="show" className="field" defaultValue={show.id}>
+          {data.choices.map(c=><option data-day={c.date} key={c.id} value={c.id}>{showDate(c.date)} · {c.time} · {venues[c.venue]} · {c.buyout?'Buyout':c.status.replaceAll('_',' ')}</option>)}
+        </ShowField></label>
         {!source&&<label>Find company or contact<input name="q" className="field" defaultValue={data.search} maxLength={160}/></label>}
-      </div>
       <div className={s.actions}><button className="secondary">Apply selection</button>
         {(!allowed||contacts.length>0)&&<Link className={s.link} href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link>}</div>
-    </form>
-    <div className={s.top}><h2>{showDate(show.date)} · {show.time} · {venues[show.venue]}</h2>
-      <span className={s.pill}>{show.buyout?'Buyout':show.status.replaceAll('_',' ')}</span>
-    </div>
+      </form>
+    </Surface>
     {data.more&&<p className={s.sub}>Showing 50 matches. Narrow your search.</p>}
     {!allowed?<p className={s.card} role="alert">Choose an eligible show.</p>:!contacts.length?
-      <section className={s.card}><h3>{data.search?'No matching contacts':'No linked contacts'}</h3>
+      <Surface title={data.search?'No matching contacts':'No linked contacts'} icon={<Building2 aria-hidden/>}>
         <p role="alert">Link the company and contact at this venue in Customers first.</p>
         <div className={s.actions}><Link className="secondary" href="/customers?tab=companies" prefetch={false}>Companies and contacts</Link>
           {data.search&&<Link prefetch={false} className={s.link} href={'/corporate?show='+show.id+(buyout?'&mode=buyout':'')+(source?'&enquiry='+encodeURIComponent(source.ref):'')}>Clear search</Link>}
         </div>
-      </section>:
-      buyout?<FullShow data={data} busy={busy} save={submit}/>:<DirectTerms data={data} show={show} save={submit} source={source} busy={busy}/>}
+      </Surface>:null}
+    </div>
+    {allowed&&contacts.length>0&&(buyout?<FullShow data={data} busy={busy} save={submit}/>:<DirectTerms data={data} show={show} save={submit} source={source} busy={busy}/>)}
     {message}
   </>;
 }

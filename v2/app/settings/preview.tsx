@@ -42,7 +42,7 @@ export function PreviewGrant({initial}:{initial:ReturnType<typeof previewGrants>
     }catch{setError('Reload to confirm the saved access.')}
     finally{setBusy(false)}
   }
-  return <div className={s.row}>
+  return <div aria-busy={busy} className={s.row}>
     <b>{saved.name}</b>
     <label><input type="checkbox" checked={!!saved.granted} disabled={busy||(saved.id==='owner'&&!!saved.granted)} aria-label={'Preview Access · '+saved.name}
       onChange={e=>change(e.currentTarget.checked)}/> Preview Access</label>

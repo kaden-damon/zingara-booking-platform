@@ -110,7 +110,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
         <b>{path==='/'?'Dashboard':title??'Zingara'}</b>
       </div>
       <div className={s.tools}>
-        <button className={'icon '+s.search} aria-label="Quick search" aria-keyshortcuts="Meta+k Control+k" data-tip="Quick search · ⌘K / Ctrl K" onClick={()=>open('commands')}><Search size={16}/><span>Search</span><kbd>⌘K</kbd></button>
+        <button className={'icon '+s.search} aria-label="Quick search" aria-keyshortcuts="Meta+k Control+k" data-tip="Quick search · ⌘K / Ctrl K" onClick={()=>open('commands')}><Search size={16}/><span>Search</span></button>
         <button className="icon" data-tip="Notifications" aria-label="Notifications" onClick={()=>open('notifications')}><Bell size={18}/></button>
         <div className={s.utility}>{utility}</div>
         <a href={settingsHref==='/settings'?'/settings#windows':settingsHref}

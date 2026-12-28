@@ -1,5 +1,11 @@
 'use client';
 
+import {TicketPlus} from 'lucide-react';
+import {Surface} from '../settings/surface';
+import {ModuleTrigger} from '../settings/module';
+import {Editor} from '../settings/editor';
+import grid from '../settings/settings.module.css';
+import {ShowField} from '../picker';
 import {StaffAgreement} from '../book/agreement';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -66,6 +72,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
   const [rows,change]=useState<CompAllocation[]>([]);
   const [cancel,setCancel]=useState('');
   const retry=useRef({payload:'',request:''});
+  const [adding,open]=useState(false);
   const form=useRef<HTMLFormElement>(null);
   const {selected:show,bookings,totals,guests,cashUp}=data;
   const busy=saving||pending;
@@ -96,7 +103,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
       setMessage(ref+(action==='create'?' confirmed.':action==='cancel'?' cancelled.':' updated.'));
       retry.current={payload:'',request:''};
       setCancel('');
-      if(action==='create'){form.current?.reset();change([])}
+      if(action==='create'){form.current?.reset();change([]);open(false)}
       transition(()=>router.refresh());
     }catch{setError('The request could not be confirmed. Retry to check the saved result.')}
     finally{setSaving(false)}
@@ -114,9 +121,9 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
     {show&&bookings&&totals?<>
 
       <form className={s.tools} action="/complimentary" method="get">
-        <select className="field" name="show" aria-label="Show" defaultValue={show.id}>
-          {data.choices.map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
-        </select>
+        <ShowField className="field" name="show" aria-label="Show" defaultValue={show.id}>
+          {data.choices.map(item=><option data-day={item.date} key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
+        </ShowField>
         <button className="secondary" disabled={busy}>Open show</button>
       </form>
       <section className={s.tiles} aria-label="Internal cash-up">
@@ -126,11 +133,18 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
         <div className={s.tile}><span>Internal cash-up · {guests}</span><strong>{money(cashUp)}</strong></div>
       </section>
       {message&&<p role="status" className={s.ok}>{message}</p>}
-      {error&&<p role="alert" className={s.error}>{error}</p>}
+      {error&&!adding&&<p role="alert" className={s.error}>{error}</p>}
       {!fresh&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/complimentary?show='+show.id)}>Sign in again to manage bookings</Link>}
-      <div className={s.grid}>
-        <section className={s.card}><div className={s.bar}><h2>New booking</h2><span className={s.pill}>Guest payable {money(0)}</span></div>
-          {!show.eligible||show.fullOnly?<p>This show is unavailable for new bookings.</p>:fresh&&
+      <div className={grid.modules}>
+        {(!show.eligible||show.fullOnly||!fresh)?
+          <Surface title="New booking" icon={<TicketPlus aria-hidden/>} status={<small>{money(0)}</small>}>
+            {!show.eligible||show.fullOnly?'This show is unavailable for new bookings.':'Sign in again to continue.'}
+          </Surface>:
+          <ModuleTrigger title="New booking" icon={TicketPlus} expanded={adding} onOpen={()=>{setError('');open(true)}}
+            summary={<><b>Guest payable {money(0)}</b><span>Choose seating and add guest details</span></>}/>}
+      </div>
+      {adding&&fresh&&show.eligible&&!show.fullOnly&&<Editor title="New booking" busy={busy} onDismiss={()=>{open(false);change([]);setError('')}}>
+        <div className={grid.task}>
           <form className={s.form} onSubmit={create} ref={form}>
             {rows.length?<><AllocationFields show={show} rows={rows} change={change} busy={busy}/>
               <button type="button" className="secondary" disabled={busy} onClick={()=>change([])}>Use one section</button>
@@ -168,8 +182,10 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             </div>
             <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
             <button className="primary" disabled={busy||(rows.length?count(rows)>19:!show.sections.some(a=>a.remaining>=a.min))}>Create complimentary booking</button>
-          </form>}
-        </section>
+          </form>
+          {error&&<p role="alert" className={s.error}>{error}</p>}
+        </div>
+      </Editor>}
         <section className={w.reservations}><div className={s.bar}><h2>Reservations</h2><span className={s.pill}>{bookings.length}</span></div>
           {!bookings.length&&<p className={s.card}>No internal complimentary bookings for this show.</p>}
           {bookings.map(b=>{
@@ -199,7 +215,6 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             </article>;
           })}
         </section>
-      </div>
     </>:<p>No shows available.</p>}
   </div>;
 }

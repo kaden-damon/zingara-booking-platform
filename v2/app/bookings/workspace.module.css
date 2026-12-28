@@ -48,3 +48,9 @@
 .reservations article>div:last-child button{min-height:42px;padding-inline:14px;font-size:13px}
 @media(max-height:760px){.checkout{position:static}}
 @container workspace (max-width:810px){.checkout{position:static}.sale{grid-template-columns:minmax(0,1fr)}}
+
+.context{display:grid;gap:var(--section-gap);grid-template-columns:minmax(0,410px) minmax(0,365px);align-items:start}
+.context :is(form,section p){margin-bottom:12px}
+.context form{margin-bottom:0}
+.context section:has(form){gap:10px}
+@container workspace (max-width:680px){.context{grid-template-columns:minmax(0,1fr)}}

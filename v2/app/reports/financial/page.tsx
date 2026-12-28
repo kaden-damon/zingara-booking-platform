@@ -1,3 +1,4 @@
+import {ShowField,DateField} from '../../picker';
 import {FilterPanel} from '../../filter-panel';
 import {FilterChips} from '../../filter-chips';
 import r from '../reports.module.css';
@@ -45,16 +46,16 @@ export default async function Financial({searchParams}:{searchParams:Promise<Rec
     <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
       <form className={s.form+' '+r.filters} method="get" key={link(page)}>
         <div className={s.tools}>
-          <label>From<input name="from" type="date" className="field" defaultValue={filters.from} required/></label>
-          <label>To<input name="to" type="date" className="field" defaultValue={filters.to} required/></label>
+          <label>From<DateField name="from" type="date" className="field" defaultValue={filters.from} required/></label>
+          <label>To<DateField name="to" type="date" className="field" defaultValue={filters.to} required/></label>
           <label>Venue<select name="location" className="field" defaultValue={filters.location}>
             {permitted.length>1&&<option value="all">All venues</option>}
             {permitted.map(v=><option value={v} key={v}>{venues[v]}</option>)}
           </select></label>
-          <label>Show<select name="showId" className="field" defaultValue={filters.showId}>
+          <label>Show<ShowField name="showId" className="field" defaultValue={filters.showId}>
             <option value="all">All shows</option>
-            {shows.map(show=><option value={show.id} key={show.id}>{show.date} · {show.time} · {venues[show.venue]}</option>)}
-          </select></label>
+            {shows.map(show=><option data-day={show.date} value={show.id} key={show.id}>{show.date} · {show.time} · {venues[show.venue]}</option>)}
+          </ShowField></label>
         </div>
         <div className={s.tools}>
           <label>Booking type<select name="bookingType" className="field" defaultValue={filters.bookingType}>

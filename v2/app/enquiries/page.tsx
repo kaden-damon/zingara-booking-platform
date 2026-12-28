@@ -1,3 +1,6 @@
+import {EditorAction} from '../settings/editor';
+import {ClipboardList} from 'lucide-react';
+import {ShowField} from '../picker';
 import {FilterPanel} from '../filter-panel';
 import {showPreference} from '../../lib/corporate-request';
 import Link from 'next/link';
@@ -42,22 +45,21 @@ export default async function Enquiries({searchParams}:{searchParams:Promise<Rec
       {filters.kind==='waitlist'&&<a className="secondary" href={'/api/enquiries?'+new URLSearchParams(filters)} target="_blank" rel="noopener">Print filtered Waitlist</a>}
     </div>
     </div>
-    {!!summaries.length&&<details className={s.digest}>
-      <summary>Zingara Box Office — Your Daily Guest List</summary>
+    {!!summaries.length&&<EditorAction title="Daily guest list" icon={<ClipboardList size={15} aria-hidden/>}><div className={s.digest}>
       {summaries.map(item=><details key={item.day+item.venue}>
         <summary>{showDate(item.day)} · {venues[item.venue]} · {item.entries.length} outstanding</summary>
         <p>Guests waiting · {item.entries.reduce((n,row)=>n+row.guests,0)}</p>
         {item.entries.map(row=><Link href={'/enquiries?q='+row.ref} key={row.ref}>{row.ref} · {row.guests} guests · {enquiryLabels[row.state]}</Link>)}
       </details>)}
-    </details>}
+    </div></EditorAction>}
     <FilterPanel>
       <form className={register.filters} key={href(page)} action="/enquiries">
         <div className={register.criteria}>
         <label className={register.search}><Search size={17}/><input className="field" name="q" aria-label="Reference" placeholder="Name, reference or contact" maxLength={90} defaultValue={filters.q}/></label>
-        <select className="field" name="show" aria-label="Show" defaultValue={filters.show}>
+        <ShowField className="field" name="show" aria-label="Show" defaultValue={filters.show}>
           <option value="">All shows</option>
-          {performances.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
-        </select>
+          {performances.map(show=><option data-day={show.date} key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
+        </ShowField>
         <select className="field" name="kind" aria-label="Enquiry type" defaultValue={filters.kind}>
           <option value="">All enquiries</option><option value="corporate">Corporate</option><option value="waitlist">Waitlist</option>
         </select>

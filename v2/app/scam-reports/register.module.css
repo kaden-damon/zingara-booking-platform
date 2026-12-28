@@ -7,7 +7,7 @@
 .entry{display:grid;gap:8px 18px;align-items:center;grid-template-columns:minmax(185px,.75fr) minmax(0,1fr) auto;text-align:left;width:100%;padding:16px 20px}
 .entry+.entry{border-top:1px solid var(--line)}
 .entry:hover,.entry[aria-pressed=true]{background:var(--raised)}
-.entry[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
+.entry[aria-pressed=true]{background:var(--mark-selected)}
 .entry:focus-visible{outline-offset:-3px}
 .entry span:not(:last-child),.entry small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .entry strong,.related{color:var(--accent-ink)}

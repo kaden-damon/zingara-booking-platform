@@ -11,7 +11,7 @@ export function StaffForm({initial}:{initial:StaffGrant}){
   const router=useRouter();
   const [role,setRole]=useState<string>(initial.role),[scope,setScope]=useState(initial.venues);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
-  return <form className={s.row+' '+c.staff} onSubmit={async e=>{
+  return <form aria-busy={busy} className={s.row+' '+c.staff} onSubmit={async e=>{
     e.preventDefault();setBusy(true);setError('');
     try{
       const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},

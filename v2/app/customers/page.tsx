@@ -48,6 +48,7 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Box Office</p><h1>{title}</h1></div>
       <div className={s.actions}>
+        {manage&&people&&<ExportCustomers filter={filter} crm={crm}/>}
         {manage&&people&&<Link className="secondary" href={duplicates?'/customers':'/customers?duplicates=1'}>{duplicates?'Close duplicates':'Potential duplicates'}</Link>}
         {manage&&<Link href={path('new')} scroll={false} className="primary"><Plus size={16} aria-hidden/>New {label}</Link>}
       </div>
@@ -85,7 +86,6 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
     </FilterPanel>
     <ActiveFilters path="/customers" filters={{...filter,tab}} names={{search:'Search',venue:'Venue',archived:'Records'}}
       defaults={{venue:'all',archived:'active'}} display={{venue:venues[venue as Venue],archived:archiveOptions[filter.archived as keyof typeof archiveOptions]}}/>
-    {manage&&people&&<ExportCustomers filter={filter} crm={crm}/>}
     {!!get('id')&&!creating&&!row&&<p role="alert">Record unavailable.</p>}
     <div className={s.list}>
       <div className={d.labels}>

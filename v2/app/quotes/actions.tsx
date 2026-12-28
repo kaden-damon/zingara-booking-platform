@@ -1,4 +1,5 @@
 'use client';
+import {DateField} from '../picker';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import type {Invoice} from '../../lib/accounts';
@@ -101,7 +102,7 @@ function DocumentEditor({enquiry,previous,today,venue}:{enquiry?:QuoteEnquiry;pr
   }
   return <form className={s.card} onSubmit={submit}>
     <h2>{previous?'New revision':enquiry?'Create quotation':'Create invoice draft'}</h2>
-    <fieldset disabled={waiting} className={s.form+' '+q.editor}>
+    <fieldset aria-busy={waiting} disabled={waiting} className={s.form+' '+q.editor}>
       <section className={w.group}>
       <h3>Billing details</h3>
       <div className={s.grid}>
@@ -117,8 +118,8 @@ function DocumentEditor({enquiry,previous,today,venue}:{enquiry?:QuoteEnquiry;pr
       <section className={w.group}>
       <h3>Document details</h3>
       <div className={w.fields}>
-        <label>Document date<input className="field" type="date" name="documentDate" defaultValue={previous?.documentDate??today} required/></label>
-        {enquiry?<label>Valid until<input className="field" type="date" name="validUntil" defaultValue={previous?.validUntil??''}/></label>:
+        <label>Document date<DateField className="field" type="date" name="documentDate" defaultValue={previous?.documentDate??today} required/></label>
+        {enquiry?<label>Valid until<DateField className="field" type="date" name="validUntil" defaultValue={previous?.validUntil??''}/></label>:
           <label>Guests<input className="field" name="guests" type="number" min={0} step={1} defaultValue={previous?.guestCount??''}/></label>}
       <label>VAT treatment<select className="field" value={mode} onChange={e=>{setMode(e.target.value as XeroLineAmountType);setInvalid('')}}>
         <option value="no-tax">No tax</option><option value="inclusive">VAT inclusive</option><option value="exclusive">VAT exclusive</option>

@@ -1,4 +1,5 @@
 'use client';
+import {ShowField} from '../picker';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Camera,CheckCircle2,ImagePlus,Search,ScanLine,ClipboardList,LayoutGrid} from 'lucide-react';
 import {importedTicketCode,issuedTicketCode,money,showDate,venues,type Show} from '../../lib/common';
@@ -151,11 +152,11 @@ export function CheckIn({shows,initial,owner,manage,floor}:{shows:Show[];initial
   return <div className={css.desk}>
     <div className={s.card+' '+css.reader}>
       <form className={s.form} onSubmit={e=>{e.preventDefault();void check(text);}}>
-        <label>Show<select className="field" required value={show} disabled={busy}
+        <label>Show<ShowField className="field" required value={show} disabled={busy}
           onChange={e=>{reset();setShow(Number(e.target.value));}}>
           <option value={0} disabled>Choose a show</option>
-          {shows.map(p=><option key={p.id} value={p.id}>{venues[p.venue]} · {showDate(p.date)} · {p.time}</option>)}
-        </select></label>
+          {shows.map(p=><option data-day={p.date} key={p.id} value={p.id}>{venues[p.venue]} · {showDate(p.date)} · {p.time}</option>)}
+        </ShowField></label>
         <label>Ticket code or booking reference
           <input ref={input} className="field" required disabled={!show||busy||camera} autoComplete="off" autoCapitalize="off"
             autoCorrect="off" spellCheck={false} maxLength={50} value={text} onChange={e=>{reset();setText(e.target.value);}}

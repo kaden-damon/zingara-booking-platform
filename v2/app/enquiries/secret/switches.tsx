@@ -1,4 +1,7 @@
 'use client';
+import {Bell,Mail,Ticket} from 'lucide-react';
+import grid from '../../settings/settings.module.css';
+import {Surface} from '../../settings/surface';
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import type {secretSettings} from '../../../lib/enquiry-secret';
@@ -26,12 +29,12 @@ export function Switches({initial}:{initial:Settings}){
       else setError(message+' Refresh the page to reload the saved setting.');
     }finally{busy(false)}
   }
-  return <div className={s.list}>
-    {rows.map(row=><div className={s.row} key={row.topic}>
-      <b>{labels[row.topic]}</b>
-      <button role="switch" aria-checked={row.enabled} aria-label={labels[row.topic]} className="secondary"
-        disabled={saving} onClick={()=>change(row)}>{row.enabled?'On':'Off'}</button>
-    </div>)}
+  const icons={'secret-guest-list':<Ticket aria-hidden/>,'secret-acknowledgement':<Mail aria-hidden/>,'secret-staff':<Bell aria-hidden/>};
+  const captions={'secret-guest-list':'Guest list enquiries','secret-acknowledgement':'Reply to the guest','secret-staff':'Alert the Box Office'};
+  return <div className={grid.modules}>
+    {rows.map(row=><Surface title={labels[row.topic]} icon={icons[row.topic]} key={row.topic}
+      status={<button role="switch" aria-checked={row.enabled} aria-label={labels[row.topic]} className="secondary"
+        disabled={saving} onClick={()=>change(row)}>{row.enabled?'On':'Off'}</button>}>{captions[row.topic]}</Surface>)}
     {error&&<div className={s.row}><span className={s.error} role="alert">{error}</span>
       <a className={s.link} href="/login?reauth=1" target="_blank" rel="noopener">Sign in again ↗</a></div>}
   </div>

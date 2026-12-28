@@ -8,6 +8,7 @@ export async function issuesCheck(page,qa){
   const opened=await page.goto('/issues');
   assert.equal(opened.headers()['x-z2-qa'],'1');
   const title='Fictional venue check '+randomUUID().slice(0,7);
+  await page.getByRole('button',{name:'Report an issue'}).click();
   const report=page.locator('#report');
   const submit=async(name,method='POST')=>{
     const [response]=await Promise.all([
@@ -50,7 +51,7 @@ export async function issuesCheck(page,qa){
     assert.equal(await report.getByRole('button',{name:'Remove illustration.png'}).count(),0);
   }finally{await page.unroute(path,interrupt)}
   await submit('Retry attachments');
-  await report.getByRole('heading',{name:title}).waitFor();
+  await page.getByRole('dialog',{name:title}).waitFor();
   const id=new URL(page.url()).searchParams.get('id');
   assert.ok(id);
   assert.equal(qa.prepare("SELECT count(*) n FROM issue_changes WHERE json_extract(data,'$.title')=?").get(title).n,1);
@@ -98,5 +99,7 @@ export async function issuesCheck(page,qa){
   assert.equal(await status.inputValue(),'completed');
   assert.equal(qa.prepare('SELECT count(*) n FROM issue_notices WHERE issue=? AND cc IS NULL').get(id).n,1);
   await (await import('./communications-issues.browser.mjs')).issueNoticesCheck(page,id);
+  await page.keyboard.press('Escape');
+  await page.waitForURL(url=>url.pathname==='/issues'&&!url.searchParams.has('id'));
   console.log('Staff issue, image and movie attachments, lost upload response, preview, retrieval and one verified closure notice passed');
 }

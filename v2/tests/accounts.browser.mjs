@@ -50,7 +50,7 @@ export async function accountsCheck(page,qa){
   const prior=evidence();
   await page.goto('/payments?ref='+booking.ref);
   for(const accepted of [true,false]){
-    await main.locator('summary').filter({hasText:'Show gratuity'}).click();
+    await main.getByRole('button',{name:/Show gratuity/}).click();
     const box=main.getByRole('checkbox',{name:'Guest has agreed to the recorded gratuity'});
     assert.equal(await box.isChecked(),!accepted);
     await box.setChecked(accepted);

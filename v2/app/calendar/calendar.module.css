@@ -1,22 +1,19 @@
 .toolbar,.summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .filters{flex:1 1 560px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px}
 .filters>*{min-width:0}
-.toolbar>details{min-width:0}
-.toolbar>details[open]{flex-basis:100%}
-.toolbar>details:not([open]){border-radius:var(--curve);background:var(--raised)}
-.toolbar>details>summary{padding:6px 34px 6px 12px;min-height:var(--control);display:flex;align-items:center}
 .configure>p,.configure>button,.configure>label:has(select[name=paymentPolicy]){grid-column:1/-1}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:var(--section-gap);align-items:start}
 .month{container-type:inline-size}
 .month>div:first-child{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;text-align:center}
 .month h2{font-size:clamp(16px,6cqi,20px)}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;color:var(--muted)}
-.days b{font-size:12px;padding-bottom:8px}
-.days a,.days>span{min-height:clamp(44px,10cqi,56px);display:grid;align-content:center;border-radius:var(--curve)}
-.days a{position:relative;background:var(--raised);color:var(--ink);font-weight:720;transition:background .16s}
-.days a::after{content:'';position:absolute;bottom:0;inset-inline:3px;height:3px;background:var(--signal)}
-.days a[aria-current]::after{box-shadow:0 -1px 0 var(--black)}
+.days [data-weekday]{font-weight:700;font-size:12px;padding-bottom:8px}
+.days a,.days>span:not([data-weekday]){min-height:clamp(44px,10cqi,56px);display:grid;align-content:center;border-radius:var(--curve)}
+.days a{position:relative;overflow:hidden;background:var(--raised);color:var(--ink);font-weight:720;transition:background .16s}
+.days a::after{content:'';position:absolute;bottom:0;inset-inline:0;height:4px;background:var(--signal)}
+.days a[aria-current]::after{box-shadow:0 -1px 0 var(--white)}
 .days a[aria-current]{background:var(--accent);color:var(--black)}
+.days a[data-today=true]:not([aria-current]){box-shadow:inset 0 0 0 1px var(--muted)}
 .days a:hover{outline:1px solid var(--accent-ink)}
 .days small{font-size:11px;font-weight:600}
 .days a:not([aria-current]) small{color:var(--muted)}
@@ -55,6 +52,6 @@
  .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .filters input{padding-inline:8px}
  .filters input,.filters select{font-size:16px}
- .toolbar>details:not([open]){width:100%}
+ .toolbar>button{width:100%}
 }
 @media(max-width:368px){.filters{grid-template-columns:minmax(0,1fr)}}

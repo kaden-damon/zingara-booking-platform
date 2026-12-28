@@ -35,8 +35,11 @@ export async function maintenanceCheck(page){
   const publicFlag=flag('Enable Public Maintenance'),staffFlag=flag('Enable Staff Maintenance');
   const scope=main.getByRole('combobox',{name:'Scope',exact:true});
   try{
+    await button('Public Maintenance').click();
     await publicFlag.check();
+    await button('Staff').click();
     await staffFlag.check();
+    await button('Public').click();
     await flag('Booking Enquiry Form').check();
     await scope.selectOption('bookings');
     await button('Save Maintenance').click();
@@ -77,6 +80,7 @@ export async function maintenanceCheck(page){
     await page.reload();
     assert.equal(await select.inputValue(),'contacted');
     await write(adminPath,()=>select.selectOption('resolved'));
+    await button('Public Maintenance').click();
     await scope.selectOption('payments');
     await confirm();
     await page.goto('/book');
@@ -85,8 +89,10 @@ export async function maintenanceCheck(page){
     assert.equal(await button('Submit Enquiry').count(),0);
     await page.goto('/operations/maintenance');
     assert.equal(await select.inputValue(),'resolved');
-    await publicFlag.uncheck();
+    await button('Staff Maintenance').click();
     await staffFlag.uncheck();
+    await button('Public').click();
+    await publicFlag.uncheck();
     await scope.selectOption(original.config.public.scope);
     await flag('Booking Enquiry Form').setChecked(original.config.public.enquiryFormEnabled);
     await confirm();

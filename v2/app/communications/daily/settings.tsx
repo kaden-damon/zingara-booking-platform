@@ -22,7 +22,7 @@ export function DailySettings({settings,subscription}:{settings:View['settings']
     }catch{setError('Check the saved state before retrying.')}
     finally{busy(false);router.refresh()}
   }
-  return <div className={s.card}>
+  return <div aria-busy={saving} className={s.form}>
     {settings&&<form key={'daily'+settings.revision} className={s.form} onSubmit={event=>submit(event,false)}>
       <h2>Daily schedule</h2>
       <label>Time · SAST<input className="field" name="time" type="time" required defaultValue={settings.time}/></label>
@@ -31,6 +31,7 @@ export function DailySettings({settings,subscription}:{settings:View['settings']
       <button className="primary" disabled={saving}>Save schedule</button>
     </form>}
     <form key={'me'+subscription.revision} className={s.form} onSubmit={event=>submit(event,true)}>
+      <h2>My subscription</h2>
       <label><span><input type="checkbox" name="enabled" defaultChecked={subscription.enabled}/> Receive my daily booking review</span></label>
       <button className="secondary" disabled={saving}>Save my preference</button>
     </form>

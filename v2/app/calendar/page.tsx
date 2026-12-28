@@ -1,3 +1,6 @@
+import {CalendarGrid} from '../calendar-grid';
+import {todaySA} from '../../lib/access';
+import {DateField} from '../picker';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {Armchair,ChartNoAxesCombined,ChevronLeft,ChevronRight,NotebookTabs,ScanLine} from 'lucide-react';
@@ -34,8 +37,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
   }
   const {month,venue,status,allowed,performances,selected,global}=data;
   const label=new Date(month+'-01T00:00:00Z').toLocaleDateString('en-ZA',{month:'long',year:'numeric',timeZone:'UTC'});
-  const start=new Date(month+'-01T00:00:00Z').getUTCDay();
-  const count=new Date(Date.parse(offset(month,1)+'-01T00:00:00Z')-1).getUTCDate();
+  const today=todaySA();
   const link=(date:string,show?:number)=>'/calendar?'+new URLSearchParams({month:date,venue,status,...(show?{show:String(show)}:{})});
   const across=performances.reduce((n,s)=>n+s.guests,0);
   const stats=selected?.financial;
@@ -45,7 +47,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
     </div>
     <div className={c.toolbar}>
     <form className={c.filters} method="get">
-      <input className="field" type="month" name="month" aria-label="Month" defaultValue={month} key={month} required/>
+      <DateField className="field" type="month" name="month" aria-label="Month" defaultValue={month} key={month} required/>
       <select className="field" aria-label="Venue" name="venue" defaultValue={venue} key={venue}>
         <option value="all">All venues</option>
         {allowed.map(v=><option key={v} value={v}>{venues[v]}</option>)}
@@ -68,21 +70,18 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
           <Link aria-label="Next month" className="icon" href={link(offset(month,1))} prefetch={false}><ChevronRight size={18}/></Link>
         </div>
         <div className={c.days}>
-          {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=><b key={d}>{d}</b>)}
-          {Array.from({length:start},(_,i)=><span key={'s'+i}/>)}
-          {Array.from({length:count},(_,i)=>{
-            const date=month+'-'+String(i+1).padStart(2,'0');
+          <CalendarGrid month={month}>{(date,i)=>{
             const shows=performances.filter(p=>p.date===date);
             const statuses=shows.map(s=>s.buyout?'unavailable':['sold-out','sold_out'].includes(s.status)?'sold-out':
               s.status!=='active'||!s.sections.some(z=>z.open&&z.capacity>z.guests)?'unavailable':
               s.sections.some(z=>!z.open||z.guests>=z.capacity)?'limited':'available');
             const signal=statuses.every(status=>status===statuses[0])?statuses[0]:'limited';
-            return shows.length?<Link data-availability={signal} key={date} prefetch={false} scroll={false} href={link(month,shows[0].id)}
+            return shows.length?<Link data-today={date===today} data-availability={signal} key={date} prefetch={false} scroll={false} href={link(month,shows[0].id)}
               title={shows.map(item=>venues[item.venue]+' · '+item.time+' · '+item.status.replaceAll('_',' ')).join(', ')}
               aria-label={showDate(date)+' · '+shows.length+(shows.length===1?' show':' shows')+' · '+shows.map(s=>s.status.replaceAll('_',' ')).join(', ')} aria-current={selected?.date===date?'date':undefined}>
               {i+1}<small aria-hidden>{shows.length} <span>{shows.length===1?'show':'shows'}</span></small>
             </Link>:<span key={date}>{i+1}</span>;
-          })}
+          }}</CalendarGrid>
         </div>
         <p className={s.sub}>{performances.length.toLocaleString('en-ZA')} {performances.length===1?'show':'shows'} · {across.toLocaleString('en-ZA')} guests this month</p>
         {selected&&<nav aria-label="Shows on selected date" className={c.performances}>{performances.filter(p=>p.date===selected.date).map(p=>
@@ -118,12 +117,12 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
             {canStaff(user,'analytics:read',selected.venue)&&<TablePlan key={'plan-'+selected.id} show={selected.id}/>}
           </div>
         </div>
-        {data.configuration && <>
+        {data.configuration && <div className={s.actions}>
           {data.configuration.editableSchedule&&<PerformanceForm key={'schedule-'+selected.id+'-'+selected.revision}
             action="schedule" show={selected}/>}
           <PerformanceForm key={'pricing-'+selected.id+'-'+selected.revision} action="pricing"
             show={selected} configuration={data.configuration}/>
-        </>}
+        </div>}
         <section className={c.sales} aria-label="Sales by section">
         {selected.sections.map(t=><div key={selected.id+'-'+t.zone+'-'+selected.revision} className={s.bar}>
           <div><b className="zone-key" data-zone={t.zone}>{zones[t.zone]} · <span className={t.guests>t.capacity?s.error:'nowrap'}>{t.guests}/{t.capacity}</span></b>

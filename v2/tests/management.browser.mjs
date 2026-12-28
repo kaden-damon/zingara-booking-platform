@@ -39,6 +39,7 @@ export async function managementCheck(page,qa){
   await main.getByText('Correct Payment Details',{exact:true}).first().click();
   await main.getByLabel('Corrected EFT amount (R)').fill('0');
   await payment('Save correction');
+  await page.keyboard.press('Escape');
   await main.getByRole('heading',{name:'EFT corrections'}).waitFor();
   await page.reload();
   assert.deepEqual({...booking()},{...original,show_id:destination});

@@ -1,5 +1,6 @@
 'use client';
 
+import {ShowField} from '../picker';
 import {useRef,useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {showDate,venues} from '../../lib/common';
@@ -62,12 +63,12 @@ export function Transfer({reference,show}:{reference:string;show:number}){
   return <section className={s.transfer}>
     {options?<form className={s.editor} aria-label="Move booking" onSubmit={move}>
       {options.shows.length?<label>Destination show
-        <select className="field" value={selected} required disabled={pending} onChange={e=>{
+        <ShowField className="field" value={selected} required disabled={pending} onChange={e=>{
           setSelected(e.target.value);setError('');key.current='';
         }}>
           <option value="">Choose a show</option>
-          {options.shows.map(d=><option key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}{d.restricted?' · Special event':''}</option>)}
-        </select></label>:<p>No eligible shows.</p>}
+          {options.shows.map(d=><option data-day={d.date} key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}{d.restricted?' · Special event':''}</option>)}
+        </ShowField></label>:<p>No eligible shows.</p>}
       {choice?.restricted&&<label key={'approval'+selected}>Management approval reason
         <input name="approval" required minLength={3} maxLength={500} disabled={pending} className="field"
           onChange={()=>{key.current='';setError('')}}/></label>}

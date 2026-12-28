@@ -1,5 +1,6 @@
 'use client';
 
+import {ShowField} from '../../picker';
 import {Extras} from './Extras';
 import {Customer} from './Customer';
 import type {StaffExtraChoice} from '../../../lib/staff-sale-extras';
@@ -108,13 +109,13 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
   }
   return <>
     <div className={s.tools}>
-      <select className="field" aria-label="Show" value={show.id} disabled={busy||uncertain}
+      <ShowField className="field" aria-label="Show" value={show.id} disabled={busy||uncertain}
         onChange={event=>{
           const id=Number(event.target.value);
           navigate(()=>router.replace('/bookings/new?show='+id));
         }}>
-        {choices.map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
-      </select>
+        {choices.map(item=><option data-day={item.date} key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
+      </ShowField>
       <Link href={'/complimentary?show='+show.id} className="secondary" prefetch={false}>Complimentary booking</Link>
     </div>
     {reauth?<div className={s.card}><h2>Confirm your identity</h2><Link className={s.link} href={login}>Sign in again to manage bookings</Link></div>:

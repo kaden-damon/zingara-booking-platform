@@ -1,4 +1,9 @@
-import c from './academy.module.css';
+import grid from '../settings/settings.module.css';
+import {SettingsModule} from '../settings/module';
+import {BookOpen,CalendarDays,ClipboardList,Ticket,Mail,Building2,Users,LayoutGrid,BadgeHelp,Wallet,ReceiptText,Undo2,ChartColumn,Star,FileCheck} from 'lucide-react';
+const icons={bookings:Ticket,communications:Mail,corporate:Building2,customers:Users,floor:LayoutGrid,'full-show-buyout':ClipboardList,
+  help:BadgeHelp,'payment-controls':Wallet,payments:ReceiptText,refunds:Undo2,analytics:ChartColumn,'table-plan':CalendarDays,
+  tickets:Ticket,reviews:Star,xero:FileCheck,'zone-full':BookOpen};
 import Link from 'next/link';
 import {getDefaultOpenQuickStartSections,type QuickStartSectionId} from '@/lib/quickStartGuide';
 import s from '../desk.module.css';
@@ -24,11 +29,13 @@ const guides:Record<QuickStartSectionId,[string,string,string?]>={
 
 export function QuickStart({sections}:{sections:QuickStartSectionId[]}){
   const open=getDefaultOpenQuickStartSections(sections);
-  return <div className={s.grid+' '+c.guides}>{sections.map(key=>{
+  return <div className={grid.modules}>{sections.map(key=>{
     const [title,copy,href]=guides[key];
-    return <details key={key} className={s.card} open={open.has(key)}>
-      <summary><b>{title}</b></summary><p>{copy}</p>
+    const Icon=icons[key];
+    return <SettingsModule key={key} title={title} symbol={<Icon aria-hidden/>} caption={open.has(key)?'Start here':undefined}
+      summary={<span>{copy.split('.')[0]}.</span>}>
+      <p>{copy}</p>
       {href&&<Link prefetch={false} className={s.link} href={href}>Open {title}</Link>}
-    </details>;
+    </SettingsModule>;
   })}</div>;
 }

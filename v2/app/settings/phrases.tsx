@@ -1,4 +1,5 @@
 'use client';
+import {ShowField,DateField} from '../picker';
 import {useRouter} from 'next/navigation';
 import {KeyRound} from 'lucide-react';
 import {SettingsModule} from './module';
@@ -73,11 +74,11 @@ export function Phrases({desk}:{desk:Desk}){
       <label>Applies to<select className="field" value={scope} onChange={e=>choose(e.target.value)}>
         <option value="date">Single day</option><option value="range">Date range</option><option value="show">Show override</option>
       </select></label>
-      {scope==='show'?<label>Show<select className="field" required name="showId" defaultValue={editing?.showId??''}>
-        <option value="">Select a show</option>{shows.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
-      </select></label>:<>
-        <label>{scope==='date'?'Date':'From date'}<input className="field" required name="startDate" type="date" defaultValue={editing?.startDate}/></label>
-        {scope==='range'&&<label>To date<input className="field" required name="endDate" type="date" defaultValue={editing?.endDate}/></label>}
+      {scope==='show'?<label>Show<ShowField className="field" required name="showId" defaultValue={editing?.showId??''}>
+        <option value="">Select a show</option>{shows.map(row=><option data-day={row.label.slice(0,10)} key={row.id} value={row.id}>{row.label}</option>)}
+      </ShowField></label>:<>
+        <label>{scope==='date'?'Date':'From date'}<DateField className="field" required name="startDate" type="date" defaultValue={editing?.startDate}/></label>
+        {scope==='range'&&<label>To date<DateField className="field" required name="endDate" type="date" defaultValue={editing?.endDate}/></label>}
         <label>From time (optional)<input className="field" type="time" name="startTime" defaultValue={editing?.startTime??''}/></label>
         <label>To time (optional)<input className="field" type="time" name="endTime" defaultValue={editing?.endTime??''}/></label>
       </>}

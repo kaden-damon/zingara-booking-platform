@@ -1,4 +1,7 @@
 'use client';
+import {Tags,TicketCheck,Clock3} from 'lucide-react';
+import {Surface} from '../surface';
+import {ShowField,DateField} from '../../picker';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useState,useTransition,type FormEvent} from 'react';
@@ -48,8 +51,18 @@ export function PromotionLibrary({data}:{data:PromotionDesk}){
       error&&<p className={s.error} role="alert">{error}</p>;
   const shows=data.shows.filter(row=>!location||row.venue===location);
   return <>
-    <div className={s.top}><h2>Promo Library</h2>
-      <button className="primary" disabled={busy} onClick={()=>open('new')}>New promo code</button></div>
+    <div className={c.modules}>
+      <Surface title="Promo Library" icon={<Tags aria-hidden/>} status={<small>{data.promotions.length} codes</small>}
+        action={      <button className="primary" disabled={busy} onClick={()=>open('new')}>New promo code</button>}>
+        {data.promotions.length?data.promotions.filter(p=>p.active).length+' enabled':'No promo codes.'}
+      </Surface>
+      <Surface title="Redemptions" icon={<TicketCheck aria-hidden/>} status={<small>All codes</small>}>
+        <strong>{data.promotions.reduce((n,p)=>n+p.redemptionCount,0)} redeemed</strong>
+      </Surface>
+      <Surface title="Reservations" icon={<Clock3 aria-hidden/>} status={<small>All codes</small>}>
+        <strong>{data.promotions.reduce((n,p)=>n+p.reserved,0)} held</strong>
+      </Surface>
+    </div>
     {form&&<Editor title={current?'Edit promo code':'New promo code'} busy={busy} onDismiss={()=>open(null)}>
     <form key={current?.id??'new'} className={s.form} onSubmit={submit} aria-label="Promotion">
       <div><h3>Code &amp; discount</h3>
@@ -62,14 +75,14 @@ export function PromotionLibrary({data}:{data:PromotionDesk}){
       </div></div>
       <div><h3>Availability</h3>
       <div className={s.grid}>
-        <label>Valid from (SAST)<input name="validFrom" className="field" type="datetime-local" defaultValue={current?.validFrom}/></label>
-        <label>Valid until (SAST)<input name="validUntil" className="field" type="datetime-local" defaultValue={current?.validUntil}/></label>
+        <label>Valid from (SAST)<DateField name="validFrom" className="field" type="datetime-local" defaultValue={current?.validFrom}/></label>
+        <label>Valid until (SAST)<DateField name="validUntil" className="field" type="datetime-local" defaultValue={current?.validUntil}/></label>
         <label>Venue<select className="field" value={location} onChange={e=>{choose(e.target.value);select('')}}>
           <option value="">All venues</option>{Object.entries(venues).map(([id,v])=><option key={id} value={id}>{v}</option>)}</select></label>
-        <label>Show<select className="field" value={show} onChange={e=>select(e.target.value)}>
+        <label>Show<ShowField className="field" value={show} onChange={e=>select(e.target.value)}>
           <option value="">All shows</option>
           {show&&!shows.some(s=>s.id===Number(show))&&<option value={show}>Show #{show}</option>}
-          {shows.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+          {shows.map(s=><option data-day={s.label.slice(0,10)} key={s.id} value={s.id}>{s.label}</option>)}</ShowField></label>
         <label>Usage limit<input name="usageLimit" className="field" type="number" min="1" step="1" placeholder="Unlimited" defaultValue={current?.usageLimit??''}/></label>
       </div></div>
       {!current&&<p className={s.sub}>New promo codes are saved disabled. Activate the code from the Promo Library after review.</p>}
@@ -80,8 +93,7 @@ export function PromotionLibrary({data}:{data:PromotionDesk}){
     </form></Editor>}
     {notice&&<p role="status" className={s.ok}>{notice}</p>}
     {!form&&feedback}
-    <div className={s.list+' '+c.library}>
-      {!data.promotions.length&&<p className={s.row}>No promo codes.</p>}
+    {!!data.promotions.length&&<div className={s.list+' '+c.library}>
       {data.promotions.map(p=><article key={p.id} className={s.row}>
         <div><div data-code><b>{p.code}</b> <span className={s.pill}>{p.status}</span></div>
           <small>{p.name} · {p.discountType==='percentage'?p.discountValue+'%':money(Math.round(p.discountValue*100))}
@@ -97,6 +109,6 @@ export function PromotionLibrary({data}:{data:PromotionDesk}){
             p.active?'Promo code disabled.':'Promo code activated.')}>{p.active?'Disable':'Activate'}</button>
         </div>
       </article>)}
-    </div>
+    </div>}
   </>;
 }

@@ -1,3 +1,7 @@
+import {CalendarDays,MapPin,Send,MessagesSquare} from 'lucide-react';
+import {SettingsModule} from '../../../settings/module';
+import grid from '../../../settings/settings.module.css';
+import {DateField} from '../../../picker';
 import c from '../../mail.module.css';
 import r from '../../../reports/reports.module.css';
 import Link from 'next/link';
@@ -46,7 +50,7 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
     </div>
     <form action={path} className={s.form+' '+r.filters}>
       <div className={s.tools}>
-        <input type="month" name="month" aria-label="Review month" defaultValue={report.month} required className="field"/>
+        <DateField type="month" name="month" aria-label="Review month" defaultValue={report.month} required className="field"/>
         <select name="venue" className="field" aria-label="Venue" defaultValue={report.venue}>
           <option value="all">All venues</option>{scope.map(v=><option value={v} key={v}>{venues[v as Venue]}</option>)}
         </select>
@@ -58,8 +62,10 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         </select>
       </div>
       <div className={s.actions}>
+        <div className={c.ratings}>
         {[5,4,3,2,1].map(n=><span className={c.stars} key={n}><input id={'star-'+n} type="checkbox" name="stars" value={n} defaultChecked={report.stars.includes(n)}/>
           <label htmlFor={'star-'+n}>{n} ★</label></span>)}
+        </div>
         <button className="secondary">Apply filters</button><Link href={path}>Clear</Link>
       </div>
     </form>
@@ -81,18 +87,27 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         {report[key].length?report[key].map(t=><p key={t.label}>{t.label} · {t.count} reviews</p>):<p>No theme repeated in at least two reviews.</p>}
       </div>)}
     </div>
-    <details className={s.list}><summary className={s.row}>Show breakdown</summary>
+    <div className={grid.modules}>
+    <SettingsModule title="Show breakdown" symbol={<CalendarDays aria-hidden/>} summary={<b>{detail.length} shows</b>}>
+      <div className={s.list}>
       {!detail.length&&<p className={s.row}>No reviews or invitations.</p>}
       {detail.map(row=><p className={s.row} key={row.id}>{showDate(row.date)} · {row.time} · {venues[row.venue]} · {row.reviewsReceived} reviews · {reviewScoreLabel(row.guestRating)} · {rate(row.responseRate)}</p>)}
-    </details>
-    <details className={s.list}><summary className={s.row}>Venue comparison</summary>
+      </div>
+    </SettingsModule>
+    <SettingsModule title="Venue comparison" symbol={<MapPin aria-hidden/>} summary={<b>{report.byVenue.filter(v=>scope.includes(v.venue)).length} venues</b>}>
+      <div className={s.list}>
       {report.byVenue.filter(v=>scope.includes(v.venue)).map(row=><p className={s.row} key={row.venue}>{venues[row.venue]} · {row.total} reviews · {reviewScoreLabel(row.average)} · {rate(row.responseRate)}</p>)}
-    </details>
-    <details className={s.list}><summary className={s.row}>Review invitation statistics</summary>
+      </div>
+    </SettingsModule>
+    <SettingsModule title="Review invitation statistics" symbol={<Send aria-hidden/>} summary={<b>{analytics.funnel.invitationCreated} invitations filed</b>}>
+      <div className={s.list}>
       <p className={s.row}>Attended {analytics.funnel.attended} · Automated invitations filed {analytics.funnel.invitationCreated} · Automated responses {analytics.kpis.automatedReviews} · Manual responses {analytics.kpis.manualReviews}</p>
       <p className={s.row}>Needs review {analytics.moderation.needsReview} · Published {analytics.moderation.published} · Not published {analytics.moderation.notPublished}</p>
-    </details>
-    <details className={s.list} id="feedback" open={!!params.page}><summary className={s.row}>Recent feedback and low-rated reviews</summary>
+      </div>
+    </SettingsModule>
+    <SettingsModule title="Recent feedback" key={page} symbol={<MessagesSquare aria-hidden/>} fragment="feedback" initialOpen={!!params.page}
+      summary={<b>{reviews.filter(r=>r.rating<=3).length} low-rated reviews</b>}>
+      <div className={s.list} id="feedback">
       <p className={s.row}>Low ratings · {reviews.filter(r=>r.rating<=3).length}</p>
       {reviews.slice((page-1)*10,page*10).map(r=><div key={r.id} className={s.row}>
         <p>{r.rating} ★ · {venues[r.venue]} · {showDate(r.performanceDate)}</p><p>{r.reviewText}</p>
@@ -102,6 +117,8 @@ export default async function Report({searchParams}:{searchParams:Promise<Record
         <span>{page} of {pages}</span>
         {page<pages&&<Link href={path+'?'+query+'&page='+(page+1)+'#feedback'}>Next</Link>}
       </div>}
-    </details>
+      </div>
+    </SettingsModule>
+    </div>
   </div>
 }

@@ -1,5 +1,8 @@
 'use client';
 
+import {EditorAction} from '../settings/editor';
+import {ClipboardPenLine} from 'lucide-react';
+import {DateField} from '../picker';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useRef,useState,useTransition} from 'react';
@@ -98,7 +101,7 @@ export function RecordTraining({people,me,previous,today}:{people:Academy['peopl
   const [message,setMessage]=useState('');
   const allowed=people.find(p=>p.id===subject)?.venues??[];
   if(!allowed.length)return null;
-  return <details className={s.card+' '+c.record}><summary><b>{previous?'Correct record':'Record training'}</b></summary>
+  return <EditorAction title={previous?'Correct record':'Record training'} busy={busy} icon={<ClipboardPenLine size={15} aria-hidden/>}>
     <form className={s.form} onSubmit={e=>{
       e.preventDefault();setMessage('');
       const form=e.currentTarget;
@@ -122,7 +125,7 @@ export function RecordTraining({people,me,previous,today}:{people:Academy['peopl
       </div>
       <label>Training topic<input className="field" name="title" minLength={3} maxLength={160} defaultValue={previous?.title} required/></label>
       <div className={s.tools}>
-        <label>Training date<input className="field" type="date" name="date" defaultValue={previous?.date??today} required/></label>
+        <label>Training date<DateField className="field" type="date" name="date" defaultValue={previous?.date??today} required/></label>
         <label>Start time<input className="field" type="time" name="start" defaultValue={previous?.start} required/></label>
         <label>Minutes<input className="field" type="number" name="minutes" min={1} max={1440} defaultValue={previous?.minutes} required/></label>
       </div>
@@ -133,7 +136,7 @@ export function RecordTraining({people,me,previous,today}:{people:Academy['peopl
       <button className="primary" disabled={busy}>{previous?'Save correction':'Save training'}</button>
       {message&&<p role="status">{message}</p>}{alert}
     </form>
-  </details>;
+  </EditorAction>;
 }
 
 export function Respond({id}:{id:string}){

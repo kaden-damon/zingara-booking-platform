@@ -1,4 +1,5 @@
 'use client';
+import {DateField} from '../picker';
 import {useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {CalendarClock,TicketPercent} from 'lucide-react';
@@ -49,7 +50,7 @@ export function VenueForm({initial}:{initial:ReturnType<typeof venueSales>}){
     busy={busy} onDismiss={clear}>
     <form aria-label={venues[initial.venue]} className={s.form} onSubmit={submit} onChange={clear}>
     <label><span><input name="enabled" type="checkbox" defaultChecked={initial.enabled}/> Online bookings</span></label>
-    <label>Open from (SAST)<input aria-describedby={initial.venue+'-hint'} name="opensAt" className="field" type="datetime-local" defaultValue={initial.opensAt}/></label>
+    <label>Open from (SAST)<DateField aria-describedby={initial.venue+'-hint'} name="opensAt" className="field" type="datetime-local" defaultValue={initial.opensAt}/></label>
     <p id={initial.venue+'-hint'} className={s.sub}>Leave blank to open immediately when enabled.</p>
     <label><span><input name="sameDay" type="checkbox" defaultChecked={initial.sameDay}/> Close on the day of the show</span></label>
     <label>Cutoff time (SAST)<input type="time" name="cutoff" className="field" required defaultValue={initial.cutoff}/></label>

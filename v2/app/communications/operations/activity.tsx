@@ -1,6 +1,10 @@
 'use client';
 
 import {useState} from 'react';
+import {Bell,History,CheckCheck} from 'lucide-react';
+import {SettingsModule} from '../../settings/module';
+import {Surface} from '../../settings/surface';
+import grid from '../../settings/settings.module.css';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {venues} from '../../../lib/common';
@@ -10,10 +14,11 @@ import s from '../../desk.module.css';
 type Activity=NonNullable<ReturnType<typeof activityDesk>>;
 export function ActivityCentre({value}:{value:Activity}){
   const router=useRouter();
+  const [origin,source]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   async function save(action:string,change:Record<string,unknown>){
     if(busy)return;
-    setBusy(true);setError('');
+    source(action);setBusy(true);setError('');
     try{
       const response=await fetch('/api/communications/staff',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action,...change})});
@@ -21,13 +26,16 @@ export function ActivityCentre({value}:{value:Activity}){
     }catch{setError('Check your notifications before retrying.')}
     finally{router.refresh();setBusy(false)}
   }
-  return <section className={s.list} aria-label="Activity">
-    <div className={s.row}>
-      <h2>Notifications · {value.unread} unread</h2>
-      <button className="secondary" disabled={busy||!value.unread} onClick={()=>save('mark-all-read',{version:value.version})}>Mark all read</button>
-    </div>
-    <details className={s.row}>
-      <summary>My notification preferences</summary>
+  const feedback=error&&<p role="alert" className={s.error}>{error}</p>;
+  return <section className={grid.modules} aria-label="Activity">
+    <Surface title="Notifications" icon={<CheckCheck aria-hidden/>} status={<small>{value.unread} unread</small>}
+      action={<button className="secondary" disabled={busy||!value.unread} onClick={()=>save('mark-all-read',{version:value.version})}>Mark all read</button>}>
+      {origin==='mark-all-read'&&feedback}
+    </Surface>
+    <SettingsModule title="My notification preferences" icon={Bell} busy={busy} onDismiss={()=>setError('')}
+      summary={<b>{value.preferences.filter(item=>item.enabled).length} of {value.preferences.length} enabled</b>}>
+      {origin==='activity-preference'&&feedback}
+      <div className={s.list}>
       {value.preferences.map(item=><div className={s.row} key={item.topic}>
         <b>{item.label}</b>
         <button className="secondary" role="switch" aria-label={item.label} aria-checked={item.enabled} disabled={busy}
@@ -35,11 +43,13 @@ export function ActivityCentre({value}:{value:Activity}){
           {item.enabled?'On':'Off'}
         </button>
       </div>)}
-    </details>
-    {error&&<p role="alert" className={s.error}>{error}</p>}
-    {!value.items.length&&<p className={s.row}>No activity.</p>}
-    <details className={s.row}>
-      <summary>Recent activity · {value.items.length}</summary>
+      </div>
+    </SettingsModule>
+    <SettingsModule title="Recent activity" icon={History} busy={busy} onDismiss={()=>setError('')}
+      summary={<b>{value.items.length} events</b>}>
+      {origin==='mark-read'&&feedback}
+      {!value.items.length&&<p>No activity.</p>}
+      <div className={s.list}>
       {value.items.map(item=><div className={s.row} key={item.id}>
         <div>
           <b>{item.title}</b>
@@ -48,6 +58,7 @@ export function ActivityCentre({value}:{value:Activity}){
         </div>
         {!item.read&&<button className="secondary" disabled={busy} onClick={()=>save('mark-read',{id:item.id})}>Mark read</button>}
       </div>)}
-    </details>
+      </div>
+    </SettingsModule>
   </section>
 }

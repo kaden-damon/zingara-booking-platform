@@ -1,4 +1,5 @@
 'use client';
+import {ShowField} from '../../picker';
 import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -64,10 +65,10 @@ export function Composer({manage,versions,venues:scope,shows,resendVenues}:Optio
         }}>
           {scope.map(id=><option value={id} key={id}>{venues[id]}</option>)}
         </select></label>
-        {broadcast?<><label>Show<select className="field" name="show" onChange={clear} required defaultValue="">
+        {broadcast?<><label>Show<ShowField className="field" name="show" onChange={clear} required defaultValue="">
           <option value="">Choose a show</option>
-          {shows.filter(item=>item.venue===venue).map(item=><option key={item.id} value={item.id}>{showDate(item.date)} · {item.time}</option>)}
-        </select></label>
+          {shows.filter(item=>item.venue===venue).map(item=><option data-day={item.date} key={item.id} value={item.id}>{showDate(item.date)} · {item.time}</option>)}
+        </ShowField></label>
         <label>Channel<select className="field" name="channel" onChange={clear}>
           <option value="email">Email</option><option value="push">Push</option><option value="sms">SMS</option>
         </select></label></>:<>

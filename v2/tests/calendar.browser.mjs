@@ -79,9 +79,9 @@ export async function calendarCheck(page){
     .find(t=>!planned.performances.some(s=>s.date===dateIso&&s.time===t));
   assert.ok(time);
   const edit=async title=>{
-    const heading=page.locator('summary').filter({hasText:title});
+    const heading=page.getByRole('button',{name:title,exact:true});
     await heading.click();
-    return heading.locator('..');
+    return page.getByRole('dialog',{name:title});
   };
   const save=async panel=>{
     await panel.getByRole('button',{name:'Review changes'}).click();
@@ -125,6 +125,7 @@ export async function calendarCheck(page){
   const viewed=await edit('Prices and payment policy');
   assert.equal(await viewed.getByRole('combobox',{name:'Payment policy',exact:true}).inputValue(),'full-payment-only');
   assert.equal(await viewed.getByLabel('Golden Circle (R)').inputValue(),'1717.95');
+  await page.keyboard.press('Escape');
   const exportResponse=page.waitForResponse(r=>r.url().endsWith('/api/calendar/table-plan')&&r.request().method()==='POST');
   const pendingFile=page.waitForEvent('download');
   await selected.getByRole('button',{name:'Table plan (XLSX)',exact:true}).click();

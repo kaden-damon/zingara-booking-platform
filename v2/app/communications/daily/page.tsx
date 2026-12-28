@@ -1,3 +1,6 @@
+import grid from '../../settings/settings.module.css';
+import {SettingsModule} from '../../settings/module';
+import {CalendarClock,Inbox,UsersRound} from 'lucide-react';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../lib/auth';
@@ -15,10 +18,13 @@ export default async function Daily(){
     <div className={s.top}>
       <div><p className="eyebrow">{enabled?time+' SAST':'Schedule off'}</p><h1>Daily Booking Review</h1></div>
     </div>
-    <div className={s.grid}>
+    <div className={grid.modules}>
+      <SettingsModule title="Daily preferences" caption={subscription.enabled?"Subscribed":"Paused"} symbol={<CalendarClock aria-hidden/>}
+        summary={<><b>{enabled?time+' SAST':'Schedule off'}</b><span>{settings?'Schedule and my subscription':'My subscription'}</span></>}>
       <DailySettings settings={settings} subscription={subscription}/>
-      <section className={s.card}>
-        <h2>My reviews</h2>
+      </SettingsModule>
+      <SettingsModule title="My reviews" symbol={<Inbox aria-hidden/>}
+        summary={<><b>{history.length} filed</b><span>{history[0]?showDate(history[0].day):'No booking reviews yet'}</span></>}>
         {!history.length&&<p>No booking reviews filed.</p>}
         {history.map(entry=><details key={entry.day}>
           <summary>{entry.subject} · {showDate(entry.day)}</summary>
@@ -31,15 +37,16 @@ export default async function Daily(){
             </div>
           </div>)}
         </details>)}
-      </section>
-    </div>
-    {settings&&<details className={s.list}>
-      <summary className={s.row}>Preview · {preview.filter(r=>r.enabled).length} subscribed staff</summary>
+      </SettingsModule>
+    {settings&&<SettingsModule title="Preview" symbol={<UsersRound aria-hidden/>}
+      summary={<><b>{preview.filter(r=>r.enabled).length} subscribed staff</b><span>Bookings by team member</span></>}>
+      <div className={s.list}>
       <p className={s.row}>Only bookings with verified staff creation records are included.</p>
       {preview.map(item=><div key={item.id} className={s.row}>
         <b>{item.name}</b>
         <span>{item.enabled?'Subscribed':'Paused'} · {item.bookings} bookings · {item.guests} guests · {item.attention} need attention</span>
       </div>)}
-    </details>}
+    </div></SettingsModule>}
+    </div>
   </div>
 }

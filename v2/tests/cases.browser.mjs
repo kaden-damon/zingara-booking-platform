@@ -69,6 +69,8 @@ export async function caseCheck(page,qa){
   const result=await page.goto('/settings#scam-access');
   assert.equal(result.headers()['x-z2-qa'],'1');
   const box=page.getByRole('checkbox',{name:'Preview Access · Owner'});
+  const grants=actor=>actor.getByRole('button',{name:'Preview access',exact:true}).click();
+  await grants(page);
   await box.waitFor();
   if(!await box.isChecked()){
     assert.equal((await post(page,{action:'list'})).status(),403);
@@ -76,9 +78,11 @@ export async function caseCheck(page,qa){
     await box.click();
     assert.equal((await change).status(),200);
     await page.reload();
+    await grants(page);
   }
   assert.ok(await box.isChecked());
   assert.ok(await box.isDisabled());
+  await page.keyboard.press('Escape');
   assert.equal((await post(page,{action:'list',dataset:'live'})).status(),403);
   assert.equal((await post(page,{action:'grant',target:'owner',granted:false,version:2,revision:1})).status(),403);
   assert.equal((await post(page,{action:'list'},root+'?dataset=live')).status(),403);
@@ -207,6 +211,7 @@ async function reviewerAccess(owner,qa,id,evidence){
     await staffMaintenanceCheck(owner,page,'guest');
     await owner.goto('/settings#scam-access');
     const toggle=async()=>{
+      await owner.getByRole('button',{name:'Preview access',exact:true}).click();
       const saved=owner.waitForResponse(r=>r.url()===origin+root&&r.request().method()==='POST');
       await owner.getByRole('checkbox',{name:'Preview Access · '+target}).click();
       assert.equal((await saved).status(),200);

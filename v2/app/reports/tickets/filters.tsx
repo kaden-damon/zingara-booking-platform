@@ -1,5 +1,6 @@
 'use client';
 
+import {ShowField,DateField} from '../../picker';
 import {FilterPanel} from '../../filter-panel';
 import {useState,type ReactNode} from 'react';
 import type {TicketSalesReport,TicketSalesFilters} from '@/lib/ticketSalesReport';
@@ -30,9 +31,9 @@ export function SalesFilters({permitted,filters,performances,ranges,pageSize,chi
               onClick={()=>setDraft(d=>({...d,...days}))}>{label}</button>)}
         </div>
         <div className={s.tools}>
-          <label>From<input type="date" name="from" className="field" required value={draft.from}
+          <label>From<DateField type="date" name="from" className="field" required value={draft.from}
             onChange={e=>update('from',e.target.value)}/></label>
-          <label>To<input type="date" name="to" className="field" required value={draft.to}
+          <label>To<DateField type="date" name="to" className="field" required value={draft.to}
             onChange={e=>update('to',e.target.value)}/></label>
           <label>Venue<select className="field" name="venue" value={draft.venue} onChange={e=>update('venue',e.target.value)}>
             {permitted.length>1&&<option value="all">All venues</option>}
@@ -48,11 +49,11 @@ export function SalesFilters({permitted,filters,performances,ranges,pageSize,chi
           </select></label>
         </div>
         <div className={s.tools}>
-          <label>Show<select className="field" name="performanceId" value={draft.performanceId} onChange={e=>update('performanceId',e.target.value)}>
+          <label>Show<ShowField className="field" name="performanceId" value={draft.performanceId} onChange={e=>update('performanceId',e.target.value)}>
             <option value="">All shows</option>
             {draft.performanceId&&!options.some(p=>p.id===draft.performanceId)&&<option value={draft.performanceId}>No sales in this range</option>}
-            {options.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
-          </select></label>
+            {options.map(p=><option data-day={p.date} key={p.id} value={p.id}>{p.label}</option>)}
+          </ShowField></label>
           {pageSize!==25&&<input name="pageSize" type="hidden" value={pageSize}/>}
           <button className="primary" type="submit">Generate Report</button>
         </div>

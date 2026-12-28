@@ -1,5 +1,8 @@
 'use client';
 
+import {FileUp,Files} from 'lucide-react';
+import {Surface} from '../../settings/surface';
+import grid from '../../settings/settings.module.css';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useRef,useState,useTransition,useEffect,type FormEvent} from 'react';
@@ -79,16 +82,21 @@ export function History({data}:{data:ReconciliationDesk}){
       <div className={s.actions+' '+c.venueTabs}>{allowed.map(location=><Link key={location} className="secondary"
         aria-current={location===venue?'page':undefined} href={'/payments/reconciliation?venue='+location}>{venues[location]}</Link>)}</div>
     </div>
-    <section className={s.card}>
-      <div className={s.bar}><h2>PayFast history</h2>
-        <a className={s.link} href={endpoint+'?sample=1&venue='+venue} download>Download fictional CSV</a></div>
-      <p className={s.sub}>Review up to 500 transactions in a 64 KiB CSV. Findings leave bookings and payments unchanged.</p>
+    <div className={grid.modules}>
+    <Surface title="PayFast history" icon={<FileUp aria-hidden/>} status={<small>CSV · 64 KiB</small>}>
+
       <form className={s.form+' '+c.upload} onSubmit={e=>submit(e,'import')}>
         <label>Source file<input className="field" type="file" name="file" accept=".csv,text/csv" required/></label>
         <label><span><input type="checkbox" name="fictional" required/> This file contains fictional transactions only.</span></label>
         <div className={s.actions}><button className="primary" disabled={busy||pending}>Review file</button></div>
       </form>
-    </section>
+    </Surface>
+    <Surface title="Source files" icon={<Files aria-hidden/>} status={<small>{files.length} files</small>}
+      action={<a className={s.link} href={endpoint+'?sample=1&venue='+venue} download>Download fictional CSV</a>}>
+      {!selected&&<p>No source files for this venue.</p>}
+      Review up to 500 transactions per file. Findings leave bookings and payments unchanged.
+    </Surface>
+    </div>
     {error&&<p role="alert" className={s.error}>{error}</p>}
     {notice&&<p role="status" className={s.ok}>{notice}</p>}
     {selected?<>
@@ -149,6 +157,6 @@ export function History({data}:{data:ReconciliationDesk}){
         {active.reviews.map(h=><div key={h.id}><p>{h.note}</p><small className={s.sub}>{h.actor} · {h.created} UTC · {h.decision}</small></div>)}
       </aside>}
       </div>
-    </>:<p>No source files for this venue.</p>}
+    </>:null}
   </div>;
 }

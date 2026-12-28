@@ -30,6 +30,8 @@ export async function compCheck(page,qa){
   };
   await main.getByRole('heading',{name:'Complimentary bookings'}).waitFor();
   assert.equal(await main.getByText('Sign in again to manage bookings').count(),0,'Requires fresh sign-in');
+  const add=()=>main.getByRole('button',{name:'New booking',exact:true}).click();
+  await add();
   assert.equal(await main.getByText('This show is unavailable for new bookings.').count(),0,'Not eligible');
   await main.locator('select[name=category]').selectOption('media');
   await main.locator('select[name=zone]').selectOption('golden-circle');
@@ -61,6 +63,7 @@ export async function compCheck(page,qa){
   await page.reload();
   await card.getByText('cancelled',{exact:true}).waitFor();
   assert.equal(await card.getByRole('button').count(),0);
+  await add();
   await main.locator('select[name=category]').selectOption('media');
   await main.locator('select[name=zone]').selectOption('golden-circle');
   await main.getByLabel('Guests',{exact:true}).fill('3');

@@ -1,3 +1,5 @@
+import {EditorAction} from '../../settings/editor';
+import {Info} from 'lucide-react';
 import r from '../reports.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
@@ -53,11 +55,11 @@ export default async function Daily({searchParams}:{searchParams:Promise<Record<
         ['Checkout gross',cash(payments.providerGross)]]}/>
       <p className={s.sub}>{payments.paymentsReceivedOnReportDate} receipts across all local bookings that day.
         {' '}{payments.olderBookingPaymentsReceived} on older bookings ({cash(payments.olderBookingPaymentsReceivedValue)}).</p>
-      <details className={s.card}><summary>Coverage and exclusions</summary>
+      <EditorAction title="Coverage and exclusions" compact icon={<Info size={15} aria-hidden/>}>
         <p>{operations.tickets} ticket records · {operations.queued} local queue entries. Wallet registrations and external delivery are unavailable.</p>
         <p>{excluded.checkoutResidues} archived checkouts · {excluded.synthetic} test entries · {excluded.otherActivity} other bookings excluded.</p>
         <p>Each local checkout creates a customer record. EFT uses the recorded receipt day. No live settlement or refund data is included.</p>
-      </details>
+      </EditorAction>
     </Filters>
   </div>;
 }

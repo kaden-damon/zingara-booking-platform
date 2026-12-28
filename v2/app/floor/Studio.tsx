@@ -1,4 +1,5 @@
 'use client';
+import {ShowField} from '../picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -257,9 +258,9 @@ export default function Studio({initial,shows,staff,reference}:{initial:Plan;sho
         }}>
           {Object.entries(venues).filter(([id])=>shows.some(s=>s.venue===id)).map(([id,name])=><option key={id} value={id}>{name}</option>)}
         </select>
-        <select aria-label="Show" disabled={saving||!!panel} value={performance.id} onChange={e=>switchShow(+e.target.value)}>
-          {shows.filter(s=>s.venue===performance.venue).map(s=><option value={s.id} key={s.id}>{showDate(s.date)} · {s.time}{s.buyout?' · Buyout':''}</option>)}
-        </select>
+        <ShowField aria-label="Show" disabled={saving||!!panel} value={performance.id} onChange={e=>switchShow(+e.target.value)}>
+          {shows.filter(s=>s.venue===performance.venue).map(s=><option data-day={s.date} value={s.id} key={s.id}>{showDate(s.date)} · {s.time}{s.buyout?' · Buyout':''}</option>)}
+        </ShowField>
       </div>
       <div className={style.actions}>
         <span role="status">{conflict?'Review changes':saving?'Saving…':changes.length?'Unsaved':'Saved'}</span>

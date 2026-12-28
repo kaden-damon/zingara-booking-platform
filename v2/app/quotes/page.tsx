@@ -1,4 +1,5 @@
-import {FileText} from 'lucide-react';
+import {EditorAction} from '../settings/editor';
+import {Bell,FilePenLine,FileText} from 'lucide-react';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requestAccess,AuthError,signInPath} from '../../lib/auth';
@@ -32,16 +33,18 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Corporate</p><h1>Quotations</h1></div>
       <div className={s.actions}>
+        {notifications.length>0&&<EditorAction title={'Sales notifications · '+notifications.length} icon={<Bell size={15} aria-hidden/>}>
+          {notifications.map(item=><article key={item.ref+'-'+item.version+'-'+item.createdAt}>
+            <h3>{item.subject}</h3><p className={s.copy}>{item.message}</p>
+            <Link href={'/quotes?ref='+item.ref} prefetch={false} className={s.link}>Open {item.ref}</Link>
+          </article>)}
+        </EditorAction>}
         {ref!==undefined&&<Link className="secondary" href={'/quotes?page='+returnPage} prefetch={false}>All quotations</Link>}
         {canStaff(access.user,'waitlist:manage')&&<Link className="secondary" href={'/enquiries?kind=corporate'+(current?'&q='+current.ref:'')} prefetch={false}>Enquiries</Link>}
       </div>
     </div>
     <p className={s.sub}>Private previews appear in My bookings. Email, banking documents and accounting submissions are off.</p>
-    {notifications.length>0&&<section className={s.card}><h2>Sales notifications</h2>
-      {notifications.map(item=><details key={item.ref+'-'+item.version+'-'+item.createdAt}>
-        <summary>{item.subject}</summary><p className={s.copy}>{item.message}</p>
-        <Link href={'/quotes?ref='+item.ref} prefetch={false} className={s.link}>Open {item.ref}</Link>
-      </details>)}</section>}
+
     {current?<><article className={s.card}>
       <div className={s.top}><h2>{current.company}</h2><span className={s.pill}>{current.ref}</span></div>
       <p>{venues[current.venue]} · {showDate(current.date)} · {current.time} · {current.guests} guests · {current.section}</p>
@@ -53,10 +56,9 @@ export default async function Quotes({searchParams}:{searchParams:Promise<Record
       {desk.acceptance&&<section className={s.card}><h2>Accepted by {desk.acceptance.acceptedBy}</h2>
         <p className={s.copy}>{desk.acceptance.evidence}</p><small>Recorded by {desk.acceptance.recorder}</small></section>}
       {current.open&&!latest&&current.version===0&&<QuoteEditor key={current.ref} enquiry={current} today={todaySA()}/>}
-      {current.open&&latest&&latest.status!=='accepted'&&<details key={current.ref+latest.version} className={w.disclosure}>
-        <summary>Revise quotation</summary>
+      {current.open&&latest&&latest.status!=='accepted'&&<EditorAction key={current.ref+latest.version} title="Revise quotation" icon={<FilePenLine size={15} aria-hidden/>}>
         <QuoteEditor enquiry={current} previous={latest} today={todaySA()}/>
-      </details>}
+      </EditorAction>}
       {history.filter(q=>q!==latest).map(q=><details key={q.version} className={w.disclosure}><summary>Version {q.version} · {q.status}</summary><Quotation quote={q}/></details>)}
     </>:ref!==undefined?<p role="alert">Enquiry unavailable.</p>:<>
       {!!enquiries.length&&<div className={s.list}>

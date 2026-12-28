@@ -63,7 +63,7 @@ export async function operationalNoticesCheck(page){
   assert.equal(await days.inputValue(),prior);
   await page.keyboard.press('Escape');
   const feed=main.getByRole('region',{name:'Activity'});
-  const preferences=feed.locator('summary').filter({hasText:'My notification preferences'});
+  const preferences=feed.getByRole('button',{name:'My notification preferences',exact:true});
   await preferences.click();
   const newBookings=feed.getByRole('switch',{name:'New Bookings'});
   const original=await newBookings.getAttribute('aria-checked');

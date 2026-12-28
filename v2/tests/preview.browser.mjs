@@ -208,6 +208,7 @@ try{
     if(task==='corporate')await (await import('./corporate-office.browser.mjs')).corporateOfficeCheck(page,qa);
     if(task==='balance')await (await import('./balance.browser.mjs')).balanceCheck(page,qa);
     if(task==='floor-inventory')await (await import('./floor-inventory.browser.mjs')).floorInventoryCheck(page);
+    if(task==='pickers')await (await import('./pickers.browser.mjs')).pickerCheck(page);
     if(task==='calendar')console.log('Calendar',await (await import('./calendar.browser.mjs')).calendarCheck(page));
     if(task==='cases')await (await import('./cases.browser.mjs')).caseCheck(page,qa);
     if(task==='verification'){
@@ -289,7 +290,7 @@ try{
       await page.locator('textarea').fill('Calendar and seating review');
       await page.getByRole('button',{name:'Submit feedback'}).click();
       await page.getByText('Feedback received').waitFor();
-      await page.goto('/operations');await page.getByText('Calendar and seating review').first().waitFor();
+      await page.goto('/operations');await page.getByRole('button',{name:'Management feedback'}).click();await page.getByText('Calendar and seating review').first().waitFor();
       if(qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='verification_grants'").get()&&qa.prepare("SELECT granted FROM verification_grants WHERE actor='owner'").get()?.granted)Object.assign(views,{verify:'/verification',intake:'/report-a-scam',cases:'/scam-reports'});
       for(const [w,h] of [[390,844],[820,1000]]){
         await page.setViewportSize({width:w,height:h});

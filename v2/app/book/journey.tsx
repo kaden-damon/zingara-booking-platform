@@ -1,5 +1,7 @@
 'use client';
 
+import {CalendarGrid} from '../calendar-grid';
+import {calendarDate} from '../calendar-days';
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import PublicBookingCountdown from '@/app/PublicBookingCountdown';
@@ -32,17 +34,14 @@ async function post<T>(payload: unknown):Promise<T> {
   return result;
 }
 
-function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Performance[];secretGuestList:boolean;choose:(show:Performance,secret?:boolean)=>void;initial?:string;schedule:string[][]}) {
+function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today:string;shows:Performance[];secretGuestList:boolean;choose:(show:Performance,secret?:boolean)=>void;initial?:string;openings:GuestInfo['venues']}) {
   const months = Array.from(new Set(shows.map(show => show.date.slice(0,7))));
   const [selectedMonth,setMonth] = useState(initial?.slice(0,7) ?? months[0]);
   const [selected,setSelected] = useState(initial ?? '');
   const month = months.includes(selectedMonth) ? selectedMonth : months[0];
   if (!month) return <div className={s.empty}><CalendarDays size={25} aria-hidden/><p>No upcoming shows available.</p></div>;
   const index = months.indexOf(month);
-  const [year,number] = month.split('-').map(Number);
-  const first = new Date(Date.UTC(year,number-1,1));
-  const offset = (first.getUTCDay() + 6) % 7;
-  const days = new Date(Date.UTC(year,number,0)).getUTCDate();
+  const first = calendarDate(month+'-01');
   const active = shows.filter(show => show.date.startsWith(month) && (show.bookable || isSoldOut(show)));
   const date = active.some(show => show.date === selected) ? selected : active.find(show => show.bookable)?.date ?? active[0]?.date;
   return <>
@@ -52,24 +51,23 @@ function DatePicker({shows,choose,initial,schedule,secretGuestList}:{shows:Perfo
       <button type="button" aria-label="Next month" disabled={index===months.length-1} onClick={() => setMonth(months[index+1])}><ChevronRight size={17}/></button>
     </div>
     <div className={s.calendar}>
-      {['Mo','Tu','We','Th','Fr','Sa','Su'].map(day => <span key={day}>{day}</span>)}
-      {Array.from({length:days},(_,i) => {
-        const value = month + '-' + String(i+1).padStart(2,'0');
+      <CalendarGrid month={month} monday>{(value,i) => {
         const dayShows = active.filter(show => show.date === value);
         const signal=dateSignal(dayShows);
         return <button type="button" key={value} data-date={value} disabled={!dayShows.length}
-          style={i===0 ? {gridColumnStart:offset+1} : undefined} aria-pressed={value===date}
+          aria-current={value===today?'date':undefined} aria-pressed={value===date}
           data-availability={signal} aria-label={showDate(value)+', '+signal.replace('-',' ')}
           onClick={() => setSelected(value)}>{i+1}</button>;
-      })}
+      }}</CalendarGrid>
     </div>
     <div aria-live="polite" className={s.list}>
       {!date && <p className={s.empty}>No shows available this month.</p>}
       {active.filter(show => show.date===date).map(show => {
         const sold = isSoldOut(show);
         const signal=dateSignal([show]);
+        const {schedule}=openings[show.venue];
         return <Fragment key={show.id}><button type="button" data-show-id={show.id} className={s.choice} onClick={() => choose(show)}>
-          <span><b className="nowrap">{showDate(show.date)}</b>
+          <span><b>{venues[show.venue]} · {show.time.slice(0,5)}</b><small>{showDate(show.date)}</small>
             {schedule.filter(([label])=>label==='Grounds Open'||label==='Show Starts').map(([label,value])=><small key={label}>{label} · {value}</small>)}
             <small data-availability={signal}>{sold?'Sold out':<>
               {signal==='limited'?'Limited availability':'The Royal Countess'}
@@ -369,6 +367,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
   const router = useRouter();
   const funnel=useBookingFunnel(funnelVersion,initial);
   const [step,setStep] = useState(0);
+  const [both,showBoth]=useState(!initial&&!Object.values(info.venues).some(v=>v.sales));
   const [draft,set] = useState<GuestDraft>({
     showId:0, venue:initial??'cape-town', zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
     requests:'',company:'',callback:false,attending:'',meals:{},consent:false,ageVersion:info.policy.version,
@@ -387,13 +386,14 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
       else {
         const venue=localStorage.getItem(preference);
         if (venue==='cape-town' || venue==='johannesburg') queueMicrotask(()=>{
-          if (active) set(current=>current.showId?current:{...current,venue});
+          if (active){showBoth(false);set(current=>current.showId?current:{...current,venue});}
         });
       }
     } catch { /* Venue selection remains usable without preference storage. */ }
     return ()=>{active=false;};
   },[initial,preference]);
   function chooseVenue(venue:Venue) {
+    showBoth(false);
     try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
     window.history.replaceState(null,'','/book?venue='+venue);
     update({venue,showId:0,kind:'booking',secret:false,corporate:undefined,zone:'',meals:{},promoCode:'',consent:false});
@@ -439,6 +439,10 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
   },[recover]);
   const heading = useRef<HTMLHeadingElement>(null);
   const data = info.venues[draft.venue];
+  const openVenues=Object.values(info.venues).filter(v=>!v.sales);
+  const combined=both&&openVenues.length>1;
+  const availableShows=step===0&&combined?openVenues.flatMap(v=>v.shows)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)):data.shows;
   const show = data.shows.find(item => item.id===draft.showId);
   const group = draft.kind==='corporate';
   const alternative = data.shows.find(option => option.bookable && !option.twoLimit &&
@@ -458,6 +462,7 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
     requestAnimationFrame(() => heading.current?.focus({preventScroll:false}));
   }
   function choose(show:Performance,secret=false) {
+    if(combined&&show.venue!==draft.venue)chooseVenue(show.venue);
     if(!secret&&!isSoldOut(show)&&draft.guests<info.corporateThreshold)
       funnel('show_selected',show.venue,String(show.id));
     if (draft.showId===show.id && isSoldOut(show)===waitingList && !!draft.secret===secret) {
@@ -581,10 +586,14 @@ export function Journey({info,initial,scope,brands,agreement,maintenance,funnelV
       <h1 tabIndex={-1} ref={heading}>{step===0?'Step Into Zingara':step===1?'Choose your seats':step===2 ?
         draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
-        <div className={s.tabs} role="group" aria-label="Venue">{(Object.keys(venues) as Venue[]).map(venue =>
-          <button aria-pressed={draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
+        <div className={s.tabs} role="group" aria-label="Venue">
+          {openVenues.length>1&&<button aria-pressed={combined} onClick={()=>showBoth(true)}>Both venues</button>}
+          {(Object.keys(venues) as Venue[]).map(venue =>
+          <button aria-pressed={!combined&&draft.venue===venue} key={venue} onClick={() => chooseVenue(venue)}>{venues[venue]}</button>)}</div>
         {data.sales && <p>{data.sales}</p>}
-        {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue} shows={data.shows} schedule={data.schedule} initial={show?.date} choose={choose}/>}
+        {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={combined?'both':draft.venue}
+          today={new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Johannesburg'}).format(info.observed)}
+          shows={availableShows} openings={info.venues} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
           <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another show'}</p>

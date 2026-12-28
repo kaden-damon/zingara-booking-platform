@@ -71,7 +71,7 @@
 .label .code { font-variant-numeric:tabular-nums; letter-spacing:.42em; font-weight:650; text-align:center; font-size:1.2rem; }
 .submit,.form :global(.secondary) {border-radius:var(--radius)}
 .submit { margin-top:.4rem; min-height:48px; justify-content:center; display:flex; align-items:center; gap:.5rem; }
-.error { display:flex;align-items:flex-start;gap:9px;padding:12px 14px;color:var(--ink);background:var(--panel);border-left:3px solid var(--danger);font-size:.875rem;border-radius:12px;overflow-wrap:anywhere; }
+.error { display:flex;align-items:flex-start;gap:9px;padding:12px 14px;color:var(--ink);background:var(--mark-danger) var(--panel);font-size:.875rem;border-radius:12px;overflow-wrap:anywhere; }
 .error svg { color:var(--ink); flex:none;margin-top:2px; }
 .qr { justify-self:center; border-radius:12px;max-width:100%;height:auto; }
 .details { text-align:center; }

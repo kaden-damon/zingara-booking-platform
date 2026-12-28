@@ -1,23 +1,17 @@
-.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start;gap:16px}
-.workspace section{min-width:0}
+.workspace{display:grid;min-width:0;gap:14px;overflow-wrap:anywhere}
 .queue{display:grid;gap:14px}
-.queue a[aria-current]{box-shadow:inset 3px 0 var(--selected);background:var(--tint)}
+.queue a[aria-current]{background:var(--mark-selected) var(--tint);}
 .queue strong{overflow-wrap:anywhere}
 .queue nav{padding:0 16px}
 .queue nav a{font-size:13px;font-weight:700;color:var(--accent-ink);min-height:36px;display:flex;align-items:center}
-.queue form>button,.workspace section form>button{justify-self:start}
-.workspace section[id]{scroll-margin-top:calc(var(--header) + 14px)}
-.workspace section h2{overflow-wrap:anywhere}
-.workspace section>form+form{border-top:1px solid var(--line);padding-top:18px}
-.workspace section form label:has(input[type=file]){min-width:0}
-.workspace section input[type=file]{width:100%;max-width:100%;font-size:13px}
-.workspace section video,.workspace section img{border-radius:var(--radius)}
-.workspace section>form:has(select[name=priority]){grid-template-columns:repeat(2,minmax(0,1fr))}
-.workspace section>form:has(select[name=priority])>:is(div,button,label:not(:has(select)),p){grid-column:1/-1}
-@container workspace (max-width:920px){
- .workspace{grid-template-columns:minmax(0,1fr)}
- .workspace section[id]{grid-row:1}
-}
+.queue form>button,.workspace form>button{justify-self:start}
+.workspace>form+form{border-top:1px solid var(--line);padding-top:18px}
+.workspace form label:has(input[type=file]){min-width:0}
+.workspace input[type=file]{width:100%;max-width:100%;font-size:13px}
+.workspace video,.workspace img{border-radius:var(--radius)}
+.workspace>form:has(select[name=priority]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace>form:has(select[name=priority])>:is(div,button,label:not(:has(select)),p){grid-column:1/-1}
+
 @media(max-width:540px){
- .workspace section>form:has(select[name=priority]){grid-template-columns:minmax(0,1fr)}
+ .workspace>form:has(select[name=priority]){grid-template-columns:minmax(0,1fr)}
 }

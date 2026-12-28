@@ -1,3 +1,4 @@
+import {ShowField,DateField} from '../picker';
 import {FilterPanel} from '../filter-panel';
 import {PromoFilter} from './promo-filter';
 import {promoDiscountLabel,promoStateLabel} from '../../lib/register-promo';
@@ -69,8 +70,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <form className={s.filters} key={href()} action="/bookings">
         <div className={s.criteria}>
         <label className={s.search}><Search size={17}/><input className="field" name="q" aria-label="Booking reference or guest" placeholder="Reference or guest" defaultValue={filter.q} maxLength={90}/></label>
-        <select className="field" name="show" aria-label="Show" defaultValue={filter.show}><option value="">All shows</option>
-          {available.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</select>
+        <ShowField className="field" name="show" aria-label="Show" defaultValue={filter.show}><option value="">All shows</option>
+          {available.map(show=><option data-day={show.date} key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}</ShowField>
         <select className="field" name="venue" aria-label="Venue" defaultValue={filter.venue}><option value="">Both venues</option>{options(Object.fromEntries(Object.entries(venues).filter(([id])=>permitted.includes(id))))}</select>
         <select className="field" name="zone" aria-label="Seating" defaultValue={filter.zone}><option value="">All areas</option>{options(zones)}<option value="buyout">Buyout</option></select>
         <select className="field" name="payment" aria-label="Payment" defaultValue={filter.payment}><option value="">All payments</option>{options(states)}</select>
@@ -88,10 +89,10 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
             </select></label>
             <label>Sales source<select className="field" name="source" defaultValue={filter.source}><option value="">All sources</option>{options(bookingSalesSourceLabels)}</select></label>
             <label>Promo Code<PromoFilter actor={actor} selected={filter.promo}/></label>
-            <label>Show from<input className="field" type="date" name="performanceFrom" defaultValue={filter.performanceFrom}/></label>
-            <label>Show to<input className="field" type="date" name="performanceTo" defaultValue={filter.performanceTo}/></label>
-            <label>Booked from<input className="field" type="date" name="createdFrom" defaultValue={filter.createdFrom}/></label>
-            <label>Booked to<input className="field" type="date" name="createdTo" defaultValue={filter.createdTo}/></label>
+            <label>Show from<DateField className="field" type="date" name="performanceFrom" defaultValue={filter.performanceFrom}/></label>
+            <label>Show to<DateField className="field" type="date" name="performanceTo" defaultValue={filter.performanceTo}/></label>
+            <label>Booked from<DateField className="field" type="date" name="createdFrom" defaultValue={filter.createdFrom}/></label>
+            <label>Booked to<DateField className="field" type="date" name="createdTo" defaultValue={filter.createdTo}/></label>
           </div>
           <label className={s.check}><input type="checkbox" name="archived" value="1" defaultChecked={filter.archived==='1'}/> Archived</label>
           <details className={s.addons} open={!!filter.addons}>

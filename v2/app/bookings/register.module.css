@@ -83,7 +83,7 @@
 .transfer select{margin-top:5px}
 .transfer p{font-size:13px;margin-top:8px}
 .transfer [role=alert]{color:var(--ink)}
-.transfer [role=status]{color:var(--ink);border-left:3px solid var(--success);padding-left:10px}
+.transfer [role=status]{color:var(--ink);background:var(--mark-success);padding-left:10px}
 
 .drawer{--pad:var(--panel-pad);margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(100%,530px);max-width:100%;padding:0;border-radius:var(--radius) 0 0 var(--radius);animation:slide .2s ease-out}
 .drawer[id]{width:min(100%,610px)}

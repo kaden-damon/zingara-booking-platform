@@ -1,3 +1,5 @@
+import {EditorAction} from '../settings/editor';
+import {FilePenLine} from 'lucide-react';
 import {ArrowLeft} from 'lucide-react';
 import c from './finance.module.css';
 import {notFound,redirect} from 'next/navigation';
@@ -64,14 +66,16 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
           {' '}<Link className={s.link} href={'/corporate?ref='+encodeURIComponent(ref)}>Review reinstatement</Link></p>}
         {eligible&&<Eft reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
         {record.gratuity&&<Gratuity key={version} reference={ref} version={version} fresh={fresh} {...record.gratuity}/>}
-        {record.correctable&&<details className={s.card}><summary>Correct Payment Details</summary>
+        {record.correctable&&<EditorAction title="Correct Payment Details" icon={<FilePenLine size={15} aria-hidden/>} compact>
           <Eft reference={ref} version={version} fresh={fresh} today={todaySA()} entry={record.correctable}/>
-        </details>}
+        </EditorAction>}
       </div>}
     </div>
+    <div className={c.related}>
     {links&&<Links panel={links} fresh={fresh}/>}
     {b.status==='confirmed'&&fresh&&record.manageable&&<ManageBooking reference={ref} staff/>}
     {b.status==='confirmed'&&!fresh&&record.manageable&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+ref)}>Sign in again to manage cancellation</Link>}
+    </div>
     {record.displaced&&<p role="status">This show has a Full Show Buyout. Review the existing agreement before collecting payment.</p>}
     {reduction&&<section className={s.card}><h2>Guest reduction</h2><strong>Refund review · {money(reduction.amount)}</strong>
       {reduction.notes.map((n,i)=><p key={i}>{String(n.note)} · {String(n.actor)} · {String(n.created)} UTC</p>)}

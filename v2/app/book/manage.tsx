@@ -1,4 +1,5 @@
 'use client';
+import {ShowField} from '../picker';
 import {showWording} from '../../lib/show-wording';
 
 import {useRef,useState} from 'react';
@@ -104,10 +105,10 @@ export function ManageBooking({reference,staff=false,register=false,guests=0,sec
     {preview?.shows&&<>
       <h4>Move Booking</h4>
       {preview.shows.length?<label>New Show
-        <select className="field" disabled={busy} value={selected} onChange={e=>{request.current='';setSelected(e.target.value)}}>
+        <ShowField className="field" disabled={busy} value={selected} onChange={e=>{request.current='';setSelected(e.target.value)}}>
           <option value="">Select a date</option>
-          {preview.shows.map(show=><option value={show.id} key={show.id}>{showDate(show.date)} · {show.time} · {venues[show.venue]}</option>)}
-        </select>
+          {preview.shows.map(show=><option data-day={show.date} value={show.id} key={show.id}>{showDate(show.date)} · {show.time} · {venues[show.venue]}</option>)}
+        </ShowField>
       </label>:<p>No publicly available show currently has enough capacity for this booking in the same seating zone.</p>}
       {destination&&<div><p>{guests} {guests===1?'guest':'guests'} · {section}</p>
         <p>Current value {money(total)} · New value {money(total)} · Difference {money(0)}</p></div>}

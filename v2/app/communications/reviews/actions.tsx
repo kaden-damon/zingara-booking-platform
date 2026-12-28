@@ -41,18 +41,17 @@ export function Preference({enabled,revision}:{enabled:boolean;revision:number})
 }
 export function Invite(){
   const {save,busy,feedback}=useReview();
-  return <form className={s.form} onSubmit={e=>{
+  return <form aria-busy={busy} className={s.form} onSubmit={e=>{
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     void save({ref:form.get('ref'),action:form.get('kind')});
   }}>
-    <div className={s.tools}>
-      <input className="field" required maxLength={90} name="ref" placeholder="Booking reference" aria-label="Completed booking reference"/>
-      <select className="field" name="kind" aria-label="Invitation type">
+    <label>Booking reference<input className="field" required maxLength={90} name="ref" aria-label="Completed booking reference"/></label>
+    <label>Invitation type<select className="field" name="kind">
         <option value="invite">File in guest inbox</option><option value="link">Create private link</option>
-      </select>
-      <button className="secondary" disabled={busy}>Create invitation</button>
-    </div>{feedback}
+    </select></label>
+    <button className="primary" disabled={busy}>Create invitation</button>
+    {feedback}
   </form>
 }
 const ratings=[['rating','Your rating'],['foodRating','Food'],['valueRating','Value'],['serviceRating','Service'],['ambienceRating','Ambience']];

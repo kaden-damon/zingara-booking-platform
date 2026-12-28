@@ -1,4 +1,5 @@
 'use client';
+import {DateField} from '../picker';
 import {useState,useRef,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import s from './enquiries.module.css';
@@ -50,7 +51,7 @@ export function EnquiryAction({reference,revision,wait,status,archived,assigned,
       <option value="" disabled>Choose status</option>
       {Object.entries(corporateStatuses).filter(([key])=>key!==status).map(([key,label])=><option value={key} key={key}>{label}</option>)}
     </select></label>}
-    {action==='follow'&&<label>Follow-up · SAST<input className="field" required type="datetime-local" name="due"/></label>}
+    {action==='follow'&&<label>Follow-up · SAST<DateField className="field" required type="datetime-local" name="due"/></label>}
     {action==='convert'&&<label>Confirmed booking reference<input className="field" required name="booking" maxLength={10}/></label>}
     {action&&<label>Internal note<textarea name="note" className="field" maxLength={2000} rows={2}
       required={['complete','contact','note','status','archive','restore'].includes(action)}/></label>}

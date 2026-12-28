@@ -1,3 +1,4 @@
+import {ShowField} from '../picker';
 import {FilterPanel} from '../filter-panel';
 import {Inbox,Settings2} from 'lucide-react';
 import {FilterChips} from '../filter-chips';
@@ -83,10 +84,10 @@ export default async function Communications({searchParams}:{searchParams:Promis
         {personal&&<input type="hidden" name="mine" value="1"/>}
         <input className="field" type="search" name="q" placeholder="Booking reference" aria-label="Booking reference" defaultValue={filter.q} maxLength={90}/>
         <input className="field" type="search" name="search" placeholder="Subject or message" aria-label="Message search" defaultValue={filter.search} maxLength={90}/>
-        <select className="field" name="show" defaultValue={filter.show} aria-label="Show">
+        <ShowField className="field" name="show" defaultValue={filter.show} aria-label="Show">
           <option value="">All shows</option>
-          {shows.map(show=><option key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
-        </select>
+          {shows.map(show=><option data-day={show.date} key={show.id} value={show.id}>{showDate(show.date)} · {venues[show.venue]} · {show.time}</option>)}
+        </ShowField>
         <select className="field" name="topic" defaultValue={filter.topic} aria-label="Notification type"><option value="">All types</option>
           {allowedTopics.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
         {!personal&&<select name="state" aria-label="Message status" defaultValue={filter.state} className="field"><option value="">All statuses</option>

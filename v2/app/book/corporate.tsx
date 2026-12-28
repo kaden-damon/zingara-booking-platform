@@ -1,3 +1,4 @@
+import {DateField} from '../picker';
 import {corporateDietaryOptions} from '@/lib/corporateDietaryRequirements';
 import type {ReactNode} from 'react';
 import {venues,type Venue} from '../../lib/common';
@@ -15,7 +16,7 @@ export function CorporateFields({value,onChange,extras,guests,venue,children}:{
   return <>
     <h2 className={s.sectionTitle}>Event details</h2>
     <div className={s.columns}>
-      <label>Alternative Event Date<input className="field" type="date" required value={value.alternativeDate}
+      <label>Alternative Event Date<DateField className="field" type="date" required value={value.alternativeDate}
         onChange={e=>patch({alternativeDate:e.target.value})}/></label>
       <label>Occasion / Purpose<select className="field" value={value.occasion} required
         onChange={e=>patch({occasion:e.target.value as CorporateDraft['occasion'],otherOccasion:''})}>

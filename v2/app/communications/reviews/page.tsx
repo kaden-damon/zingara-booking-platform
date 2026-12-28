@@ -1,3 +1,5 @@
+import {EditorAction} from '../../settings/editor';
+import {MailPlus} from 'lucide-react';
 import {FilterChips} from '../../filter-chips';
 import c from '../mail.module.css';
 import Link from 'next/link';
@@ -61,12 +63,12 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
   return <div className={s.wrap}>
     <div className={s.top}><div><p className="eyebrow">Communications</p><h1>Guest reviews</h1></div>
       <div className={s.actions}>
+        <EditorAction title="Invite a guest" compact icon={<MailPlus size={15} aria-hidden/>}><Invite/></EditorAction>
         <Link href={path+'/notifications'} className="secondary">Review notifications</Link>
         {canStaff(user,'analytics:read')&&<Link href={path+'/report'} className="secondary">Monthly report</Link>}
         <Link href={path+'/published'} className={s.link}>Published reviews</Link>
       </div>
     </div>
-    <details className={s.list}><summary className={s.row}>Invite a guest</summary><div className={s.card}><Invite/></div></details>
     <form action={path} className={c.tools} key={link('',1)}>
       <input className="field" name="q" type="search" maxLength={100} placeholder="Name, reference or review" aria-label="Search reviews" defaultValue={query.get('q')??''}/>
       {Object.entries(options).map(([key,list])=><select className="field" name={key} aria-label={'Filter by '+key} defaultValue={query.get(key)??list[0][0]} key={key}>

@@ -1,5 +1,6 @@
 'use client';
 
+import {DateField} from '../../picker';
 import {FilterPanel} from '../../filter-panel';
 import {useState,type ReactNode} from 'react';
 import type {dailyAnalytics} from '../../../lib/daily-analytics';
@@ -17,7 +18,7 @@ export function Filters({first,last,permitted,selected,children}:Props){
     <FilterPanel label="Report filters">
       <form className={s.form+' '+r.filters} action="/reports/daily">
         <div className={s.tools}>
-          <label>Reporting date<input className="field" type="date" name="date" required min={first} max={last}
+          <label>Reporting date<DateField className="field" type="date" name="date" required min={first} max={last}
             value={date} onChange={e=>setDate(e.target.value)}/></label>
           <label>Venue<select className="field" name="venue" value={venue} onChange={e=>setVenue(e.target.value)}>
             {permitted.length>1&&<option value="all">All venues</option>}

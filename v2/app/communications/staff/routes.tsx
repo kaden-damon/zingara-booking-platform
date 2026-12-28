@@ -3,7 +3,8 @@ import {useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import type {reviewNoticeDesk} from '../../../lib/communications-review-notices';
 import type {staffNotices} from '../../../lib/communications-staff';
-import {Users} from 'lucide-react';
+import {Surface} from '../../settings/surface';
+import {Users,Bell,CalendarClock,Mail} from 'lucide-react';
 import {SettingsModule} from '../../settings/module';
 import grid from '../../settings/settings.module.css';
 import {venues} from '../../../lib/common';
@@ -42,26 +43,34 @@ export function NoticeEditor({subscriptions,routes,workflows}:Options){
     finally{router.refresh();setBusy(false)}
   }
   return <>
-    {!!subscriptions.length&&<section className={s.list}>
-      <div className={s.row}><div><h2>My subscriptions</h2><small>Copies require a configured route and an active primary recipient.</small></div></div>
-      {subscriptions.map(item=><form className={s.row} key={item.topic} onSubmit={e=>save(e,item)}>
-        <b>{item.label}</b>
-        <button role="switch" aria-label={item.label} aria-checked={item.enabled} className="secondary" disabled={busy}>{item.enabled?'On':'Off'}</button>
-      </form>)}
-    </section>}
-    {!!workflows?.length&&<section className={s.list}>
-      <div className={s.row}><h2>Review delivery</h2><small>Choose recipients below before enabling a notification.</small></div>
-      {workflows.map(item=><form key={item.topic+item.revision} className={s.row} onSubmit={e=>save(e,item)}>
+    {!!subscriptions.length&&<>
+      <div className={s.bar}><h2>My subscriptions</h2><small className={s.sub}>Copies require a configured route and an active primary recipient.</small></div>
+      <div className={grid.modules+' '+c.routing}>
+      {subscriptions.map(item=><Surface icon={<Bell aria-hidden/>} title={item.label} key={item.topic}
+        status={<form onSubmit={e=>save(e,item)}>
+          <button role="switch" aria-label={item.label} aria-checked={item.enabled} className="secondary" disabled={busy}>{item.enabled?'On':'Off'}</button>
+        </form>}/>)}
+      </div>
+    </>}
+    {!!workflows?.length&&<>
+      <div className={s.bar}><h2>Review delivery</h2><small className={s.sub}>Choose recipients below before enabling a notification.</small></div>
+      <div className={grid.modules}>
+      {workflows.map(item=><Surface key={item.topic+item.revision} title={label(item.topic)}
+        icon={item.topic==='daily-review'?<CalendarClock aria-hidden/>:<Mail aria-hidden/>}
+        status={<span data-enabled={item.enabled}>{item.enabled?'On':'Off'}</span>}>
+        <form className={s.form} onSubmit={e=>save(e,item)}>
         <div>
           <label className={s.actions}><input type="checkbox" name="enabled" defaultChecked={item.enabled} disabled={busy}/>
             Enable {label(item.topic)}</label>
-          {item.routes.map(row=><small key={row.venue}>{venues[row.venue]} · {row.primary} To · {row.copies} CC</small>)}
+          {item.routes.map(row=><p key={row.venue}>{venues[row.venue]} · {row.primary} To · {row.copies} CC</p>)}
         </div>
         {item.topic==='daily-review'&&<label>Summary time (SAST)
           <input type="time" className="field" required name="time" defaultValue={item.time} disabled={busy}/></label>}
         <button className="secondary" disabled={busy}>Save {label(item.topic)}</button>
-      </form>)}
-    </section>}
+        </form>
+      </Surface>)}
+      </div>
+    </>}
     {!target&&feedback}
     {!!routes.length&&<>
       <div className={s.bar}><h2>Recipient settings</h2><small className={s.sub}>Local staff inboxes only</small></div>

@@ -1,4 +1,7 @@
 'use client';
+import {EditorAction} from '../settings/editor';
+import {Download} from 'lucide-react';
+import {DateField} from '../picker';
 import {useRef,useState,useTransition,type FormEvent,type ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
 import {customerExportColumns,customerExportScopes} from '@/lib/customerExport';
@@ -91,20 +94,20 @@ export function ExportCustomers({filter,crm}:{filter:DirectoryFilter;crm:boolean
       archived:filter.archived||'active',venue:filter.venue||'all',from:form.get('from'),to:form.get('to'),kind:form.get('kind'),
       selectedIds,marketing:false,scopes:[form.get('scope')]});
   }
-  return <details className={w.disclosure}><summary>Export customers</summary>
+  return <EditorAction title="Export customers" icon={<Download size={15} aria-hidden/>} busy={busy}>
     <form className={s.form} id="customers-export" onSubmit={submit}>
-      <div className={s.tools}>
-        <select className="field" name="selection" aria-label="Export selection">
+      <div className={w.fields}>
+        <label>Export selection<select className="field" name="selection">
           <option value="all">All matching customers</option><option value="selected">Selected customers</option>
-        </select>
-        <select className="field" name="scope" aria-label="Export scope">{Object.entries(customerExportScopes)
-          .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
-        <select className="field" name="kind" aria-label="Booking type">{Object.entries(kinds)
-          .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
-        <select className="field" name="format" aria-label="Export format"><option value="csv">CSV</option><option value="xlsx">Excel</option></select>
+        </select></label>
+        <label>Export scope<select className="field" name="scope">{Object.entries(customerExportScopes)
+          .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label>Booking type<select className="field" name="kind">{Object.entries(kinds)
+          .map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label>Export format<select className="field" name="format"><option value="csv">CSV</option><option value="xlsx">Excel</option></select></label>
       </div>
-      <div className={w.fields}><label>Show from<input className="field" name="from" type="date"/></label>
-        <label>Show to<input className="field" name="to" type="date"/></label></div>
+      <div className={w.fields}><label>Show from<DateField className="field" name="from" type="date"/></label>
+        <label>Show to<DateField className="field" name="to" type="date"/></label></div>
       <h3>Columns</h3><div className={w.choices}>{availableColumns(crm).map(key=><label key={key}>
         <input type="checkbox" name="columns" value={key} defaultChecked={defaultColumns.includes(key)}/> {customerExportColumns[key]}
       </label>)}</div>
@@ -112,5 +115,5 @@ export function ExportCustomers({filter,crm}:{filter:DirectoryFilter;crm:boolean
       <div className={s.actions}><button className="primary" disabled={busy}>{busy?'Preparing…':'Download customers'}</button></div>
       {warning&&<p role="alert">{warning}</p>}{feedback}
     </form>
-  </details>
+  </EditorAction>
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import {EditorAction} from '../settings/editor';
+import {Receipt} from 'lucide-react';
 import {useRef,useState,type FormEvent} from 'react';
 import {EftFields} from './eft-fields';
 import {money} from '../../lib/common';
@@ -32,7 +34,7 @@ export function Eft({reference,version,today,fresh,entry}:{reference:string,vers
     }catch{setError('Payment could not be confirmed. Retry with the same details to check the saved receipt.')}
     finally{lock.current=false;setBusy(false)}
   }
-  return <form className={entry?s.form:s.card+' '+s.form} onSubmit={save} onChange={()=>{attempt.current='';setError('')}}>
+  return <form aria-busy={busy} className={entry?s.form:s.card+' '+s.form} onSubmit={save} onChange={()=>{attempt.current='';setError('')}}>
     {entry?<>
       <p>{entry.bank} · {money(entry.amount)}</p>
       <label>Corrected EFT amount (R)<input name="amount" className="field" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00"/></label>
@@ -64,11 +66,11 @@ export function Gratuity({reference,version,fresh,amount,accepted}:{
     }catch{warn('Unable to confirm the agreement. Retry to check the saved record.')}
     finally{setBusy(false)}
   }
-  return <details className={s.card}><summary>Show gratuity · {money(amount)}</summary>
+  return <EditorAction title={'Show gratuity · '+money(amount)} icon={<Receipt size={15} aria-hidden/>} busy={busy} compact reset={()=>{choose(accepted);warn('')}}>
     <label><input type="checkbox" disabled={busy||!fresh} checked={!!selected}
       onChange={event=>{request.current='';choose(event.target.checked)}}/> Guest has agreed to the recorded gratuity</label>
     {fresh?<button className="secondary" disabled={busy||selected===accepted} onClick={save}>Save agreement</button>:
       <a className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+reference)}>Sign in again to record agreement</a>}
     {error&&<p role="alert">{error}</p>}
-  </details>;
+  </EditorAction>;
 }

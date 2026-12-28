@@ -1,3 +1,4 @@
+import {DateField} from '../../picker';
 import {FilterPanel} from '../../filter-panel';
 import r from '../reports.module.css';
 import Link from 'next/link';
@@ -38,13 +39,13 @@ export default async function BookingFailures({searchParams}:{searchParams:Promi
     <FilterPanel label="Report filters" summary={filters.from+' – '+filters.to}>
       <form className={s.form+' '+r.filters} key={link(page)} action={path} method="get">
         <div className={s.tools}>
-          <label>From<input name="from" className="field" type="date" required defaultValue={filters.from}/></label>
-          <label>To<input name="to" className="field" type="date" required defaultValue={filters.to}/></label>
+          <label>From<DateField name="from" className="field" type="date" required defaultValue={filters.from}/></label>
+          <label>To<DateField name="to" className="field" type="date" required defaultValue={filters.to}/></label>
           <label>Venue<select name="venue" className="field" defaultValue={filters.venue}>
             {permitted.length>1&&<option value="all">All venues</option>}
             {permitted.map(venue=><option key={venue} value={venue}>{venues[venue]}</option>)}
           </select></label>
-          <label>Show Date<input name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
+          <label>Show Date<DateField name="performanceDate" className="field" type="date" defaultValue={filters.performanceDate}/></label>
           <label>Seating Zone<select name="zone" className="field" defaultValue={filters.zone}>
             <option value="all">All zones</option>
             {Object.entries(zones).map(([key,name])=><option key={key} value={key}>{name}</option>)}

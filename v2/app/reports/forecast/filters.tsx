@@ -1,5 +1,6 @@
 'use client';
 
+import {ShowField,DateField} from '../../picker';
 import {FilterPanel} from '../../filter-panel';
 import {useState,type ReactNode} from 'react';
 import type {ForecastFilters,forecast} from '../../../lib/forecast';
@@ -38,17 +39,17 @@ export function Filters({selected,permitted,options,children,activity}:Props){
             {permitted.map(v=><option key={v} value={v}>{venues[v]}</option>)}
           </select></label>
           {range?<>{(['bookingCreatedFrom','bookingCreatedTo'] as const).map(name=><label key={name}>{name==='bookingCreatedFrom'?'Booking from':'Booking to'}
-            <input type="date" className="field" name={name} value={range[name]} onChange={e=>setRange({...range,[name]:e.target.value})}/></label>)}</>:
+            <DateField type="date" className="field" name={name} value={range[name]} onChange={e=>setRange({...range,[name]:e.target.value})}/></label>)}</>:
             select('scope','Show scope',{future:'Current & future',all:'All matching dates'})}
-          <label>Show from<input type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
+          <label>Show from<DateField type="date" className="field" name="performanceFrom" value={draft.performanceFrom}
             onChange={e=>update('performanceFrom',e.target.value)}/></label>
-          <label>Show to<input type="date" className="field" name="performanceTo" value={draft.performanceTo}
+          <label>Show to<DateField type="date" className="field" name="performanceTo" value={draft.performanceTo}
             onChange={e=>update('performanceTo',e.target.value)}/></label>
-          <label>Show<select className="field" name="performanceId" value={draft.performanceId}
+          <label>Show<ShowField className="field" name="performanceId" value={draft.performanceId}
             onChange={e=>update('performanceId',e.target.value)}>
             <option value="">All shows</option>
-            {choices.map(o=><option value={o.id} key={o.id}>{o.date} · {o.time.slice(0,5)} · {venues[o.venue]}</option>)}
-          </select></label>
+            {choices.map(o=><option data-day={o.date} value={o.id} key={o.id}>{o.date} · {o.time.slice(0,5)} · {venues[o.venue]}</option>)}
+          </ShowField></label>
         </div>
         <details className={r.refine} open={!!activity||refinements>0||undefined}>
           <summary>Seating, booking and payment filters{refinements>0?' · '+refinements:''}</summary>

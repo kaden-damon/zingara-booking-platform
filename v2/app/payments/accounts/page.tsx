@@ -1,3 +1,7 @@
+import {EditorAction} from '../../settings/editor';
+import {Surface} from '../../settings/surface';
+import grid from '../../settings/settings.module.css';
+import {ReceiptText,Files,FilePenLine} from 'lucide-react';
 import c from '../finance.module.css';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
@@ -60,13 +64,12 @@ export default async function Accounts({searchParams}:{searchParams:Promise<Reco
         {q.version!==latest&&<Link href={base+'?ref='+q.ref}>Current version</Link>}
       </div>
     </section><Lines data={q}/>
-    {q.version===latest&&<details key={q.ref+q.version} className={s.card}><summary>Revise draft</summary>
-      <InvoiceEditor previous={q} venue={q.venue} today={todaySA()}/></details>}</>:<>
+    {q.version===latest&&<EditorAction key={q.ref+q.version} title="Revise draft" icon={<FilePenLine size={15} aria-hidden/>}>
+      <InvoiceEditor previous={q} venue={q.venue} today={todaySA()}/></EditorAction>}</>:<>
       <div className={s.actions+' '+c.venueTabs}>{allowed.map(v=><Link className="secondary" aria-current={v===venue?'page':undefined}
         key={v} href={base+'?venue='+v+(params.new?'&new=1':'')}>{venues[v]}</Link>)}</div>
       {params.new?<><p className={s.sub}>Standalone draft for {venues[venue]}. No posting or customer delivery.</p>
         <InvoiceEditor key={venue} venue={venue} today={todaySA()}/></>:<>
-        {requests&&requests.total===0&&<p id="requests" className={s.sub}>No outstanding invoice requests at this venue.</p>}
         {requests&&requests.total>0&&<section className={s.list} id="requests">
           <div className={s.row}><h2>Invoice requests</h2><small>Approved Accounts profile required for conversion</small></div>
           {requests.rows.map(r=><div key={r.ref} className={s.row}><div><b>{r.reference} · Version {r.version}</b>
@@ -78,12 +81,20 @@ export default async function Accounts({searchParams}:{searchParams:Promise<Reco
             {requests.page<requests.pages&&<Link href={home+'&requests='+(requests.page+1)+'#requests'}>Next requests</Link>}
           </div>}
         </section>}
-        <form action={base} className={s.tools}><label>Booking reference<input name="booking" className="field" maxLength={32} required/></label>
-          <button className="secondary">Review invoice lines</button></form>
-        <div className={s.list}>{!desk.invoices.length&&<p className={s.row}>No drafts at this venue.</p>}
+        <div className={grid.modules}>
+          <Surface title="Booking review" icon={<ReceiptText aria-hidden/>}>
+            <form action={base} className={s.form}><label>Booking reference<input name="booking" className="field" maxLength={32} required/></label>
+              <div className={s.actions}><button className="secondary">Review invoice lines</button></div></form>
+          </Surface>
+          <Surface title="Invoice drafts" icon={<Files aria-hidden/>} status={<small>{venues[venue]}</small>}>
+            {!desk.invoices.length?<p>No drafts at this venue.</p>:<p>{desk.invoices.length} on this page</p>}
+            {requests&&requests.total===0&&<p id="requests">No outstanding invoice requests at this venue.</p>}
+          </Surface>
+        </div>
+        {!!desk.invoices.length&&<div className={s.list}>
         {desk.invoices.map(d=><Link key={d.ref} className={s.row} href={base+'?ref='+d.ref} prefetch={false}>
           <div><b>{d.ref} · {d.name}</b><small>Version {d.version} · {d.created} UTC</small></div><strong className="money">{money(d.total)}</strong>
-        </Link>)}</div>
+        </Link>)}</div>}
         {(page>1||desk.more)&&<nav aria-label="Invoice pages" className={s.bar}>{page>1&&<Link className="secondary" href={home+'&page='+(page-1)}>Previous</Link>}
         <span>Page {page}</span>{desk.more&&<Link className="secondary" href={home+'&page='+(page+1)}>Next</Link>}</nav>}
       </>}

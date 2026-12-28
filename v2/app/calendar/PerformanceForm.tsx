@@ -1,5 +1,8 @@
 'use client';
 
+import {EditorAction} from '../settings/editor';
+import {CalendarPlus,CalendarClock,ReceiptText} from 'lucide-react';
+import {DateField} from '../picker';
 import {useState} from 'react';
 import {money,venues,zones,type Show,type Venue,type Zone} from '../../lib/common';
 import type {configuration} from '../../lib/calendar-configuration';
@@ -51,15 +54,16 @@ export function PerformanceForm(props:Props){
       window.location.assign(target);
     }catch{setError('Save could not be confirmed. Retry or refresh.');setBusy(false);}
   }
-  return <details className={w.disclosure}>
-    <summary><b>{title}</b></summary>
+  const Icon=action==='create'?CalendarPlus:action==='schedule'?CalendarClock:ReceiptText;
+  return <EditorAction title={title} busy={busy} icon={<Icon size={15} aria-hidden/>}
+    reset={()=>{setReview(null);setError('')}}>
     <div hidden={!!review}>
       <form className={w.fields+' '+c.configure} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
         {props.action==='create' && <label>Show venue<select name="venue" className="field">
           {props.venues.map(v=><option key={v} value={v}>{venues[v]}</option>)}
         </select></label>}
         {props.action!=='pricing'?<>
-          <label>Show date<input name="date" required type="date" className="field" defaultValue={show?.date}/></label>
+          <label>Show date<DateField name="date" required type="date" className="field" defaultValue={show?.date}/></label>
           <label>Local time<input name="time" required type="time" className="field" defaultValue={show?.time}/></label>
           {show?<label>Show status<select name="status" className="field" defaultValue={show.status}>
             <option value="active">Active</option><option value="inactive">Inactive</option>
@@ -88,5 +92,5 @@ export function PerformanceForm(props:Props){
         <button className="secondary" disabled={busy} onClick={()=>{setError('');setReview(null);}}>Back to edit</button></div>
     </div>}
     {error && <p className={s.error} role="alert">{error}</p>}
-  </details>;
+  </EditorAction>;
 }

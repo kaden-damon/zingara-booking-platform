@@ -49,8 +49,9 @@
 .metrics div:nth-child(-n+2) dd{color:var(--accent-ink)}
 .breakdown {display:grid;gap:5px}
 .summary {display:grid;gap:14px}
-.scope {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.scope select {flex:1 1 175px;min-width:0}
+.scope {display:flex;flex:0 1 520px;min-width:0;flex-wrap:wrap;gap:8px;align-items:center}
+.scope select {flex:0 1 270px;min-width:0}
+.summary:has(>p){display:flex;align-items:center;flex-wrap:wrap;padding:0;background:none;border:none}
 .summary > p {color:var(--muted)}
 .attempts {white-space:normal;max-width:min(70vw,360px)}
 .attempts p{padding-top:8px}

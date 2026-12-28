@@ -1,3 +1,5 @@
+import {EditorAction} from '../../../settings/editor';
+import {History} from 'lucide-react';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireActor} from '../../../../lib/auth';
@@ -28,13 +30,12 @@ export default async function ReviewNotifications(){
         <Link href={item.link} className="secondary">{item.topic==='review-alert'?'View review':'Open reviews'}</Link>
       </article>)}
     </section>
-    {!!desk.runs.length&&<details className={s.list}>
-      <summary className={s.row}>Delivery history</summary>
+    {!!desk.runs.length&&<EditorAction title="Delivery history" icon={<History size={15} aria-hidden/>}>
       {desk.runs.map((run,index)=><div className={s.row} key={index}>
         <div><b>{run.topic==='review-alert'?'New Review Alerts':'Daily Review Summary'}</b>
           <small>{venues[run.venue]} · {stamp(run.processed)} SAST</small></div>
         <span>{run.state==='filed'?'Filed':run.state==='empty'?'Skipped · No eligible reviews':'No active primary recipient'} · {run.total}</span>
       </div>)}
-    </details>}
+    </EditorAction>}
   </div>;
 }

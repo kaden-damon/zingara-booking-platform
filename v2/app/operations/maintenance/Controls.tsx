@@ -1,5 +1,9 @@
 'use client';
 
+import {Globe,UsersRound} from 'lucide-react';
+import {ModuleTrigger} from '../../settings/module';
+import {Editor} from '../../settings/editor';
+import grid from '../../settings/settings.module.css';
 import Link from 'next/link';
 import {useState} from 'react';
 import type {PlatformMaintenanceConfig,PublicMaintenanceScope} from '@/lib/platformMaintenance';
@@ -14,6 +18,7 @@ function Enabled({item}:{item:PlatformMaintenanceConfig['staff']}){
 }
 
 export default function Controls({initial}:{initial:Desk}){
+  const [active,show]=useState<'public'|'staff'|null>(null);
   const [saved,setSaved]=useState(initial);
   const [draft,setDraft]=useState(initial.config);
   const [busy,setBusy]=useState(false);
@@ -58,15 +63,33 @@ export default function Controls({initial}:{initial:Desk}){
     ?'Enable Public Maintenance? Customers will be prevented from completing the selected booking or payment actions.'
     :'Disable Public Maintenance and restore the selected public actions?');
   const disabled=busy||review;
+  const feedback=error==='reauth'?<a className={s.link} target="_blank" rel="noopener" href="/login?reauth=1">Sign in again to continue</a>:
+      error?<p className={s.error} role="alert">{error}</p>:message?<p className={s.ok} role="status">{message}</p>:null;
+  function close(){
+    show(null);setDraft(config);setReview(false);setError('');setMessage('');
+  }
   return <>
-    <form className={s.form} onSubmit={event=>{
+    <div className={grid.modules}>
+      <ModuleTrigger title="Public Maintenance" icon={Globe} enabled={config.public.enabled} onOpen={()=>show('public')} expanded={active==='public'}
+        summary={<><b>{config.public.scope==='full'?'Full booking journey':config.public.scope==='payments'?'Payments':'Bookings'}</b><span>Enquiry form · {config.public.enquiryFormEnabled?'On':'Off'}</span></>}/>
+      <ModuleTrigger title="Staff Maintenance" icon={UsersRound} enabled={config.staff.enabled} onOpen={()=>show('staff')} expanded={active==='staff'}
+        summary={<><b>Operational Admin</b><span>Owner and Super Admins retain access</span></>}/>
+    </div>
+    {active?<Editor title="Maintenance Controls" compact busy={busy} onDismiss={close}>
+    <div className={grid.body}>
+    <form className={s.form} onInvalidCapture={event=>{
+      const target=event.target as HTMLInputElement;
+      show(target.closest('[data-staff]')?'staff':'public');
+      requestAnimationFrame(()=>target.focus());
+    }} onSubmit={event=>{
       event.preventDefault();
       if(!dirty||disabled)return;
       setReview(true);setError('');setMessage('');
     }}>
-      <div className={s.grid+' '+c.controls}>
-        <section className={s.card}>
-          <div className={s.bar}><h2>Public Maintenance</h2><span className={s.pill}>{config.public.enabled?'Active':'Off'}</span></div>
+      <div className={grid.choice}>
+        {(['public','staff'] as const).map(group=><button type="button" className="secondary" key={group} aria-pressed={active===group} onClick={()=>show(group)}>{group==='staff'?'Staff':'Public'}</button>)}
+      </div>
+      <fieldset hidden={active!=='public'} aria-label="Public Maintenance">
           <label><span className={s.actions}><input type="checkbox" disabled={disabled} checked={draft.public.enabled}
             onChange={e=>edit('public',{enabled:e.target.checked})}/>Enable Public Maintenance</span></label>
           <label>Scope<select className="field" disabled={disabled} value={draft.public.scope}
@@ -84,17 +107,15 @@ export default function Controls({initial}:{initial:Desk}){
           <label>Public contact<input type="email" className="field" required disabled={disabled} maxLength={254} value={draft.public.contactEmail}
             onChange={e=>edit('public',{contactEmail:e.target.value})}/></label>
           <Enabled item={config.public}/>
-        </section>
-        <section className={s.card}>
-          <div className={s.bar}><h2>Staff Maintenance</h2><span className={s.pill}>{config.staff.enabled?'Active':'Off'}</span></div>
+        </fieldset>
+      <fieldset data-staff hidden={active!=='staff'} aria-label="Staff Maintenance">
           <label><span className={s.actions}><input type="checkbox" disabled={disabled} checked={draft.staff.enabled}
             onChange={e=>edit('staff',{enabled:e.target.checked})}/>Enable Staff Maintenance</span></label>
           <label>Message / reason<textarea className="field" required rows={4} disabled={disabled} value={draft.staff.message} maxLength={4000}
             onChange={e=>edit('staff',{message:e.target.value})}/></label>
           <Enabled item={config.staff}/>
           <p className={s.sub}>The owner and Super Admins retain access. Maintenance stays active until disabled.</p>
-        </section>
-      </div>
+        </fieldset>
       {review?<section className={s.card+' '+c.confirm}>
         <h2>Confirm maintenance changes</h2>
         {confirmations.map(prompt=><p key={prompt}>{prompt}</p>)}
@@ -111,14 +132,15 @@ export default function Controls({initial}:{initial:Desk}){
         <span className={s.sub}>Revision {saved.revision}</span>
       </div>}
     </form>
-    {error==='reauth'?<a className={s.link} target="_blank" rel="noopener" href="/login?reauth=1">Sign in again to continue</a>:
-      error?<p className={s.error} role="alert">{error}</p>:message?<p className={s.ok} role="status">{message}</p>:null}
+    {feedback}
+    </div></Editor>:feedback}
     <div className={s.top}>
       <div><h2>Maintenance Booking Enquiries</h2>
         <p className={s.sub}>Operational enquiries only. These are not bookings and do not create payments or tickets.</p></div>
       {!dirty&&!busy&&<button className="secondary" onClick={()=>window.location.reload()}>Refresh</button>}
     </div>
     {!saved.enquiries.length&&<p>No maintenance enquiries.</p>}
+    <div className={c.enquiries}>
     {saved.enquiries.map(({reference,status,version,submitted,details})=><article className={s.card} key={reference}>
       <div className={s.top}>
         <div><h3>{details.fullName} · {reference}</h3><small>{dateTime(submitted)}</small></div>
@@ -137,6 +159,7 @@ export default function Controls({initial}:{initial:Desk}){
         {details.notes&&<p className={s.copy}>{details.notes}</p>}
       </div>
     </article>)}
+    </div>
     {!dirty&&!busy&&<div className={s.actions}>
       {page>1&&<Link className="secondary" href={'/operations/maintenance?page='+(page-1)}>Previous</Link>}
       {more&&<Link className="secondary" href={'/operations/maintenance?page='+(page+1)}>Next</Link>}

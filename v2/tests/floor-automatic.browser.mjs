@@ -20,9 +20,9 @@ export async function floorAutomaticCheck(page){
   await page.getByText('This show is unavailable for new bookings.',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Create complimentary booking'}).count(),0);
   await page.goto('/calendar?month=2098-10');
-  const heading=page.locator('summary').filter({hasText:'Add show'});
+  const heading=page.getByRole('button',{name:'Add show'});
   await heading.click();
-  const create=heading.locator('..');
+  const create=page.getByRole('dialog',{name:'Add show'});
   await create.getByRole('combobox',{name:'Show venue',exact:true}).selectOption(fixture.venue);
   await create.getByLabel('Show date').fill('2098-10-17');
   const time=Array.from({length:60},(_,i)=>'18:'+String(i).padStart(2,'0'))
@@ -77,6 +77,7 @@ export async function floorAutomaticCheck(page){
     assert.equal((await submit('Pause placement')).state,'manual_paused');
     await page.goto('/complimentary?show='+show);
     const main=page.getByRole('main');
+    await main.getByRole('button',{name:'New booking',exact:true}).click();
     await main.getByLabel('Category').selectOption('media');
     await main.getByLabel('Section').selectOption('golden-circle');
     await main.getByLabel('Guests',{exact:true}).fill('3');
