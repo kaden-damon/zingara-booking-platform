@@ -96,6 +96,18 @@ light and dark modes and a distinct guest journey.
   40px desktop segments and 44px touch segments, 18px cards and dialogs,
   22–24px booking panels and softer multiline fields. Keep compact account
   layouts, readable labels and the approved 8px show date geometry.
+- In the Guest sidebar and mobile drawer, mark the active link with a thin
+  1px rounded `#FFD437` outline, matching yellow text and icon. Leave the
+  dark surface visible. In light mode use charcoal inside the outline to keep
+  yellow legible. Keep keyboard focus distinct and preserve Admin navigation.
+  This rule is specific to sidebar selection. Retain solid venue segments.
+- Beneath the Guest calendar, group venue and date with the availability
+  symbol and its accessible description. Keep distinct show times, multiple
+  options and payment conditions clear. Use a subtle divider above aligned
+  Grounds Open and Show Starts times from the configured venue schedule.
+  Adapt to the available width without crowding the action. Vertically centre
+  the compact solid yellow **Continue** pill (34px) and keep the whole card
+  as the accessible touch target. Retain the separate waitlist treatment.
 - Under the selected venue artwork, the isolated demonstration pill reads
   **Enter the Tent**, with cube and external-link arrow. Preserve the
   **3D seating** sidebar label and separate tab. Keep both links limited to

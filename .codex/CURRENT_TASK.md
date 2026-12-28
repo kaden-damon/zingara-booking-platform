@@ -1,6 +1,14 @@
+# Zingara 2.0 · Guest sidebar and show card · 28 December 2026
+
+**Owner visual approval pending. Functional parity remains paused.** Application `2110058e` on `codex/zingara-2` is running on [Mac](http://localhost:4270/book) and [private Wi-Fi](https://192.168.1.78:4270/book). [Desktop](../local-evidence/design-review/show-card/joburg-1440-dark.png) · [Tablet](../local-evidence/design-review/show-card/menu-820-light.png) · [Phone](../local-evidence/design-review/show-card/available-390-dark.png) · [Evidence](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
+
+- Guest selection uses an outlined yellow pill in the sidebar and drawer. In light mode a charcoal surface preserves yellow text and icon contrast. The selected show card keeps the venue and date together with the existing availability symbol, distinct slot time and aligned schedule. The compact Continue pill remains part of a single card-sized action.
+- Reused the existing route, grants, booking and waitlist handlers, calendar, venue selector and demo. Preserved Admin styling. The prior compiled build is in ignored `local-evidence/guest-show-card/previous`. Keep the existing preview credentials, data, private certificate and independent viewer boundaries.
+- Await owner feedback. Do not restart the suspended programme without explicit approval.
+
 # Zingara 2.0 · Guest styling · 28 December 2026
 
-**Owner visual approval pending. Functional parity remains paused.** The Guest styling review reopened at `fbee41fb`. Application `4030aaa0` on `codex/zingara-2` is running on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [Screenshot selection](../local-evidence/design-review/guest-round.html) · [Permanent distinction](../ZINGARA_DESIGN_DOCTRINE.md#admin-and-guest-controls) · [Verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
+**Owner visual approval pending. Functional parity remains paused.** The Guest styling review reopened at `fbee41fb`. Application `4030aaa0` on `codex/zingara-2` previously ran on [Mac](http://localhost:4270/login) and [private Wi-Fi](https://192.168.1.78:4270/login). [Screenshot selection](../local-evidence/design-review/guest-round.html) · [Permanent distinction](../ZINGARA_DESIGN_DOCTRINE.md#admin-and-guest-controls) · [Verification](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
 
 - Restored the rounded Guest styling from `27fd6438` through explicit workspace tokens in `v2/app/globals.css`, the existing shell, booking, inbox and picker styles. Follow the active Guest workspace through booking, retrieval, inbox, reviews, security, support and contextual views. Admin retains compact controls.
 - Both venue descriptions use an outlined glass, utensils and clock. The demonstration pill now reads **Enter the Tent**. Keep the existing cube, arrow, sidebar link and independent launcher rules below. Calendar selection, account layouts and all functional decisions stand.
