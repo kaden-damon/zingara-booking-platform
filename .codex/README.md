@@ -2,7 +2,8 @@
 
 ## Zingara 2.0 · Design and functional acceptance
 
-Apply the [mandatory product design criteria](../AGENTS.md#zingara-20--mandatory-product-design-acceptance)
+Apply the [Zingara design doctrine](../ZINGARA_DESIGN_DOCTRINE.md),
+[mandatory product design criteria](../AGENTS.md#zingara-20--mandatory-product-design-acceptance)
 and [programme acceptance flow](archive/Z2_PROGRAMME_2026-12-26.md#product-design-acceptance)
 to each change in the existing phase sequence. Record the user journey, role
 and reuse decision in CURRENT_TASK before coding. Update the relevant Z2 index
@@ -10,7 +11,7 @@ and evidence entries with rendered outcomes, affected workflow checks, gaps and
 continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
 Check the iOS assets, Show wording, Book shortcuts, consent choices and
-approved semantic colours against AGENTS on each affected surface. Reuse
+approved semantic colours against the doctrine on each affected surface. Reuse
 `v2/lib/palette.ts` and shared CSS roles across both themes.
 
 Vercel Dashboard is the permanent authority for Z2 application structure,
@@ -26,10 +27,12 @@ existing control inventory and browser checks when adding a new pattern.
 Check the affected paths from deep link through refresh, browser history,
 cancellation and return. Exercise writes only against isolated fixtures.
 Before closing work, compare rendered proportions against the targets in
-AGENTS.md. Exercise keyboard focus, touch controls and contextual navigation
+the doctrine. Exercise keyboard focus, touch controls and contextual navigation
 in affected nested views, drawers and disclosures at desktop and mobile sizes
 in both themes. Verify the distinct guest journey when shared styles change.
-Record any exception and why the content or accessibility requires it.
+Update the [route decisions](archive/Z2_INDEX_2026-12-26.md#route-decision-matrix)
+for each affected workspace with what fits, what changed or what still needs
+an owner decision. Explain any exception for content or accessibility.
 
 ## Box Office Direct-Save Authority
 

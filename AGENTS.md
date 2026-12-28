@@ -10,115 +10,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Zingara 2.0 · Mandatory product design acceptance
 
-Functional correctness and visual quality have equal weight for every task.
-Before implementation, identify the user's goal, permitted roles, route home,
-entry and return paths, primary action, secondary tasks and existing components.
-Use the approved gallery, original implementation and Z2 programme for identity.
-Vercel Dashboard is the permanent, authoritative benchmark for application
-structure, hierarchy, density, proportions, components and interactions. Linear, Stripe
-Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
-supersedes the legacy control and colour guidance below. Preserve Manrope,
-light and dark modes and a distinct guest journey.
-
-- Use the approved iOS originals in `v2/public/brand`. Use HeaderZ in navigation,
-  the supplied monochrome variants for contrast and Mark centred between the
-  original Cape Town and Johannesburg scenes on sign-in. Preserve their aspect
-  ratios, artwork and identity. Never trace, retype, recolour or approximate a Z.
-  In the operational rail, align Z, Admin and a solid chimney house in that order.
-  Keep Home floating with an accessible name, tooltip and keyboard focus. Use
-  bright yellow for the selected glyph, with no tile, fill behind it or border.
-  Keep the sign-in Z over a soft radial black scrim with seamless venue and
-  form fades. Preserve sign-in readability through phone and tablet rotations.
-- Use **Show** and **Shows** throughout the guest and Admin interfaces, including
-  controls, accessible names, validation, filters and new correspondence. The
-  dashboard heading is **Next Shows**, the guest heading **Step Into Zingara**
-  and booking shortcuts **Book**. Retain explicit payment amounts and action
-  labels, internal names, stable API keys and historical records.
-- Use the exact approved base colours from `v2/lib/palette.ts` and the semantic
-  roles in `v2/app/globals.css`. Yellow `#FFD437` is primary and selected,
-  green `#00FF66` available and successful, red `#FF0000` sold out and errors,
-  amber `#FF9500` limited and warnings, grey `#B0B0B0` unavailable, black
-  `#000000` and white `#FFFFFF` for contrast. Use neutral surfaces, visible focus
-  and text or shape alongside status colours. No pastel or champagne UI accents.
-  Check both themes, calendars, tables, charts, status and interactive states.
-- Seating identity is permanent and independent of stock, selection, payment
-  and operational state. Golden Circle (`golden-circle`) is `#FFD437`, Middle
-  Ring (`middle-ring`) `#00FF66`, Private Booths (`royal-booths`) `#FF0000` and
-  Royal Balcony (`royal-balcony`) `#FF9500`. Use the shared `data-zone` mapping
-  for diagrams, chairs, legends, pickers and records. Keep text labels and
-  separate state cues. Carry these same IDs and colours into future 3D work.
-  Never infer capacity, table state, availability or payment from zone colour.
-- Show calendar links retain rounded cells and straight, square-ended
-  availability strips. Separate a selected yellow cell from its strip by
-  1 CSS pixel of black. Check all four availability states in both themes.
-- The guest banner says “Your privacy matters” and “We use essential cookies
-  for secure bookings and optional cookies to improve your experience.” Offer
-  only “Accept all” and “Essential only”. Keep provider details in the full
-  disclosures and retain accessible preferences and withdrawal. Optional
-  tracking requires current, explicit consent for its category.
-
-- Use the shared operational tokens and primitives, including nested, expanded
-  and modal states. Desktop targets in CSS pixels are 13–14 body/navigation,
-  20–24 page headings, 14–16 section headings, 12–13 labels and supporting
-  text, 14–16 icons, 32–36 controls, 40–48 typical rows, 6–8 corners and
-  12–20 panel padding. Keep multi-line content readable. No zoom or global
-  scaling. Use restrained borders, compact menus, labelled switches and
-  checkboxes, real contextual drawer tabs with keyboard focus, categorised
-  settings and collapsible mobile filters where useful. Preserve touch targets.
-- Give every feature a workspace and a route home in `v2/app/navigation.ts`.
-  Use the shared persistent icon-led left sidebar on desktop and the same tree
-  in the mobile navigation drawer. Use chevrons, sliding levels and an explicit
-  return control for deeper groups. Keep the header to context, utilities and
-  the Settings cog. Reserve horizontal tabs for views of one task or record.
-  Derive the current entry and breadcrumb from the URL, including nested
-  routes, query modes and fragments. Use the same permitted destinations for
-  ⌘K / Ctrl K. Keep authorised actions reachable on touch and by keyboard.
-  Reuse notification inboxes, preferences and read state. Check server grants
-  independently for every action, projection and link target.
-- Reuse shared tokens, fields, icons, accessible tooltips and interaction
-  patterns. Give settings a category. Group secondary tasks in context through
-  menus, tabs, staged forms, disclosures or right-hand panels as appropriate.
-  Keep important facts and the primary next step easy to find. Never append a
-  control to an unrelated page, duplicate a workflow or create a row of competing
-  buttons to accommodate a new feature.
-- Check alignment, content width, field labels, chevrons, focus and return
-  behaviour, pagination, active filters, status, validation, empty and failure
-  states. Keep dates, quantities and monetary amounts readable and aligned.
-  Contain genuine wide tables locally. Prevent page overflow, clipping, hidden
-  actions and layout shifts. Honour reduced motion, colour contrast, zoom and
-  assistive technology. Keep permissions, financial precision, history, integrity,
-  concurrency and performance budgets intact.
-- Size each workspace for its content. Choose shared compact, medium or wide
-  bounds and adapt grids to usable width after the sidebar. Preserve the guest
-  booking journey and existing iconography. Avoid stretching a simple editor
-  across the viewport. Keep secondary record work in contextual right drawers.
-- Plan for growth. Fit related settings into a responsive grid of compact,
-  consistently sized modules with subtle borders, rounded corners, purposeful
-  icons, concise titles and aligned status. Show the decision-making facts
-  first. Reuse `settings/module.tsx` and `settings/editor.tsx` for contextual
-  right-hand editing, including previews, validation and save feedback.
-  Check iPad widths between breakpoints as well as desktop and iPhone widths.
-  Avoid fixed squares, stretched fields, oversized cards, duplicate headings,
-  excessive empty space, stacked full-width accordions and long setup pages.
-- Choose the layout for the task. Use aligned, compact rows for comparison,
-  history, finance and operational work. Centre badges vertically, show units
-  and time zones, and keep technical evidence reachable from readable labels.
-  Preserve grouped controls where they share validation or one confirmation.
-  Focus the destination heading for category fragments. Preserve visible
-  keyboard focus, Escape and return to the opener. No content-sized outlines
-  after pointer or touch navigation. Never suppress focus styling globally.
-- Verify every added or affected destination and control from its intended entry
-  point through completion, cancellation and return. Check direct links, reload,
-  browser Back and Forward, keyboard focus, grants and the empty or denied case.
-  Use isolated fixtures for writes. A missing action, misleading active state,
-  dead link, loop or unreachable workflow blocks acceptance.
-- Render the changed journey and its affected neighbours in an isolated browser
-  with realistic fixtures. Cover relevant roles, desktop, laptop, tablet and
-  phone, both themes, populated, empty, expanded and interactive states. Verify
-  keyboard, touch targets and focus. Correct visible defects and retain concise
-  evidence with functional results in the existing Markdown records. Reuse
-  evidence and scope checks to the change. Record unverified cases explicitly.
-  A passing build or correct business logic alone cannot close a feature.
+Read and comply with [ZINGARA_DESIGN_DOCTRINE.md](ZINGARA_DESIGN_DOCTRINE.md)
+for every current and future task. It is the authoritative Z2 design standard
+and supersedes legacy layout, control and colour guidance for this worktree.
+Vercel Dashboard is the primary benchmark. Use the approved Z2 module grids,
+shared controls, accessible contextual editors and compact operational tables.
+Preserve the iOS identity, exact palette, zone mapping, Show wording, guest
+consent and navigation decisions in the doctrine. Functional and visual
+acceptance carry equal weight. Record route-specific decisions, rendered
+evidence and checks in the established Markdown workflow. Stop at owner gates.
 
 # Mandatory Zingara Development Doctrine
 
@@ -147,9 +47,9 @@ superseding baseline). Read `.codex/README.md` and `.codex/CURRENT_TASK.md` firs
    pricing. Never invent components, force balances, duplicate transactions or
    apply new rules retrospectively. Real financial/historical/data changes need
    their separate applicable authority, not merely code-release approval.
-7. Reuse Zingara's gold/black components, typography, spacing and responsive
-   patterns: pill buttons/search/dropdowns, branded calendars, circular gold
-   customer/export checkboxes, accessible focus and hover/pressed/loading states.
+7. In Z2 follow [the design doctrine](ZINGARA_DESIGN_DOCTRINE.md). Reuse
+   compact branded controls, calendars, selection fields, typography, spacing,
+   responsive patterns, accessible focus and hover, pressed and loading states.
    Keep wording short and plain. No generic substitutes, redundant paragraphs or
    duplicate components. Reuse existing walkthrough popups when relevant.
 8. Preserve query, pagination, cache, polling and bundle budgets. Avoid unnecessary
