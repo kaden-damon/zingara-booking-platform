@@ -2,6 +2,7 @@
 // Default WASM fixture or an optional private, socket-only server.
 import {database,nativeDatabase} from './pg-release.mjs';
 import {verifySnapshot} from './pg-snapshot.mjs';
+import {verifyPrivateAccess,assertPrivateAccess} from './pg-private-access.mjs';
 import {inspectRelease} from './pg-catalogue.mjs';
 
 const native=process.argv[2]==='--private-socket';
@@ -9,10 +10,12 @@ const pg=native?await nativeDatabase():await database();
 try {
   console.log('Reconstructed DDL with known gaps',await inspectRelease(pg));
   console.log('Offline catalogue repeatability',await verifySnapshot(pg));
+  console.log('Isolated database access',await verifyPrivateAccess(pg));
   const {verifyDispatch}=await import('./pg-dispatch.mjs');
   const {verifyAuthority}=await import('./pg-authority.mjs');
   console.log('Named route binding',await verifyDispatch(pg));
   console.log('Synthetic authority cases',await verifyAuthority(pg));
+  console.log('Post-financial access',await assertPrivateAccess(pg));
   console.log('Offline release checks passed.',native?'Private native concurrency verified.':'Single-session WASM only.','Hosted DDL, grants and identity remain unverified.');
 } catch (error) {
   // Avoid reporting SQL payloads, profile keys and PostgreSQL context text.

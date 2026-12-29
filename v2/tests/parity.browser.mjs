@@ -17,8 +17,9 @@ async function view(page,url){
 
 export async function directParity(page,qa,screen){
   isolated(qa);
-  const show=qa.prepare(`SELECT s.id FROM shows s WHERE s.status='active' AND s.buyout=0 AND venue='cape-town'
-    AND date>date('now','+10 days') AND date NOT LIKE '%-12-31' ORDER BY (SELECT coalesce(sum(guests),0) FROM bookings WHERE show_id=s.id AND archived=0),s.id DESC LIMIT 1`).get()?.id;
+  const candidates=qa.prepare(`SELECT s.id FROM shows s WHERE s.status='active' AND s.buyout=0 AND venue='cape-town'
+    AND date>date('now','+10 days') AND date NOT LIKE '%-12-31' ORDER BY (SELECT coalesce(sum(guests),0) FROM bookings WHERE show_id=s.id AND archived=0),s.id DESC LIMIT 2`).all();
+  const show=candidates[0]?.id;
   assert.ok(show);
   const send=async body=>{
     const result=await api(page.context(),'/api/customers',{method:'POST',headers:{origin:'http://localhost:4270'},
@@ -43,13 +44,23 @@ export async function directParity(page,qa,screen){
     assert.equal(r.status(),200,result.error);
     return result.ref;
   };
-  await main.locator('select[name=contact]').selectOption({index:1});
-  for(const [name,value] of [['Guests','5'],['Golden Circle','5'],['Ticket total (R)','5000.01'],['Gratuity (R)','500']])
-    await main.getByLabel(name,{exact:true}).fill(value);
-  await main.locator('select[name=basis]').selectOption('invoice-outstanding');
-  await main.locator('input[name=consent]').check();
-  const ref=await save('Create Corporate booking');
-  await page.waitForURL('**/corporate?ref='+ref);
+  async function contract(split){
+    await main.locator('select[name=contact]').selectOption({index:1});
+    for(const [name,value] of [['Guests','5'],['Golden Circle',split?'2':'5'],['Ticket total (R)','5000.01'],['Gratuity (R)','500']])
+      await main.getByLabel(name,{exact:true}).fill(value);
+    if(split)await main.getByLabel('Middle Ring',{exact:true}).fill('3');
+    await main.locator('select[name=basis]').selectOption('invoice-outstanding');
+    await main.locator('input[name=consent]').check();
+    const ref=await save('Create Corporate booking');
+    await page.waitForURL('**/corporate?ref='+ref);
+    return ref;
+  }
+  if(process.argv.includes('attendance-parity')){
+    assert.ok(candidates[1]?.id);
+    await contract(true);
+    await view(page,'/corporate?show='+candidates[1].id+'&q='+encodeURIComponent(company));
+  }
+  const ref=await contract(false);
   const initial=page.viewportSize();
   await page.setViewportSize({width:820,height:1050});
   await main.getByRole('button',{name:'Reduce guests'}).click();
@@ -104,7 +115,45 @@ export async function reviewParity(page,qa,screen){
   console.log('Guest shortcuts, scoped staff review, intercepted share and copy, original checkout amount and revocation passed.');
 }
 
-export async function namedParity(owner,qa){
+// Run after a fictional three-guest Standard checkout.
+async function minimumParity(page,qa){
+  const order=qa.prepare(`SELECT b.id,b.ref,b.show_id,b.total,b.paid,b.balance FROM bookings b JOIN shows s ON s.id=b.show_id
+    WHERE b.imported=0 AND b.source='online' AND b.guests=3 AND b.zone='golden-circle' AND b.status='confirmed'
+      AND s.venue='cape-town' AND NOT EXISTS(SELECT 1 FROM tables WHERE booking_id=b.id) ORDER BY b.id DESC LIMIT 1`).get();
+  assert.ok(order);
+  const show=order.show_id,ref=order.ref;
+  const plan=async()=>(await api(page.context(),'/api/floor?show='+show)).json();
+  const initial=await plan();
+  assert.equal(initial.canApproveMinimum,true);
+  const choices=initial.units.filter(t=>t.zone==='golden-circle'&&t.status==='available'&&t.max>0&&t.min===2&&!t.parent).slice(0,2);
+  assert.equal(choices.length,2);
+  const side=page.locator('aside'),button=name=>side.getByRole('button',{name,exact:true});
+  await page.setViewportSize({width:820,height:1050});
+  for(const release of [false,true]){
+    await view(page,'/floor?show='+show+'&booking='+encodeURIComponent(ref));
+    await button('Manual table set').click();
+    if(!release){
+      await side.getByRole('listbox',{name:'Booking tables'}).selectOption(choices.map(t=>String(t.id)));
+      await side.getByText(/Below normal occupancy/).waitFor();
+    }
+    await button(release?'Release all tables':'Review table set').click();
+    if(!release)await page.screenshot({animations:'disabled',path:'../local-evidence/qa-seating-approval.png'});
+    const [saved,unlock]=await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST'),
+      page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release'),
+      button(release?'Confirm release':'Save table set').click()
+    ]);
+    assert.equal(saved.status(),200);
+    assert.equal(unlock.status(),200);
+    const p=(await plan()).parties.find(p=>p.ref===ref);
+    assert.equal(p.claims.length,release?0:2);
+    assert.equal(p.minimumAgreements?.['golden-circle']?.guests,release?undefined:3);
+    assert.deepEqual(qa.prepare('SELECT id,ref,show_id,total,paid,balance FROM bookings WHERE id=?').get(order.id),order);
+  }
+  console.log('Explicit named minimum approval, exact claim readback, release and unchanged ledger passed.');
+}
+
+export async function namedParity(owner,qa,floorOnly=false){
   isolated(qa);
   const {db}=await import('../lib/db.ts');
   const {bookingOperationalStaffIds}=await import('../../src/lib/bookingOperationalAuthority.ts');
@@ -134,7 +183,7 @@ export async function namedParity(owner,qa){
     assert.equal((await post(page,'/api/auth',{action:'verify',password,code:otp.generate()})).status(),200);
     assert.equal((await post(page,endpoint,{})).status(),403);
     const {version}=qa.prepare('SELECT version FROM auth_accounts WHERE id=?').get(id);
-    const grant=await post(owner,'/api/settings',{action:'staff',target:id,version,revision:0,role:'box-office-staff',venues:['cape-town']});
+    const grant=await post(owner,'/api/settings',{action:'staff',target:id,version,revision:0,role:floorOnly?'venue-manager':'box-office-staff',venues:['cape-town']});
     assert.equal(grant.status(),200);
     assert.equal((await post(page,endpoint,{})).status(),401);
     const challenge=await post(page,'/api/auth',{action:'start',login:id,password});
@@ -143,13 +192,40 @@ export async function namedParity(owner,qa){
     await view(page,'/terms');
     await page.getByRole('checkbox').check();
     await page.getByRole('button',{name:'Accept & Continue'}).click();
-    await page.waitForURL('**/bookings');
-    assert.equal((await post(page,endpoint,{})).status(),403);
+    await page.waitForURL(url=>url.pathname==='/bookings'||floorOnly&&url.pathname==='/');
+    if(!floorOnly)assert.equal((await post(page,endpoint,{})).status(),403);
     const store=db();
     isolated(store);
     const profile=bookingOperationalStaffIds.find(key=>!store.prepare('SELECT 1 FROM staff_profile_bindings WHERE profile=?').get(key));
     assert.ok(profile,'Use an unused fictional profile in the isolated fixture');
     store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,?,?,1)').run(id,profile,version,1);
+    if(floorOnly){
+      await minimumParity(page,qa);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if(process.argv.includes('attendance-parity')){
+      const source=qa.prepare(`SELECT ref,total,paid,balance FROM bookings WHERE source='corporate-direct'
+        AND imported=0 AND guests=5 AND total=550001 AND json_array_length(entitlements)=2 ORDER BY id DESC LIMIT 1`).get();
+      assert.ok(source);
+      await view(page,'/corporate?ref='+source.ref);
+      await page.getByRole('button',{name:'Allocate zones',exact:true}).click();
+      await page.getByLabel('Middle Ring',{exact:true}).fill('2');
+      const resize=page.getByRole('button',{name:'Save attendance',exact:true});
+      for(const [width,height] of [[1280,900],[820,1050],[390,844]]){
+        await page.setViewportSize({width,height});
+        await resize.scrollIntoViewIfNeeded();
+        await page.getByText(/Agreed total unchanged/).waitFor();
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.screenshot({animations:'disabled',path:'../local-evidence/qa-attendance-'+width+'.png'});
+      }
+      const [saved]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/corporate')&&r.request().method()==='POST'),resize.click()]);
+      assert.equal(saved.status(),200);
+      const result=qa.prepare('SELECT ref,total,paid,balance FROM bookings WHERE ref=? AND guests=4').get(source.ref);
+      assert.deepEqual(result,source);
+      await page.setViewportSize({width:1280,height:900});
+      console.log('Named multi-zone attendance retained all amounts across desktop, tablet and phone.');
+    }
     const prior=qa.prepare(`SELECT b.id,b.ref,b.paid FROM bookings b JOIN shows s ON s.id=b.show_id WHERE s.venue='cape-town'
       AND b.imported=0 AND b.source='online' AND b.status='confirmed' AND b.payment='deposit_paid' AND b.balance>5000
       AND NOT EXISTS(SELECT 1 FROM eft_evidence e JOIN receipts r ON r.id=e.receipt WHERE r.booking_id=b.id)

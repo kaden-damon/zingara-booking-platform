@@ -48,17 +48,24 @@ function refundDDL(source){
 }
 
 function creditAuthority(source){
-  // TypeScript permits three profiles. Retain the intersection, never the union.
+  // 403111f9 explicitly restored owner credit access after 20261029193000.
+  // Only the immutable owner pair can use this third identity, in addition
+  // to the same active, current permission and venue checks as Accounts.
   const ids=[...source.matchAll(/'([a-f0-9-]{36})'::uuid/g)].map(match=>match[1]);
   const permitted=Object.values(authorised).filter(id=>id!==authorised.kadenPlatformOwner);
   assert.ok(ids.length===2&&new Set(ids).size===2&&permitted.length===2&&ids.every(id=>permitted.includes(id)));
+  assert.match(authorised.kadenPlatformOwner,/^[0-9a-f-]{36}$/);
   return `select staff.full_name,role.name,staff.venue_scope
     into p_actor_name,p_actor_role,p_actor_location_scope
     from public.staff_profiles staff
     join public.roles role on role.id=staff.role_id
     join auth.users account on account.id=staff.user_id
    where staff.active and staff.id=p_actor_staff_profile_id and account.id=p_actor_auth_user_id
-     and staff.id in (${ids.map(id=>"'"+id+"'::uuid").join(',')})
+     and (staff.id in (${ids.map(id=>"'"+id+"'::uuid").join(',')})
+       or (staff.id='${authorised.kadenPlatformOwner}'::uuid and exists (
+         select 1 from public.platform_owner_bindings binding
+          where binding.staff_profile_id=staff.id and binding.auth_user_id=account.id
+          and binding.authority='platform-owner')))
    for share of staff,role,account;
   if not found then raise exception 'XERO_CREDIT_NOTE_NOT_AUTHORISED'; end if;
   if lower(trim(p_actor_role)) is distinct from 'finance' then
@@ -72,7 +79,9 @@ function creditAuthority(source){
 
 function draftDDL(source,identity){
   // Lock the invoice before checking idempotency, including exact replays.
-  let sql=replaceOnce(source,'begin\n  if p_actor_staff_profile_id not in (',`begin
+  const oldGate=source.match(/begin\n  if p_actor_staff_profile_id not in \([^)]+\) then\s+raise exception 'XERO_CREDIT_NOTE_NOT_AUTHORISED';\s+end if;/);
+  assert.ok(oldGate);
+  let sql=replaceOnce(source,oldGate[0],`begin
   ${identity}
   perform 1 from public.xero_documents invoice
     join public.bookings booking on booking.id=invoice.source_booking_id
@@ -80,8 +89,7 @@ function draftDDL(source,identity){
    where invoice.id=p_original_invoice_document_id and invoice.venue=${venue}
      and invoice.source_booking_reference=booking.booking_reference and ${scoped}
      for update of invoice for share of booking,performance;
-  if not found then raise exception 'XERO_CREDIT_NOTE_NOT_AUTHORISED'; end if;
-  if p_actor_staff_profile_id not in (`);
+  if not found then raise exception 'XERO_CREDIT_NOTE_NOT_AUTHORISED'; end if;`);
   sql=replaceOnce(sql,'or v_credit.created_by_staff_profile_id <> p_actor_staff_profile_id then',
     `or v_credit.created_by_staff_profile_id is distinct from p_actor_staff_profile_id
        or v_credit.refund_id is distinct from p_refund_id
@@ -100,22 +108,59 @@ function draftDDL(source,identity){
     select count(*)=count(line->>'totalCents') and count(*)=count(line->>'taxCents')
        and count(*)=count(line->>'subtotalCents')
        and count(*)<=jsonb_array_length(v_invoice.lines)
-       and bool_and(exists (
-         select 1 from jsonb_array_elements(v_invoice.lines) original
-          where original->>'description'=line->>'description'
-            and original->>'taxCode' is not distinct from line->>'taxCode'
-            and original->>'taxRatePercent' is not distinct from line->>'taxRatePercent'
-            and original->>'mappingCategory' is not distinct from line->>'mappingCategory'
-            and (line->>'quantity')::numeric>0
-            and (line->>'quantity')::numeric<=abs((original->>'quantity')::numeric)
-            and sign((line->>'unitPrice')::numeric)=sign((original->>'unitPrice')::numeric)
-            and abs((line->>'unitPrice')::numeric)<=abs((original->>'unitPrice')::numeric)
-       ))
        and sum((line->>'totalCents')::bigint)=p_total_cents
        and sum((line->>'subtotalCents')::bigint)=p_subtotal_cents
        and sum((line->>'taxCents')::bigint)=p_tax_cents
        and bool_and((line->>'totalCents')::bigint=(line->>'subtotalCents')::bigint+(line->>'taxCents')::bigint)
       from jsonb_array_elements(p_lines) line
+  ) then raise exception 'XERO_CREDIT_NOTE_TOTAL_INVALID'; end if;
+  if p_refund_id is not null then`);
+  // Each original line can be credited only once in a draft. The release
+  // DTO omits the original index. Assign the most demanding quantities first
+  // to the lowest matching price ceiling, consuming each ordinal once.
+  sql=replaceOnce(sql,'if p_refund_id is not null then',`declare
+    requested jsonb; matched bigint; used bigint[]:='{}';
+  begin
+    for requested in select value from jsonb_array_elements(p_lines)
+      order by (value->>'quantity')::numeric desc
+    loop
+      select idx into matched from jsonb_array_elements(v_invoice.lines) with ordinality as src(original,idx)
+       where not (idx=any(used))
+         and original->>'description'=requested->>'description'
+         and original->>'taxCode' is not distinct from requested->>'taxCode'
+         and original->>'taxRatePercent' is not distinct from requested->>'taxRatePercent'
+         and original->>'mappingCategory' is not distinct from requested->>'mappingCategory'
+         and (requested->>'quantity')::numeric>0
+         and (requested->>'quantity')::numeric<=abs((original->>'quantity')::numeric)
+         and sign((requested->>'unitPrice')::numeric)=sign((original->>'unitPrice')::numeric)
+         and abs((requested->>'unitPrice')::numeric)<=abs((original->>'unitPrice')::numeric)
+       order by abs((original->>'unitPrice')::numeric),idx limit 1;
+      if not found then raise exception 'XERO_CREDIT_NOTE_TOTAL_INVALID'; end if;
+      used:=array_append(used,matched);
+    end loop;
+  end;
+  if p_refund_id is not null then`);
+  // Mirror documentMath.ts. Round the extended price to four decimals
+  // before rounding cents. Exclusive tax rounds the combined amount once.
+  sql=replaceOnce(sql,'if p_refund_id is not null then',`if exists (
+    with inputs as (
+      select line,trim(line->>'quantity') qty,trim(line->>'unitPrice') price,
+        coalesce(nullif(trim(line->>'taxRatePercent'),''),'0') rate
+      from jsonb_array_elements(p_lines) line
+    ), prices as (
+      select *,round(qty::numeric*price::numeric,4) extended,rate::numeric*100 basis from inputs
+    ), amounts as (
+      select *,round(extended*100) gross from prices
+    )
+    select 1 from amounts
+     where qty !~ '^[0-9]+([.][0-9]{1,4})?$' or price !~ '^-?[0-9]+([.][0-9]{1,4})?$'
+       or rate !~ '^[0-9]+([.][0-9]{1,2})?$' or basis not between 0 and 10000
+       or abs(qty::numeric*price::numeric*100000000)>9007199254740991
+       or line->'subtotalCents' is distinct from to_jsonb(case when p_line_amount_type='inclusive'
+         then round(gross*10000/(10000+basis)) else gross end)
+       or line->'totalCents' is distinct from to_jsonb(case when p_line_amount_type='exclusive'
+         then round(extended*(10000+basis)/100) else gross end)
+       or line->'taxCents' is distinct from to_jsonb((line->>'totalCents')::numeric-(line->>'subtotalCents')::numeric)
   ) then raise exception 'XERO_CREDIT_NOTE_TOTAL_INVALID'; end if;
   if p_refund_id is not null then`);
   return sql;

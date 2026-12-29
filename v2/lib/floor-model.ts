@@ -8,6 +8,7 @@ export type ContractZone={zone:Zone;guests:number;tables:number[]};
 export type ContractPlan={buyout:boolean;standard?:true;zones:ContractZone[];remaining:number;version:string};
 export type Party = {
   id: number; ref: string; name: string; guests: number; zone: string; eligible: boolean;
+  minimumAgreements?:Record<string,{guests:number;tables:number[]}>;
   source?: number; claims?: string[]; seating?:Seating; tableSet?:TableSet; contract?:ContractPlan; zoneReview?:boolean;
   names?:Record<number,string>; chairNotes?:Record<number,string>;released?:boolean;
 };
@@ -27,12 +28,14 @@ export type Unit = Edit & {
   code: string; zone: Zone; capacity: number; min: number; max: number;
   kind?: 'temporary'|'merged'; members?: number[]; price?: number|null;
   status: string; locked: number | null; parent: number | null;
+  referenceCode?:string;
   hidden?:boolean;configuration?:InventoryControl;
 };
 export type Area = {
   zone:Zone; base:number; active:number; temporary:number; maxTables:number; reserved:number; unconfigured:number;
 };
 export type Plan = {
+  canApproveMinimum?:true;
   canSeat:boolean; editable:boolean; areas:Area[];
   show: number; revision: number; units: Unit[]; parties: Party[];
   inventory: {code: string; zone: string; status: string}[];
@@ -67,14 +70,21 @@ export function fitsContractZone(t:Unit,p:Party,allocation:ContractZone){
   return t.zone===allocation.zone&&t.max>0&&t.capacity>0&&!t.parent&&t.assignment===null&&
     (t.status==='available'&&t.locked===null||t.status==='booked'&&t.locked===p.id&&allocation.tables.includes(t.id));
 }
-export function contractSetProblem(units:Unit[],p:Party,allocation:ContractZone,ids:number[]){
+export function minimumForSet(p:Party,zone:string,tables:Unit[]){
+  const normal=tables.reduce((n,t)=>n+t.min,0);
+  const agreement=p.minimumAgreements?.[zone];
+  return agreement&&agreement.tables.length===tables.length&&tables.every(t=>agreement.tables.includes(t.id))?
+    Math.min(agreement.guests,normal):normal;
+}
+
+export function contractSetProblem(units:Unit[],p:Party,allocation:ContractZone,ids:number[],approveMinimum=false){
   if(!Array.isArray(ids)||!ids.length||ids.length>units.length||new Set(ids).size!==ids.length)
     return 'Choose a set of distinct tables for this zone.';
   const tables=units.filter(t=>ids.includes(t.id));
   if(ids.length!==tables.length||!tables.every(t=>fitsContractZone(t,p,allocation)))
     return 'Select available tables in the allocated zone.';
   if(tables.reduce((n,t)=>n+t.max,0)<allocation.guests)return 'Select enough tables for the allocated guests.';
-  if(tables.reduce((n,t)=>n+t.min,0)>allocation.guests)return 'Check the minimum guests for each table.';
+  if(!approveMinimum&&minimumForSet(p,allocation.zone,tables)>allocation.guests)return 'Check the minimum guests for each table.';
   return '';
 }
 
@@ -106,15 +116,15 @@ export function zoneCandidates(units:Unit[],p:Party){
 }
 
 // An explicit set reserves complete units. Never manufacture a distribution
-// of guests or accept a set requiring an occupancy exception.
-export function tableSetProblem(units:Unit[],p:Party,ids:number[]){
+// of guests. The occupancy exception applies only to explicit manual choices.
+export function tableSetProblem(units:Unit[],p:Party,ids:number[],approveMinimum=false){
   if(!Array.isArray(ids)||!ids.length||ids.length>units.length||new Set(ids).size!==ids.length)
     return 'Choose distinct tables for this booking.';
   const targets=units.filter(t=>ids.includes(t.id));
   if(targets.length!==ids.length||!targets.every(t=>eligibleSetTable(t,p)))
     return 'Choose available tables in the booked zone.';
   if(targets.reduce((n,t)=>n+t.max,0)<p.guests)return 'Select enough tables for the whole booking.';
-  if(targets.reduce((n,t)=>n+t.min,0)>p.guests)return 'Check the minimum guests for each table.';
+  if(!approveMinimum&&minimumForSet(p,p.zone,targets)>p.guests)return 'Check the minimum guests for each table.';
   return '';
 }
 

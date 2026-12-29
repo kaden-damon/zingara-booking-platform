@@ -269,7 +269,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
     LEFT JOIN admissions c ON c.ticket=t.id AND c.show_id=? AND c.booking_id=t.booking_id
     LEFT JOIN events e ON e.id=c.event_id
     WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`)
-    .all(show,show,b.id,Number(b.source==='admin'||!!amendment||!!corporate?.reduced)) as unknown as Ticket[];
+    .all(show,show,b.id,Number(b.source==='admin'||!!amendment||!!corporate?.reduced||!!corporate?.attendanceRetired.length)) as unknown as Ticket[];
   expectInput(!match||tickets.some(t=>t.id===match.id),missing,404);
   expectInput(tickets.length===count && tickets.every(t=>t.issued && typeof t.name==='string' &&
     (t.checked?t.status==='checked_in' && !!t.at:t.status==='valid')),missing,409);

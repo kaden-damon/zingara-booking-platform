@@ -229,3 +229,20 @@ test('automatic COMP uses current immutable proof, and cancellation releases its
   saveComp(access,{action:'cancel',show:7,request:randomUUID(),version:selected!.version,ref,revision:bookings![0].revision});
   assert.equal(unit(7,'401').assignment,null);
 });
+
+test('a physical booth follows the venue minimum while its six chairs accept up to eight without splitting',()=>{
+  const zone='royal-booths';
+  for(const [show,guests] of [[8,5],[9,6],[10,8],[11,9],[12,5]]){
+    fixture(show);
+    if(show===12)store.exec(`UPDATE environment SET settings=json_set(settings,
+      '$.bookingLimits."cape-town"."royal-booths"',json('{"minGuests":5,"maxGuests":8}'))`);
+    store.prepare("UPDATE tables SET zone=? WHERE id=?").run(zone,stock(show,'1',6));
+    change(show,'enable');
+    const party=booking(show,guests,zone);
+    atomic(()=>placeConfirmedPartyInTransaction(party));
+    const table=unit(show,'1');
+    assert.equal(table.capacity,6);
+    assert.equal(table.min,show===12?5:6);
+    assert.equal(table.assignment,[8,11].includes(show)?null:party);
+  }
+});

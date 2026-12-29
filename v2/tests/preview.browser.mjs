@@ -188,6 +188,7 @@ try{
     if(task==='calendar-parity')await (await import('./calendar.browser.mjs')).calendarParity(page,qa,screen);
     if(task==='floor-parity')await (await import('./staff-sale.browser.mjs')).staffFloorMoves(page,qa);
     if(task==='direct-parity')await (await import('./parity.browser.mjs')).directParity(page,qa,screen);
+    if(task==='minimum-parity')await (await import('./parity.browser.mjs')).namedParity(page,qa,true);
     if(task==='named-parity')await (await import('./parity.browser.mjs')).namedParity(page,qa);
     if(task==='review-parity')await (await import('./parity.browser.mjs')).reviewParity(page,qa,screen);
     if(task==='booking-feedback')await (await import('./communications-feedback.browser.mjs')).feedbackCheck(page,qa,screen);

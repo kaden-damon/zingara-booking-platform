@@ -262,7 +262,7 @@ test('Buyout explicit ticket entitlement and full settlement are both required, 
   edit.release();
 });
 
-test('guest quotation must agree with the immutable corporate enquiry and the final conversion',()=>{
+test('guest quotation must agree with the immutable corporate enquiry and the final conversion',async()=>{
   const input:GuestDraft={kind:'corporate',venue:'cape-town',showId:6,zone:'golden-circle',guests:22,first:'Lia',last:'Snow',
     phone:'+27821234567',email,company,attending:'',callback:false,requests:'Access',meals:{},
     consent:true,ageVersion:ageRestrictionPolicy.version,corporate:{...blankCorporate('cape-town','2099-06-12'),dietary:{Kosher:1}}};
@@ -289,6 +289,25 @@ test('guest quotation must agree with the immutable corporate enquiry and the fi
   assert.equal(corporateRecord(owner,booking).increase,null);
   assert.throws(()=>changeCorporate(owner,editor.update('increase',{count:23,reason:'Quoted party'})));
   editor.release();
+  const {bookingOperationalStaffIds}=await import('@/lib/bookingOperationalAuthority');
+  const agent=who('quote-attendance');
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,'reviewer','local','unused','paired')")
+    .run(agent.user.id,agent.user.name);
+  changeStaff(owner,{target:agent.user.id,version:1,revision:0,role:'box-office-staff',venues:['cape-town']});
+  store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)').run(agent.user.id,bookingOperationalStaffIds[8]);
+  const quote=guestQuotes(buyer,ref)[0],prior=corporateRecord(agent,booking);
+  const held=lock(booking,agent);
+  assert.equal(prior.eligibleAttendance,true);
+  const resize=held.update('attendance',{count:20,seating:[{zoneId:'golden-circle',pax:20}]});
+  assert.throws(()=>changeCorporate(agent,{...resize,ticket:90000}));
+  changeCorporate(agent,resize);
+  held.release();
+  const current=corporateRecord(agent,booking);
+  assert.equal(current.state.guests,20);
+  assert.equal(current.balance,150000);
+  assert.deepEqual(current.state.extras,prior.state.extras);
+  assert.deepEqual(current.quote,prior.quote);
+  assert.deepEqual(guestQuotes(buyer,ref)[0],quote);
   assert.equal(guestQuotes(buyer,ref)[0].status,'accepted');
   assert.equal(store.prepare("SELECT status FROM enquiry_cases WHERE ref=?").get(ref)?.status,'converted');
   assert.equal(store.prepare("SELECT count(*) n FROM outbox WHERE booking_id IS NOT NULL").get()?.n,0);
@@ -1995,4 +2014,60 @@ test('named Direct reductions retain paid extras, release unpaid amounts first a
   store.prepare('UPDATE staff_profile_bindings SET active=0 WHERE actor=?').run(actor);
   assert.throws(()=>changeCorporate(agent,revised),{status:403});
   next.release();
+});
+
+test('only currently bound officers can change Direct attendance, with complete allocations and no repricing or ticket resurrection',async()=>{
+  const {bookingOperationalStaffIds}=await import('@/lib/bookingOperationalAuthority');
+  const {manageBooking}=await import('../lib/management');
+  const show=40006,ref=historicalSeed(show),actor='zone-adjustment',agent=who(actor);
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,'reviewer','local','unused','paired')").run(actor,actor);
+  changeStaff(owner,{target:actor,version:1,revision:0,role:'box-office-staff',venues:['cape-town']});
+  const small=[{zoneId:'golden-circle',pax:2},{zoneId:'middle-ring',pax:1}];
+  const record=()=>corporateRecord(agent,ref);
+  const original=lock(ref,agent);
+  assert.equal(record().eligibleAttendance,false);
+  const unpaid=original.update('attendance',{count:3,seating:small});
+  assert.throws(()=>changeCorporate(agent,unpaid),{status:403});
+  store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)').run(actor,bookingOperationalStaffIds[6]);
+  assert.ok(record().eligibleAttendance);
+  const resize=original.update('attendance',{count:3,seating:small});
+  for(const patch of [{count:4},{seating:[small[0],small[0]]},{total:1},{lockId:undefined},{count:999,seating:oneZone(999)}])
+    assert.throws(()=>changeCorporate(agent,{...resize,...patch}));
+  changeCorporate(agent,resize);
+  assert.equal(changeCorporate(agent,resize).replay,true);
+  assert.equal(record().balance,total);
+  assert.equal(record().tickets.length,0);
+  original.release();
+  receive(ref,total);
+  const {id,tickets}=record(),financial=fixedEvidence(id);
+  assert.equal(tickets.length,3);
+  const kept=corporateCode(owner,ref,tickets[0].id);
+  const editor=lock(ref,agent);
+  const save=(count:number,plan:typeof seating)=>editor.update('attendance',{count,seating:plan});
+  changeCorporate(agent,save(5,seating));
+  const removed=record().tickets[4].id;
+  const oldCode=corporateCode(owner,ref,removed);
+  const drop=save(3,small);
+  store.exec("CREATE TRIGGER fail_resize BEFORE INSERT ON events WHEN new.action='booking.corporate-attendance' BEGIN SELECT RAISE(ABORT,'rollback attendance'); END");
+  assert.throws(()=>changeCorporate(agent,drop),/rollback attendance/);
+  store.exec('DROP TRIGGER fail_resize');
+  assert.equal(corporateCode(owner,ref,removed),oldCode);
+  changeCorporate(agent,drop);
+  assert.throws(()=>corporateCode(owner,ref,removed));
+  assert.throws(()=>processAdmission(owner,{action:'inspect',entry:oldCode,show}));
+  changeCorporate(agent,save(5,seating));
+  assert.equal(record().tickets.filter(t=>t.status==='valid').length,5);
+  assert.equal(record().tickets.find(t=>t.id===removed)?.status,'cancelled');
+  assert.equal(corporateCode(owner,ref,tickets[0].id),kept);
+  assert.equal(processAdmission(owner,{action:'inspect',entry:kept,show}).record.guests,5);
+  assert.deepEqual(fixedEvidence(id),financial);
+  store.prepare('UPDATE staff_profile_bindings SET active=0 WHERE actor=?').run(actor);
+  assert.throws(()=>changeCorporate(agent,drop),{status:403});
+  store.prepare('UPDATE staff_profile_bindings SET active=1 WHERE actor=?').run(actor);
+  editor.release();
+  const p=manageBooking(agent,{ref,action:'cancellation-preview'},true);
+  assert.ok('revision' in p);
+  manageBooking(agent,{action:'cancel',ref,revision:p.revision,request:randomUUID()},true);
+  assert.equal(record().status,'cancelled');
+  assert.ok(record().tickets.every(t=>t.status==='cancelled'));
 });

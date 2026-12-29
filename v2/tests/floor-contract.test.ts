@@ -482,3 +482,26 @@ test('Corporate Direct cancellation releases only proved occupied zones, rolls b
   assert.equal(event.actor,manager.user.id);
   assert.equal(JSON.parse(String(event.data)).bookings[0].zones.length,2);
 });
+
+test('an authorised minimum exception applies only to its exact Corporate zone without changing the agreement',async()=>{
+  const {bookingOperationalStaffIds}=await import('@/lib/bookingOperationalAuthority');
+  const show=10;
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-06-10','19:30','active',0,'{}','{}','{}')").run(show);
+  add.run(show,'401',gc,6);add.run(show,'402',gc,6);add.run(show,'200',mr,4);add.run(show,'201',mr,2);
+  const ref=create(show),plan=review(show),id=plan.parties[0].id,before=finance(id);
+  const lock=editor(ref),save=(data:ReturnType<typeof command>)=>manageFloor(manager.user,data,manager.check,lock.holder);
+  const request=command(plan,gc,['401','402']);
+  assert.throws(()=>save(request),{status:409});
+  store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)').run(manager.user.id,bookingOperationalStaffIds[1]);
+  assert.throws(()=>save(command(plan,mr,['201'])),{status:409});
+  const held=save(request);
+  store.prepare('UPDATE staff_profile_bindings SET active=0 WHERE actor=?').run(manager.user.id);
+  assert.throws(()=>save(request),{status:409});
+  assert.throws(()=>save(command(held,mr,['200','201'])),{status:409});
+  const assigned=save(command(held,mr,['200']));
+  assert.deepEqual(assigned.parties[0].contract?.zones.map(z=>z.tables.length),[2,1]);
+  const released=save(command(assigned,gc,[]));
+  assert.throws(()=>save(command(released,gc,['401','402'])),{status:409});
+  lock.release();
+  assert.deepEqual(finance(id),before);
+});

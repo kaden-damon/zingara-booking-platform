@@ -3,6 +3,7 @@ import {comparePhysicalTableCodes, getPhysicalTableDefinition, getTableBookingMa
 import {isValidCapacityMergedParent,resolveZoneCapacityState,type CapacityTable} from '@/lib/capacityModel';
 import {getInternalShowBookingDecision,isInternalShowApprovalReasonValid,normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
 import {getConfiguredZoneMaxSeats,getConfiguredZoneMaxTables,getEnabledSeatingZones} from '@/lib/zingaraDemo';
+import {canEditFloorCapacitySession,getSeatingBookingLimit} from '@/lib/seatingBookingLimits';
 import {canStaff,operationalProfile,staffShow} from './staff';
 import {verifyComplimentary} from './comp-proof';
 import {settings,today} from './availability';
@@ -11,14 +12,19 @@ import {db, atomic, audit} from './db';
 import {bookingGuestSql} from './register-edits';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import {expectInput} from './access';
-import {attendee,contractSetProblem,chairProblem,tableSetProblem,zoneCandidates,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
-import {applyTableSet,readSetEvidence,type SetCommand} from './floor-set';
+import {attendee,minimumForSet,contractSetProblem,chairProblem,tableSetProblem,zoneCandidates,type Seat,type FloorOperation,type InventoryTemplate} from './floor-model';
+import {applyTableSet,readSetEvidence,readMinimumAgreements,type SetCommand} from './floor-set';
 import {validShape,type Shape} from './floor-geometry';
 import {contractPlan,staffSaleClaims,contractClaims,directCancellationClaims} from './floor-contract';
 import {canRelease,seatFits,assignmentProblem,center,different,rings,editOf,placementError,type LayoutRef,type Plan,type Unit,type Command,type Edit,type Party} from './floor-model';
 
 export class FloorError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
+}
+
+export function canConfigureFloor(staff:Actor,venue:string){
+  if(staff.role==='owner')return staff.id==='owner';
+  return canStaff(staff,'tables:manage',venue)&&canEditFloorCapacitySession({staffProfileId:operationalProfile(staff,venue)});
 }
 
 export function requireFloorAccess(staff: Actor,show:number) {
@@ -217,7 +223,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   const units: Unit[] = [];
   const byId = new Map(rows.map(t=>[t.id,t]));
   const parents = new Set(rows.map(t=>t.parent_id));
-  const canConfigure=staff.role==='owner'&&staff.id==='owner'&&ownParty===undefined;
+  const canConfigure=ownParty===undefined&&canConfigureFloor(staff,String(performance.venue));
   const templates=new Map<string,InventoryTemplate>();
   const configurations=new Map<number,InventoryTemplate>();
   for(const r of store.prepare(`SELECT id,show_id,table_id,zone,code,capacity,state,published FROM floor_configurations
@@ -231,7 +237,21 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   const config = settings();
   // A reversed child link alone cannot prove the original member list. Incomplete
   // imports stay visible outside the plan and never masquerade as extra stock.
-  const temporary = (t:Row)=>!t.physical && !!t.override && t.scope==='operational' && !t.parent_id &&
+  // Code-only joins can turn an old or ambiguous unit into a different table.
+  const labels=new Map<string,number>();
+  const key=(t:Row)=>t.code.trim().toLowerCase();
+  for(const t of rows)labels.set(key(t),(labels.get(key(t))??0)+1);
+  const unique=(t:Row)=>labels.get(key(t))===1&&t.code===t.code.trim();
+  // The later drawing uses GC400–405 at the six GC401–406 positions.
+  // Translate only the drawing key for a complete, unambiguous set. Never
+  // borrow the capacity, identity, claim or venue template of its neighbour.
+  const golden=new Set(rows.filter(t=>t.physical&&t.zone==='golden-circle'&&unique(t)).map(t=>t.code));
+  const alternate=['400','401','402','403','404','405'].every(code=>golden.has(code))&&
+    !rows.some(t=>t.physical&&t.zone==='golden-circle'&&key(t)==='406');
+  const minimum=(t:Row)=>t.zone==='royal-booths'?
+    getSeatingBookingLimit(config,String(performance.venue),t.zone).minGuests:
+    getPhysicalTableDefinition(t.zone,t.code)!.minimumCapacity;
+  const temporary = (t:Row)=>unique(t)&&!t.physical && !!t.override && t.scope==='operational' && !t.parent_id &&
     !parents.has(t.id) && t.kind!=='merged' && !t.code.includes('+') && !t.code.startsWith('Unmapped ');
   const capacityTables = new Map<string,CapacityTable>();
   for(const t of rows)capacityTables.set(String(t.id),{
@@ -268,20 +288,31 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   });
 
   for (const row of rows) {
-    if(row.setOwner!==null&&row.setOwner!==row.booking_id){
+    if(!unique(row)||row.setOwner!==null&&row.setOwner!==row.booking_id){
       inventory.push({code:row.code,zone:row.zone,status:'review'});
       continue;
     }
     if (!row.physical && !row.override && (isLegacyPlaceholderTableCode(row.zone,row.code) || !Object.hasOwn(zones,row.zone))) continue;
     const def = getPhysicalTableDefinition(row.zone,row.code);
-    const pos = positions.get(row.code);
+    const referenceCode=alternate&&row.zone==='golden-circle'&&row.physical&&/^40[0-5]$/.test(row.code)?
+      String(Number(row.code)+1):undefined;
+    const pos = positions.get(referenceCode??row.code);
     const capacity = row.configured ? row.capacity ?? 0 : 0;
+    if (!def && referenceCode && pos && !parents.has(row.id)){
+      // The release master has no physical GC400 maximum. Show the actual
+      // saved stock and claim without advertising it to any allocator.
+      units.push({id:row.id,zone:row.zone,code:row.code,referenceCode,x:row.x??pos.x,y:row.y??pos.y,r:row.r??pos.r,
+        ...(row.shape?{shape:{kind:row.shape,width:row.width!,height:row.height!}}:{}),
+        note:row.note??'',capacity,min:0,max:0,status:row.parent_id?'merged':row.booking_id?'booked':'review',
+        parent:row.parent_id,locked:row.booking_id??byId.get(row.parent_id??-1)?.booking_id??null,assignment:null});
+      continue;
+    }
     if (!def || !pos || !row.physical || parents.has(row.id)) {
       const members=row.kind==='merged'?JSON.parse(row.members!) as number[]:[];
       const children=rows.filter(t=>t.parent_id===row.id);
       const merged=row.kind==='merged' && children.length===members.length &&
         isValidCapacityMergedParent(capacityTables.get(String(row.id))!,capacityTables) &&
-        children.every(t=>!t.assignment && !t.override && !parents.has(t.id) && positions.has(t.code) &&
+        children.every(t=>unique(t) && !t.assignment && !t.override && !parents.has(t.id) && positions.has(t.code) &&
           bounded(t)) && row.code===children.map(t=>t.code).join('+');
       if((!merged && !temporary(row)) || !Object.hasOwn(zones,row.zone) || row.assignment!==null && row.booking_id!==row.assignment){
         inventory.push({code:row.code,zone:row.zone,status:row.status});
@@ -290,7 +321,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
       const local = row.assignment;
       const party=local!==null?movable.get(local):undefined;
       if(party && party.zone===row.zone && row.status==='booked' && capacity>0)party.source=row.id;
-      const min=merged ? children.reduce((n,t)=>n+getPhysicalTableDefinition(t.zone,t.code)!.minimumCapacity,0):1;
+      const min=merged ? children.reduce((n,t)=>n+minimum(t),0):1;
       units.push({id:row.id,zone:row.zone,code:row.code,x:0,y:0,r:0,kind:merged?'merged':'temporary',
         members,price:row.custom_price,note:row.note??'',capacity,min,max:capacity>0?capacity:0,
         status:row.status,parent:null,locked:local?null:row.booking_id,assignment:local});
@@ -307,16 +338,16 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
     const hidden=last?.state==='hidden';
     const area=areas.find(a=>a.zone===row.zone);
     const direct=canConfigure&&area&&assignable&&!row.override&&!row.parent_id&&row.booking_id===null&&row.assignment===null&&
-      ['available','disabled'].includes(row.status)&&rows.filter(t=>t.code.trim().toLowerCase()===row.code.trim().toLowerCase()).length===1;
+      ['available','disabled'].includes(row.status);
     const control=direct?{minimum:def.minimumCapacity,maximum:def.maximumCapacity,
       state:hidden?'hidden' as const:row.status==='disabled'?'disabled' as const:'available' as const,
       version:last?.version??0,template,
       snapshot:createHash('sha256').update(JSON.stringify([performance,area.base,area.maxTables,row,last,template])).digest('hex')}:undefined;
     units.push({
       id:row.id,zone:row.zone,code:row.code,x:row.x??pos.x,y:row.y??pos.y,r:row.r??pos.r,
-      ...(hidden?{hidden:true}:{}),...(control?{configuration:control}:{}),
+      ...(referenceCode?{referenceCode}:{}),...(hidden?{hidden:true}:{}),...(control?{configuration:control}:{}),
       ...(row.shape?{shape:{kind:row.shape,width:row.width!,height:row.height!}}:{}),
-      note:row.note??'',capacity,min:def.minimumCapacity,max:usable ? max : 0,
+      note:row.note??'',capacity,min:minimum(row),max:usable ? max : 0,
       status:row.parent_id ? 'merged' : hidden?'hidden':!capacity ? 'unconfigured' : row.status,
       parent:row.parent_id,locked:local ? null : row.booking_id ?? parent?.booking_id ?? null,
       assignment:local
@@ -346,6 +377,8 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
       if(p&&name&&Number(row.guest)<=p.guests)(p.names??={})[Number(row.guest)]=name;
     }
   }
+  if(canSeat&&claims.size)readMinimumAgreements(show,parties,units);
+  const canApprove=canSeat&&ownParty===undefined&&operationalProfile(staff,String(performance.venue));
   if(assignable&&canSeat){
     const stored=new Map<number,Seat[]>(),unsafe=new Set<number>();
     const alternateZones=new Map<string,boolean>();
@@ -412,7 +445,7 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
         party.zoneReview=true;
     }
   }
-  return {show,revision,units,parties:ownParty!==undefined?parties.filter(p=>p.id===ownParty):canSeat?parties:[],inventory,canSeat,editable:assignable,areas};
+  return {show,revision,units,...(canApprove?{canApproveMinimum:true as const}:{}),parties:ownParty!==undefined?parties.filter(p=>p.id===ownParty):canSeat?parties:[],inventory,canSeat,editable:assignable,areas};
 }
 
 export function readFloorInTransaction(staff:Actor,show:number) {
@@ -705,7 +738,7 @@ export function directTableFit(actor:Actor,show:number,id:number){
   const held=units.filter(t=>sources.includes(t.id));
   expectInput(parties[0]&&held.length===sources.length&&!contractSetProblem(units,parties[0],allocation,sources)&&
     held.every(t=>t.status==='booked'&&t.locked===id),seatingChanged,409);
-  return {revision,minimum:held.reduce((sum,t)=>sum+t.min,0),maximum:held.reduce((sum,t)=>sum+t.max,0),
+  return {revision,minimum:minimumForSet(parties[0],zone,held),maximum:held.reduce((sum,t)=>sum+t.max,0),
     proof:createHash('sha256').update(JSON.stringify([revision,owned,held.map(t=>[t.id,t.min,t.max,t.capacity])])).digest('hex')};
 }
 
@@ -775,7 +808,8 @@ export function releaseDirectOnCancellation(actor:Actor,show:number,id:number,mo
   guard();
   const booking=store.prepare('SELECT * FROM bookings WHERE id=?');
   const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id');
-  const before=booking.get(id),issued=tickets.all(id);
+  const before=booking.get(id),allTickets=tickets.all(id);
+  const issued=allTickets.filter(t=>!state.attendanceRetired?.includes(Number(t.id)));
   expectInput(before&&(b.status==='pending_payment'?!issued.length:
     b.status==='confirmed'&&issued.length===(state.checkout&&b.balance?0:ticketCount)&&issued.every(t=>t.status==='valid')),seatingChanged,409);
   if(owned.length){
@@ -796,7 +830,7 @@ export function releaseDirectOnCancellation(actor:Actor,show:number,id:number,mo
   const result:unknown=move();
   guard();
   expectInput(!(result instanceof Promise)&&JSON.stringify(booking.get(id))===JSON.stringify({...before,status:'cancelled'})&&
-    JSON.stringify(tickets.all(id))===JSON.stringify(issued.map(t=>({...t,status:'cancelled'})))&&
+    JSON.stringify(tickets.all(id))===JSON.stringify(allTickets.map(t=>({...t,status:'cancelled'})))&&
     !store.prepare(`SELECT 1 FROM tables WHERE booking_id=? UNION ALL SELECT 1 FROM floor_contract_claims WHERE booking_id=?
       UNION ALL SELECT 1 FROM floor_table_claims WHERE booking_id=? UNION ALL SELECT 1 FROM floor_seats WHERE booking_id=?
       UNION ALL SELECT 1 FROM floor_positions WHERE assignment=?`).get(id,id,id,id,id),seatingChanged,409);

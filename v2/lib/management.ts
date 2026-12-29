@@ -127,7 +127,8 @@ function cancellationSource(ref:string,guest:boolean){
   if(direct){
     const id=Number(direct.id),show=Number(direct.show_id);
     const {b,state,owned}=directCancellationClaims(show,id);
-    const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(id);
+    const tickets=store.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(id)
+      .filter(t=>!state.attendanceRetired?.includes(Number(t.id)));
     expectInput(!state.buyout&&!b.buyout&&!state.released&&!JSON.parse(b.origin).corporatePaymentExpiredAt&&
       ['confirmed','pending_payment'].includes(b.status)&&!['archived','venue_closure'].includes(String(direct.performance))&&
       tickets.length===(b.balance&&!state.issuedTickets?0:b.guests)&&tickets.every(t=>t.status==='valid')&&

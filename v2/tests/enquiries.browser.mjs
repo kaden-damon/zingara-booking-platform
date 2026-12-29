@@ -17,15 +17,24 @@ async function checkJourney(page,qa,verify){
       await page.goto('/book');
       await main.locator('button[aria-pressed="true"]').filter({hasText:'Joburg'}).waitFor();
     }
-    await main.locator('[data-date="'+(group?'2026-12-27':'2026-12-29')+'"]').click();
-    await main.locator('[data-show-id="'+(group?180:183)+'"]').click();
+    const slot=qa.prepare(`SELECT id,date,date(date,'+1 day') alternative FROM shows
+      WHERE venue=? AND status=? AND date>date('now','+2 hours') AND buyout=0
+      ORDER BY date,time LIMIT 1`).get(group?'johannesburg':'cape-town',group?'active':'sold_out');
+    assert.ok(slot,'A future '+kind+' show is required in the QA fixture');
+    const alternative=new Date(slot.alternative+'T12:00Z').toLocaleDateString('en-ZA',
+      {timeZone:'Africa/Johannesburg',day:'numeric',month:'short',year:'numeric'});
+    const day=main.locator('[data-date="'+slot.date+'"]');
+    await main.locator('[data-date]').first().waitFor();
+    while(!await day.count()&&await button('Next month').isEnabled())await button('Next month').click();
+    await day.click();
+    await main.locator('[data-show-id="'+slot.id+'"]').click();
     if(group){
       await main.getByLabel('Guests',{exact:true}).fill('21');
       await main.getByRole('button',{name:/Private Booths/}).click();
       await button('Continue').click();
       await main.getByLabel('Company').fill('Autumn Studio');
       await main.getByLabel(/Request a call/).check();
-      await main.getByLabel('Alternative Event Date',{exact:true}).fill('2026-12-30');
+      await main.getByLabel('Alternative Event Date',{exact:true}).fill(slot.alternative);
       await main.getByRole('combobox',{name:'Occasion / Purpose',exact:true}).selectOption('Other');
       await main.getByLabel('Other Description',{exact:true}).fill('Autumn awards');
       await main.getByText('Dietary requirements',{exact:true}).click();
@@ -47,9 +56,13 @@ async function checkJourney(page,qa,verify){
     await button('Send request').waitFor();
     if(group){
       await main.getByText('Autumn awards').waitFor();
-      await main.getByText(/30 Dec(?:ember)? 2026/).waitFor();
+      await main.getByText(alternative).waitFor();
     }
     await main.getByRole('checkbox').check();
+    const promoted=!group&&qa.prepare("SELECT 1 FROM sqlite_schema WHERE name='enquiry_cases'").get()&&
+      qa.prepare(`SELECT o.ref FROM guest_orders o JOIN enquiry_cases c ON c.ref=o.ref
+        WHERE o.actor='owner' AND o.duplicate IS NOT NULL AND o.booking_id IS NULL AND c.status='promoted'
+          AND json_extract(o.summary,'$.showId')=? AND json_extract(o.enquiry,'$.customer.email')='waitlist@example.invalid'`).get(slot.id);
     const placing=page.waitForResponse(r=>r.url().endsWith('/api/book'));
     await button('Send request').click();
     const result=await (await placing).json();
@@ -59,11 +72,11 @@ async function checkJourney(page,qa,verify){
     await main.getByText(result.ref,{exact:true}).click();
     await main.getByText(kind+'@example.invalid',{exact:true}).waitFor();
     if(group){
-      assert.equal(result.corporate.alternativeDate,'2026-12-30');
+      assert.equal(result.corporate.alternativeDate,slot.alternative);
       assert.equal(result.corporate.occasion,'Other');
       assert.equal(result.corporate.otherOccasion,'Autumn awards');
       await main.getByText('Autumn awards',{exact:true}).waitFor();
-      await main.getByText(/30 Dec(?:ember)? 2026/).waitFor();
+      await main.getByText(alternative).waitFor();
       await main.getByText('Vegetarian options').waitFor();
       await main.getByText('Vegan: 3').waitFor();
       await main.getByText('VIP Bar',{exact:true}).waitFor();
@@ -79,11 +92,14 @@ async function checkJourney(page,qa,verify){
       await main.getByText(note,{exact:true}).waitFor();
     };
     const note=group?'Call back after the menu review.':'Guest informed about public availability.';
-    await save(group?'contact':'promote',note);
+    if(promoted){
+      assert.equal(result.ref,promoted.ref);
+      assert.equal(qa.prepare("SELECT COUNT(*) n FROM enquiry_actions WHERE ref=? AND action='promote'").get(result.ref).n,1);
+    }else await save(group?'contact':'promote',note);
     await page.reload();
     await main.getByText(result.ref,{exact:true}).click();
     await main.getByText(note,{exact:true}).waitFor();
-    if(group)await verify(result.ref);
+    if(group)await verify(result.ref,slot.alternative);
     else{
       const print=await api(page.context(),'/api/enquiries?kind=waitlist&status=promoted&q='+result.ref);
       assert.equal(print.status(),200);

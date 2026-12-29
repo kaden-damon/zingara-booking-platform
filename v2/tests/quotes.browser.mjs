@@ -87,7 +87,12 @@ export async function quoteCheck(page,qa,recorded=false){
   assert.deepEqual([subtotalCents,taxCents,totalCents],[2310000,346500,2656500]);
   assert.equal(qa.prepare('SELECT count(*) n FROM quote_notifications WHERE ref=?').get(ref).n,1);
   await page.goto(staff);
-  await main.getByText('Zingara | Quotation Accepted',{exact:true}).first().waitFor();
+  await main.getByRole('button',{name:/^Sales notifications/}).click();
+  const notices=page.getByRole('dialog',{name:/^Sales notifications/});
+  const notice=notices.locator('article').filter({has:page.getByRole('link',{name:'Open '+ref,exact:true})});
+  await notice.getByText('Zingara | Quotation Accepted',{exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+  await notices.waitFor({state:'hidden'});
   await operate('Request invoice','Invoice requested');
   await page.reload();
   await main.getByText('Invoice requested',{exact:true}).waitFor();

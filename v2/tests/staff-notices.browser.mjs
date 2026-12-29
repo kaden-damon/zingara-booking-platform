@@ -113,18 +113,18 @@ export async function withCorporateNotice(page,qa,journey){
     await main.getByRole('button',{name:'Staff notifications',exact:true}).click();
     await click(main.getByRole('button',{name:'Corporate enquiry staff notifications',pressed:false,exact:true}),channel);
     assert.equal(setting().revision,revision);
-    await journey(async ref=>{
+    await journey(async (ref,alternative)=>{
       await post(channel,{action:'dispatch'});
       const saved=qa.prepare('SELECT d.body,n.copy FROM message_deliveries d JOIN staff_notice_copies n ON n.delivery=d.outbox_id WHERE d.topic=? AND d.ref=? AND n.actor=?').get(topic,ref,'owner');
       assert.equal(saved?.copy,'to');
       const body=JSON.parse(saved.body);
       assert.equal(body.subject,'New Johannesburg Corporate enquiry · '+ref);
       assert.match(body.message,/Dietary requirements: Vegan: 3/);
-      assert.match(body.message,/Alternative: 2026-12-30/);
+      assert.ok(body.message.includes('Alternative: '+alternative));
       assert.match(body.message,/Occasion: Autumn awards/);
       assert.match(body.message,/Bar tab: R500 pp/);
       await page.goto('/communications/staff');
-      await main.getByText(body.subject,{exact:true}).waitFor();
+      await main.getByText('New Joburg Corporate enquiry · '+ref,{exact:true}).waitFor();
       const notice=main.getByRole('link',{name:'Open Corporate enquiry',exact:true}).and(main.locator('a[href*="'+ref+'"]'));
       await notice.click();
       await main.getByText(ref,{exact:true}).waitFor();

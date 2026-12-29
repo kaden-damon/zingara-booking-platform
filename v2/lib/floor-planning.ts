@@ -35,7 +35,7 @@ export function planReview(plan:Plan){
   const performance=db().prepare('SELECT * FROM shows WHERE id=?').get(show);
   const parties=new Map(plan.parties.map(p=>[p.ref,p]));
   const versions=plan.parties.map(p=>[p.id,p.eligible,p.seating?.version,p.contract?.version,p.tableSet?.version]);
-  const snapshot=createHash('sha256').update(JSON.stringify([performance,revision,areas,demand,stock,versions])).digest('hex');
+  const snapshot=createHash('sha256').update(JSON.stringify([performance,revision,areas,demand,stock,versions,units.map(t=>[t.id,t.min,t.max])])).digest('hex');
   const zones=areas.map(area=>{
     const {zone,base,temporary,active,reserved,unconfigured}=area;
     const current=units.filter(t=>t.zone===zone);

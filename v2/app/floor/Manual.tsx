@@ -139,7 +139,9 @@ export function ZoneTables({plan,party,busy,submit}:Props){
   const enabled=editor.enabled&&!busy;
   const available=plan.units.filter(t=>manual?eligibleSetTable(t,party):fitsContractZone(t,party,current));
   const selected=available.filter(t=>tables.includes(t.id));
-  const problem=manual?tableSetProblem(plan.units,party,tables):contractSetProblem(plan.units,party,current,tables);
+  const problem=manual?tableSetProblem(plan.units,party,tables,plan.canApproveMinimum):
+    contractSetProblem(plan.units,party,current,tables,plan.canApproveMinimum);
+  const exception=!problem&&plan.canApproveMinimum&&selected.reduce((n,t)=>n+t.min,0)>current.guests;
   const changed=tables.length!==current.tables.length||tables.some(t=>!current.tables.includes(t));
   const release=confirm==='release-zone';
   const codes=(ids:number[])=>available.filter(t=>ids.includes(t.id)).map(t=>t.code).join(', ');
@@ -160,6 +162,7 @@ export function ZoneTables({plan,party,busy,submit}:Props){
     {release?<strong>Release all {zones[zone]} tables for this booking?</strong>:<>
       <div><strong>{selected.reduce((n,t)=>n+t.max,0)} seats for {current.guests} guests</strong>
         {!!tables.length&&<p>Selected · {codes(tables)}</p>}</div>
+      {exception&&changed&&<p role="status">Below normal occupancy. Saving records your approval for these tables.</p>}
       {!available.length?<p>No available operational tables in this section.</p>:problem&&<p>{problem}</p>}
     </>}
     <p>{manual?'The booking price stays unchanged.':'The agreement and other zones stay unchanged.'}</p>

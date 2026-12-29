@@ -134,3 +134,43 @@ test('shape, dimensions and rotated chairs persist across layout adoption and un
   assert.equal(placementError({...left,r:90},[left,right]),'');
   assert.match(placementError({...left,y:211,r:90},[left]),/zone/);
 });
+
+test('the second approved editor requires a current profile binding, table scope and active grant even on replay',async()=>{
+  const {bookingOperationalStaffIds}=await import('@/lib/bookingOperationalAuthority');
+  fixture(9);
+  store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)').run(agent.id,bookingOperationalStaffIds[1]);
+  assert.equal(stock(readFloor(agent,9)).configuration,undefined);
+  store.prepare('UPDATE staff_profile_bindings SET profile=?').run(bookingOperationalStaffIds[0]);
+  const input=change(readFloor(agent,9),4);
+  assert.equal(stock(manageFloor(agent,input)).capacity,4);
+  store.exec('UPDATE staff_profile_bindings SET grant_revision=2');
+  assert.throws(()=>manageFloor(agent,input),{status:403});
+  assert.equal(stock(readFloor(agent,9)).configuration,undefined);
+});
+
+test('historic GC400 stays off the configured plan and is never relabelled MR400 or GC406',()=>{
+  fixture(10);
+  store.exec("UPDATE tables SET zone='golden-circle' WHERE code='400' AND show_id=10");
+  const plan=read(10);
+  assert.ok(!plan.units.some(t=>t.code==='400'));
+  assert.ok(plan.inventory.some(t=>t.code==='400'&&t.zone==='golden-circle'));
+  assert.equal(stock(plan,'406').zone,'golden-circle');
+});
+
+test('complete GC400–405 uses the six lower positions without inheriting MR400 or adjacent capacity',()=>{
+  const plan=fixture(11);
+  const mr=stock(plan,'400'),gc=stock(plan,'401');
+  store.exec("DELETE FROM tables WHERE show_id=11 AND code='406'; UPDATE tables SET zone='golden-circle' WHERE code='400' AND show_id=11");
+  const current=read(11),first=stock(current,'400');
+  assert.equal(first.id,mr.id);
+  assert.equal(first.max,0);
+  assert.equal(first.configuration,undefined);
+  assert.equal(first.zone,'golden-circle');
+  assert.deepEqual([first.x,first.y],[gc.x,gc.y]);
+  const reference=previewLayout(owner,11,{id:'reference',revision:1});
+  for(let code=400;code<=405;code++){
+    const mapped=reference.places.find(p=>p.id===stock(current,String(code)).id)!;
+    const original=stock(plan,String(code+1));
+    assert.deepEqual([mapped.x,mapped.y,mapped.r],[original.x,original.y,original.r]);
+  }
+});

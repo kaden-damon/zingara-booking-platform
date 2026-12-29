@@ -401,3 +401,27 @@ test('the shortage review offers whole-party alternatives under the exact editor
   assert.deepEqual(financial(party.id),before);
   changeBookingLock(access,{action:'release',ref,editor,lockId:lock.id});
 });
+
+test('manual minimum exception needs a named officer and follows only the saved set, with no automatic split',async()=>{
+  const {bookingOperationalStaffIds}=await import('@/lib/bookingOperationalAuthority');
+  const actor={...guest,id:'set-officer'};
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,'reviewer','sample','sample','paired')").run(actor.id,actor.id);
+  changeStaff(access,{target:actor.id,version:1,revision:0,role:'venue-manager',venues:['cape-town']});
+  const plan=fixture(17,3),p=source(plan),before=financial(p.id);
+  const command=setRequest(plan,'401','402');
+  assert.throws(()=>manageFloor(actor,command),{status:409});
+  store.prepare('INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)').run(actor.id,bookingOperationalStaffIds[0]);
+  assert.ok(readFloor(actor,17).canApproveMinimum);
+  assert.throws(()=>manageFloor(actor,{...command,reviewedPlan:'untrusted'}));
+  const held=manageFloor(actor,command);
+  assert.deepEqual(source(held).claims,['401','402']);
+  assert.equal(source(held).minimumAgreements?.[zone].guests,3);
+  store.prepare('UPDATE staff_profile_bindings SET active=0 WHERE actor=?').run(actor.id);
+  assert.throws(()=>manageFloor(actor,command),{status:409});
+  assert.ok(source(read(17)).tableSet);
+  assert.throws(()=>manageFloor(actor,setRequest(held,'401','402','A')),{status:409});
+  const released=manageFloor(owner,setRequest(held));
+  assert.equal(source(released).minimumAgreements?.[zone],undefined);
+  assert.throws(()=>manageFloor(actor,setRequest(released,'401','402')),{status:409});
+  assert.deepEqual(financial(p.id),before);
+});

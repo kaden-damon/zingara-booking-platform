@@ -18,6 +18,7 @@ export const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(
 export const exists=(name:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
 export type Split={zoneId:Zone;pax:number};
 export type Terms={
+  attendanceRetired?:number[];
   reduction?:import('./direct-reduction').DirectReduction;
   revisedComponents?:string;
   issuedTickets?:{count:number;proof:string};
@@ -79,12 +80,13 @@ export function directComponents(state:Pick<Terms,'ticket'|'gratuity'|'extras'|'
 
 // Keep the identities and seating count proved before an agreed increase.
 // Never issue replacements to repair a missing or changed ticket.
-export function directTicketProof(b:NativeBooking,count:number){
+export function directTicketProof(b:NativeBooking,count:number,retired:number[]=[]){
   expectInput(Number.isSafeInteger(count)&&count>0&&count<=b.guests&&exists('admission_tickets')&&
     exists('guest_ticket_names')&&exists('admissions'),changed,409);
   const rows=db().prepare(`SELECT t.id,t.status,a.show_id,a.digest,n.name,c.ticket admitted FROM tickets t
     LEFT JOIN admission_tickets a ON a.ticket=t.id LEFT JOIN guest_ticket_names n ON n.id=t.id
-    LEFT JOIN admissions c ON c.ticket=t.id WHERE t.booking_id=? ORDER BY t.id`).all(b.id);
+    LEFT JOIN admissions c ON c.ticket=t.id WHERE t.booking_id=? ORDER BY t.id`).all(b.id)
+    .filter(t=>!retired.includes(Number(t.id)));
   expectInput(rows.length>=count&&rows.length<=b.guests&&(!b.balance||rows.length===b.guests)&&
     rows.every(t=>t.show_id===b.show_id&&!!t.digest&&typeof t.name==='string'&&
       (t.admitted?!b.balance&&b.status!=='cancelled'&&t.status==='checked_in':t.status===(b.status==='cancelled'?'cancelled':'valid'))),
@@ -125,6 +127,15 @@ export function contract(id:number){
     b.balance===Math.max(0,b.total-b.paid)&&(b.paid<=b.total||!!state.revisedComponents),changed,409);
   expectInput((state.basis==='online')===!!state.checkout&&(!state.checkout||
     !!state.distribution&&!state.buyout&&!state.released&&!origin.quote&&!origin.enquiry&&!origin.corporatePaymentExpiredAt),changed,409);
+  // The append-only agreement binds the exact withdrawn ticket IDs. A mutable
+  // status alone never authorises dropping a guest from admission or billing.
+  if(state.attendanceRetired){
+    const retired=state.attendanceRetired;
+    const withdrawn=db().prepare("SELECT id FROM tickets WHERE booking_id=? AND status='cancelled' ORDER BY id").all(id);
+    expectInput(!state.distribution&&!state.buyout&&!state.reduction&&retired.length>0&&
+      digest(withdrawn.filter(t=>b.status!=='cancelled'||retired.includes(Number(t.id))).map(t=>t.id))===digest(retired)&&
+      !db().prepare('SELECT 1 FROM admissions WHERE ticket IN (SELECT value FROM json_each(?))').get(JSON.stringify(retired)),changed,409);
+  }
   if(state.reduction){
     const {allocation:a,live,retired,request,barCredit,forfeited,refundReview}=state.reduction;
     const money=(v:number)=>Math.round(v*100);
@@ -143,7 +154,7 @@ export function contract(id:number){
   if(state.issuedTickets){
     const {count,proof}=state.issuedTickets;
     expectInput(state.revisedComponents&&!state.buyout&&!state.distribution&&!origin.quote&&
-      proof===directTicketProof(b,count),changed,409);
+      proof===directTicketProof(b,count,state.attendanceRetired),changed,409);
   }
   if(state.revisedComponents){
     expectInput(!state.buyout&&!state.distribution&&!origin.quote&&!details.valueAllocation&&b.paid>0&&
@@ -321,7 +332,8 @@ export function cancelledDirect(saved:ReturnType<typeof contract>){
   expectInput(!origin.corporatePaymentExpiredAt&&!state.buyout&&!state.released&&row.origin==='staff'&&
     event&&event.origin===row.origin&&events[0].actor===row.actor&&event.atVenue===b.venue&&event.show===b.show_id&&
     event.contractProof===b.proof&&event.policyProof===digest(policy)&&event.before===(b.balance&&!state.checkout&&!state.issuedTickets?'pending_payment':'confirmed')&&
-    event.after==='cancelled'&&event.tickets===tickets.total&&tickets.withdrawn===tickets.total&&tickets.total===(b.balance&&!state.issuedTickets?0:b.guests)&&
+    event.after==='cancelled'&&tickets.withdrawn===tickets.total&&event.tickets===(b.balance&&!state.issuedTickets?0:b.guests)&&
+    tickets.total===event.tickets+(state.attendanceRetired?.length??0)&&
     policy.bookingKind==='corporate'&&policy.cutoffDays===7&&policy.automaticRefundEligible===false&&
     Math.round(policy.paidAmount*100)===b.paid&&event.refundable===Math.round(policy.refundableAmount*100)&&
     event.forfeited===Math.round(policy.forfeitedAmount*100)&&event.refundable+event.forfeited===Math.min(b.total,b.paid)&&
@@ -368,6 +380,6 @@ function verifyActive(saved:ReturnType<typeof contract>){
   expectInput(!state.released&&(!!b.buyout===!!state.buyout||underReview)&&state.entitlement>=0&&state.entitlement<=b.guests,changed,409);
   settlement(b,false,!!state.revisedComponents||!!state.reduction,false,state);
   verifyInvoiceReceipt(saved);
-  return {reduced:!!state.reduction,buyout:!!state.buyout,zeroPromo:b.total===0&&state.checkout?.payment===0&&!!state.promotion,ticketCount:state.buyout?state.entitlement:b.guests,
+  return {attendanceRetired:state.attendanceRetired??[],reduced:!!state.reduction,buyout:!!state.buyout,zeroPromo:b.total===0&&state.checkout?.payment===0&&!!state.promotion,ticketCount:state.buyout?state.entitlement:b.guests,
     customer:String(details.attendingGuestName||details.customer.name),actor:origin.actor};
 }

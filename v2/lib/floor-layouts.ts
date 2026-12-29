@@ -24,10 +24,13 @@ export function layouts(staff:Actor,show:number) {
 function geometry(plan:Plan,original=false) {
   const physical=plan.units.filter(t=>!t.kind);
   if(!physical.length)throw new FloorError('This show has no mapped tables.');
-  if(new Set(physical.map(identity)).size!==physical.length)throw new FloorError('Review duplicate table numbers first.',409);
+  // Quarantined rows stay outside plan.units, but their labels still make
+  // any layout preview or adoption ambiguous.
+  const labels=[...physical,...plan.inventory].map(t=>t.code.trim().toLowerCase());
+  if(new Set(labels).size!==labels.length)throw new FloorError('Review duplicate table numbers first.',409);
   return physical.map(table=>{
     const {zone,code}=table;
-    const {x,y,r}=original?referencePosition(code)!:table;
+    const {x,y,r}=original?referencePosition(table.referenceCode??code)!:table;
     return {zone,code,x,y,r,...(!original&&table.shape?{shape:table.shape}:{})};
   });
 }

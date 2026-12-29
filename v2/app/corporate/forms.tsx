@@ -412,13 +412,15 @@ function FunctionPlan({record,save,busy}:EditProps){
 function ZonePlan({record,save,busy}:EditProps){
   const [seating,set]=useState(record.state.seating);
   const direct=record.canReseat,remaining=record.state.guests-seating.reduce((sum,a)=>sum+a.pax,0);
+  const count=record.state.guests-remaining;
+  const resize=record.eligibleAttendance&&remaining!==0&&count>0;
   const unchanged=JSON.stringify(seating)===JSON.stringify(record.state.seating);
   const assigned=record.tables.map(t=>t.zone);
-  return <form className={fields} onSubmit={e=>{e.preventDefault();save({action:direct?'zone-entitlements-updated':'allocation',seating})}}>
+  return <form className={fields} onSubmit={e=>{e.preventDefault();save(resize?{action:'attendance',seating,count}:{action:direct?'zone-entitlements-updated':'allocation',seating})}}>
     <Seating show={direct?{sections:record.show.allocationSections}:record.show} seating={seating} set={set} assigned={assigned}/>
-    {direct&&<p className={s.sub} aria-live="polite">{record.state.guests} guests · {remaining<0?-remaining+' over':remaining+' remaining'}</p>}
+    {direct&&<p className={s.sub} aria-live="polite">{resize?`${record.state.guests} → ${count} guests · Agreed total unchanged`:<>{record.state.guests} guests · {remaining<0?-remaining+' over':remaining+' remaining'}</>}</p>}
     {assigned.length>0&&<p className={s.sub}>Release assigned tables in Floor Studio before changing their zone counts.</p>}
-    <button className="primary" disabled={busy||unchanged||remaining<0||direct&&remaining!==0}>Save seating allocation</button>
+    <button className="primary" disabled={busy||unchanged||!resize&&(remaining<0||direct&&remaining!==0)}>{resize?'Save attendance':'Save seating allocation'}</button>
   </form>;
 }
 

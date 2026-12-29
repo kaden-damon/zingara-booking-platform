@@ -101,7 +101,16 @@ export async function verifyPrivateAccounts(pg,{accounts,owner,other,invoice,row
     await changed(update,bindings,review,readArgs(first),denied);
     await changed(update,bindings,creditSQL,partial,denied);
   }
+  // Profile ID or a foreign owner's binding alone cannot substitute for
+  // the immutable pair restored by 403111f9.
+  const bindOwner="insert into platform_owner_bindings(staff_profile_id,auth_user_id,binding_reference) values ($1,$2,'QA isolated')";
+  await changed(bindOwner,[owner.id,other.auth],review,readArgs(owner),denied);
+  await pg.query(bindOwner,[owner.id,owner.auth]);
+  await changed('update staff_profiles set active=false where id=$1',[owner.id],review,readArgs(owner),denied);
+  await changed('update staff_profiles set role_id=$2 where id=$1',[owner.id,roleNone],creditSQL,credit(owner,'1.00'),denied);
+  await changed("update staff_profiles set venue_scope='{johannesburg}' where id=$1",[owner.id],creditSQL,credit(owner,'1.00'),denied);
   const model=await read(first);
+  assert.deepEqual(await read(owner),model);
   assert.ok(model.booking.id===booking.id&&model.booking.payment_status==='refunded'&&model.booking.amount_paid===1200);
   const [leg]=model.payments;
   assert.deepEqual([model.payments.length,leg.payment_method,leg.payment_status,leg.amount,
@@ -117,6 +126,27 @@ export async function verifyPrivateAccounts(pg,{accounts,owner,other,invoice,row
   changedCents[5]++;
   changedCents[7]++;
   await refuse(creditSQL,changedCents,'XERO_CREDIT_NOTE_TOTAL_INVALID');
+  // A balanced but false VAT split, or an inflated line with intact invoice
+  // identifiers, must not pass merely because the supplied totals add up.
+  const invent=(sub,tax)=>{
+    const args=[...partial],lines=JSON.parse(args[4]);
+    lines[0].subtotalCents+=sub;
+    lines[0].taxCents+=tax;
+    lines[0].totalCents+=sub+tax;
+    args[4]=JSON.stringify(lines);
+    args[5]+=sub;args[6]+=tax;args[7]+=sub+tax;
+    return args;
+  };
+  await refuse(creditSQL,invent(-1,1),'XERO_CREDIT_NOTE_TOTAL_INVALID');
+  await refuse(creditSQL,invent(1,0),'XERO_CREDIT_NOTE_TOTAL_INVALID');
+  // Give the invoice a second, differently described line. Reusing
+  // the first twice must still fail even though the document total fits.
+  const duplicate=[...partial],firstLine=JSON.parse(partial[4])[0];
+  duplicate[4]=JSON.stringify([firstLine,firstLine]);
+  for(const pos of [5,6,7])duplicate[pos]*=2;
+  await changed('update xero_documents set lines=$2 where id=$1',
+    [issued.id,JSON.stringify([lines[0],{...lines[0],description:'Separate item'}])],
+    creditSQL,duplicate,'XERO_CREDIT_NOTE_TOTAL_INVALID');
   const changedLines=[...partial];
   changedLines[4]=JSON.stringify(JSON.parse(partial[4]).map(l=>({...l,description:'Other charge'})));
   await refuse(creditSQL,changedLines,'XERO_CREDIT_NOTE_TOTAL_INVALID');
@@ -131,19 +161,24 @@ export async function verifyPrivateAccounts(pg,{accounts,owner,other,invoice,row
   await changed('update staff_profiles set active=false where id=$1',[first.id],creditSQL,partial,denied);
   assert.equal((await read(second)).invoices[0].remainingCreditCents,90000);
   await refuse(creditSQL,credit(second,'900.01'),'XERO_CREDIT_EXCEEDS_REMAINING_VALUE');
-  const complete=await service(creditSQL,credit(second,'900.00'));
-  assert.equal(complete.total_cents,90000);
+  const ownerDraft=credit(owner,'0.01');
+  const approved=await service(creditSQL,ownerDraft);
+  assert.equal(approved.total_cents,1);
+  assert.equal((await service(creditSQL,ownerDraft)).id,approved.id);
+  assert.equal((await read(second)).invoices[0].remainingCreditCents,89999);
+  const complete=await service(creditSQL,credit(second,'899.99'));
+  assert.equal(complete.total_cents,89999);
   await refuse(creditSQL,credit(first,'0.01'),'XERO_CREDIT_EXCEEDS_REMAINING_VALUE');
   const after=await snapshot(pg);
   assert.equal(await applyPrivateAccounts(pg),0);
   assert.ok(after===await snapshot(pg));
   const final=await read(first);
   assert.equal(final.invoices[0].remainingCreditCents,0);
-  assert.ok(final.credits.length===2&&final.credits.filter(c=>c.refund_id===refund).length===1&&
+  assert.ok(final.credits.length===3&&final.credits.filter(c=>c.refund_id===refund).length===1&&
     final.credits.every(c=>c.status==='draft'&&c.sync_status==='local_only'&&!c.xero_credit_note_id&&!c.reconciled_at));
   for(const key of ['booking','payments','refunds'])assert.ok(JSON.stringify(final[key])===JSON.stringify(model[key]));
   assert.equal((await one(pg,'select count(*) from xero_sync_outbox')).count,count);
-  for(const [entry,actor] of [[saved,first],[complete,second]]){
+  for(const [entry,actor] of [[saved,first],[approved,owner],[complete,second]]){
     const audit=await one(pg,`select actor_staff_profile_id=$2 and actor_auth_user_id=$3
       and actor_name=staff.full_name and actor_role=role.name and actor_location_scope=staff.venue_scope matches
       from audit_events join staff_profiles staff on staff.id=actor_staff_profile_id
@@ -152,6 +187,6 @@ export async function verifyPrivateAccounts(pg,{accounts,owner,other,invoice,row
     assert.ok(audit.matches);
   }
   return {privatePlanDriftRollback:true,privateCorrectedRoutines:3,privateReapplyChanges:0,
-    privateRefunds:1,privateAllocationHolds:2,privateCreditDrafts:2,
+    privateRefunds:1,privateAllocationHolds:2,privateCreditDrafts:3,privateApprovedProfiles:3,privateLineDenials:3,
     privateRemainingCreditCents:0,privatePostingRequests:0};
 }

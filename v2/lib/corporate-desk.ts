@@ -157,8 +157,28 @@ export function readCorporate(access:Access,ref:string,desk=false){
   return {...saved,expiredAt,cancelled};
 }
 
+// A converted booking may change actual attendance. Keep the immutable
+// quotation, original conversion and every agreed financial component intact.
+function quotedAttendance(access:Access,saved:ReturnType<typeof readCorporate>){
+  const {origin,b,state}=saved;
+  if(!origin.quote)return true;
+  if(!origin.enquiry||!exists('quote_versions')||!exists('quote_actions'))return false;
+  const {current,quotes}=quoteDesk(access,origin.enquiry);
+  const quote=quotes[0];
+  const created=db().prepare("SELECT state,proof FROM corporate_actions WHERE booking=? AND revision=1 AND action='create'").get(b.id);
+  if(!created||!current||!quote||quote.invoiceRequested||!['accepted','issued'].includes(quote.status))return false;
+  const original=JSON.parse(String(created.state));
+  return created.proof===digest([origin,1,original])&&current.venue===b.venue&&current.guests===original.guests&&
+    current.date===b.date&&current.time===b.time&&quote.guestCount===original.guests&&quote.version===origin.quote.version&&
+    quote.reference===origin.quote.reference&&quote.acceptedAt===origin.quote.acceptedAt&&
+    quote.totalCents===origin.quote.totalCents&&quote.totalCents===original.total&&state.total===original.total&&
+    state.gratuity===original.gratuity&&state.ticket===original.ticket&&state.discount===original.discount&&
+    digest(state.extras)===digest(original.extras);
+}
+
 export function corporateRecord(access:Access,ref:string){
-  const {b,origin,state,details,expiredAt,cancelled}=readCorporate(access,ref,true);
+  const saved=readCorporate(access,ref,true);
+  const {b,origin,state,details,expiredAt,cancelled}=saved;
   const canReseat=!state.distribution&&!state.buyout&&!b.buyout&&['pending_payment','confirmed','checked_in'].includes(b.status);
   const show=corporateShow(access.user,b.show_id,b.id,!!expiredAt||canReseat,canReseat?state.seating:[]);
   const tables=db().prepare('SELECT code,zone FROM tables WHERE booking_id=? ORDER BY code').all(b.id).map(t=>({code:String(t.code),zone:String(t.zone)}));
@@ -167,9 +187,16 @@ export function corporateRecord(access:Access,ref:string){
   const zone=state.seating[0]?.zoneId;
   const limit=show.allocationSections.find(s=>s.zone===zone)?.remaining??0;
   const pairLimit=b.guests===1&&show.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;
+  const current=tickets.filter(t=>!state.attendanceRetired?.includes(t.id));
+  const eligibleAttendance=canReseat&&show.directSave&&show.direct&&!origin.corporatePaymentExpiredAt&&quotedAttendance(access,saved)&&
+    ['pending_payment','confirmed'].includes(b.status)&&!state.issuedTickets&&!details.valueAllocation&&
+    current.length===(b.balance?0:b.guests)&&current.every(t=>t.status==='valid')&&
+    !db().prepare("SELECT 1 FROM events WHERE action='ticket.admitted' AND target=?").get(ref)&&
+    !(exists('legacy_booking_payment_evidence')&&db().prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(b.id))&&
+    !(exists('xero_documents')&&db().prepare('SELECT 1 FROM xero_documents WHERE source_booking_id=? OR source_booking_reference=?').get(b.id,ref));
   const increase=canReseat&&state.seating.length===1&&show.prices&&show.direct&&
     ['pending_payment','confirmed'].includes(b.status)&&!origin.quote&&!origin.corporatePaymentExpiredAt&&
-    !details.valueAllocation&&tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
+    !details.valueAllocation&&current.length===(b.balance?0:b.guests)&&current.every(t=>t.status==='valid')&&
     limit>Math.max(b.guests,pairLimit?2:0)&&show.sections.some(s=>s.zone===zone)?
     {limit,minimum:Math.max(b.guests+1,pairLimit?3:2),fit:tables.length?directTableFit(access.user,show.id,b.id):null}:null;
   const previous=state.reduction?.allocation;
@@ -178,7 +205,7 @@ export function corporateRecord(access:Access,ref:string){
   const canReduce=canReseat&&show.prices&&show.direct&&b.guests>1&&state.seating.length===1&&state.seating[0].pax===b.guests&&
     !origin.quote&&!origin.corporatePaymentExpiredAt&&!state.issuedTickets&&b.paid<=b.total&&state.ticket>state.discount&&
     ['pending_payment','confirmed'].includes(b.status)&&valid.length===(b.balance?0:b.guests)&&valid.every(t=>t.status==='valid')&&
-    tickets.length===valid.length+(state.reduction?.retired.length??0)&&
+    current.length===valid.length+(state.reduction?.retired.length??0)&&
     (show.directSave||(!previous&&!b.addons&&!state.revisedComponents))&&
     !(exists('legacy_booking_payment_evidence')&&db().prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(b.id))&&
     !(exists('xero_documents')&&db().prepare('SELECT 1 FROM xero_documents WHERE source_booking_id=? OR source_booking_reference=?').get(b.id,ref));
@@ -204,8 +231,8 @@ export function corporateRecord(access:Access,ref:string){
   const review=origin.review.filter(r=>show.review.some(s=>s.ref===r.ref));
   access.check();
   const cancellable=active&&!state.buyout&&!show.buyout&&!origin.corporatePaymentExpiredAt&&!details.valueAllocation&&
-    !['archived','venue_closure'].includes(show.status)&&tickets.length===(b.balance&&!state.issuedTickets?0:b.guests)&&tickets.every(t=>t.status==='valid');
-  return {ref,show,version,cancelled,cancellable,recovery,canReseat,increase,reduction,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+    !['archived','venue_closure'].includes(show.status)&&current.length===(b.balance&&!state.issuedTickets?0:b.guests)&&current.every(t=>t.status==='valid');
+  return {ref,show,version,cancelled,cancellable,recovery,canReseat,eligibleAttendance,increase,reduction,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};

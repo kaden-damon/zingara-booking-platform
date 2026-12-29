@@ -3,7 +3,8 @@ import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import type {Actor} from './common';
 import {audit,db} from './db';
 import {tableSetProblem,type FloorOperation,type Party,type Plan} from './floor-model';
-import {staffShow} from './staff';
+import {operationalProfile,staffShow} from './staff';
+import {hasBookingOperationalAuthority} from '@/lib/bookingOperationalAuthority';
 
 const stale='Review the complete table assignment in Floor Studio.';
 const same=(a:number[],b:number[])=>a.length===b.length&&a.every((id,index)=>id===b[index]);
@@ -48,6 +49,46 @@ export function readSetEvidence(show:number,booking?:number){
   return sets;
 }
 
+// The historical decision survives changes to the officer's current grant.
+// Discard it on a later move, release, different zone or changed table set.
+export function readMinimumAgreements(show:number,parties:Party[],units:Plan['units']){
+  const store=db();
+  if(!store.prepare("SELECT 1 FROM events WHERE action='floor.saved' AND target=? AND json_type(data,'$.minimumApproval')='text' LIMIT 1").get(String(show)))return;
+  const index=new Map(parties.map(p=>[p.id,p]));
+  const held=new Map<string,number[]>();
+  for(const t of units){
+    const id=t.locked??t.assignment;
+    if(!id)continue;
+    const key=id+'/'+t.zone;
+    const list=held.get(key)??[];
+    list.push(t.id);
+    held.set(key,list);
+  }
+  const decisions=store.prepare(`SELECT e.data,x.value choice FROM events e JOIN json_each(e.data,'$.bookings') x
+    JOIN floor_changes f ON f.show_id=? AND f.revision=json_extract(e.data,'$.revision') AND f.actor=e.actor
+    WHERE e.action='floor.saved' AND e.target=? ORDER BY e.id`).all(show,String(show));
+  for(const row of decisions){
+    const {zone,minimumApproval}=JSON.parse(String(row.data)),{id,guests,targets}=JSON.parse(String(row.choice));
+    const party=index.get(id);
+    if(!party)continue;
+    if(!zone){delete party.minimumAgreements;continue;}
+    if(party.minimumAgreements)delete party.minimumAgreements[zone];
+    const current=held.get(id+'/'+zone);
+    if(!current||!hasBookingOperationalAuthority({id:minimumApproval,active:true})||
+      !Number.isSafeInteger(guests)||guests<1||!Array.isArray(targets)||!same(current.sort((a,b)=>a-b),targets))continue;
+    (party.minimumAgreements??={})[zone]={guests,tables:targets};
+  }
+}
+
+export function minimumApproval(staff:Actor,plan:Plan,targets:number[],guests:number,reviewed:boolean){
+  if(reviewed||!plan.canApproveMinimum||!targets.length||
+    plan.units.filter(t=>targets.includes(t.id)).reduce((n,t)=>n+t.min,0)<=guests)return;
+  const venue=db().prepare('SELECT venue FROM shows WHERE id=?').get(plan.show);
+  const profile=venue&&operationalProfile(staff,String(venue.venue));
+  expectInput(profile,'The manual seating permission changed.',403);
+  return profile;
+}
+
 // Only a trusted lifecycle operation may release its own party without a
 // staff editor lease. Never expose this path as a client-supplied option.
 export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:string,replay:boolean,
@@ -65,15 +106,16 @@ export function applyTableSet(staff:Actor,plan:Plan,data:SetCommand,digest:strin
   const guard=()=>{if(ownParty===undefined)assertBookingEditor(staff,p.ref,id,holder);};
   guard();
   const targets=[...tables].sort((a,b)=>a-b);
-  if(replay){expectInput(same(original.sources,targets),stale,409);return;}
+  const approval=minimumApproval(staff,plan,targets,p.guests,'reviewedPlan' in data);
+  if(replay){expectInput(same(original.sources,targets)&&(!p.minimumAgreements?.[p.zone]||approval),stale,409);return;}
   expectInput(plan.revision===revision&&original.version===version&&same(original.sources,sources)&&!same(sources,targets),stale,409);
   if(!release){
-    const problem=tableSetProblem(plan.units,p,targets);
+    const problem=tableSetProblem(plan.units,p,targets,!!approval);
     expectInput(!problem,problem,409);
   }
   exchangeTableClaims(staff,plan,p,targets,key,digest);
   const codes=(keys:number[])=>keys.map(key=>plan.units.find(t=>t.id===key)!.code).join(', ');
-  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,reviewedPlan:data.reviewedPlan,
+  audit(staff.id,'floor.saved',String(show),{revision:revision+1,zone:p.zone,reviewedPlan:data.reviewedPlan,minimumApproval:approval,
     bookings:[{id,manualSet:true,table:targets[0]??sources[0],from:sources[0],released:release,guests:p.guests,
       sources,targets,code:codes(release?sources:targets),fromCode:codes(sources)}]});
   guard();

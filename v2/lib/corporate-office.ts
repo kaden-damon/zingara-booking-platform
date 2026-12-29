@@ -166,7 +166,7 @@ function save(command:Command,id:number,origin:BookingOrigin,revision:number,sta
   const {request,fingerprint,actor,action}=command;
   db().prepare(`INSERT INTO corporate_actions(request,fingerprint,actor,action,venue,booking,revision,state,proof)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(request,fingerprint,actor,action,origin.venue,id,revision,JSON.stringify(state),proof);
-  const applied=action==='amend'||action==='reduce'?Number(db().prepare('SELECT paid FROM bookings WHERE id=?').get(id)?.paid):null;
+  const applied=action==='amend'||action==='reduce'||action==='attendance'?Number(db().prepare('SELECT paid FROM bookings WHERE id=?').get(id)?.paid):null;
   const snapshot=(s:Terms)=>({...applied===null?{}:{paid:applied,balance:Math.max(0,s.total-applied),unallocated:Math.max(0,applied-s.total)},guests:s.guests,tickets:s.entitlement,ticket:s.ticket,discount:s.discount,gratuity:s.gratuity,
     total:s.total,addons:lineTotal(s.extras),seating:s.seating,released:s.released,operations:s.operations.revision});
   audit(actor,'booking.corporate-'+action,origin.ref,{revision,proof,show:origin.show,enquiry:origin.enquiry,
@@ -371,7 +371,7 @@ function operations(raw:unknown,prior:Terms['operations'],staff:string){
 const editFields={
   reduce:['count','disposition','preview','reason'],
   increase:['count','reason'],operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
-  allocation:['seating'],'zone-entitlements-updated':['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
+  attendance:['count','seating'],allocation:['seating'],'zone-entitlements-updated':['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
 };
 function change(access:Access,input:Input,command:Command){
   const {action,actor}=command;
@@ -394,7 +394,9 @@ function change(access:Access,input:Input,command:Command){
     assertBookingEditor(access.user,ref,id,holder);
     return {ref};
   }
-  const split=action==='zone-entitlements-updated';
+  const attendance=action==='attendance';
+  if(attendance)expectInput(operationalProfile(access.user,show.venue),'Attendance changes require operational authority.',403);
+  const split=action==='zone-entitlements-updated'||attendance;
   expectInput(split?record.canReseat:record.active,changed,409);
   const state=structuredClone(prior);
   let reason;
@@ -416,7 +418,8 @@ function change(access:Access,input:Input,command:Command){
     expectInput(!db().prepare("SELECT 1 FROM events WHERE action='ticket.admitted' AND target=?").get(ref),changed,409);
     resizeDirectTables(access.user,show.id,id,count,review.fit);
     const valid=tickets.filter(t=>t.status==='valid').map(t=>t.id);
-    const retired=[...(prior.reduction?.retired??[]),...valid.slice(count)].sort((a,b)=>a-b);
+    const retired=[...(prior.reduction?.retired??prior.attendanceRetired??[]),...valid.slice(count)].sort((a,b)=>a-b);
+    delete state.attendanceRetired;
     for(const ticket of valid.slice(count))expectInput(db().prepare(
       "UPDATE tickets SET status='cancelled' WHERE booking_id=? AND id=? AND status='valid' AND NOT EXISTS(SELECT 1 FROM admissions WHERE ticket=?)"
     ).run(id,ticket,ticket).changes===1,changed,409);
@@ -470,9 +473,10 @@ function change(access:Access,input:Input,command:Command){
         updated.seating[0].zoneId===state.seating[0].zoneId,'Retain the quoted guests and financial agreement.',409);
     }
     if(tables.length)expectInput(digest(updated.seating)===digest(state.seating),'Review the assigned tables in Floor Studio first.',409);
-    if(b.paid||tickets.length){
+    const current=tickets.filter(t=>!state.attendanceRetired?.includes(t.id));
+    if(b.paid||current.length){
       expectInput(b.paid>0&&updated.guests===state.guests&&digest(updated.extras)===digest(state.extras)&&
-        (b.balance&&!state.issuedTickets?!tickets.length:tickets.length===b.guests&&tickets.every(t=>t.status==='valid')),
+        (b.balance&&!state.issuedTickets?!current.length:current.length===b.guests&&current.every(t=>t.status==='valid')),
         'Review issued tickets and payment evidence before changing the agreement.',409);
       if(!b.balance)verifyTicketBooking(ref,show.id);
       if(updated.ticket!==state.ticket||updated.gratuity!==state.gratuity||updated.discount!==state.discount){
@@ -485,9 +489,9 @@ function change(access:Access,input:Input,command:Command){
         const problem=validateFinancialReconciliation({amountPaid:b.paid/100,totalAmount:updated.total/100,reason,
           allowPreservedOverpayment:true});
         expectInput(!problem,problem||invalid,409);
-        if(tickets.length&&updated.total!==b.paid){
+        if(current.length&&updated.total!==b.paid){
           expectInput(!db().prepare("SELECT 1 FROM admissions WHERE booking_id=?").get(id),changed,409);
-          state.issuedTickets={count:b.guests,proof:directTicketProof(b,b.guests)};
+          state.issuedTickets={count:b.guests,proof:directTicketProof(b,b.guests,state.attendanceRetired)};
         }
         details.operationalFinancialAgreement=directComponents(updated);
         state.revisedComponents=digest(details.operationalFinancialAgreement);
@@ -505,21 +509,36 @@ function change(access:Access,input:Input,command:Command){
   }else{
     expectInput(split||state.buyout&&show.buyout,changed,409);
     if(split||action==='allocation'){
-      // Direct is a booking entitlement change. It cannot change the party
-      // total or move tables. Partial allocations remain a Buyout operation.
+      // Only an explicit attendance change can resize a Direct allocation.
+      // It never reprices the contract or moves assigned tables.
       if(!split)assertStaff(access.user,'tables:manage',show.venue);
+      if(attendance){
+        expectInput(record.eligibleAttendance&&positive(input.count)&&input.count!==state.guests,changed,409);
+        expectInput(input.count!==2||!show.pairLimit,'This show has reached its two-guest limit.',409);
+        state.guests=input.count;
+        expectInput(!state.extras.some(a=>getBookingDietaryAddonId(a)&&(!positive(a.quantity)||a.quantity>state.guests)),
+          'Review the meal quantities before reducing attendance.',409);
+      }
       const seating=allocation(split?{sections:show.allocationSections}:show,input.seating,state.guests,!split);
       if(split){
         contractClaims(show.id,id,false);
-        if(b.balance)expectInput(tickets.length===(state.issuedTickets?b.guests:0),changed,409);
+        if(b.balance)expectInput(tickets.length===(state.issuedTickets?b.guests:0)+(state.attendanceRetired?.length??0),changed,409);
         else verifyTicketBooking(ref,show.id);
       }
       expectInput(tables.every(t=>seating.find(s=>s.zoneId===t.zone)?.pax===state.seating.find(s=>s.zoneId===t.zone)?.pax),
         'Keep assigned zone counts or review the tables first.',409);
       if(split&&digest(seating)===digest(state.seating))return {ref};
+      if(attendance){
+        const excess=tickets.filter(t=>t.status==='valid').slice(state.guests);
+        for(const {id:ticket} of excess)expectInput(db().prepare(
+          "UPDATE tickets SET status='cancelled' WHERE booking_id=? AND id=? AND status='valid' AND NOT EXISTS(SELECT 1 FROM admissions WHERE ticket=?)"
+        ).run(id,ticket,ticket).changes===1,changed,409);
+        if(excess.length)state.attendanceRetired=[...(prior.attendanceRetired??[]),...excess.map(t=>t.id)].sort((a,b)=>a-b);
+        if(exists('balance_links'))db().prepare("UPDATE balance_links SET status='revoked' WHERE booking=? AND status='active'").run(id);
+      }
       state.seating=seating;
-      db().prepare('UPDATE bookings SET zone=?,entitlements=? WHERE id=?')
-        .run(seating[0]?.zoneId??null,JSON.stringify(seating),id);
+      expectInput(db().prepare('UPDATE bookings SET guests=?,zone=?,entitlements=? WHERE id=? AND guests=? AND archived=0 AND imported=0')
+        .run(state.guests,seating[0]?.zoneId??null,JSON.stringify(seating),id,b.guests).changes===1,changed,409);
     }else{
       assertStaff(access.user,'settings:manage',show.venue);
       if(action==='entitlement'){
@@ -562,7 +581,13 @@ function change(access:Access,input:Input,command:Command){
     }
     verifyTicketBooking(ref,show.id);
   }
-  if((action==='entitlement'||action==='increase')&&!b.balance)issueCorporateTickets(id);
+  if((action==='entitlement'||action==='increase'||attendance)&&!b.balance)issueCorporateTickets(id);
+  if(attendance){
+    const after=contractClaims(show.id,id,false);
+    expectInput(after.owned.length===tables.length&&after.b.guests===state.guests&&after.b.total===b.total&&
+      after.b.paid===b.paid&&after.b.balance===b.balance&&operationalProfile(access.user,show.venue),changed,409);
+    if(!b.balance)verifyTicketBooking(ref,show.id);
+  }
   if(action==='increase'){
     const after=contractClaims(show.id,id,false);
     const released=record.increase?.fit&&state.guests>record.increase.fit.maximum;
@@ -598,6 +623,7 @@ export function changeCorporate(access:Access,input:Input){
         expectInput(id,changed,409);
         verifyCorporateSettlement(Number(id.id));
       }
+      if(action==='attendance')expectInput(operationalProfile(user,venue),'Attendance changes require operational authority.',403);
       if(action==='allocation')assertStaff(user,'tables:manage',venue);
       return {ref:replay.ref?String(replay.ref):null,replay:true};
     }

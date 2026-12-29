@@ -4,7 +4,7 @@ import {comparePhysicalTableCodes,physicalTableDefinitions} from '@/lib/physical
 import {atomic,audit,db} from './db';
 import type {Actor,Zone} from './common';
 import {editOf,mergeSource,placementError,type FloorAction,type FloorOperation,type Plan,type Unit} from './floor-model';
-import {commitFloorInTransaction,commitSeatsInTransaction,commitSetInTransaction,FloorError,floorVenue,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
+import {canConfigureFloor,commitFloorInTransaction,commitSeatsInTransaction,commitSetInTransaction,FloorError,floorVenue,installFloor,readFloorInTransaction,requireFloorAccess} from './floor-store';
 import {assertBookingEditor,type requiredHolder} from './booking-locks';
 import {changeContractTables,verifyContractChange} from './floor-contract';
 import {moveZone} from './floor-zone';
@@ -213,10 +213,10 @@ export function manageFloor(staff:Actor,data:FloorOperation,check?:()=>void,hold
   if(!Number.isSafeInteger(show) || !Number.isSafeInteger(revision) || typeof key!=='string' || !/^[a-f0-9-]{36}$/i.test(key))
     throw new FloorError('Check the selected show and revision.');
   requireFloorAccess(staff,show);
-  if((action==='configure'||action==='adopt')&&(staff.id!=='owner'||staff.role!=='owner'))
-    throw new FloorError('Owner access is required for physical table configuration.',403);
   installFloor();
   return atomic(()=>{
+    if((action==='configure'||action==='adopt')&&!canConfigureFloor(staff,floorVenue(show)))
+      throw new FloorError('Physical table configuration requires an authorised profile.',403);
     const store=db();
     const plan=readFloorInTransaction(staff,show);
     const zoneChange=action==='zone-tables'||action==='release-zone';
