@@ -1,6 +1,22 @@
+# Zingara 2.0 · Guest booking and Support · 29 December 2026
+
+**Owner review pending. Broader functional parity stays paused.** Local application `be7edc83` on `codex/zingara-2` follows checkpoint `27dc5c0a`. [Route decisions](archive/Z2_INDEX_2026-12-26.md#guest-booking-and-support) · [Evidence and screenshots](archive/Z2_EVIDENCE_2026-12-26.md#guest-booking-and-support) · [Doctrine](../ZINGARA_DESIGN_DOCTRINE.md#admin-and-guest-controls)
+
+| Review | Mac | Private Wi-Fi |
+| --- | --- | --- |
+| Booking with existing sign-in | [Book](http://localhost:4270/book) | [Book](https://192.168.1.78:4270/book) |
+| Signed-out support | [Contact](http://localhost:4270/contact) | [Contact](https://192.168.1.78:4270/contact) |
+| Fictional verification | [Verify](http://localhost:4270/verify) | [Verify](https://192.168.1.78:4270/verify) |
+| Simulated intake | [Report](http://localhost:4270/report-a-scam) | [Report](https://192.168.1.78:4270/report-a-scam) |
+
+- Restored mobile venue details, the panel edge, lighter calendar marks and rounded progress. Removed the extra seat selection stripe. Reused the existing parser, evidence, proof, case register and grant checks. No availability, admission, financial, authentication or delivery changes.
+- Guest Support works without an account in this isolated preview only. Use fictional information and images. Try `PREVIEW-PAID-CPT` and `guest@example.invalid`. Do not use active bookings. Staff access remains explicit and separate. The release hold on genuine public intake and external delivery stands.
+- Both owner listeners are running on port 4270. The existing Mac agents are `co.za.zingara.preview.z2` and `co.za.zingara.preview.z2-wifi`. The launcher reads the ignored `local-evidence/guest-support/enabled` for owner start, with an explicit `Z2_GUEST_SUPPORT=0` override. The Wi-Fi agent runs `node local-evidence/guest-support/wifi.cjs owner` from this worktree, using the existing trust material. Keep these ignored files and the existing 3D demonstration flag. Check the two managed listeners before any restart. Leave the independent viewer alone.
+- Stop here until owner feedback. Preserve the earlier programme, phase sequence and open external gates.
+
 # Zingara 2.0 · Guest sidebar and show card · 28 December 2026
 
-**Owner visual approval pending. Functional parity remains paused.** Application `2110058e` on `codex/zingara-2` is running on [Mac](http://localhost:4270/book) and [private Wi-Fi](https://192.168.1.78:4270/book). [Desktop](../local-evidence/design-review/show-card/joburg-1440-dark.png) · [Tablet](../local-evidence/design-review/show-card/menu-820-light.png) · [Phone](../local-evidence/design-review/show-card/available-390-dark.png) · [Evidence](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
+**Owner visual approval pending. Functional parity remains paused.** Application `2110058e` on `codex/zingara-2` previously ran on [Mac](http://localhost:4270/book) and [private Wi-Fi](https://192.168.1.78:4270/book). [Desktop](../local-evidence/design-review/show-card/joburg-1440-dark.png) · [Tablet](../local-evidence/design-review/show-card/menu-820-light.png) · [Phone](../local-evidence/design-review/show-card/available-390-dark.png) · [Evidence](archive/Z2_EVIDENCE_2026-12-26.md#design-verification)
 
 - Guest selection uses an outlined yellow pill in the sidebar and drawer. In light mode a charcoal surface preserves yellow text and icon contrast. The selected show card keeps the venue and date together with the existing availability symbol, distinct slot time and aligned schedule. The compact Continue pill remains part of a single card-sized action.
 - Reused the existing route, grants, booking and waitlist handlers, calendar, venue selector and demo. Preserved Admin styling. The prior compiled build is in ignored `local-evidence/guest-show-card/previous`. Keep the existing preview credentials, data, private certificate and independent viewer boundaries.

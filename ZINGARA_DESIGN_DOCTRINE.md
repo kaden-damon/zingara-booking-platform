@@ -1,6 +1,6 @@
 # Zingara 2.0 design doctrine
 
-28 December 2026 · Permanent acceptance standard for the entire platform
+29 December 2026 · Permanent acceptance standard for the entire platform
 
 ## Authority and identity
 
@@ -65,8 +65,12 @@ light and dark modes and a distinct guest journey.
   times and booking to that selection. Preserve staff multi-venue filters.
   Keep **Step Into Zingara** compact and subordinate to choosing a show.
 - Use the shared guest calendar and availability marks in both themes. Give
-  show dates a charcoal surface, 8px corners and white numerals. Use muted
-  numerals for disabled dates and leave blank days unfilled. Selection adds
+  show dates a very subtle neutral tint, 8px corners and contrasting numerals.
+  Strike through only the number on a switched-off or unavailable show day.
+  Keep the grey cross below it. A selectable show takes precedence over
+  unavailable slots on the same date. Keep sold-out dates legible and their
+  waitlist actions intact. Leave unscheduled days muted, unfilled and unmarked.
+  Describe the difference to assistive technology. Selection adds
   only a 1px rounded `#FFD437` outline. Today has a subtle white outline when
   unselected. Keep separate keyboard focus. Centre the symbol below each show
   date with no backing tile. Include a compact legend and accessible descriptions.
@@ -114,6 +118,21 @@ light and dark modes and a distinct guest journey.
   the isolated opt-in preview. In both venue descriptions use an outlined
   cocktail glass for the welcome drink, utensils for dinner and a clock for
   duration, with matching size, stroke, colour and alignment.
+- Retain the complete venue-specific experience beside the artwork down to
+  phone widths. Keep the mobile booking panel's fine grey edge and rounded
+  corners. Match Cape Town's canapés and three courses and Joburg's four
+  courses to the approved source copy. Keep the drink and duration for both.
+  Give the slim progress bars gently rounded ends. A selected zone uses a
+  yellow outline, quiet fill and tick. Keep its identity swatch separate
+  from the availability mark and omit the decorative side stripe.
+- Place **Support** beneath Personal in Guest, with **Contact Box Office**,
+  **Verify a booking** and **Report a Scam** in that order. Give signed-out
+  visitors the same Guest navigation, touch targets and privacy links for
+  those routes. Keep account controls and staff tools behind their own checks.
+  Make simulated verification and intake explicit. Reveal only the minimum
+  result after proof. Keep uploads optional, provide a reference on receipt
+  and distinguish an allegation from a finding. Route staff follow-up through
+  the protected register. Access to a notification never grants case access.
 - Review shared-control changes in both workspaces at desktop and touch widths.
   Check the Guest account and booking states as well as the Admin register.
 
