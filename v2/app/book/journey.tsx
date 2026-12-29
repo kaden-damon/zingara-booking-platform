@@ -21,8 +21,10 @@ import {CorporateFields,Preference} from './corporate';
 import {ManageBooking,Settlement} from './manage';
 import {useBookingFunnel} from './funnel';
 import {CancellationTerms,CheckoutPayment,Evening,PaymentTerms} from './disclosures';
-import { money, showDate, venues, type Performance, type Venue } from '../../lib/common';
-import {dateSignal,offerSignal} from '../availability-signal';
+import { money, showDate, venues, type Performance, type Zone, type Venue } from '../../lib/common';
+import {Tent} from './tent';
+import {seatingOption} from '../../lib/tent';
+import {dateSignal} from '../availability-signal';
 import { fits, isSoldOut, ticketDocumentRequest, type GuestInfo, type GuestDraft, type Summary, type GuestOrder, type AttendanceReply, type AttendanceState } from '../../lib/guest-types';
 import s from './book.module.css';
 
@@ -376,7 +378,7 @@ function SalesClock({observed,opensAt}:{observed:number;opensAt:string|null}) {
   </div>:null;
 }
 
-export function Journey({demo,info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{demo:boolean;maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
+export function Journey({previewOnly=false,demo,info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{previewOnly?:boolean;demo:boolean;maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
   const router = useRouter();
   const {send:funnel,checkout}=useBookingFunnel(funnelVersion,initial);
   const [step,setStep] = useState(0);
@@ -390,8 +392,11 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
   const [quote,setQuote] = useState<{summary:Summary;version:string;corporate?:CorporatePreference} | null>(null);
   const [accepted,accept] = useState(false);
   const key = useRef('');
+  const [tentOpen,openTent]=useState(false);
+  const entry=useRef<HTMLButtonElement>(null);
   const preference = 'z2.venue.'+scope;
   useEffect(()=>{
+    if(previewOnly)return;
     let active=true;
     try {
       if (initial) localStorage.setItem(preference,initial);
@@ -403,10 +408,12 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
       }
     } catch { /* Venue selection remains usable without preference storage. */ }
     return ()=>{active=false;};
-  },[initial,preference]);
+  },[initial,preference,previewOnly]);
   function chooseVenue(venue:Venue) {
-    try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
-    window.history.replaceState(null,'','/book?venue='+venue);
+    if(!previewOnly){
+      try { localStorage.setItem(preference,venue); } catch { /* The URL still carries the selection. */ }
+      window.history.replaceState(null,'','/book?venue='+venue);
+    }
     update({venue,showId:0,kind:'booking',secret:false,corporate:undefined,zone:'',meals:{},promoCode:'',consent:false});
   }
   const pending = 'z2.booking.'+scope;
@@ -445,9 +452,9 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
   },[pending,scope,confirm,router]);
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void recover(); });
+    queueMicrotask(() => { if (active&&!previewOnly) void recover(); });
     return () => { active = false; };
-  },[recover]);
+  },[recover,previewOnly]);
   const heading = useRef<HTMLHeadingElement>(null);
   const data = info.venues[draft.venue];
   const show = data.shows.find(item => item.id===draft.showId);
@@ -458,8 +465,26 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
   const limit=waitingList?Math.min(19,info.maxGuests):info.maxGuests;
   const purchase = !waitingList && !group;
   const selected = show?.offers.find(offer => offer.zone===draft.zone);
-  const valid = !!show && !!selected && (group || fits(show,selected.zone,draft.guests));
+  const valid = !!show && !!selected && (group || seatingOption(show,selected,draft.guests).allowed);
+  const canExplore=step===1&&purchase&&!!show&&show.venue===draft.venue;
   const signed = info.notices;
+  function selectZone(zone:Zone){
+    if(purchase)funnel('seating_selected',draft.venue,zone);
+    update({zone});
+  }
+  function enterTent(){
+    history.pushState({tent:true},'',location.href);
+    openTent(true);
+  }
+  function leaveTent(zone?:Zone){
+    openTent(false);
+    if(history.state?.tent)history.back();
+    const offer=show?.offers.find(o=>o.zone===zone);
+    if(zone&&canExplore&&show&&offer&&seatingOption(show,offer,draft.guests).allowed){
+      selectZone(zone);
+      move(2);
+    }else requestAnimationFrame(()=>entry.current?.focus({preventScroll:true}));
+  }
   function update(patch:Partial<GuestDraft>) {
     set(d => ({...d,...patch}));
     setError(''); accept(false);
@@ -570,9 +595,13 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
   const stages=waitingList&&step>0?['Date','Details','Review']:['Date','Seats','Details','Review'];
   const stage=waitingList&&step>0?step-1:step;
   return <MaintenanceFallback initial={maintenance}><div className={s.frame}>
+    {tentOpen&&canExplore&&show&&<Tent show={show} guests={draft.guests} selected={draft.zone} finish={leaveTent}/>}
     <div className={s.cover}>
       <div className={s.art}><Image src={'/brand/'+draft.venue+'.webp'} alt="" fill unoptimized priority className={s.photo}/>
-        {demo&&<a href="/book/seating" target="_blank" rel="noopener noreferrer" className={s.demo}>
+        {canExplore?<button type="button" className={s.demo} ref={entry} aria-haspopup="dialog"
+          disabled={!Number.isSafeInteger(draft.guests)||draft.guests<1} onClick={enterTent}>
+          <Box size={15} aria-hidden/>Enter the Tent<ArrowRight size={14} aria-hidden/>
+        </button>:step===0&&demo&&<a href="/book/seating" target="_blank" rel="noopener noreferrer" className={s.demo}>
           <Box size={15} aria-hidden/>Enter the Tent<ArrowUpRight size={14} aria-hidden/>
         </a>}
       </div>
@@ -589,7 +618,7 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
       <div className={s.nav}>
         {step>0 ? <button className={s.back} disabled={waiting} onClick={() => move(waitingList && step===2 ? 0 : step-1)}><ArrowLeft size={16}/> Back</button> :
           <span className="eyebrow">THE ROYAL COUNTESS</span>}
-        <Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}><Ticket size={16}/> My bookings</Link>
+        {!previewOnly&&<Link className={s.back} prefetch={false} href={'/book?mine=1&venue='+draft.venue}><Ticket size={16}/> My bookings</Link>}
       </div>
       <SalesClock observed={info.observed} opensAt={step===0?data.opensAt:null}/>
       <ol className={s.stages} aria-label="Booking progress">
@@ -598,7 +627,7 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
         </li>)}
       </ol>
       <h1 tabIndex={-1} ref={heading}>{step===0?'Step Into Zingara':step===1?'Choose your seats':step===2 ?
-        draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
+        previewOnly?'Your selection':draft.secret?'The Secret Guest List':waitingList?'Join the waitlist':group?'Corporate enquiry':'Your details':purchase?'Review and pay':'Review your request'}</h1>
       {step===0 ? <>
         <div className={s.tabs} role="group" aria-label="Venue">
           {(Object.keys(venues) as Venue[]).map(venue =>
@@ -620,23 +649,23 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
             {alternative && <button className="secondary" onClick={() => choose(alternative)}>Try {showDate(alternative.date)} <ArrowRight size={14}/></button>}
           </>}
           <div className={s.list}>{show?.offers.map(offer => {
-            const allowed = group || fits(show,offer.zone,draft.guests);
-            const signal=offerSignal(show,offer);
-            const availability=signal==='sold-out'?'Sold out':signal==='unavailable'?'Unavailable':
-              offer.min+'–'+offer.max+' guests · '+offer.remaining+' available';
-            return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={() => {
-              if(purchase)funnel('seating_selected',draft.venue,offer.zone);
-              update({zone:offer.zone});
-            }}>
-              <span><b className="zone-key" data-zone={offer.zone}>{offer.name}</b><small data-availability={group?undefined:allowed||signal==='sold-out'?signal:'unavailable'}>
+            const {allowed:eligible,signal,availability,price}=seatingOption(show,offer,draft.guests);
+            const allowed=group||eligible;
+            return <button type="button" key={offer.zone} className={s.choice} disabled={!allowed} aria-pressed={draft.zone===offer.zone && allowed} onClick={()=>selectZone(offer.zone)}>
+              <span><b className="zone-key" data-zone={offer.zone}>{offer.name}</b><small data-availability={group?undefined:signal}>
                 {group?'Seating preference':availability}</small></span>
-              <span>{!group && money(offer.price)} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>
+              <span>{!group && price} {draft.zone===offer.zone && allowed && <Check size={16}/>}</span>
             </button>;
           })}</div>
           <p className={s.subtle}>{group?'The Box Office will review your request.':'Prices are per guest. Specific tables are not guaranteed.'}</p>
           <button className={'primary '+s.next} disabled={!valid || !Number.isInteger(draft.guests) || draft.guests<1} onClick={() => move(2)}>Continue <ArrowRight size={16}/></button>
         </>}
-        {step===2 && <form onSubmit={review}>
+        {step===2 && previewOnly && show && <>
+          <p>{show.time.slice(0,5)} · {purchase&&selected?money(selected.price)+' per guest':group?'Corporate enquiry':draft.secret?'Secret Guest List':'Waitlist'}</p>
+          <p className={s.subtle}>This private preview ends before personal details or payment. No tickets have been reserved.</p>
+          <button type="button" className="primary" onClick={()=>move(0)}>Choose another show</button>
+        </>}
+        {step===2 && !previewOnly && <form onSubmit={review}>
           <fieldset disabled={waiting} className={s.fields}>
             {draft.secret&&<div className={s.terms}>
               <h2>Sold out? Not so fast…</h2>
@@ -704,7 +733,7 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
         </>}
         {error && <p role="alert">{error}</p>}
       </>}
-      <a className={s.legal} target="_blank" rel="noreferrer" href="/book?policy=all">Legal Centre</a>
+      {!previewOnly&&<a className={s.legal} target="_blank" rel="noreferrer" href="/book?policy=all">Legal Centre</a>}
     </div>
   </div></MaintenanceFallback>;
 }

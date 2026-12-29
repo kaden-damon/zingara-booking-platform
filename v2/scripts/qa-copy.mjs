@@ -29,13 +29,14 @@ function include(file){
   assert.ok(stat.isFile()||stat.isDirectory(),'Refusing indirect files in the application snapshot');
   return true;
 }
-for(const name of ['package.json','tsconfig.json','vercel.json','public/brand/tickets','public/brand/payment',
+for(const name of ['experience-3d/build.mjs','experience-3d/src','experience-3d/package.json','public/brand/zingara-activator.svg',
+  'package.json','tsconfig.json','vercel.json','public/brand/tickets','public/brand/payment',
   'v2/app','v2/lib','v2/scripts','v2/tests','v2/public','v2/next.config.ts','v2/proxy.ts','v2/instrumentation.ts',
   'v2/package.json','v2/package-lock.json','v2/postcss.config.mjs','v2/tsconfig.json']){
   cpSync(resolve(source,name),resolve(copy,name),{recursive:true,filter:include,errorOnExist:true,force:false});
 }
 // Reuse the same installed packages and inherited release source as the app.
-for(const name of ['node_modules','src','v2/node_modules'])symlinkSync(resolve(source,name),resolve(copy,name),'dir');
+for(const name of ['node_modules','src','v2/node_modules','experience-3d/node_modules'])symlinkSync(resolve(source,name),resolve(copy,name),'dir');
 copyFileSync(fixture,resolve(root,fixture));
 writeFileSync(resolve(root,'.state/isolated-qa'),'QA only\n',{mode:0o600,flag:'wx'});
 const run=(...args)=>execFileSync(process.execPath,args,{cwd:root,stdio:'pipe',

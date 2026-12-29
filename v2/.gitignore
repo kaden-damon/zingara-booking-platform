@@ -6,3 +6,5 @@
 /*.tsbuildinfo
 /.vercel/
 .env*
+
+/public/tent/

@@ -491,3 +491,9 @@ footer.privacy {max-width:1070px;padding:0;margin:0 auto 28px;font-size:13px}
 .tabs button{overflow-wrap:anywhere}
 
 @media (pointer:coarse){.panel .calendar button,.panel .month button,.panel .tabs button,.panel .counter button{min-height:44px}.panel .month button,.panel .counter button{width:44px}}
+
+/* The existing viewer owns its viewport, gestures, safe areas and controls. */
+dialog.tent{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#090909;color:#fff;overflow:hidden}
+.tent iframe{display:block;width:100%;height:100%;border:0}
+.tent>div{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#090909}
+.tent>div button{border-radius:999px}

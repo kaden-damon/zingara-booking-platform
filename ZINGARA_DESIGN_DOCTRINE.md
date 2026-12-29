@@ -120,10 +120,16 @@ light and dark modes and a distinct guest journey.
   Adapt to the available width without crowding the action. Vertically centre
   the compact solid yellow **Continue** pill (34px) and keep the whole card
   as the accessible touch target. Retain the separate waitlist treatment.
-- Under the selected venue artwork, the isolated demonstration pill reads
-  **Enter the Tent**, with cube and external-link arrow. Preserve the
-  **3D seating** sidebar label and separate tab. Keep both links limited to
-  the isolated opt-in preview. In both venue descriptions use an outlined
+- On the Date step, keep the opt-in isolated **Enter the Tent** demonstration
+  under the venue art and **3D seating** in the sidebar. Both open separately.
+  At Seats for a ticket purchase, the artwork pill opens the integrated tent
+  in place. Pair the cube with the forward arrow. Keep the guest's chosen
+  Show, party and zone when returning. Use the same venue and rate data as
+  the ordinary list. The viewer can return only a zone. Preserve the approved
+  tarot and exploration design. Guest booking, native iOS and Enter the Tent
+  require fully rounded pills and segments and circular icon buttons.
+  Compact rounded-square controls are exclusive to Admin.
+- In both venue descriptions use an outlined
   cocktail glass for the welcome drink, utensils for dinner and a clock for
   duration, with matching size, stroke, colour and alignment.
 - Retain the complete venue-specific experience beside the artwork down to

@@ -1,5 +1,5 @@
 import {existsSync, readdirSync, lstatSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
 
@@ -33,6 +33,9 @@ const env={PATH:process.env.PATH, HOME:resolve('.state'), TMPDIR:process.env.TMP
   Z2_SEATING_DEMO:action!=='build'&&process.env.Z2_SEATING_DEMO==='1'?'1':'0',
   Z2_SCHEDULER:action==='build'?'0':'1',NEXT_TELEMETRY_DISABLED:'1',Z2_LOCAL:'1', Z2_QA:process.env.Z2_QA==='1'?'1':'0',
   NODE_OPTIONS:'--require "' + resolve('scripts/loopback.cjs') + '"'};
+if(action!=='start')execFileSync(process.execPath,['build.mjs','--guest'],{
+  cwd:resolve('../experience-3d'),env,stdio:'inherit',
+});
 const args=[createRequire(import.meta.url).resolve('next/dist/bin/next'),action];
 if(action!=='start')args.push('--webpack');
 if(action!=='build')args.push('-H','127.0.0.1','-p',env.Z2_QA==='1'&&(dedicated||process.env.Z2_SIDE_BY_SIDE==='1')?'4289':'4270');

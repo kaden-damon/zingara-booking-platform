@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#090909" />
+    <title>Enter the Tent · Zingara</title>
+    <link rel="icon" href="./MarkBlack.png" type="image/png" sizes="228x228" />
+    <link rel="apple-touch-icon" href="./MarkBlack.png" sizes="228x228" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main>
+      <div id="frame" aria-hidden="true"></div>
+      <canvas
+        id="scene"
+        tabindex="0"
+        aria-label="Interactive 3D seating. Use arrow keys to rotate and plus or minus to zoom. Select a seating zone using the list."
+      ></canvas>
+      <div id="plan" hidden></div>
+      <header>
+        <div class="brand"><img src="./zingara.svg" alt="The Royal Countess Zingara" /></div>
+        <h1>
+          <button id="tent" aria-controls="scene panel" aria-pressed="false" disabled>
+            <i data-icon="cube"></i><span>Enter the Tent</span>
+          </button>
+        </h1>
+        <div class="tools">
+          <button
+            id="help"
+            aria-label="Viewing controls"
+            title="Viewing controls"
+            data-icon="help"
+          ></button>
+          <button
+            id="full"
+            aria-label="Enter full screen"
+            title="Enter full screen"
+            data-icon="expand"
+          ></button>
+        </div>
+      </header>
+      <section id="panel" aria-label="Explore seating">
+        <div id="browse">
+          <h2>Seating zones</h2>
+          <p id="intro">Choose a zone to explore the view.</p>
+          <div id="zones"></div>
+        </div>
+        <div id="detail" hidden>
+          <div class="backline">
+            <button id="back"><i data-icon="back"></i>All zones</button>
+            <button id="prev" aria-label="Previous zone" title="Previous zone" data-icon="prev"></button>
+            <button id="next" aria-label="Next zone" title="Next zone" data-icon="next"></button>
+          </div>
+          <div class="perspective">
+            <article id="card" aria-labelledby="title">
+              <div class="face reverse" aria-hidden="true">
+                <div class="seal"><img src="./zingara.svg" alt="" /></div>
+              </div>
+              <div class="face offer">
+                <svg
+                  class="canopy"
+                  viewBox="0 0 200 80"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <g opacity=".5">
+                    <path d="M46 69a54 54 0 0 1 108 0 M52 69a48 48 0 0 1 96 0 M8 69h184 M32 74h136" />
+                    <path
+                      d="M63 44l8 7m-1-15 6 9m4-15 4 10m5-13 2 10m46 7-8 7m1-15-6 9m-4-15-4 10m-5-13-2 10"
+                    />
+                  </g>
+                  <path
+                    d="M100 2 Q101 15 111 17 Q101 18 100 32 Q99 18 89 17 Q99 15 100 2Z
+                  M32 38q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8Z M168 38q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8Z"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                  <path
+                    d="M100 33q-8 18-41 25h82q-33-7-41-25Zm0 0q-3 17-21 25m21-25q3 17 21 25m-21-25v25M63 58v11m74-11v11m-49 0q7-2 9-11m15 11q-7-2-9-11M71 58v11m58-11v11"
+                  />
+                </svg>
+                <h2><span class="dot"></span><span id="title"></span></h2>
+                <p id="description"></p>
+                <div id="views" role="group" aria-label="Perspective"></div>
+                <div class="ticket">
+                  <span><strong id="price"></strong> per person</span>
+                  <span><strong id="availability"></strong> tickets left</span>
+                </div>
+                <p id="note"></p>
+                <button id="choose" aria-pressed="false" aria-describedby="title note">
+                  <i data-icon="check"></i><span>Select seating zone</span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <div id="toolbar" role="group" aria-label="Camera controls">
+        <button id="out" aria-label="Zoom out" title="Zoom out (−)" data-icon="minus"></button>
+        <button id="in" aria-label="Zoom in" title="Zoom in (+)" data-icon="plus"></button>
+        <span class="rule"></span>
+        <button id="rotateLeft" aria-label="Rotate left" title="Rotate left" data-icon="left"></button>
+        <button id="rotateRight" aria-label="Rotate right" title="Rotate right" data-icon="right"></button>
+        <span class="rule"></span>
+        <button id="reset" title="Reset to overhead (Home)"><i data-icon="reset"></i>Reset view</button>
+      </div>
+      <div id="hints">
+        <span><i data-icon="drag"></i>Drag to rotate</span
+        ><span class="separator" aria-hidden="true">·</span
+        ><span><i data-icon="mouse"></i><b>Scroll</b> to zoom</span>
+      </div>
+      <div id="tooltip" hidden><span class="dot"></span><span></span></div>
+      <div id="loading">Opening the tent…</div>
+      <div id="status" class="sr" role="status"></div>
+    </main>
+    <dialog id="instructions" aria-labelledby="help-title">
+      <button id="close" aria-label="Close help" data-icon="close"></button>
+      <h2 id="help-title">Viewing controls</h2>
+      <p>
+        Explore a zone on the plan or from the list. Select one zone to remember your choice until you
+        reload. Select it again to clear it. Demo tickets do not create a reservation.
+      </p>
+      <div id="tips">
+        <p>
+          Enter the Tent hides the list. Select a zone in 3D to see its card. All zones returns to
+          exploration. Exit the Tent restores the list. Views are illustrative.
+        </p>
+        <dl>
+          <dt>Seating zones</dt>
+          <dd>Keys 1–4 in list order</dd>
+          <dt>Rotate</dt>
+          <dd>Drag or use the arrow keys</dd>
+          <dt>Zoom</dt>
+          <dd>Scroll, pinch or use + and −</dd>
+          <dt>Overhead</dt>
+          <dd>Reset view or Home</dd>
+        </dl>
+      </div>
+      <p id="escape">Press Esc to go back to all zones.</p>
+    </dialog>
+  </body>
+</html>

@@ -1,3 +1,15 @@
+# Phase 3D 03 · Enter the Tent platform integration · 29 December 2026
+
+Owner approved the final visual design of the standalone viewer. Work in `codex/zingara-2-enter-the-tent` from `9d4e7d5f`, advanced to its descendant `0bb63e6f` after the concurrent reconciliation landed. Preserve the concurrent financial and floor reconciliation, owner environment, iOS and 1.0. No merge or production action.
+
+Guest → /book → select venue and Show → Seats → set guests → Enter the Tent → inspect a zone → continue to Details and existing review or return to Seats unchanged. Existing opt-in demo has no booking context. Reuse the approved viewer in a scoped dialog, the existing Guest offers, eligibility, draft and submission path. No additional inventory, checkout or table choice. Keep corporate, waitlist, Secret Guest List and staff permissions separate. Apply the permanent Guest doctrine.
+
+Check both venues, quotas, capacity, cancellation, stale and invalid messages, fallback, keyboard, mobile and desktop, checkout, regressions and preview protection with isolated data. Publish only the dedicated development references and an authenticated, provider-free Guest preview. Roll back by withdrawing that preview and returning to the recorded baseline. No owner identity, local state or credentials in the upload. Track the native handoff and physical checks independently.
+
+[Phase 3D 03 record and WKWebView contract](archive/PHASE_3D_03_ENTER_THE_TENT_2026-12-29.md)
+
+---
+
 # Zingara 2.0 · Isolated functional parity · 29 December 2026
 
 **Owner approved the Design Doctrine and overall UI/UX on 29 December 2026. Visual refinement is closed.** The owner authorised resumption of milestones 1–5 on `codex/zingara-2`. The historical pause and visual-review gates below are superseded. Keep all security and financial holds, the independent owner database, both 4270 listeners and the separate viewer boundary. No release, hosted staging or external actions.

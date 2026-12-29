@@ -108,8 +108,9 @@ try{
   }
   if(!targeted){fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics)}
   for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','floor-inventory','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','notices','promotions','maintenance','ticket-sales','forecast','operations','accounts','amend','corporate','reduction','reinstate','staff-sale','analytics','daily'])){
-    if(task==='guest'||task==='seat'){
-      const receipt=task==='guest'?await guestCheck(page):
+    if(task==='tent')await (await import('./tent.browser.mjs')).tentCheck(page);
+    if(task==='guest'||task==='tent-checkout'||task==='seat'){
+      const receipt=task!=='seat'?await guestCheck(page,task==='tent-checkout'):
         qa.prepare("SELECT ref,show_id AS show FROM bookings WHERE imported=0 AND NOT EXISTS (SELECT 1 FROM tables WHERE booking_id=bookings.id) ORDER BY id DESC LIMIT 1").get();
       const booked=qa.prepare('select id,ref,guests,total,paid,balance from bookings where ref=?').get(receipt.ref);
       assert.deepEqual([booked.guests,booked.total,booked.paid,booked.balance],[2,308000,110000,198000]);
@@ -142,6 +143,8 @@ try{
       console.log('Guest → saved receipt, tickets, Admin combined search, single table assignment and Admin readback passed');
       await (await import('./floor.browser.mjs')).assignmentCheck(page,receipt.show,booked.ref);
       await (await import('./floor-seats.browser.mjs')).floorSeatsCheck(page,receipt.show,booked.ref);
+      // A targeted run ends here with the activity drawer covering Sign out.
+      if(await page.getByRole('dialog').isVisible())await page.goto('/book');
     }
     if(task==='restart'){
       const cancelled=qa.prepare(`SELECT b.ref FROM bookings b JOIN cancellation_reviews c ON c.booking_id=b.id

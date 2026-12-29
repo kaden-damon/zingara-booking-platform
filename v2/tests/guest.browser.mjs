@@ -3,7 +3,7 @@ import {forward} from './qa-browser.mjs';
 import assert from 'node:assert/strict';
 
 // Requires an already authenticated QA-only browser context and the 26 December snapshot.
-async function prepareGuest(page,promotion) {
+async function prepareGuest(page,promotion,viaTent=false) {
   const target = new URL('/book?location=cape-town',page.url());
   assert.equal(target.origin,'http://localhost:4270');
   const main = page.getByRole('main');
@@ -26,8 +26,16 @@ async function prepareGuest(page,promotion) {
   const golden = main.getByRole('button',{name:/Golden Circle/});
   if(await golden.isDisabled()) await main.getByRole('button',{name:/^Try /}).click();
   await main.getByText('Your ticket includes: A welcome drink and canapés on arrival. A decadent 3-course dinner and a 2½-hour show experience.',{exact:true}).waitFor();
-  await golden.click();
-  await button('Continue').click();
+  if(viaTent){
+    await button('Enter the Tent').click();
+    const tent=page.frameLocator('iframe[title="Enter the Tent"]');
+    await tent.locator('#golden-circle').click();
+    await tent.locator('#choose').click();
+    await main.getByText('2 · Golden Circle',{exact:true}).waitFor();
+  }else{
+    await golden.click();
+    await button('Continue').click();
+  }
   await main.getByLabel('First name').fill('Pat');
   await main.getByLabel('Last name').fill('Guest');
   await main.getByLabel('Email address').fill('pat@example.invalid');
@@ -114,8 +122,8 @@ async function lookupCheck(page,ref){
   }
   console.log('Owned lookup passed. Contact and venue denials, email, mobile and original ticket readback.');
 }
-export async function guestCheck(page) {
-  const {main,button,api,quote}=await prepareGuest(page);
+export async function guestCheck(page,viaTent=false) {
+  const {main,button,api,quote}=await prepareGuest(page,undefined,viaTent);
   const order=await api(main.getByRole('button',{name:/^Pay /}));
   assert.equal(order.tickets.length,2);
   assert.equal(order.tickets[0].name,'Pat Guest');
