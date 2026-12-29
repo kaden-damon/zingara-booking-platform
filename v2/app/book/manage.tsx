@@ -14,11 +14,12 @@ async function post(data:Record<string,unknown>){
   if(!response.ok)throw Error(body.error||'Check the booking and try again.');
   return body;
 }
-export function Settlement({policy:p}:{policy:BookingCancellationPolicy}){
+export function Settlement({policy:p}:{policy:BookingCancellationPolicy&{unallocatedAmount?:number}}){
   return <div className={s.form}>
     <p>{showWording(p.policySummary)}</p>
     {([['Paid',p.paidAmount],['Refundable',p.refundableAmount],['Forfeited',p.forfeitedAmount]] as const).map(([label,value])=>
       <div className={s.bar} key={label}><span>{label}</span><strong>{money(Math.round(value*100))}</strong></div>)}
+    {!!p.unallocatedAmount&&<div className={s.bar}><span>Unallocated payment</span><strong>{money(Math.round(p.unallocatedAmount*100))}</strong></div>}
     <div className={s.bar}><span>Refund Handling</span><strong>{p.manualRefundRequired?'Accounts review':p.refundState.replaceAll('-',' ')}</strong></div>
   </div>
 }
@@ -32,7 +33,7 @@ export function RefundCheck({reference}:{reference:string}){
       catch(e){setError((e as Error).message)}finally{setBusy(false)}
     }}>Check refund evidence</button>
     {error&&<p role="alert">{error}</p>}
-    {data&&<><div>Receipts {data.receipts} · Applied {money(data.paid)} · Fees {money(data.fees)}</div>
+    {data&&<><div>Receipts {data.receipts} · Received {money(data.paid)} · Fees {money(data.fees)}</div>
       <div>Online gross {money(data.onlineGross)} · EFT {money(data.manual)}</div>
       <strong>For review {money(data.review)}</strong><p role="status">{data.reason}</p></>}
   </div>;
@@ -59,7 +60,7 @@ export function ManageBooking({reference,staff=false,register=false,guests=0,sec
   reference:string;staff?:boolean;register?:boolean;guests?:number;section?:string;total?:number;
 }){
   const [mobile,setMobile]=useState(''),[reason,setReason]=useState(''),[selected,setSelected]=useState('');
-  const [preview,setPreview]=useState<{revision:string;policy?:BookingCancellationPolicy;shows?:TransferOptions['shows']}>();
+  const [preview,setPreview]=useState<{revision:string;directSave?:boolean;policy?:BookingCancellationPolicy;shows?:TransferOptions['shows']}>();
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const request=useRef('');
   const destination=preview?.shows?.find(show=>String(show.id)===selected);
@@ -95,11 +96,11 @@ export function ManageBooking({reference,staff=false,register=false,guests=0,sec
       <h4>Review Cancellation</h4>
       <Settlement policy={preview.policy}/>
       {!staff&&!preview.policy.fullRefundWindow&&<button className="secondary" disabled={busy} onClick={()=>submit('move-options')}>Move to another date</button>}
-      <label>Cancellation reason<textarea rows={2} disabled={busy} maxLength={255} className="field" value={reason}
-        onChange={e=>{request.current='';setReason(e.target.value)}}/></label>
+      {!preview.directSave&&<label>Cancellation reason<textarea rows={2} disabled={busy} maxLength={255} className="field" value={reason}
+        onChange={e=>{request.current='';setReason(e.target.value)}}/></label>}
       <div className={s.actions}>
         <button className="secondary" disabled={busy} onClick={reset}>Keep Booking</button>
-        <button className="primary" disabled={busy||reason.trim().length<3} onClick={()=>submit('cancel')}>Confirm Cancellation</button>
+        <button className="primary" disabled={busy||!preview.directSave&&reason.trim().length<3} onClick={()=>submit('cancel')}>Confirm Cancellation</button>
       </div>
     </>}
     {preview?.shows&&<>

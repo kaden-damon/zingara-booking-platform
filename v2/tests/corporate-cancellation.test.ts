@@ -410,3 +410,23 @@ test('confirmed calendar deposit cancels with no issued passes and the applied v
   assert.equal(refundEvidence(owner,ref).review,payment);
   assert.throws(()=>processAdmission(desk,{action:'inspect',entry:ref,show:90}));
 });
+
+test('cancellation excludes the unallocated excess from both review and forfeiture',t=>{
+  for(const early of [true,false]){
+    const show=early?27:28,ref=create(show,false,true),b=corporateRecord(owner,ref);
+    const editor=randomUUID(),lockId=changeBookingLock(owner,{action:'acquire',ref,editor}).lock!.id;
+    changeCorporate(owner,{ref,editor,lockId,request:randomUUID(),action:'amend',version:b.version,
+      ticket:99000,total:total-1000,gratuity:12500,discount:100,guests:5,seating:b.state.seating,extras:[]});
+    changeBookingLock(owner,{action:'release',ref,editor,lockId});
+    if(!early)t.mock.timers.enable({apis:['Date'],now:Date.parse('2099-06-27T19:00:00+02:00')});
+    try{
+      const decision=preview(ref);
+      assert.deepEqual([decision.policy.paidAmount,decision.policy.refundableAmount,decision.policy.forfeitedAmount],
+        [total/100,early?(total-1000)/100:0,early?0:(total-1000)/100]);
+      assert.equal(cancelOnce(decision).paid,total);
+      const evidence=refundEvidence(owner,ref);
+      assert.deepEqual([evidence.review,evidence.forfeited,evidence.unallocated,evidence.eligible],
+        [early?total-1000:0,early?0:total-1000,1000,false]);
+    }finally{if(!early)t.mock.timers.reset()}
+  }
+});

@@ -17,6 +17,8 @@ import {changePromotion} from '../lib/promotions-settings';
 import {reinstate} from '../lib/reinstate';
 import {changeStaff,staffList} from '../lib/staff';
 import {websiteConversion} from '../lib/website-conversion';
+import {cookiePrivacy} from '../lib/privacy';
+import {recordWebsiteEvent,recordWebsiteStart} from '../lib/website-events';
 
 process.env.Z2_MEMORY='1';
 const store=db();
@@ -210,4 +212,74 @@ test('restoring an expired hold removes abandonment but only a verified receipt 
   assert.equal(paid.denominator,1);
   assert.equal(paid.totals.completed_bookings,1);
   assert.equal(paid.totals.abandoned_holds,0);
+});
+
+test('only new measured holds count, with one completion per verified checkout even after interruption and replay',t=>{
+  process.env.Z2_LOCAL='1';
+  process.env.Z2_QA='1';
+  process.env.Z2_QA_FUNNEL='1';
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-20T22:03:00Z')});
+  const viewer:Access={...owner,user:{role:'reviewer',name:'Guest',id:buyer}};
+  const period={from:'2026-11-21',to:'2026-11-21'};
+  const signal={visitor:randomUUID(),visit:randomUUID(),journey:randomUUID(),
+    version:cookiePrivacy().config.consentVersion,analytics:true};
+  const acquisition={source:'instagram',campaign:'a'.repeat(64)};
+  const measure=(kind:string)=>recordWebsiteEvent(viewer,{...signal,kind,event:randomUUID(),venue:'cape-town',
+    ...kind==='site_view'?{acquisition}:{}},'Mobile');
+  assert.ok(measure('site_view'));
+  assert.ok(measure('guest_details_completed'));
+  const key=randomUUID(),version=reviewGuest(draft).version;
+  const attempts:string[]=[];
+  const created=()=>attempts.push(key);
+  const ref=reserveGuest(buyer,draft,key,version,true,viewer.check,created);
+  assert.equal(reserveGuest(buyer,draft,key,version,true,viewer.check,created),ref);
+  assert.equal(attempts.length,1);
+  dated.run(period.from,ref);
+  const record=(data:unknown)=>recordWebsiteStart(viewer,key,data,'Mobile');
+  for(const data of [null,{},[],{...signal,analytics:false},{...signal,version:signal.version-1},
+    {...signal,visitor:randomUUID()},{...signal,journey:randomUUID()},{...signal,visit:randomUUID()},
+    {...signal,booking:ref}])assert.equal(record(data),false);
+  assert.equal(recordWebsiteStart(owner,key,signal,'Mobile'),false);
+  assert.equal(recordWebsiteStart(viewer,key,signal,'HeadlessChrome'),false);
+  assert.equal(recordWebsiteStart(viewer,randomUUID(),signal,'Mobile'),false);
+  let checks=0;
+  assert.throws(()=>recordWebsiteStart({...viewer,check(){if(++checks===2)throw Error('Revoked')}},key,signal,'Mobile'),/Revoked/);
+  assert.equal(read(period).totals.payment_started,0);
+  assert.ok(record(signal));
+  assert.equal(record(signal),false);
+  decideLocalCheckout(buyer,key,'approved');
+  const pending=read(period);
+  assert.equal(pending.totals.payment_started,1);
+  assert.equal(pending.totals.payment_completed,0);
+  assert.equal(pending.totals.visitor_completed_bookings,0);
+  assert.equal(pending.visitorConversion,0);
+  resumeGuest(buyer,key);
+  placeGuest(buyer,draft,key,version,true,viewer.check,created);
+  assert.equal(attempts.length,1);
+  const other=randomUUID(),second=reserveGuest(buyer,draft,other,version,true,viewer.check,()=>{
+    attempts.push(other);
+    recordWebsiteStart(viewer,other,signal,'Mobile');
+  });
+  dated.run(period.from,second);
+  decideLocalCheckout(buyer,other,'failed');
+  const unmeasured=create(period.from);
+  assert.ok(unmeasured.ref);
+  const paid=read(period);
+  assert.equal(paid.totals.completed_bookings,2);
+  assert.equal(paid.totals.payment_started,2);
+  assert.equal(paid.daily[0].payment_started,2);
+  assert.equal(paid.totals.payment_completed,1);
+  assert.equal(paid.paymentCompletion,50);
+  assert.equal(paid.visitorConversion,100);
+  assert.equal(paid.sessionConversion,100);
+  assert.equal(read({...period,from:'2026-11-20'}).sessionConversion,null);
+  assert.equal(read({...period,venue:'johannesburg'}).totals.payment_started,null);
+  assert.deepEqual(paid.campaigns,[{tag:'a'.repeat(12),sessions:1,starts:2,completed:1}]);
+  const raw=JSON.stringify([paid,store.prepare('SELECT * FROM website_starts').all()]);
+  for(const hidden of [signal.visitor,signal.visit,signal.journey,ref,key,buyer,draft.email])assert.ok(!raw.includes(hidden));
+  t.mock.timers.tick(32*86400000);
+  assert.equal(read(period).sessionConversion,null);
+  assert.ok(measure('site_view'));
+  assert.equal(store.prepare('SELECT count(*) n FROM website_starts').get()?.n,0);
+  assert.equal(store.prepare('PRAGMA foreign_key_check').all().length,0);
 });

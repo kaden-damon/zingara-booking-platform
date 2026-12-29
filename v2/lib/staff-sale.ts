@@ -21,6 +21,7 @@ import {verifyTicketBooking,issueAdmissionTicket,requireTicketStorage,admissionC
 import {settleStaffCheckout,installCheckout} from './checkout';
 import {ledger} from './guest';
 import type {Summary} from './guest-types';
+import {calendarSlot} from './calendar-launch';
 import {effectivePricingSql} from './calendar-public';
 import {settings,requiresFullPayment} from './availability';
 import {zones,type Zone} from './common';
@@ -37,11 +38,11 @@ const check='Check the guest details, seating and payment choice.';
 export function changeStaffSale(access:Access,value:unknown){
   expectInput(value&&typeof value==='object'&&!Array.isArray(value),check);
   const {user}=access;
-  const {action,show,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate,customerId,customerStamp,extras,promoCode,rateKey}=value as Record<string,unknown>;
+  const {action,show,slot,guests,allocations,first,last,email,phone,option,consent,ageVersion,request,revision,restrictedShowApprovalReason,twoSeaterOverrideReason,allowPotentialDuplicate,customerId,customerStamp,extras,promoCode,rateKey}=value as Record<string,unknown>;
   const pay=action==='pay';
-  const keys=['action','show','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason','customerId','customerStamp','extras','promoCode','rateKey',...(pay?['request','revision','allowPotentialDuplicate']:[])];
+  const keys=['action','show','slot','guests','allocations','first','last','email','phone','option','consent','ageVersion','restrictedShowApprovalReason','twoSeaterOverrideReason','customerId','customerStamp','extras','promoCode','rateKey',...(pay?['request','revision','allowPotentialDuplicate']:[])];
   expectInput((action==='review'||pay)&&Object.keys(value).every(k=>keys.includes(k))&&typeof show==='number'&&
-    Number.isSafeInteger(show)&&show>0&&typeof guests==='number'&&Number.isSafeInteger(guests)&&guests>=1&&guests<corporatePartySizeThreshold&&
+    Number.isSafeInteger(show)&&show>0&&(slot===undefined||typeof slot==='string')&&typeof guests==='number'&&Number.isSafeInteger(guests)&&guests>=1&&guests<corporatePartySizeThreshold&&
     typeof first==='string'&&typeof last==='string'&&typeof email==='string'&&typeof phone==='string'&&
     [first,last,email,phone].every(v=>v.length<=254&&!/\p{Cc}/u.test(v))&&first.trim()&&last.trim()&&
     (option==='full'||option==='deposit')&&consent===true&&ageVersion===ageRestrictionPolicy.version,check);
@@ -68,7 +69,7 @@ export function changeStaffSale(access:Access,value:unknown){
     const account=store.prepare('SELECT version FROM auth_accounts WHERE id=? AND enabled=1 AND factor IS NOT NULL').get(user.id);
     expectInput(account&&Number.isSafeInteger(account.version),'Sign in again to create this booking.',403);
     const creatorVersion=Number(account.version);
-    const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override,
+    const input=[user.id,creatorVersion,show,guests,customer,allocations,option,ageVersion,approval,override,...(slot?[{slot}]:[]),
       ...(customerId!==undefined||customerStamp!==undefined?[{customerId,customerStamp}]:[]),
       ...(Object.keys(extraInput).length?[{extras:extraInput}]:[]),...(code?[{code}]:[]),...(rateKey!==undefined?[{rateKey}]:[])];
     const fingerprint=saleDigest([input,revision,!!allowPotentialDuplicate]);
@@ -88,15 +89,18 @@ export function changeStaffSale(access:Access,value:unknown){
     }
     const linked=resolveSaleCustomer(user,show,customer,customerId,customerStamp);
     const performance=corporateShow(user,show,0,true);
+    expectInput(slot===undefined||calendarSlot(performance)===slot,stale,409);
     const rate=resolveStaffPrice(user,performance,rateKey,allocations,guests,code);
     expectInput(performance.direct,'Select an eligible future show.',409);
-    expectInput(performance.restricted===!!approval,'Check the management approval reason for this show.',409);
+    const approvedReason=performance.restricted&&performance.directSave?'Authorised Box Office booking adjustment.':approval;
+    expectInput(performance.restricted===!!approvedReason,'Check the management approval reason for this show.',409);
     const config=settings();
     expectInput(performance.review.reduce((n,r)=>n+r.guests,0)+guests<=getConfiguredVenueGuestCapacity(config),'Not enough seats remain.',409);
     const limited=guests===2&&performance.review.filter(r=>r.guests===2).length>=TWO_SEATER_BOOKING_LIMIT;
     if(limited)expectInput(canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),
       'You are not authorised to override the two-guest booking limit.',403);
-    expectInput(limited===!!override,'Review the two-guest limit and override reason.',409);
+    const limitReason=limited&&performance.directSave?'Authorised Box Office guest selection.':override;
+    expectInput(limited===!!limitReason,'Review the two-guest limit and override reason.',409);
     const {items,amount:addons}=staffSaleExtras(performance,extraInput);
     let distribution=staffDistribution(performance,allocations,guests,addons,'standard',0,rate);
     const zone=distribution.allocations[0].zoneId as Zone;
@@ -165,8 +169,8 @@ export function changeStaffSale(access:Access,value:unknown){
     const proof=saleDigest([id,ref,idCustomer,show,request,fingerprint,order,distribution,provenance,policy,distribution.allocations,parts,tickets,receipt,{customerMatch,items,promoRedemption,customer}]);
     audit(user.id,'booking.created',ref,{show,guests,paid:payment,fee,...(discount?{discount}:{}),receipt,proof,creatorVersion,customerMatch,completedAt:now});
     if(duplicates.length)audit(user.id,'booking.duplicate-warning-overridden',ref,{show,guests,zone,duplicates});
-    if(approval)audit(user.id,'booking.restricted-show-creation-approved',ref,{show,reason:approval});
-    if(override)audit(user.id,'booking.two-seater-limit-override',ref,{show,reason:override});
+    if(approvedReason)audit(user.id,'booking.restricted-show-creation-approved',ref,{show,reason:approvedReason});
+    if(limitReason)audit(user.id,'booking.two-seater-limit-override',ref,{show,reason:limitReason});
     for(const ticket of tickets)issueAdmissionTicket(ticket,show);
     verifyTicketBooking(ref,show);
     if(rate?.table)assignCheckoutTable(user,show,id,rate.table);

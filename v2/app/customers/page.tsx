@@ -153,6 +153,7 @@ export default async function Customers({searchParams}:{searchParams:Promise<Rec
               <Link className={s.link} href={path(String(m.id))}>{String(m.name)}</Link> · {String(m.email)} · {String(m.mobile)}
               {m.signature&&<details><summary>Review duplicate profile</summary>
                 <p>Keep this customer and link {m.refs.join(', ')}. The duplicate profile will be archived.</p>
+                {!!m.companies.length&&<p>Also link {m.companies.join(', ')}.</p>}
                 <Command label="Confirm merge" data={{...base,action:'merge',duplicate:m.id,signature:m.signature}}>
                   <input className="field" name="reason" aria-label="Management note" placeholder="Management note" minLength={5} maxLength={255} required/>
                 </Command>

@@ -8,7 +8,7 @@ import type {AmendmentPreview} from '../../lib/amend';
 import {useEditorAccess} from './editor-access';
 import s from './register.module.css';
 
-export function AmendGuests({reference,guests}:{reference:string;guests:number}){
+export function AmendGuests({reference,guests,directSave}:{reference:string;guests:number;directSave:boolean}){
   const router=useRouter();
   const access=useEditorAccess(reference);
   const [open,show]=useState(false),[count,setCount]=useState(String(guests));
@@ -63,15 +63,15 @@ export function AmendGuests({reference,guests}:{reference:string;guests:number})
     const data=new FormData(event.currentTarget);
     const reason=String(data.get('reason')||'').trim();
     const override=String(data.get('twoSeaterOverrideReason')||'').trim();
-    if(!reason){warn('Reason for change is required.');return}
-    if(preview.twoSeaterOverride&&override.length<3){warn('Enter the authorised two-guest override reason.');return}
+    if(!directSave&&!reason){warn('Reason for change is required.');return}
+    if(!directSave&&preview.twoSeaterOverride&&override.length<3){warn('Enter the authorised two-guest override reason.');return}
     busy.current=true;
     wait(true);
     request.current ||= crypto.randomUUID();
     try{
       const response=await fetch('/api/bookings/amend',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({...JSON.parse(command),action:'save',revision:preview.revision,request:request.current,
-          reason,...(preview.twoSeaterOverride?{twoSeaterOverrideReason:override}:{})})});
+          reason,...(!directSave&&preview.twoSeaterOverride?{twoSeaterOverrideReason:override}:{})})});
       const result=await response.json();
       if(!response.ok){
         if(result.lockLost)access.lost();
@@ -104,9 +104,9 @@ export function AmendGuests({reference,guests}:{reference:string;guests:number})
         <option value="bar-credit">Bar credit</option>
         <option value="outstanding-balance">Apply to outstanding balance</option>
       </select></label>}
-      <label>Reason for change<input className="field" name="reason" maxLength={500} required
-        onChange={()=>{request.current=''}}/></label>
-      {preview?.twoSeaterOverride&&<div className={s.conflict} key={preview.revision}>
+      {!directSave&&<label>Reason for change<input className="field" name="reason" maxLength={500} required
+        onChange={()=>{request.current=''}}/></label>}
+      {!directSave&&preview?.twoSeaterOverride&&<div className={s.conflict} key={preview.revision}>
         <p>{preview.twoSeaterOverride.pairs} two-guest bookings · Limit {preview.twoSeaterOverride.limit}</p>
         <label>Two-guest override reason<input className="field" name="twoSeaterOverrideReason"
           required minLength={3} maxLength={500} onChange={()=>{request.current=''}}/></label>

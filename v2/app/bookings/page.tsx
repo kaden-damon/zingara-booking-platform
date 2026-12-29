@@ -10,7 +10,7 @@ import {ArrowUpRight,ChevronRight,Building2,Gift,Tickets,Search,ListFilter,Searc
 import {getDisplayZoneTitle} from '@/lib/zingaraDemo';
 import {bookingSalesSourceLabels} from '@/lib/bookingSalesFilters';
 import {requireActor} from '../../lib/auth';
-import {canStaff,scopedFilters,staffVenues} from '../../lib/staff';
+import {canStaff,scopedFilters,staffVenues,operationalProfile} from '../../lib/staff';
 import {shows} from '../../lib/availability';
 import {venues,zones,showDate,money} from '../../lib/common';
 import {register,lookup,states,statuses,bookingActivity,filtersFromParams,registerAddonOptions,selectedAddons,type Filters} from '../../lib/register';
@@ -43,6 +43,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
   const expanded=!!(filter.archived==='1'||filter.promo||filter.addons||filter.attendance||filter.status||filter.source||filter.performanceFrom||filter.performanceTo||filter.createdFrom||filter.createdTo);
   const {page,pages,total,rows}=register(scopedFilters(actor,'bookings:manage',filter));
   const detail=filter.selected?lookup(filter.selected,actor):undefined;
+  const directSave=!!detail&&!!operationalProfile(actor,detail.booking.venue);
   function href(changes:Filters={}){
     const search=new URLSearchParams({...filter,selected:'',...changes});
     if(!search.get('selected'))search.delete('selected');
@@ -160,8 +161,8 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
         {!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&
           detail.tickets.some(t=>t.status==='valid'&&t.n===b.guests)&&
           <Extras key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
-        {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&detail.tickets.some(t=>t.status==='valid')&&
-          <AmendGuests key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
+        {(directSave||canStaff(actor,'bookings:reconcile',b.venue))&&!b.imported&&!b.archived&&b.source==='online'&&b.status==='confirmed'&&!!b.amendable&&b.total>0&&b.paid>0&&detail.tickets.some(t=>t.status==='valid')&&
+          <AmendGuests directSave={directSave} key={b.ref} reference={b.ref} guests={Number(b.guests)}/>}
         {!b.imported&&b.source==='admin'&&b.payment==='comp_vip'&&<Link className="secondary" prefetch={false} href={'/complimentary?show='+b.show_id+'&ref='+encodeURIComponent(b.ref)}>Complimentary booking</Link>}
         {canStaff(actor,'tables:manage',b.venue)&&<Link className="secondary" prefetch={false} href={'/floor?show='+b.show_id+'&booking='+b.ref}>Floor Studio <ArrowUpRight size={16}/></Link>}
         {actor.role!=='owner'&&canStaff(actor,'bookings:manage',b.venue)&&!b.imported&&!b.archived&&b.status==='confirmed'&&((b.source==='online'||b.source==='admin')&&b.total>0&&b.paid>0||
@@ -185,8 +186,9 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
       <DetailPanel name="Payment">
         <h3>Payment</h3><p className={s.state} data-payment={b.payment}>{states[b.payment]??label(b.payment)}</p>
         <dl><dt>Booking total</dt><dd className="money">{money(b.total)}</dd><dt>Recorded paid</dt><dd className="money">{money(b.paid)}</dd>
-          <dt>Balance</dt><dd className="money">{money(b.balance)}</dd></dl>
-        {canStaff(actor,'bookings:reconcile',b.venue)&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)))&&b.ref.startsWith('ZNG-')&&
+          <dt>Balance</dt><dd className="money">{money(b.balance)}</dd>
+          {!b.imported&&b.paid>b.total&&<><dt>Unallocated payment</dt><dd className="money">{money(b.paid-b.total)}</dd></>}</dl>
+        {(directSave||canStaff(actor,'bookings:reconcile',b.venue))&&!b.imported&&(b.source==='online'||b.source==='corporate-direct'||(b.source==='admin'&&['deposit_paid','fully_paid'].includes(b.payment)))&&b.ref.startsWith('ZNG-')&&
           <Link className="secondary" href={'/payments?ref='+encodeURIComponent(b.ref)} prefetch={false}>Payments <ArrowUpRight size={16}/></Link>}
         {b.promoCode&&<dl>
           <dt>Promo Code</dt><dd>{b.promoCode}</dd>
@@ -232,6 +234,7 @@ export default async function Bookings({searchParams}:{searchParams:Promise<Reco
                 event.action==='booking.guests-amended'?'Guest count changed':
                 event.action.startsWith('booking.corporate-')?'Corporate · '+label(event.action.slice(18)):
                 ['balance.create-deposit','balance.create-guest-deposit'].includes(event.action)?'Deposit link created':
+                event.action==='balance.create-manual'?'Saved checkout link created':
                 event.action==='balance.create'?'Balance link created':
                 event.action==='balance.revoke'?'Balance link revoked':
                 event.action==='balance.send'?'Balance link queued':

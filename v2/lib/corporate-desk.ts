@@ -1,3 +1,5 @@
+import type {GuestReductionBasis} from '@/lib/guestReductionPolicy';
+import {getBookingBarAddonTotal} from '@/lib/bookingAddons';
 import {isCorporateBuyoutShowEligible} from '@/lib/corporateBuyouts';
 import {getCorporateConversionGate} from '@/lib/corporateConversionGuard';
 import {getCorporateDietaryAddons} from '@/lib/corporateDietaryRequirements';
@@ -15,7 +17,7 @@ import {normalizeShowCustomPricing} from '@/lib/showSpecificPricing';
 import {canOverrideTwoSeaterLimit} from '@/lib/twoSeaterOverrideServer';
 import {activeClaim} from './checkout-holds';
 import {calendarRevisionSql,effectivePricingSql} from './calendar-public';
-import {assertStaff,canStaff,staffVenues,staffAuthority} from './staff';
+import {assertStaff,canStaff,staffVenues,staffAuthority,operationalProfile} from './staff';
 import {quoteDesk} from './quotes';
 import {staffPrices} from './staff-pricing';
 import {packagesFor} from './buyout-packages';
@@ -83,10 +85,11 @@ export function corporateShow(user:Actor,id:number,exclude=0,operational=false,r
   const carried=retained.filter(a=>Object.hasOwn(zones,a.zoneId)&&!sections.some(s=>s.zone===a.zoneId));
   const allocationSections=retained.length?[...sections,...carried.map(a=>section(a.zoneId))]
     .map(s=>({...s,remaining:s.operational})):[];
-  const prices=canStaff(user,'bookings:reconcile',show.venue),manage=canStaff(user,'settings:manage',show.venue);
+  const directSave=!!operationalProfile(user,show.venue),reconcile=canStaff(user,'bookings:reconcile',show.venue);
+  const prices=reconcile||directSave,manage=canStaff(user,'settings:manage',show.venue);
   const fullOnly=requiresFullPayment(show.date,normalizeShowCustomPricing(JSON.parse(pricing)));
   const pairLimit=claims.filter(r=>r.partySize===2).length>=TWO_SEATER_BOOKING_LIMIT;
-  return {...show,sections,allocationSections,prices,manage,fullOnly,pairLimit,
+  return {...show,sections,allocationSections,prices,reconcile,directSave,manage,fullOnly,pairLimit,
     pairOverride:pairLimit&&canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null),plan:canStaff(user,'tables:manage',show.venue),future,
     direct:future&&!show.buyout&&policy.allowed&&(!policy.requiresManagementApproval||prices),
     restricted:policy.requiresManagementApproval,
@@ -169,7 +172,24 @@ export function corporateRecord(access:Access,ref:string){
     !details.valueAllocation&&tickets.length===(b.balance?0:b.guests)&&tickets.every(t=>t.status==='valid')&&
     limit>Math.max(b.guests,pairLimit?2:0)&&show.sections.some(s=>s.zone===zone)?
     {limit,minimum:Math.max(b.guests+1,pairLimit?3:2),fit:tables.length?directTableFit(access.user,show.id,b.id):null}:null;
-  const version=digest([b,show.version,tables,tickets,recovery,increase]);
+  const previous=state.reduction?.allocation;
+  const bar=Math.round(getBookingBarAddonTotal(state.extras)*100);
+  const valid=tickets.filter(t=>t.status!=='cancelled');
+  const canReduce=canReseat&&show.prices&&show.direct&&b.guests>1&&state.seating.length===1&&state.seating[0].pax===b.guests&&
+    !origin.quote&&!origin.corporatePaymentExpiredAt&&!state.issuedTickets&&b.paid<=b.total&&state.ticket>state.discount&&
+    ['pending_payment','confirmed'].includes(b.status)&&valid.length===(b.balance?0:b.guests)&&valid.every(t=>t.status==='valid')&&
+    tickets.length===valid.length+(state.reduction?.retired.length??0)&&
+    (show.directSave||(!previous&&!b.addons&&!state.revisedComponents))&&
+    !(exists('legacy_booking_payment_evidence')&&db().prepare('SELECT 1 FROM legacy_booking_payment_evidence WHERE booking_id=?').get(b.id))&&
+    !(exists('xero_documents')&&db().prepare('SELECT 1 FROM xero_documents WHERE source_booking_id=? OR source_booking_reference=?').get(b.id,ref));
+  const basis:GuestReductionBasis={bookingKind:'corporate',performanceDate:b.date,performanceTime:b.time,
+    guestCount:b.guests,ticketAmount:(state.ticket-state.discount)/100,gratuityAmount:b.gratuity/100,
+    barTabAmount:previous?.barTabAmount??bar/100,otherAmount:(b.addons-bar)/100,
+    totalAmount:b.total/100,amountPaid:b.paid/100,blockedReason:null,operationalAuthority:show.directSave,
+    ...(previous?{retainedAmounts:{forfeitedAmount:previous.forfeitedAmount,gratuityForfeitedAmount:previous.gratuityForfeitedAmount,
+      refundReviewAmount:previous.refundReviewAmount,gratuityReviewAmount:previous.gratuityReviewAmount}}:{})};
+  const reduction=canReduce?{basis,fit:tables.length?(increase?.fit??directTableFit(access.user,show.id,b.id)):null}:null;
+  const version=digest([b,show.version,tables,tickets,recovery,increase,reduction]);
   const active=!cancelled&&!state.released&&!recovery&&b.status!=='checked_in';
   const paymentStatus=origin.followup?getCorporatePaymentHoldStatus({amountPaid:b.paid/100,
     deadline:new Date(origin.followup.deadline).toISOString()}):null;
@@ -177,7 +197,7 @@ export function corporateRecord(access:Access,ref:string){
     WHERE topic='corporate-payment-reminder' AND venue=? AND event=?`).get(b.venue,ref);
   const reminderFiled=notice?Number(notice.processed):null;
   const canReconcile=show.prices&&eligibleAgreement(b,state);
-  const agreement=show.prices&&state.buyout?.components?{
+  const agreement=show.reconcile&&state.buyout?.components?{
     sourceDocument:String(details.buyoutComponentAgreement.sourceDocument),
     sourceSha256:String(details.buyoutComponentAgreement.sourceSha256),
   }:null;
@@ -185,7 +205,7 @@ export function corporateRecord(access:Access,ref:string){
   access.check();
   const cancellable=active&&!state.buyout&&!show.buyout&&!origin.corporatePaymentExpiredAt&&!details.valueAllocation&&
     !['archived','venue_closure'].includes(show.status)&&tickets.length===(b.balance&&!state.issuedTickets?0:b.guests)&&tickets.every(t=>t.status==='valid');
-  return {ref,show,version,cancelled,cancellable,recovery,canReseat,increase,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
+  return {ref,show,version,cancelled,cancellable,recovery,canReseat,increase,reduction,canReconcile,agreement,paymentStatus,reminderFiled,followup:origin.followup??null,company:origin.companyName,customer:String(details.customer.name),attending:String(details.attendingGuestName||''),
     notes:String(details.operationalNotes||''),requests:String(details.requests||''),selections:origin.requests,
     quote:origin.quote,enquiry:origin.enquiry,revision:b.revision,state,paid:b.paid,balance:b.balance,status:b.status,payment:b.payment,
     id:b.id,tables,tickets,review,active,owner:access.user.role==='owner'};

@@ -10,7 +10,7 @@ export function issueCorporateTickets(id:number){
   expectInput(store.isTransaction,changed,409);
   const proof=verifyCorporateBooking(id);
   const booking=store.prepare(`SELECT show_id,ref FROM bookings WHERE id=? AND status='confirmed'
-    AND payment='fully_paid' AND paid=total AND balance=0`).get(id);
+    AND payment='fully_paid' AND paid>=total AND balance=0`).get(id);
   expectInput(booking,changed,409);
   if(!proof.ticketCount)return [];
   requireTicketStorage();

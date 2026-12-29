@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {rolePermissions,type Permission,type AdminRole} from '@/lib/zingaraAccess';
+import {hasBookingOperationalAuthority} from '@/lib/bookingOperationalAuthority';
 import {adminIpUndertaking} from '@/lib/adminIpUndertaking';
 import {expectInput,type Access} from './access';
 import {AuthError} from './auth-store';
@@ -31,6 +32,16 @@ function grant(user:Actor){
   const scope=JSON.parse(String(g.venues));
   if(!Array.isArray(scope))return;
   return {role:g.role as AdminRole,venues:locations.filter(k=>scope.includes(k))};
+}
+// No local login, owner flag, role or submitted profile ID proves a named
+// exception. Only an independently bound active profile can supply one.
+export function operationalProfile(user:Actor,venue?:string){
+  if(user.role!=='reviewer'||!exists('staff_profile_bindings')||!canStaff(user,'bookings:manage',venue))return;
+  const record=db().prepare(`SELECT p.profile FROM staff_profile_bindings p
+    JOIN staff_grants g ON g.actor=p.actor AND g.revision=p.grant_revision AND g.account_version=p.account_version
+    JOIN auth_accounts a ON a.id=p.actor AND a.version=p.account_version
+    WHERE p.actor=? AND p.active=1 AND a.enabled=1 AND a.role='reviewer' AND a.factor IS NOT NULL`).get(user.id);
+  if(record&&hasBookingOperationalAuthority({id:String(record.profile),active:true}))return String(record.profile);
 }
 export function staffVenues(user:Actor,permission:Permission):string[]{
   if(user.role==='owner')return [...locations];

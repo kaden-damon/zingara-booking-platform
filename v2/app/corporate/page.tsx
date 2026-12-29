@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {calendarSlot} from '../../lib/calendar-launch';
 import {ManageBooking} from '../book/manage';
 import {formatGuestAllocationSummary} from '@/lib/bookingGuestAllocations';
 import {redirect,notFound} from 'next/navigation';
@@ -32,7 +33,7 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
     <div className={s.actions}>
       <Link href={'/bookings?selected='+ref} prefetch={false} className="secondary">Booking Details</Link>
       {!state.released&&!record.recovery&&!record.cancelled&&show.plan&&canStaff(user,'tables:manage',show.venue)&&<Link href={'/floor?show='+show.id+'&booking='+ref} prefetch={false} className="secondary">Floor Studio</Link>}
-      {!state.released&&show.prices&&canStaff(user,'bookings:reconcile',show.venue)&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
+      {!state.released&&show.prices&&<Link href={'/payments?ref='+ref} prefetch={false} className="secondary">Payments</Link>}
       {enquiry&&<Link href={'/enquiries?kind=corporate&q='+enquiry} prefetch={false} className="secondary">Enquiry {enquiry}</Link>}
       {quote&&<Link href={'/quotes?ref='+enquiry} prefetch={false} className="secondary">{quote.reference} · v{quote.version}</Link>}
     </div>
@@ -64,12 +65,18 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
         <div className={s.tile}><span>Received</span><strong>{money(paid)}</strong></div>
         {!state.released&&<div className={s.tile}><span>{record.cancelled?'Original balance':'Outstanding'}</span><strong>{money(balance)}</strong></div>}
       </div>
+      {paid>state.total&&<p>Unallocated payment · {money(paid-state.total)}</p>}
       <p>{record.cancelled?'Cancelled':state.checkout?(balance?'Deposit received':!state.total?'Promotion applied':'Paid in full'):state.basis!=='unpaid'?(state.released?'Invoice arrangement':balance?'Invoice outstanding':'Invoice paid by EFT'):'Full payment'}
       </p>
       <dl className={w.figures}>
         {!!state.checkout?.payment&&<><dt>Local checkout</dt><dd>{money(state.checkout.payment)}</dd><dt>Transaction fee</dt><dd>{money(state.checkout.fee)}</dd></>}
         <dt>Tickets</dt><dd>{money(state.ticket)}</dd><dt>Discount {state.promotion?.code}</dt><dd>{money(state.discount)}</dd>
         <dt>Gratuity</dt><dd>{money(state.gratuity)}</dd>
+        {state.reduction&&<>
+          <dt>Additional bar credit</dt><dd>{money(state.reduction.barCredit)}</dd>
+          <dt>Refund review</dt><dd>{money(state.reduction.refundReview)}</dd>
+          <dt>Forfeited</dt><dd>{money(state.reduction.forfeited)}</dd>
+        </>}
       </dl>
       {!state.released&&!record.recovery&&!record.cancelled&&record.followup&&<details>
         <summary>{record.paymentStatus==='payment-received'?'Payment received':
@@ -102,7 +109,7 @@ function Overview({record,user}:{user:Actor;record:ReturnType<typeof corporateRe
           .map(([doc,title,status])=><a key={doc} className="secondary" href={'/api/corporate/brief?ref='+ref+'&document='+doc}>{title} · {status.completed}/{status.total}</a>)}</div>
         {state.operations.updatedAt&&<p className={s.sub}>Updated by {state.operations.updatedByName} · {state.operations.updatedAt.slice(0,10)}</p>}
       </article>
-      <article className={s.card}><h2>Digital tickets · {record.tickets.length}</h2>
+      <article className={s.card}><h2>Digital tickets · {record.tickets.filter(t=>t.status!=='cancelled').length}</h2>
         {plan&&<p>Ticket entitlement · {state.entitlement} of {state.guests}</p>}
         {!!balance?<p className={s.sub}>Full payment is required before admission.</p>:
           !!record.tickets.length&&<details><summary>Individual tickets</summary><div className={s.actions}>
@@ -135,7 +142,7 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
   const access=await requestAccess();
   if(!access)redirect(await signInPath());
   if(!canStaff(access.user,'bookings:manage'))redirect('/');
-  const {mode,ref,show,enquiry,q,venue}=await searchParams;
+  const {mode,ref,show,enquiry,q,venue,slot}=await searchParams;
   if([mode,ref,show,enquiry,q,venue].some(Array.isArray)||mode&&!['buyout','packages','active'].includes(String(mode))||
     show!==undefined&&!/^[1-9]\d*$/.test(String(show))||enquiry!==undefined&&mode)notFound();
   const manage=canStaff(access.user,'settings:manage');
@@ -152,6 +159,8 @@ export default async function Corporate({searchParams}:{searchParams:Promise<Rec
       errorText=error.message;
     }
   }
+  if(slot!==undefined&&(!show||!data||calendarSlot(data.show)!==slot))return <div className={s.wrap}>
+    <p role="alert">The show changed. Select it again in the calendar.</p><Link className={s.link} href="/calendar">Show calendar</Link></div>;
   let content;
   if(items)content=<Buyouts items={items}/>;
   else if(record)content=<Overview user={access.user} key={record.version} record={record}/>;

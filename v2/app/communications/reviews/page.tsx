@@ -11,7 +11,7 @@ import {canStaff} from '../../../lib/staff';
 import {showDate,venues,type Venue} from '../../../lib/common';
 import {installReviews,publication,reviewContent,type Review} from '../../../lib/communications-reviews';
 import {reviewList} from '../../../lib/communications-report';
-import {Bulk,Invite,Moderate} from './actions';
+import {Bulk,Invite,Moderate,ShareReview} from './actions';
 import s from '../../desk.module.css';
 
 const path='/communications/reviews';
@@ -51,7 +51,9 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
   }
   const {item,rows,count,pages,page,history,replies}=data;
   const content=item?reviewContent(item):null;
+  const shared=query.size===1&&!!query.get('id');
   function link(id='',p=page){
+    if(shared&&!id)return path;
     const next=new URLSearchParams(query);
     next.set('page',String(p));
     if(id)next.set('id',id);else next.delete('id');
@@ -72,7 +74,7 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
     </div>
     <form action={path} className={c.tools} key={link('',1)}>
       <input className="field" name="q" type="search" maxLength={100} placeholder="Name, reference or review" aria-label="Search reviews" defaultValue={query.get('q')??''}/>
-      {Object.entries(options).map(([key,list])=><select className="field" name={key} aria-label={'Filter by '+key} defaultValue={query.get(key)??list[0][0]} key={key}>
+      {Object.entries(options).map(([key,list])=><select className="field" name={key} aria-label={'Filter by '+key} defaultValue={query.get(key)??(shared&&key==='status'?'all':list[0][0])} key={key}>
         {list.map(([value,label])=><option value={value} key={value}>{label}</option>)}
       </select>)}
       <button className="secondary">Search</button><Link className={s.link} href={path}>Clear</Link>
@@ -99,7 +101,7 @@ export default async function Reviews({searchParams}:{searchParams:Promise<Recor
         <Pagination label="Review pages" page={page} pages={pages} total={count} href={n=>link('',n)}/>
       </div>
       {item&&content&&<article className={s.card} id="review" tabIndex={-1}>
-        <div className={s.top}><h2>{item.display} · {content.rating} ★</h2><Link className="secondary" href={link()}>Close</Link></div>
+        <div className={s.top}><h2>{item.display} · {content.rating} ★</h2><div className={s.actions}><ShareReview key={item.id} id={item.id}/><Link className="secondary" href={link()}>Close</Link></div></div>
         <p className={s.sub}>{item.verified?'Verified':'Invited'} · {content.privacyRequested?'Private':'Public'} · {item.mode??'Unpublished'}</p>
         <p className={s.copy+' '+c.content}>{content.reviewText}</p>
         <p>Food {content.foodRating} · Value {content.valueRating} · Service {content.serviceRating} · Ambience {content.ambienceRating}</p>

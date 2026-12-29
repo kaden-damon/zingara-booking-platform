@@ -8,13 +8,52 @@ import {verifyStaffPromo} from './promotions';
 import {verifyStaffExtras} from './staff-sale-extras';
 import {activeReceiptSql} from './receipt-evidence';
 import {staffSaleLedger} from './calendar-financial';
-import type {Zone} from './common';
+import {zones,type Zone} from './common';
 import type {Summary} from './guest-types';
 import type {staffDistribution} from './guest-allocations';
 
 const stale='Review this staff booking and its receipt evidence.';
 export const saleDigest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const saleActor=(ref:string)=>'internal-staff:'+ref;
+type Distribution=ReturnType<typeof staffDistribution>;
+
+// Retain the creation proof and original checkout. Replay whole-zone moves
+// from their exact rates. A rounded average is never a guest's agreed price.
+function laterDistribution(sold:Distribution,show:number,original:string,history:Record<string,unknown>[],paid:number):Distribution{
+  if(!history.length)return sold;
+  expectInput(!sold.staffPrice&&!sold.pricing.discountAmount,stale,409);
+  const {allocations,rates,pricing}=structuredClone(sold);
+  let total=Math.round(pricing.total*100),excess=0;
+  const floor=db().prepare('SELECT 1 FROM floor_changes WHERE key=? AND actor=? AND show_id=? AND revision=? AND digest=?');
+  for(const row of history){
+    const change=JSON.parse(String(row.data));
+    const index=allocations.findIndex(a=>a.zoneId===change.from);
+    const source=allocations[index],rate=rates[index];
+    expectInput(source&&rate.zoneId===source.zoneId&&Object.hasOwn(zones,change.to)&&
+      !allocations.some(a=>a.zoneId===change.to)&&change.original===original&&change.show===show&&
+      floor.get(change.key,String(row.actor),show,change.revision,change.fingerprint)&&
+      source.paidPax===change.paidGuests&&source.paidPax+source.complimentaryPax===change.guests&&
+      Math.round(rate.pricePerPerson*100)===change.agreed&&Number.isSafeInteger(change.offered)&&change.offered>0&&
+      change.before?.total===total&&change.before?.paid===change.after?.paid,stale,409);
+    const delta=(change.offered-change.agreed)*source.paidPax;
+    const apply=change.decision==='charge'||change.decision==='reduce';
+    expectInput(change.financialChange===apply&&delta===change.difference&&
+      change.decision===(delta>0?apply?'charge':'comp-upgrade':delta<0?apply?'reduce':'retain-price':'same-price'),stale,409);
+    if(apply){
+      total+=delta;
+      rate.pricePerPerson=change.offered/100;
+    }
+    rate.zoneId=source.zoneId=change.to;
+    excess=Math.max(0,change.after.paid-total);
+    expectInput(change.after.total===total&&change.after.unallocated===excess&&
+      change.after.balance===Math.max(0,total-change.after.paid),stale,409);
+  }
+  const tickets=allocations.reduce((sum,a,i)=>sum+a.paidPax*Math.round(rates[i].pricePerPerson*100),0);
+  expectInput(total===tickets+Math.round(pricing.addonsTotal*100)&&Math.max(0,paid-total)===excess,stale,409);
+  return {allocations,rates,seating:deriveZoneEntitlements(allocations),pricing:{...pricing,seatingSubtotal:tickets/100,
+    effectivePaidPricePerPerson:tickets/100/getGuestAllocationTotals(allocations).paidPax,
+    total:total/100,subtotal:total/100,discountedSubtotal:total/100}};
+}
 
 // Contact corrections are mutable. Bind the purchaser as sold to the receipt
 // and require the saved details to agree with each immutable correction.
@@ -59,8 +98,8 @@ export function staffSaleTerms(id:number,historyOnly=false){
       Math.round(policy.paidAmount*100)===b.paid&&Math.round(policy.refundableAmount*100)===event.refundable&&
       Math.round(policy.forfeitedAmount*100)===event.forfeited&&!policy.automaticRefundEligible,stale,409);
   }
-  const history=store.prepare("SELECT id,actor,data FROM events WHERE action='booking.created' AND target=?").all(b.ref);
-  expectInput(history.length===1,stale,409);
+  const history=store.prepare("SELECT id,actor,data,action FROM events WHERE action IN ('booking.created','booking.zone-change') AND target=? ORDER BY id").all(b.ref);
+  expectInput(history[0]?.action==='booking.created'&&history.slice(1).every(row=>row.action==='booking.zone-change'),stale,409);
   const event=history[0],e=JSON.parse(String(event.data)),d=JSON.parse(String(b.details));
   const summary=JSON.parse(String(b.summary)) as Summary;
   const items=verifyStaffExtras(d.addons,b.addons,summary.addons,d.staffSale?.pricing?.addonsTotal);
@@ -73,14 +112,15 @@ export function staffSaleTerms(id:number,historyOnly=false){
     !items.length&&!e.customerMatch&&!b.discount,stale,409);
   const ids=store.prepare("SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id").all(id);
   const tickets=ids.map(t=>Number(t.id));
-  expectInput(d.createdByStaffId===event.actor&&d.bookingOrigin==='admin_staff'&&d.staffSale&&
+  const sold=d.staffSale as Distribution;
+  expectInput(d.createdByStaffId===event.actor&&d.bookingOrigin==='admin_staff'&&sold&&
     e.proof===saleDigest([id,b.ref,b.customer_id,b.show_id,b.request,b.fingerprint,b.summary,d.staffSale,d.pricingProvenance,
-      d.paymentPolicy,d.guestAllocations,b.entitlements,tickets,e.receipt,...(current?[{customerMatch:d.customerMatch,items,
+      d.paymentPolicy,sold.allocations,JSON.stringify(sold.seating),tickets,e.receipt,...(current?[{customerMatch:d.customerMatch,items,
         promoRedemption:d.promoRedemption,customer:originalCustomer(id,String(b.ref),d.customer)}]:[])])&&e.atVenue===b.venue&&e.show===b.show_id&&
     e.guests===b.guests&&e.paid===summary.payment&&e.fee===summary.fee&&summary.guests===b.guests&&summary.showId===b.show_id&&
-    b.date===summary.date&&b.time===summary.time&&summary.venue===b.venue&&summary.total===b.total&&
+    b.date===summary.date&&b.time===summary.time&&summary.venue===b.venue&&summary.total===Math.round(sold.pricing.total*100)&&
     ids.length===b.guests&&ids.every(t=>cancelled?t.status==='cancelled':t.status==='valid'||t.status==='checked_in'),stale,409);
-  const distribution=d.staffSale as ReturnType<typeof staffDistribution>;
+  const distribution=laterDistribution(sold,summary.showId,e.proof,history.slice(1),Number(b.paid));
   const {pricing,allocations,staffPrice}=distribution;
   expectInput(JSON.stringify(staffPrice?.table)===JSON.stringify(d.checkoutTable)&&(!staffPrice||
     d.pricingProvenance.source===staffPrice.source&&distribution.rates.length===1&&
@@ -95,7 +135,8 @@ export function staffSaleTerms(id:number,historyOnly=false){
     summary.total===summary.payment+summary.balance&&(summary.payment>0||summary.payment===0&&summary.total===0&&!!b.discount)&&summary.balance>=0&&
     (summary.payment?Math.round(fee.transactionFeeAmount*100):0)===summary.fee&&
     (summary.balance===0||!summary.fullOnly&&d.paymentPolicy==='standard'&&summary.payment===Math.round(pricing.depositAmount*100))&&
-    b.total===Number(b.paid)+Number(b.balance)&&Number(b.balance)>=0&&Number(b.paid)>=summary.payment&&
+    (history.length>1?b.balance===Math.max(0,Number(b.total)-Number(b.paid)):b.total===Number(b.paid)+Number(b.balance))&&
+    Number(b.balance)>=0&&Number(b.paid)>=summary.payment&&
     b.payment===(b.balance?'deposit_paid':'fully_paid'),stale,409);
   return {receipt:Number(e.receipt),paid:Number(b.paid),payment:summary.payment,fee:summary.fee,balance:summary.balance,
     guests:summary.guests,seating:seating.map(({zoneId,pax})=>({zoneId,pax})),distribution,buyout:null,version:e.proof as string,ticketCount:tickets.length,

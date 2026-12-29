@@ -4,8 +4,11 @@ import {db,audit,atomic} from './db';
 import {owner,expectInput,type Access} from './access';
 import {staffVenues} from './staff';
 import type {Actor,Venue} from './common';
+import {noticeIdentity} from './communications-notice-storage';
+import {staffEmailNotificationRegistry,isManagementCopyKey} from '@/lib/email/staffEmailNotifications';
 
 const topic='daily-booking-review';
+const copies=staffEmailNotificationRegistry.filter(item=>isManagementCopyKey(item.key));
 const defaults={enabled:false,revision:0,activation:0,time:'08:00',subject:'Your Zingara bookings - {{reportDate}}'};
 export function installDaily(){
   db().exec(`CREATE TABLE IF NOT EXISTS booking_digest_settings(
@@ -20,6 +23,13 @@ export function installDaily(){
     actor TEXT NOT NULL,day TEXT NOT NULL,at INTEGER NOT NULL,subject TEXT NOT NULL,items TEXT NOT NULL CHECK(json_valid(items)),
     revision INTEGER NOT NULL REFERENCES booking_digest_settings,PRIMARY KEY(actor,day)
   );
+  CREATE TABLE IF NOT EXISTS booking_digest_copies(
+    actor TEXT NOT NULL,day TEXT NOT NULL,creator TEXT NOT NULL,identity TEXT NOT NULL,subject TEXT NOT NULL,
+    items TEXT NOT NULL CHECK(json_valid(items) AND json_array_length(items)>0),
+    PRIMARY KEY(actor,day,creator),FOREIGN KEY(creator,day) REFERENCES booking_digests(actor,day)
+  );
+  CREATE TRIGGER IF NOT EXISTS digest_copy_fixed BEFORE UPDATE ON booking_digest_copies BEGIN SELECT RAISE(ABORT,'Immutable copy'); END;
+  CREATE TRIGGER IF NOT EXISTS digest_copy_keep BEFORE DELETE ON booking_digest_copies BEGIN SELECT RAISE(ABORT,'Retain copy'); END;
   CREATE TRIGGER IF NOT EXISTS digest_fixed BEFORE UPDATE ON booking_digests BEGIN SELECT RAISE(ABORT,'Immutable delivery'); END;
   CREATE TRIGGER IF NOT EXISTS digest_keep BEFORE DELETE ON booking_digests BEGIN SELECT RAISE(ABORT,'Retain delivery'); END;
   CREATE TRIGGER IF NOT EXISTS digest_config_fixed BEFORE UPDATE ON booking_digest_settings BEGIN SELECT RAISE(ABORT,'Immutable settings'); END;
@@ -31,9 +41,21 @@ function config(){
 }
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg'});
 const reportDate=new Intl.DateTimeFormat('en-ZA',{day:'numeric',month:'long',timeZone:'Africa/Johannesburg'});
-function subscription(actor:string){
-  const row=db().prepare('SELECT enabled,revision FROM staff_subscriptions WHERE actor=? AND topic=?').get(actor,topic);
-  return {enabled:row?!!row.enabled:true,revision:Number(row?.revision??0)};
+function subscription(actor:string,key=topic,identity?:string){
+  const row=db().prepare('SELECT enabled,revision FROM staff_subscriptions WHERE actor=? AND topic=?').get(actor,key);
+  const revision=Number(row?.revision??0);
+  if(key===topic)return {enabled:row?!!row.enabled:true,revision};
+  // A manager must opt in explicitly from the current assignment.
+  const enabled=!!row?.enabled&&!!identity&&!!db().prepare(`SELECT 1 FROM events
+    WHERE actor=? AND action='notification.subscription' AND target=? AND json_extract(data,'$.revision')=?
+      AND json_extract(data,'$.enabled')=1 AND json_extract(data,'$.identity')=? LIMIT 1`).get(actor,key,revision,identity);
+  return {enabled,revision};
+}
+function management(user:Actor){
+  const venues=staffVenues(user,'settings:manage');
+  const identity=venues.length&&noticeIdentity(user)?.identity;
+  if(!identity)return;
+  return {venues,identity,preferences:copies.map(({key,label})=>({key,label,...subscription(user.id,key,identity)}))};
 }
 function scope(user:Actor){
   const list=staffVenues(user,'bookings:manage').filter(v=>staffVenues(user,'communications:manage').includes(v));
@@ -48,12 +70,16 @@ export function updateDaily(access:Access,input:Record<string,unknown>,now=Date.
     const {action,enabled,revision,subject,time}=input;
     expectInput(typeof enabled==='boolean','Choose the daily review setting.');
     if(action==='subscription'){
-      const previous=subscription(user.id);
+      const key=input.topic===undefined?topic:input.topic;
+      expectInput(typeof key==='string'&&(key===topic||isManagementCopyKey(key)),'Choose a daily review subscription.');
+      const identity=key===topic?undefined:management(user)?.identity;
+      expectInput(key===topic||identity,'Management access required.',403);
+      const previous=subscription(user.id,key,identity);
       expectInput(revision===previous.revision,'The subscription changed. Refresh before saving.',409);
       if(enabled===previous.enabled)return;
       db().prepare(`INSERT INTO staff_subscriptions VALUES(?,?,?,?) ON CONFLICT(actor,topic)
-        DO UPDATE SET enabled=excluded.enabled,revision=excluded.revision`).run(user.id,topic,Number(enabled),revision+1);
-      audit(user.id,'notification.subscription',topic,{revision:revision+1,enabled});
+        DO UPDATE SET enabled=excluded.enabled,revision=excluded.revision`).run(user.id,key,Number(enabled),revision+1);
+      audit(user.id,'notification.subscription',key,{revision:revision+1,enabled,identity});
       return;
     }
     owner(user);
@@ -68,7 +94,7 @@ export function updateDaily(access:Access,input:Record<string,unknown>,now=Date.
     audit(user.id,'notification.changed',topic,{revision:revision+1,time,enabled});
   },access.checkFresh);
 }
-type Item={ref:string;venue:Venue;date:string;time:string;guest:string;guests:number;state:string;payment:string;tables:string;attention:string[];staffSale?:true};
+type Item={ref:string;venue:Venue;date:string;time:string;guest:string;guests:number;state:string;payment:string;tables:string;attention:string[];staffSale?:true;corporate?:true};
 // The immutable creation event identifies the original staff account and grant.
 // Restoring access later must not inherit that creator's saved daily reviews.
 const saleCreators=`FROM events e JOIN bookings b ON b.ref=e.target
@@ -138,11 +164,24 @@ function creators(now:number,day:string){
       ...(!cancelled&&row.sale&&Number(row.balance)>0?['Payment outstanding']:[]),
       ...(row.corporate&&row.deadline&&Number(row.deadline)<=now&&Number(row.balance)>0?['Payment follow-up due']:[])];
     const payment=row.payment==='fully_paid'?'Paid':row.payment==='deposit_paid'?'Deposit paid':row.payment==='comp_vip'?'Complimentary':'Unpaid';
-    report.items.push({...(row.sale?{staffSale:true as const}:{}),ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guest:String(row.guest),
+    report.items.push({...(row.sale?{staffSale:true as const}:{}),...(row.corporate?{corporate:true as const}:{}),
+      ref:String(row.ref),venue:row.venue as Venue,date:String(row.date),time:String(row.time),guest:String(row.guest),
       guests:Number(row.guests),state:cancelled?'Cancelled record':row.status==='checked_in'?'Checked in':row.status==='pending_payment'?'Awaiting payment':'Confirmed',
       payment,attention,tables:cancelled?'Not required':!tables.length?'Table needed':(tables.length===1?'Table ':'Tables ')+tables.join(' + ')});
   }
   return [...reports.values()].filter(report=>report.items.length);
+}
+function copyRecipients(){
+  const accounts=db().prepare(`SELECT DISTINCT a.id,a.name,a.role FROM staff_subscriptions s JOIN auth_accounts a ON a.id=s.actor
+    WHERE s.enabled=1 AND s.topic IN (SELECT value FROM json_each(?)) AND a.enabled=1 AND a.factor IS NOT NULL`)
+    .all(JSON.stringify(copies.map(c=>c.key))) as unknown as Actor[];
+  return accounts.flatMap(account=>{
+    const manager=management(account);
+    if(!manager)return [];
+    const enabled=manager.preferences.filter(p=>p.enabled).map(p=>p.key);
+    return enabled.length?[{actor:account.id,identity:manager.identity,venues:manager.venues,
+      standard:enabled.includes('management-standard-booking-reviews'),corporate:enabled.includes('management-corporate-booking-reviews')}]:[];
+  });
 }
 export function runDaily(now:number){
   expectInput(db().isTransaction,'A dispatch transaction is required.',409);
@@ -153,12 +192,27 @@ export function runDaily(now:number){
   if(!rule.activation||scheduled<=rule.activation||now<scheduled||now>=scheduled+3600000)return 0;
   const subject=rule.subject.replaceAll('{{reportDate}}',reportDate.format(now));
   const insert=db().prepare('INSERT INTO booking_digests VALUES(?,?,?,?,?,?) ON CONFLICT(actor,day) DO NOTHING');
+  const copy=db().prepare('INSERT INTO booking_digest_copies VALUES(?,?,?,?,?,?)');
+  let recipients:ReturnType<typeof copyRecipients>|undefined;
   let filed=0;
   for(const {user,items,enabled} of creators(now,day)){
     const {changes}=insert.run(user.id,day,now,subject,JSON.stringify(enabled?items:[]),rule.revision);
-    if(changes&&enabled){
+    // Claim each creator/day once, including an opted-out creator. Copy
+    // subscriptions are independent and never replay an earlier report.
+    if(!changes)continue;
+    if(enabled){
       filed++;
       audit('local-scheduler','workflow.daily-booking-review.filed',user.id,{day,count:items.length,revision:rule.revision});
+    }
+    recipients??=copyRecipients();
+    for(const recipient of recipients){
+      if(recipient.actor===user.id&&enabled)continue;
+      const selected=items.filter(item=>recipient.venues.includes(item.venue)&&(item.corporate?recipient.corporate:recipient.standard));
+      if(!selected.length)continue;
+      copy.run(recipient.actor,day,user.id,recipient.identity,subject+' · '+user.name+' (management copy)',JSON.stringify(selected));
+      audit('local-scheduler','workflow.daily-booking-review.management',recipient.actor,
+        {day,creator:user.id,count:selected.length,revision:rule.revision});
+      filed++;
     }
   }
   return filed;
@@ -167,29 +221,35 @@ export function dailyReviews(user:Actor,now=Date.now()){
   const venues=scope(user);
   installDaily();
   const rule=config();
-  const rows=db().prepare(`SELECT day,at,subject,items FROM booking_digests
+  const manager=management(user);
+  const personal=db().prepare(`SELECT day,actor creator,subject,items FROM booking_digests
     WHERE actor=? AND json_array_length(items)>0 ORDER BY day DESC LIMIT 30`).all(user.id);
+  const managed=manager?db().prepare(`SELECT day,creator,subject,items FROM booking_digest_copies
+    WHERE actor=? AND identity=? ORDER BY day DESC,creator LIMIT 30`).all(user.id,manager.identity):[];
+  const rows=[...personal,...managed].map(row=>({day:String(row.day),creator:String(row.creator),subject:String(row.subject),
+    items:JSON.parse(String(row.items)) as Item[]})).sort((a,b)=>b.day.localeCompare(a.day));
   // A venue change or transfer cannot expose either the former or current booking to a revoked recipient.
-  const visible=db().prepare(`SELECT DISTINCT b.ref FROM booking_digests d,json_each(d.items) j JOIN bookings b ON b.ref=json_extract(j.value,'$.ref')
-    JOIN shows s ON s.id=b.show_id WHERE d.actor=? AND s.venue IN (SELECT value FROM json_each(?))
-    AND d.day IN (SELECT day FROM booking_digests WHERE actor=? AND json_array_length(items)>0 ORDER BY day DESC LIMIT 30)`)
-    .all(user.id,JSON.stringify(venues),user.id);
+  const entries=[...new Set(rows.flatMap(row=>row.items.map(i=>i.ref)))];
+  const visible=entries.length?db().prepare(`SELECT b.ref FROM bookings b JOIN shows s ON s.id=b.show_id
+    WHERE b.ref IN (SELECT value FROM json_each(?)) AND s.venue IN (SELECT value FROM json_each(?))`)
+    .all(JSON.stringify(entries),JSON.stringify(venues)):[];
   const refs=new Set(visible.map(r=>r.ref));
   const sales=new Set<string>();
   if(rows.length&&db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='auth_accounts'").get()){
-    const owned=db().prepare(`SELECT b.id,b.ref ${saleCreators} AND a.id=? AND b.ref IN (SELECT value FROM json_each(?))`)
-      .all(user.id,JSON.stringify([...refs]));
+    const owned=db().prepare(`SELECT b.id,b.ref,a.id creator ${saleCreators} AND b.ref IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify([...refs]));
     for(const row of owned){
       try{verifyStaffSale(Number(row.id),true)}catch{continue}
-      sales.add(String(row.ref));
+      sales.add(row.creator+':'+row.ref);
     }
   }
   const history=rows.flatMap(row=>{
-    const items=(JSON.parse(String(row.items)) as Item[]).filter(item=>venues.includes(item.venue)&&refs.has(item.ref)&&
-      (!item.staffSale||sales.has(item.ref)));
-    return items.length?[{day:String(row.day),subject:String(row.subject),items}]:[];
+    const items=row.items.filter(item=>venues.includes(item.venue)&&refs.has(item.ref)&&
+      (!item.staffSale||sales.has(row.creator+':'+item.ref)));
+    return items.length?[{...row,items}]:[];
   });
   const preview=user.role==='owner'?creators(now,calendar.format(now)).map(r=>({id:r.user.id,name:r.user.name,enabled:r.enabled,
     bookings:r.items.length,guests:r.items.reduce((sum,item)=>sum+item.guests,0),attention:r.items.filter(i=>i.attention.length).length})):[];
-  return {history,enabled:rule.enabled,time:rule.time,settings:user.role==='owner'?rule:null,preview,subscription:subscription(user.id)};
+  return {history,enabled:rule.enabled,time:rule.time,settings:user.role==='owner'?rule:null,preview,
+    subscription:subscription(user.id),copies:manager?.preferences??[]};
 }

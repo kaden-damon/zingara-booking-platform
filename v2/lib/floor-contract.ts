@@ -6,7 +6,7 @@ import {staffShow} from './staff';
 import type {Actor,Zone} from './common';
 import {verifyComplimentary} from './comp-proof';
 import {verifyStaffSale} from './staff-sale-proof';
-import {contractSetProblem,type ContractPlan,type Unit,type Party,type Plan,type FloorOperation} from './floor-model';
+import {contractSetProblem,type ContractPlan,type ContractZone,type Unit,type Party,type Plan,type FloorOperation} from './floor-model';
 
 const stale='Review this agreement and the latest zone tables before saving.';
 const same=(a:number[],b:number[])=>a.length===b.length&&a.every((id,i)=>id===b[i]);
@@ -129,11 +129,30 @@ export function changeContractTables(staff:Actor,plan:Plan,data:ZoneCommand,repl
   }
   const corporate=p.contract.standard?null:contract(p.id);
   const agreement=corporate?corporate.origin.contract:'staff-sale:'+staffSaleClaims(show,p.id).proof.version;
+  const code=exchangeContractTables(plan,p,agreement,allocation,zone,targets);
+  audit(staff.id,'floor.saved',String(show),{revision:revision+1,contractRevision:corporate?.b.revision,
+    staffSale:p.contract.standard,zone,reviewedPlan:data.reviewedPlan,
+    bookings:[{id:p.id,table:targets[0]??sources[0],from:sources[0],released:release,guests:allocation.guests,
+      code:(release?sources:targets).map(code).join(', '),fromCode:sources.map(code).join(', '),sources,targets}]});
+  guard();
+  return [...new Set([...sources,...targets])];
+}
+
+export function verifyContractChange(plan:Plan,data:ZoneCommand){
+  const allocation=plan.parties.find(p=>p.id===data.party)?.contract?.zones.find(z=>z.zone===data.zone);
+  expectInput(allocation&&same(allocation.tables,[...data.tables].sort((a,b)=>a-b)),stale,409);
+}
+
+// The caller proves the original agreement and the exact source allocation.
+// Move only its claims. Other allocations of the same party remain in place.
+export function exchangeContractTables(plan:Plan,p:Party,agreement:string,allocation:ContractZone,zone:Zone,targets:number[]){
+  const {show,revision}=plan,store=db();
+  expectInput(store.isTransaction&&(!targets.length||!contractSetProblem(plan.units,p,{...allocation,zone},targets)),stale,409);
   const remove=store.prepare(`UPDATE tables SET booking_id=NULL,status='available'
     WHERE id=? AND show_id=? AND booking_id=? AND zone=? AND status='booked' AND parent_id IS NULL`);
   const drop=store.prepare('DELETE FROM floor_contract_claims WHERE table_id=? AND booking_id=? AND agreement=? AND zone=?');
-  for(const id of sources){
-    expectInput(drop.run(id,p.id,agreement,zone).changes===1&&remove.run(id,show,p.id,zone).changes===1,stale,409);
+  for(const id of allocation.tables){
+    expectInput(drop.run(id,p.id,agreement,allocation.zone).changes===1&&remove.run(id,show,p.id,allocation.zone).changes===1,stale,409);
   }
   const reserve=store.prepare(`UPDATE tables SET booking_id=?,status='booked' WHERE id=? AND zone=? AND show_id=?
     AND status='available' AND configured=1 AND booking_id IS NULL AND parent_id IS NULL
@@ -148,15 +167,5 @@ export function changeContractTables(staff:Actor,plan:Plan,data:ZoneCommand,repl
     expectInput(reserve.run(p.id,id,zone,show).changes===1,stale,409);
     claim.run(id,p.id,show,agreement,zone,allocation.guests,code(id),revision+1);
   }
-  audit(staff.id,'floor.saved',String(show),{revision:revision+1,contractRevision:corporate?.b.revision,
-    staffSale:p.contract.standard,zone,reviewedPlan:data.reviewedPlan,
-    bookings:[{id:p.id,table:targets[0]??sources[0],from:sources[0],released:release,guests:allocation.guests,
-      code:(release?sources:targets).map(code).join(', '),fromCode:sources.map(code).join(', '),sources,targets}]});
-  guard();
-  return [...new Set([...sources,...targets])];
-}
-
-export function verifyContractChange(plan:Plan,data:ZoneCommand){
-  const allocation=plan.parties.find(p=>p.id===data.party)?.contract?.zones.find(z=>z.zone===data.zone);
-  expectInput(allocation&&same(allocation.tables,[...data.tables].sort((a,b)=>a-b)),stale,409);
+  return code;
 }

@@ -3,7 +3,10 @@ import {normalizeBookingCustomer,validateBookingCreate,getFirstBookingCreateErro
 import {createShortBookingReference} from '@/lib/zingaraDemo';
 import {applyAuthoritativeComplimentaryBooking,normalizeComplimentaryBookingCategory} from '@/lib/internalComplimentaryBooking';
 import {getComplimentarySubmissionEligibility} from '@/lib/complimentarySubmission';
-import {assertShow} from './staff';
+import {corporatePartySizeThreshold} from '@/lib/bookingClassification';
+import {normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
+import {normalizeTwoSeaterOverrideReason} from '@/lib/twoSeaterOverrideServer';
+import {assertShow,operationalProfile} from './staff';
 import {assertBookingEditor} from './booking-locks';
 import {assertStaffAvailable} from './maintenance';
 import {expectInput,type Access} from './access';
@@ -24,14 +27,14 @@ const commands=['create','amend','cancel'];
 const key=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 type Performance=ReturnType<typeof compShow>;
 
-function capacity(show:Performance,zone:Zone,guests:number,allocations?:CompAllocation[]){
-  if(!show.eligible||show.fullOnly||guests===2&&show.twoLimit)return false;
+function capacity(show:Performance,zone:Zone,guests:number,allocations?:CompAllocation[],creating=false){
+  if(!show.eligible||show.fullOnly||guests<1||guests>=corporatePartySizeThreshold||guests>show.remaining)return false;
   // The release applies group-size limits only to the ordinary single-section
   // path. In allocation mode every section still needs real remaining seats.
-  if(allocations)return guests<=show.remaining&&allocations.every(a=>show.sections.some(s=>
+  if(allocations)return allocations.every(a=>show.sections.some(s=>
     s.zone===a.zoneId&&a.complimentaryPax<=s.remaining));
   const area=show.sections.find(s=>s.zone===zone);
-  return !!(area&&guests>=area.min&&guests<=area.max&&guests<=area.remaining);
+  return !!(area&&guests<=area.remaining&&(guests>=area.min&&guests<=area.max||creating&&show.directSave));
 }
 
 function liveTickets(id:number,existing:number[],guests:number,name:string){
@@ -63,7 +66,7 @@ function create(access:Access,body:Record<string,unknown>,show:Performance,finge
   const eligible=getComplimentarySubmissionEligibility({
     customerDetailsComplete:!!first.trim()&&!!last.trim(),
     hasAcceptedTerms:body.consent===true&&body.ageVersion===ageRestrictionPolicy.version,
-    hasAvailableCapacity:capacity(show,section,guests,allocations),hasSelectedCategory:!!selected,hasSelectedShow:true,
+    hasAvailableCapacity:capacity(show,section,guests,allocations,true),hasSelectedCategory:!!selected,hasSelectedShow:true,
     hasSelectedZone:true,isBookingSubmitting:false,isShowLockReady:db().isTransaction,
     isTrustedStaff:true,requiresCategory:true,
   });
@@ -168,6 +171,13 @@ export function saveComp(access:Access,body:Record<string,unknown>){
       if(action==='amend')fields.push('zone','category');
     }
   }
+  for(const field of ['restrictedShowApprovalReason','twoSeaterOverrideReason']){
+    if(!Object.hasOwn(body,field))continue;
+    const value=body[field];
+    const reason=field==='restrictedShowApprovalReason'?normalizeInternalShowApprovalReason(value):normalizeTwoSeaterOverrideReason(value);
+    expectInput(typeof value==='string'&&reason===value.trim()&&reason.length>=3&&!/\p{Cc}/u.test(reason),invalid);
+    fields.push(field);
+  }
   expectInput(Object.keys(body).length===fields.length&&fields.every(k=>Object.hasOwn(body,k)),invalid);
   const fingerprint=digest([access.user.id,...fields.map(k=>k==='allocations'?allocations:body[k])]);
   const guard=()=>{
@@ -188,6 +198,27 @@ export function saveComp(access:Access,body:Record<string,unknown>){
     expectInput(performance.version===body.version&&performance.eligible,'Review this show before continuing.',409);
     expectInput(action==='cancel'||!performance.fullOnly,
       'This show requires full payment. Complimentary bookings are not available.',409);
-    return action==='create'?create(access,body,performance,fingerprint,allocations):revise(access,body,performance,fingerprint,allocations);
+    const profile=operationalProfile(access.user,performance.venue);
+    const approval=normalizeInternalShowApprovalReason(body.restrictedShowApprovalReason);
+    expectInput(!!approval===(performance.restricted&&!profile),'Review the management approval reason for this show.',409);
+    // As in the release trigger, retaining an existing pair on the same show
+    // does not consume a new override. Re-read membership under the writer lock.
+    const existingPair=action==='amend'&&typeof body.ref==='string'&&db().prepare(`SELECT 1 FROM bookings
+      WHERE ref=? AND show_id=? AND guests=2 AND status='confirmed' AND archived=0`).get(body.ref,show);
+    const limited=body.guests===2&&performance.twoLimit&&!existingPair;
+    const override=normalizeTwoSeaterOverrideReason(body.twoSeaterOverrideReason);
+    if(override||limited&&profile)expectInput(performance.pairOverride,'You cannot override the two-guest limit.',403);
+    expectInput(!!override===(limited&&!profile),'Review the two-guest limit and override reason.',409);
+    const result=action==='create'?create(access,body,performance,fingerprint,allocations):revise(access,body,performance,fingerprint,allocations);
+    const context={show,profile,request};
+    if(performance.restricted)audit(access.user.id,action==='create'?'booking.restricted-show-creation-approved':'booking.restricted-show-change-approved',
+      result.ref,{...context,reason:approval||'Authorised Box Office booking adjustment.'});
+    if(limited)audit(access.user.id,'booking.two-seater-limit-override',result.ref,
+      {...context,reason:override||'Authorised Box Office guest selection.'});
+    const area=performance.sections.find(a=>a.zone===body.zone);
+    if(action==='create'&&profile&&!allocations&&area&&(Number(body.guests)<area.min||Number(body.guests)>area.max))
+      audit(access.user.id,'booking.commercial-exception',result.ref,{...context,zone:area.zone,min:area.min,max:area.max,
+        guests:body.guests,reason:'Authorised Box Office booking size selection.'});
+    return result;
   },guard);
 }

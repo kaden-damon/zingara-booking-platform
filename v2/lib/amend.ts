@@ -11,7 +11,7 @@ import {resolveZoneCapacityState,type CapacityBooking} from '@/lib/capacityModel
 import {isQualifyingTwoSeaterBooking,TWO_SEATER_BOOKING_LIMIT} from '@/lib/twoSeaterBookingLimit';
 import {assertCollection} from './payments';
 import {canOverrideTwoSeaterLimit,normalizeTwoSeaterOverrideReason} from '@/lib/twoSeaterOverrideServer';
-import {assertStaff,staffAuthority} from './staff';
+import {assertStaff,staffAuthority,operationalProfile} from './staff';
 import {expectInput,type Access} from './access';
 import {issueAdmissionTicket,requireTicketStorage,verifyTicketBooking} from './admission';
 import {amendmentDigest as digest,amendmentTerms,depositStillDue,hasAmendments,verifyAmendment,type AmendmentSnapshot} from './amend-proof';
@@ -48,7 +48,7 @@ export function installAmendments(){
     BEGIN SELECT RAISE(ABORT,'Guest change evidence is retained'); END;`);
 }
 
-function parse(value:unknown){
+function parse(value:unknown,profile?:string){
   expectInput(value&&typeof value==='object'&&!Array.isArray(value),invalid);
   const {action,ref,previous,guests,disposition,revision,request,editor,lockId}=value as Record<string,unknown>;
   const save=action==='save';
@@ -69,18 +69,19 @@ function parse(value:unknown){
   const reason=typeof input.reason==='string'?input.reason.trim():'';
   const override=normalizeTwoSeaterOverrideReason(input.twoSeaterOverrideReason);
   if(save){
-    const error=validateGuestCountReconciliation({guestCount:guests,reason});
+    expectInput(input.reason===undefined||typeof input.reason==='string',invalid);
+    const error=validateGuestCountReconciliation({guestCount:guests,reason:reason||(profile?'Authorised Box Office guest selection.':'')});
     expectInput(!error&&reason.length<=500&&!/\p{Cc}/u.test(reason),error||'Check the reason for change.');
     if(input.twoSeaterOverrideReason!==undefined)
       expectInput(guests===2&&typeof input.twoSeaterOverrideReason==='string'&&override.length>=3&&
         override===input.twoSeaterOverrideReason.trim()&&!/\p{Cc}/u.test(override),'Enter a two-guest override reason of 3 to 500 characters.');
   }
-  return {save,ref,previous,guests,reason,override,disposition:disposition as GuestReductionDisposition|undefined,
+  return {save,ref,previous,guests,reason,override,profile,disposition:disposition as GuestReductionDisposition|undefined,
     revision:revision as string,request:request as string,holder:requiredHolder(editor,lockId)};
 }
 type Command=ReturnType<typeof parse>;
 
-export function amendmentSource(id:number,previous:number){
+export function amendmentSource(id:number,previous:number,profile?:string){
   const store=db();
   const b=store.prepare(`SELECT b.*,o.actor,o.fingerprint,o.summary,s.venue,s.date,s.time,s.buyout,s.status performance,
     ${effectivePricingSql('s')} pricing,(SELECT max(id) FROM events WHERE target=b.ref AND action NOT LIKE 'booking-lock.%') latest
@@ -102,16 +103,28 @@ export function amendmentSource(id:number,previous:number){
     Object.hasOwn(zones,String(b.zone))&&summary.section===zones[b.zone as Zone],unavailable,409);
   // No local role implies the release's named operational exception. Preserve
   // negotiated terms, previous allocations and redemption evidence for review.
-  expectInput(!details.valueAllocation&&!details.operationalFinancialAgreement&&!details.promoRedemption&&
+  const prior=verifyAmendment(id);
+  const retained=details.valueAllocation;
+  expectInput((!retained||profile&&prior&&retained.policyApplied===true&&retained.version===1)&&
+    (!details.operationalFinancialAgreement||profile&&prior)&&!details.promoRedemption&&
     !details.corporateRequestId&&!summary.promoCode&&!b.discount&&!summary.discount&&!b.gratuity,
     'This booking needs a review of its existing financial agreement.',409);
   const unit=Number(summary.price);
+  const {barCredit,refundReview,forfeited,retired}=prior??{barCredit:0,refundReview:0,forfeited:0,retired:[]};
+  const agreement=details.operationalFinancialAgreement;
+  if(agreement&&!retained)expectInput(cents(agreement.ticketAmount)===unit*previous&&agreement.gratuityAmount===0&&
+    agreement.discountAmount===0&&agreement.barTabAmount===0&&cents(agreement.otherAmount)===b.addons&&
+    agreement.refundReviewAmount===0&&agreement.forfeitedAmount===0,unavailable,409);
+  if(retained)expectInput(cents(retained.ticketAmount)===unit*previous&&retained.ticketGratuityAmount===0&&
+    cents(retained.barTabAmount)===barCredit&&cents(retained.otherAmount)===b.addons&&
+    cents(retained.refundReviewAmount)===refundReview&&cents(retained.forfeitedAmount)===forfeited&&
+    retained.gratuityReviewAmount===0&&retained.gratuityForfeitedAmount===0&&
+    cents(retained.totalRetainedValue)===b.total,unavailable,409);
   expectInput(Number.isSafeInteger(summary.price)&&unit>0&&details.pricingProvenance?.agreedPricePerPerson===unit/100&&
     details.pricingProvenance?.bookingFeeAmount===0&&details.pricingProvenance.depositPerPerson===standardDepositPerGuest&&
     Array.isArray(details.addons)&&cents(getBookingAddonTotal(details.addons))===b.addons&&summary.addons===b.addons&&
-    summary.guests===previous&&summary.total===b.total&&b.subtotal===b.total&&unit*previous+summary.addons===b.total&&
+    summary.guests===previous&&summary.total===b.total&&b.subtotal===b.total&&unit*previous+summary.addons+barCredit+refundReview+forfeited===b.total&&
     [b.addons,b.gratuity,b.discount,b.total,b.paid,b.balance].every(n=>Number.isSafeInteger(n)&&Number(n)>=0),unavailable,409);
-  const prior=verifyAmendment(id);
   verifyTicketBooking(String(b.ref),Number(b.show_id),pending);
   const receipts=readPayments([{id:String(id),amountPaid:Number(b.paid)/100}]);
   const events=store.prepare("SELECT actor,data FROM events WHERE target=? AND action='booking.created'").all(b.ref);
@@ -120,11 +133,11 @@ export function amendmentSource(id:number,previous:number){
     created.fee===summary.fee&&(prior||created.guests===previous&&created.paid===summary.payment&&
       summary.payment+summary.balance===b.total),unavailable,409);
   const tickets=store.prepare(`SELECT t.id,t.status,n.revision FROM tickets t JOIN guest_ticket_names n ON n.id=t.id
-    WHERE t.booking_id=? ORDER BY t.id`).all(id);
+    WHERE t.booking_id=? AND t.status<>'cancelled' ORDER BY t.id`).all(id);
   expectInput(tickets.length===previous&&tickets.every(t=>t.status==='valid'),unavailable,409);
   const before:AmendmentSnapshot={guests:previous,total:Number(b.total),paid:Number(b.paid),balance:Number(b.balance),
     payment:String(b.payment),subtotal:Number(b.subtotal),discount:0,gratuity:0,addons:Number(b.addons),unit,zone:String(b.zone),
-    ticketAmount:unit*previous,barCredit:0,forfeited:0,refundReview:0,live:tickets.map(t=>Number(t.id)),retired:[],
+    ticketAmount:unit*previous,barCredit,forfeited,refundReview,live:tickets.map(t=>Number(t.id)),retired,
     terms:amendmentTerms(String(b.details),String(b.summary),String(b.actor),String(b.fingerprint))};
   return {b,details,summary,before,receipts,tickets};
 }
@@ -190,11 +203,17 @@ function price(src:ReturnType<typeof amendmentSource>,cmd:Command){
     after.total+=additional;
     after.balance=cents(extra.newOutstanding);
   }else{
-    expectInput(!before.addons&&details.addons.every((a:{quantity:number})=>a.quantity<=guests),
+    expectInput((!before.addons||cmd.profile)&&details.addons.every((a:{quantity:number})=>a.quantity<=guests),
       'Review the existing add-ons before reducing the guest count.',409);
-    const depositOnly=before.balance>0&&before.paid===cents(standardDepositPerGuest)*previous;
+    const depositOnly=!before.addons&&before.balance>0&&before.paid===cents(standardDepositPerGuest)*previous;
     allocation=previewGuestReduction({bookingKind:'standard',performanceDate:String(b.date),performanceTime:String(b.time),
-      guestCount:previous,ticketAmount:before.ticketAmount/100,gratuityAmount:0,barTabAmount:0,otherAmount:0,
+      guestCount:previous,ticketAmount:before.ticketAmount/100,gratuityAmount:0,barTabAmount:before.barCredit/100,otherAmount:before.addons/100,
+      retainedAmounts:{forfeitedAmount:before.forfeited/100,refundReviewAmount:before.refundReview/100,
+        gratuityReviewAmount:0,gratuityForfeitedAmount:0},
+      // BookingReconciliationModal only waives a late penalty when the named
+      // operator explicitly allocates eligible value to the bar or debt.
+      ...(cmd.profile&&disposition!=='review-refund'?{operationalAuthority:true,
+        operationalException:{waivePenalty:true,transferGratuity:disposition==='bar-credit'}}:{}),
       totalAmount:before.total/100,amountPaid:before.paid/100,depositOnly,blockedReason:null},guests,disposition);
     expectInput(allocation&&(disposition!=='bar-credit'||allocation.barCreditAmount>0),
       'Choose a valid allocation for the released payment.',409);
@@ -227,8 +246,14 @@ function apply(actor:string,cmd:Command,src:ReturnType<typeof amendmentSource>,p
   const {request,ref,guests}=cmd;
   const store=db(),id=Number(b.id),show=Number(b.show_id);
   const next={...summary,guests,total:after.total,payment:after.paid,balance:after.balance};
-  const revised={...details,guestAmendment:request,...(allocation?{valueAllocation:{...allocation,policyApplied:true,
-    paymentMethod:'unknown',recordedAt:new Date().toISOString(),recordedByStaffId:actor}}:{})};
+  const carried=details.valueAllocation;
+  const revised={...details,guestAmendment:request};
+  if(carried)revised.valueAllocationHistory=[...(details.valueAllocationHistory??[]),carried];
+  if(allocation||carried)revised.valueAllocation={...(allocation??carried),policyApplied:true,guestCount:guests,
+    ticketAmount:after.ticketAmount/100,totalRetainedValue:after.total/100,newOutstanding:after.balance/100,
+    paymentMethod:'unknown',recordedAt:new Date().toISOString(),recordedByStaffId:cmd.profile??actor};
+  if(details.operationalFinancialAgreement&&!revised.valueAllocation)
+    revised.operationalFinancialAgreement={...details.operationalFinancialAgreement,ticketAmount:after.ticketAmount/100};
   const saved=JSON.stringify(revised),order=JSON.stringify(next);
   after.terms=amendmentTerms(saved,order,String(b.actor),String(b.fingerprint));
   const updated=store.prepare(`UPDATE bookings SET guests=?,total=?,balance=?,payment=?,subtotal=?,details=?
@@ -238,8 +263,9 @@ function apply(actor:string,cmd:Command,src:ReturnType<typeof amendmentSource>,p
     .run(order,id,ref,b.summary);
   expectInput(updated.changes===1&&projection.changes===1,changed,409);
   after.live=before.live.slice(0,guests);
-  after.retired=before.live.slice(guests);
-  for(const ticket of after.retired){
+  const retiredNow=before.live.slice(guests);
+  after.retired=before.retired.concat(retiredNow).sort((a,b)=>a-b);
+  for(const ticket of retiredNow){
     const result=store.prepare("UPDATE tickets SET status='cancelled' WHERE id=? AND booking_id=? AND status='valid'").run(ticket,id);
     expectInput(result.changes===1,changed,409);
   }
@@ -256,17 +282,17 @@ function apply(actor:string,cmd:Command,src:ReturnType<typeof amendmentSource>,p
   }
   // A later receipt can make the live account differ from the prior order
   // projection. Retain both in the immutable amendment history before replacing it.
-  const approval=limit?{...limit,reason:cmd.override}:undefined;
-  const initial=JSON.stringify({...before,reason:cmd.reason,twoSeaterOverride:approval,priorOrder:{show:summary.showId,guests:summary.guests,total:summary.total,
+  const approval=limit?{...limit,reason:cmd.override||'Authorised Box Office guest selection.',generated:!cmd.override}:undefined;
+  const initial=JSON.stringify({...before,reason:cmd.reason,profile:cmd.profile,twoSeaterOverride:approval,priorOrder:{show:summary.showId,guests:summary.guests,total:summary.total,
     payment:summary.payment,fee:summary.fee,balance:summary.balance}}),result=JSON.stringify(after);
   const proof=digest([id,actor,request,fingerprint,initial,result]);
   // Approval and use share this write lock. There is no reusable grant.
-  if(approval)audit(actor,'booking.two-seater-limit-override',ref,{request,show,booking:id,role:approval.role,reason:approval.reason,
+  if(approval)audit(actor,'booking.two-seater-limit-override',ref,{request,show,booking:id,role:approval.role,reason:approval.reason,generated:approval.generated,profile:cmd.profile,
     before:{pairs:approval.pairs,limit:approval.limit},after:{pairs:approval.pairs+1,limit:approval.limit,guests}});
-  audit(actor,'booking.guests-amended',ref,{request,proof,show,zone:b.zone,reason:cmd.reason,twoSeaterOverride:approval,
+  audit(actor,'booking.guests-amended',ref,{request,proof,show,zone:b.zone,reason:cmd.reason,profile:cmd.profile,twoSeaterOverride:approval,
     before:{guests:before.guests,total:before.total,paid:before.paid,balance:before.balance,payment:before.payment},
     after:{guests,total:after.total,paid:after.paid,balance:after.balance,payment:after.payment},
-    disposition:cmd.disposition,retired:after.retired,issued:after.live.slice(before.guests),
+    disposition:cmd.disposition,operationalException:allocation?.operationalException,retired:retiredNow,issued:after.live.slice(before.guests),
     additional:proposal.preview.additional,released:proposal.preview.released,applied:proposal.preview.applied,
     barCredit:after.barCredit,forfeited:after.forfeited,refundReview:after.refundReview});
   store.prepare(`INSERT INTO booking_amendments(booking_id,request,fingerprint,actor,event,before_state,after_state)
@@ -275,15 +301,19 @@ function apply(actor:string,cmd:Command,src:ReturnType<typeof amendmentSource>,p
 }
 
 export function amendGuests(access:Access,input:unknown){
-  assertStaff(access.user,'bookings:reconcile');
-  const cmd=parse(input),store=db();
+  const profile=operationalProfile(access.user);
+  if(!profile)assertStaff(access.user,'bookings:reconcile');
+  const cmd=parse(input,profile),store=db();
   const {user}=access,{ref,guests,holder,request}=cmd;
   const check=cmd.save?access.checkFresh:access.check;
   let id:number|undefined;
   const guard=()=>{
     check();
     assertStaffAvailable(user);
-    assertCollection(user,ref);
+    if(profile){
+      const venue=store.prepare('SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id WHERE b.ref=?').get(ref)?.venue;
+      expectInput(operationalProfile(user,String(venue))===profile,'Booking authority changed.',403);
+    }else assertCollection(user,ref);
     if(id!==undefined)assertBookingEditor(user,ref,id,holder);
   };
   check();
@@ -293,7 +323,7 @@ export function amendGuests(access:Access,input:unknown){
     expectInput(match&&store.prepare("SELECT 1 FROM sqlite_schema WHERE name='guest_orders'").get(),unavailable,404);
     id=Number(match.id);
     assertBookingEditor(user,ref,id,holder);
-    const fingerprint=digest([user.id,ref,cmd.previous,guests,cmd.disposition,cmd.revision,holder.editor,cmd.reason,cmd.override]);
+    const fingerprint=digest([user.id,ref,cmd.previous,guests,cmd.disposition,cmd.revision,holder.editor,cmd.reason,cmd.override,...(profile?[profile]:[])]);
     if(cmd.save&&hasAmendments()){
       const prior=store.prepare('SELECT booking_id,fingerprint FROM booking_amendments WHERE request=?').get(request);
       if(prior){
@@ -301,17 +331,17 @@ export function amendGuests(access:Access,input:unknown){
         return {ref,guests,replay:true};
       }
     }
-    const src=amendmentSource(id,cmd.previous);
+    const src=amendmentSource(id,cmd.previous,profile);
     const {override}=capacity(Number(src.b.show_id),src.before,guests,user);
     const proposal=price(src,cmd);
     const claims=store.prepare('SELECT id,show_id,code,capacity,status,zone FROM tables WHERE booking_id=? ORDER BY id').all(id);
-    const revision=digest([user.id,holder.editor,src.b,src.receipts,src.tickets,claims,proposal,override]);
+    const revision=digest([user.id,holder.editor,src.b,src.receipts,src.tickets,claims,proposal,override,...(profile?[profile]:[])]);
     if(!cmd.save){
       resizePartyInTransaction(user,ref,guests);
       return {...proposal.preview,revision,twoSeaterOverride:override};
     }
     expectInput(revision===cmd.revision,changed,409);
-    if(override)expectInput(cmd.override,'Enter the authorised two-guest override reason.');
+    if(override)expectInput(profile||cmd.override,'Enter the authorised two-guest override reason.');
     else expectInput(!cmd.override,'This change does not need a two-guest override.');
     installAmendments();
     resizePartyInTransaction(user,ref,guests,()=>apply(user.id,cmd,src,proposal,fingerprint,override));

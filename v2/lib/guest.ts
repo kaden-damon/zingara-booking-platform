@@ -1,5 +1,6 @@
 import {overrideDue} from './expired-order';
 import {RequestError} from './access';
+import {verifyFloorExcess} from './floor-pricing';
 import {lastCancellation} from './cancellation-history';
 import {corporateIntake,corporateExtras,limitCorporate} from './corporate-intake';
 import {barTerms,corporateTerms} from './corporate-request';
@@ -236,9 +237,11 @@ function currentSummary(row:Record<string,unknown>){
     total:Number(row.total),payment:Number(row.paid),balance:Number(row.balance),fee:Number(row.fee)};
 }
 function consistent(row:Record<string,unknown>){
-  return !row.booking_id||!['confirmed','checked_in'].includes(String(row.status))||
-    row.applied===row.paid&&Number(row.paid)+Number(row.balance)===row.total&&
-    [row.paid,row.balance,row.fee].every(n=>Number.isSafeInteger(n)&&Number(n)>=0);
+  if(!row.booking_id||!['confirmed','checked_in'].includes(String(row.status)))return true;
+  if(row.applied!==row.paid||![row.paid,row.balance,row.fee].every(n=>Number.isSafeInteger(n)&&Number(n)>=0))return false;
+  if(Number(row.paid)<=Number(row.total))return Number(row.paid)+Number(row.balance)===row.total;
+  try{return verifyFloorExcess(Number(row.booking_id))}
+  catch(error){if(error instanceof RequestError)return false;throw error}
 }
 export function ownOrders(actor: string) {
   if (!hasOrders()) return [];
@@ -311,12 +314,14 @@ export function ownOrder(actor: string, ref: string): GuestOrder {
     })};
 }
 
-export function reserveGuest(actor: string, draft: GuestDraft, key: string, version: string, accepted: boolean, checkAccess?: () => void) {
+export function reserveGuest(actor: string, draft: GuestDraft, key: string, version: string, accepted: boolean, checkAccess?: () => void,
+  onHold?:()=>void) {
   checkKey(key);
   check(accepted === true, 'Review your booking before continuing.');
   checkAccess?.();
   if(draft?.kind==='booking')expireHolds();
-  return atomic(() => {
+  let held=false;
+  const reference=atomic(() => {
     const connection = ledger();
     const previous = connection.prepare('SELECT ref,fingerprint FROM guest_orders WHERE actor=? AND request=?').get(actor,key);
     const fingerprint = digest([draft, version]);
@@ -356,14 +361,17 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
       requireTicketStorage();
       const stored = { ...details,promoRedemption, addons:selected, customer, bookingOrigin:'customer_public', gratuityPolicy:'pay-at-venue',
         publicPaymentPolicy:summary.fullOnly ? undefined : publicStandardPaymentPolicy,
-        paymentPolicy:summary.fullOnly ? 'full-payment-only' : 'standard',
+        paymentPolicy:summary.fullOnly ? 'full-payment-only' : 'standard',paymentOption:summary.fullOnly?'full':'deposit',
         pricingProvenance:{agreedPricePerPerson:summary.price / 100, bookingFeeAmount:0, depositPerPerson:summary.payment / 100 / draft.guests},
       };
       bookingId = Number(connection.prepare(`INSERT INTO bookings
         (ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,subtotal,gratuity,discount,addons,details)
         VALUES(?,?,?,'online',?,'pending_payment','pending_payment',?,?,0,?,?,0,?,?,?)`)
         .run(ref,summary.showId,customerId,draft.guests,draft.zone,summary.total,summary.total,summary.total+(summary.discount??0),summary.discount??0,summary.addons,JSON.stringify(stored)).lastInsertRowid);
-      if(summary.total>0)holdOrder(bookingId,summary);
+      if(summary.total>0){
+        holdOrder(bookingId,summary);
+        held=true;
+      }
       else installCheckout();
     }
     const enquiry = bookingId ? null : JSON.stringify({...details,customer,company:draft.company.trim(),callback:draft.callback===true,
@@ -392,6 +400,10 @@ export function reserveGuest(actor: string, draft: GuestDraft, key: string, vers
     }
     return ref;
   },checkAccess);
+  // A lost response can replay the same request. Only a new committed hold
+  // can start measurement. Its capture can never prevent settlement.
+  if(held&&onHold)try{onHold()}catch{console.warn('Optional checkout measurement unavailable.')}
+  return reference;
 }
 
 export function resumeGuest(actor:string,key:string,checkAccess?:()=>void){
@@ -409,8 +421,8 @@ export function resumeGuest(actor:string,key:string,checkAccess?:()=>void){
   },checkAccess);
 }
 
-export function placeGuest(actor:string,draft:GuestDraft,key:string,version:string,accepted:boolean,checkAccess?:()=>void){
-  const ref=reserveGuest(actor,draft,key,version,accepted,checkAccess);
+export function placeGuest(actor:string,draft:GuestDraft,key:string,version:string,accepted:boolean,checkAccess?:()=>void,onHold?:()=>void){
+  const ref=reserveGuest(actor,draft,key,version,accepted,checkAccess,onHold);
   if(draft.kind==='booking')return resumeGuest(actor,key,checkAccess);
   const order=ownOrder(actor,ref);
   if(draft.secret&&!db().prepare('SELECT 1 FROM guest_orders WHERE actor=? AND request=? AND ref=?').get(actor,key,ref))

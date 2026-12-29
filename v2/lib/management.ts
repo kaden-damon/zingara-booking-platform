@@ -1,7 +1,7 @@
 import {verifyCorporateSettlement,exists} from './corporate-proof';
 import {directCancellationClaims,staffSaleClaims} from './floor-contract';
 import {verifyStaffSale} from './staff-sale-proof';
-import {assertStaff} from './staff';
+import {assertStaff,operationalProfile} from './staff';
 import {assertStaffAvailable} from './maintenance';
 import {assertBookingEditor} from './booking-locks';
 import {installCycles,lastCancellation} from './cancellation-history';
@@ -175,6 +175,15 @@ function preview(ref:string,guest:boolean){
       amount:Number(r.amount)/100,transactionFeeAmount:Number(r.fee)/100}))
   });
   expectInput(!policy.automaticRefundEligible&&Math.round(policy.paidAmount*100)===b.paid,changed,409);
+  // A price correction cannot allocate a genuine excess to either outcome.
+  // Keep gross receipt evidence and apply cancellation only to the agreement.
+  const excess=Math.max(0,Number(b.paid)-Number(b.total));
+  if(excess){
+    const available=Number(b.total);
+    const forfeited=Math.min(available,Math.round(policy.forfeitedAmount*100));
+    Object.assign(policy,{unallocatedAmount:excess/100,forfeitedAmount:forfeited/100,
+      refundableAmount:(available-forfeited)/100,manualRefundRequired:true,refundState:'manual-refund-required'});
+  }
   return {revision:digest([source.revision,receipts,guest,policy]),policy};
 }
 
@@ -187,15 +196,17 @@ function manageAtVenue(actor:Actor,ref:string){
 }
 function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boolean,mobile:string){
   const {revision,request}=body;
-  const reason=typeof body.reason==='string'?body.reason.trim():'';
-  expectInput(reason.length>=3&&reason.length<=255&&!reason.includes(String.fromCharCode(0)),'Please provide a cancellation reason.');
+  const supplied=typeof body.reason==='string'?body.reason.trim():'';
   expectInput(typeof revision==='string'&&typeof request==='string'&&key.test(request),changed,409);
   const origin=guest?'guest-self-service':'staff';
-  const fingerprint=digest([origin,access.user.id,ref,reason,revision]);
   return atomic(()=>{
     storage();
     if(guest)verifyCustomer(access.user,ref,mobile);
     else manageAtVenue(access.user,ref);
+    // The scope check above and current profile binding are both required.
+    const reason=supplied||(!guest&&operationalProfile(access.user)?'Authorised Box Office booking cancellation.':'');
+    expectInput(reason.length>=3&&reason.length<=255&&!reason.includes(String.fromCharCode(0)),'Please provide a cancellation reason.');
+    const fingerprint=digest([origin,access.user.id,ref,reason,revision]);
     installCycles();
     const prior=db().prepare('SELECT fingerprint FROM cancellations WHERE request=? UNION ALL SELECT fingerprint FROM subsequent_cancellations WHERE request=?').get(request,request);
     if(prior){
@@ -228,6 +239,7 @@ function cancel(access:Access,ref:string,body:Record<string,unknown>,guest:boole
       audit(access.user.id,'booking.cancel',ref,{origin,show:b.show_id,tickets:tickets.changes,
         before:b.status,after:'cancelled',refundState:policy.refundState,
         ...(corporate?{contractProof:corporate,policyProof:digest(policy),notice:'held-no-verified-recipient'}:{}),
+        ...(Number(b.paid)>Number(b.total)?{unallocated:Number(b.paid)-Number(b.total)}:{}),
         refundable:Math.round(policy.refundableAmount*100),forfeited:Math.round(policy.forfeitedAmount*100)});
     };
     if(corporate){
@@ -251,7 +263,7 @@ export function manageBooking(access:Access,body:Record<string,unknown>,staff=fa
     access.checkFresh();
     if(action==='cancel'||action==='cancellation-preview')manageAtVenue(access.user,ref);
   }
-  if(action==='cancellation-preview')return preview(ref,!staff);
+  if(action==='cancellation-preview')return {...preview(ref,!staff),...(staff&&operationalProfile(access.user)?{directSave:true}:{})};
   if(action==='cancel')return cancel(access,ref,body,!staff,mobile);
   if(!staff&&action==='move-options'){
     const {shows,revision}=transferOptions(access.user,ref,mobile);
@@ -283,7 +295,8 @@ export function manageBooking(access:Access,body:Record<string,unknown>,staff=fa
       const table=reduction?'reduction_reviews':'cancellation_reviews';
       const existing=db().prepare('SELECT * FROM '+table+' WHERE request=?').get(request);
       if(existing){
-        expectInput(existing.actor===access.user.id&&existing.note===note&&existing.booking_id===found.id,changed,409);
+        expectInput(existing.actor===access.user.id&&existing.note===note&&existing.booking_id===found.id&&
+          (!('amendment' in found)||existing.amendment===found.amendment),changed,409);
         return {replay:true};
       }
       expectInput(found.version===version,'Review changed. Refresh and try again.',409);

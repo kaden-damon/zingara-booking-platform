@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {require as loadTypeScript} from 'tsx/cjs/api';
 import {asRole,call,branches} from './pg-dispatch.mjs';
+import {assertFixture} from './pg-release.mjs';
 import {verifyLinks} from './pg-links.mjs';
 import {verifyReinstatement} from './pg-reinstatement.mjs';
 import {verifyRefundCandidate} from './pg-refund-candidate.mjs';
@@ -99,8 +100,8 @@ async function rights(pg,fixture) {
 
 async function seed(pg,fixture,ref,kind='standard') {
   const deposit=kind==='deposit';
-  const imported=['import','invoice'].includes(kind);
-  const corporate=['corporate','corporate-expiry','buyout'].includes(kind);
+  const imported=['import','invoice','legacy-aggregate'].includes(kind);
+  const corporate=['corporate','corporate-expiry','buyout','corporate-aggregate'].includes(kind);
   const comp=['complimentary','invoice'].includes(kind);
   const awaiting=['unpaid','corporate-expiry','buyout'].includes(kind);
   const provenance={source:'standard-zone',paymentModel:'full',agreedPricePerPerson:600,depositPerPerson:300};
@@ -124,11 +125,13 @@ async function seed(pg,fixture,ref,kind='standard') {
       'Golden Circle',$8,$9,$10,$11,$12,$13) returning id,updated_at::text revision`,
     [origin,source,fixture.customer,fixture.show,ref,kind==='unpaid'?'pending_payment':'confirmed',
       status,total-gratuity,total,paid,total-paid,gratuity,notes]);
-  if (paid) {
+  if (paid&&!['legacy-aggregate','corporate-aggregate'].includes(kind)) {
     await pg.query(`insert into payments(booking_id,payment_type,payment_status,amount,
       provider_transaction_id,provider_gross_amount,transaction_fee_amount,method)
       values ($1,$2,$3,$4,$5,$6,10,'payfast')`,
     [booking.id,deposit?'deposit':'full_payment',status,paid,'QA-receipt-'+ref,paid+10]);
+  }
+  if (paid) {
     await pg.query(`insert into tickets(booking_id,ticket_code,qr_payload,ticket_status)
       values ($1,$2,$2,'valid')`,[booking.id,'QA-ticket-'+ref]);
   }
@@ -348,8 +351,117 @@ async function verifyGratuity(pg,base) {
   return {gratuityAnswers:3,gratuityOmitted:2,gratuityInvalid:malformed.length,gratuityNonstandardDenied:4};
 }
 
-export async function verifyAuthority(pg) {
+// Only disposable PostgreSQL fixtures can exercise these release RPCs.
+// Never infer a component, payment or ticket from the anonymised projection.
+async function importedCorrections(pg,base){
+  const {id:show}=await one(pg,`insert into shows(name,venue,date,time)
+    values ('QA legacy evidence','cape-town',current_date+106,'19:00') returning id`);
+  const fixture={...base,show};
+  const [user]=fixture.staff;
+  const make=(ref,kind='legacy-aggregate')=>seed(pg,fixture,ref,kind);
+  const request=(booking,paid,total=1200,actor=user)=>({...metadata(booking,actor),
+    p_operational_components:null,p_total_amount:total,p_amount_paid:paid});
+  const save=body=>call(pg,'operational',body);
+  const deny=(body,reason='MANUAL_PAYMENT_CORRECTION_NOT_ALLOWED')=>rejects(pg,()=>save(body),reason);
+  let rowNumber=1;
+  const source=async booking=>{
+    await pg.query(`insert into legacy_booking_payment_evidence(booking_id,source_system,source_document,
+      source_checksum,source_row_number,source_row_fingerprint,source_payment_amount,full_card_amount,
+      pre_paid_eft_amount,classification_reason,match_basis)
+      values ($1,'dineplan','Fictional QA ledger',repeat('a',64),$2,md5($3)||md5($3),1200,400,100,'Fixture','{reference}')`,
+      [booking.id,++rowNumber,booking.ref]);
+  };
+  const snapshotFor=booking=>one(pg,`select
+    (select to_jsonb(e)::text from legacy_booking_payment_evidence e where booking_id=$1) legacy,
+    (select jsonb_agg(to_jsonb(p) order by p.id)::text from payments p where booking_id=$1) receipts,
+    (select jsonb_agg(to_jsonb(t) order by t.id)::text from tickets t where booking_id=$1) tickets`,[booking.id]);
+  const booking=await make('QA-LEGACY-AGGREGATE');
+  await deny(request(booking,800));
+  await source(booking);
+  const before=await snapshotFor(booking);
+  await deny(request(booking,700,1200,fixture.staff[10]),'RECONCILIATION_PERMISSION_REQUIRED');
+  await deny(request(booking,499.99),'AMOUNT_PAID_BELOW_IMMUTABLE_EVIDENCE');
+  async function replace(paid,old){
+    const body=request(booking,paid);
+    await save(body);
+    await assertActor(pg,body,'booking.imported-payment-corrected');
+    await assertActor(pg,body,'booking.financial-reconciliation');
+    const result=await one(pg,`select before_values->>'amount_paid' prior,(after_values->>'amount_paid')::numeric(12,2)::text paid,
+      after_values->>'replaces_imported_total' replaced,after_values->>'refund_amount' refunded,
+      after_values->>'bar_credit_amount' credited,after_values->>'original_evidence_preserved' original,
+      before_values->'imported_evidence'->0=to_jsonb(e) retained
+      from audit_events a join legacy_booking_payment_evidence e on e.booking_id::text=a.entity_id
+      where a.action='booking.imported-payment-corrected' and request_id=$1`,[body.p_request_id]);
+    assert.deepEqual(result,{prior:old.toFixed(2),paid:paid.toFixed(2),replaced:'true',refunded:'0',credited:'0',original:'true',retained:true});
+    assert.deepEqual(await balance(pg,booking),{guests:2,state:'deposit_paid',subtotal:'1200.00',total:'1200.00',
+      paid:paid.toFixed(2),due:(1200-paid).toFixed(2),link:'revoked'});
+    const {revision,meta}=await one(pg,`select updated_at::text revision,substring(notes from 26)::jsonb meta from bookings where id=$1`,[booking.id]);
+    assert.equal(meta.importedPaymentCorrection.previousRecordedPaid,old);
+    assert.equal(meta.importedPaymentCorrection.recordedTotalPaid,paid);
+    assert.equal(meta.importedPaymentCorrection.replacesImportedTotal,true);
+    assert.deepEqual(await snapshotFor(booking),before);
+    await deny(body,'BOOKING_REVISION_CHANGED');
+    booking.revision=revision;
+  }
+  await replace(500,1200);
+  await replace(700.01,500);
+  const price=request(booking,700.01,699.99);
+  await save(price);
+  await assertActor(pg,price,'booking.financial-reconciliation');
+  assert.deepEqual(await balance(pg,booking),{guests:2,state:'fully_paid',subtotal:'699.99',
+    total:'699.99',paid:'700.01',due:'0.00',link:'revoked'});
+  const {meta}=await one(pg,`select substring(notes from 26)::jsonb meta from bookings where id=$1`,[booking.id]);
+  assert.equal(meta.unallocatedPaymentAmount,0.02);
+  assert.equal(meta.valueAllocation,undefined);
+  assert.equal(meta.operationalFinancialAgreement,undefined);
+  assert.equal(meta.importedPaymentCorrection.recordedTotalPaid,700.01);
+  assert.deepEqual(await snapshotFor(booking),before);
+  const manual=await make('QA-LEGACY-MANUAL');
+  await source(manual);
+  await pg.query(`insert into payments(booking_id,payment_type,payment_status,amount,transaction_fee_amount,method)
+    values ($1,'deposit','deposit_paid',600.01,0,'manual')`,[manual.id]);
+  const receipts=await snapshotFor(manual);
+  await deny(request(manual,600));
+  const settled=request(manual,600.01);
+  await save(settled);
+  await assertActor(pg,settled,'booking.imported-payment-corrected');
+  assert.equal((await balance(pg,manual)).paid,'600.01');
+  assert.deepEqual(await snapshotFor(manual),receipts);
+  const provider=await make('QA-LEGACY-PROVIDER','import');
+  await source(provider);
+  await deny(request(provider,1199.99));
+  // A different release branch permits a downward Corporate correction
+  // only against a successful staff audit of the exact existing aggregate.
+  const historical=await make('QA-AUDITED-CORPORATE','corporate-aggregate');
+  const correction=()=>({...operational(historical,user),p_amount_paid:1049.99});
+  await deny(correction());
+  const agreed=operational(historical,user);
+  await save(agreed);
+  const prior=await one(pg,`select b.updated_at::text revision,e.id,to_jsonb(e)::text original
+    from bookings b join audit_events e on e.entity_id=b.id::text
+    where b.id=$1 and e.action='booking.financial-reconciliation' and e.request_id=$2`,
+    [historical.id,agreed.p_request_id]);
+  historical.revision=prior.revision;
+  const edit=correction();
+  await save(edit);
+  await assertActor(pg,edit,'booking.manual-payment-corrected');
+  const audit=await one(pg,`select before_values->'original_evidence'->>'audit_id' source,
+    after_values->>'source_kind' kind,after_values->>'refund_amount' refunded,
+    (select to_jsonb(e)::text from audit_events e where id=$2) original,
+    (select count(*) from payments p where p.booking_id=$3) receipts
+    from audit_events where action='booking.manual-payment-corrected' and request_id=$1`,
+    [edit.p_request_id,prior.id,historical.id]);
+  assert.ok(audit.original===prior.original&&audit.source===prior.id&&audit.kind==='audited-booking-aggregate'&&
+    audit.refunded==='0'&&Number(audit.receipts)===0);
+  assert.deepEqual(await balance(pg,historical),{guests:2,state:'deposit_paid',subtotal:'1000.01',
+    total:'1050.01',paid:'1049.99',due:'0.02',link:'revoked'});
+  return {importedReplacements:3,importedProviderBlocked:1,importedFloors:2,importedUnitemisedPrice:1,corporateAggregate:1};
+}
+
+export async function verifyAuthority(pg,{importedOnly=false}={}) {
+  assertFixture(pg);
   const fixture=await prepare(pg);
+  if(importedOnly)return importedCorrections(pg,fixture);
   await rights(pg,fixture);
   for (const index of [0,1,2,3,4,5,6,7,8,9,11]) await save(pg,fixture,index);
   const gratuity=await verifyGratuity(pg,fixture);
@@ -366,8 +478,9 @@ export async function verifyAuthority(pg) {
   const counts=await verifyCorporateCount(pg,fixture,{one,seed,metadata,balance,snapshot,rejects,assertActor},peer);
   const races=peer?await concurrentChanges(pg,fixture,peer):{};
   // All comparisons, including native races, must run on the unmodified release.
+  const imported=await importedCorrections(pg,fixture);
   const revised=await verifyCorrection();
-  return {...races,...links,...restored,...accounts,...gratuity,...customers,...addons,...counts,...revised,
+  return {...imported,...races,...links,...restored,...accounts,...gratuity,...customers,...addons,...counts,...revised,
     serviceRoleVariantsSaved:11,retiredRetainedValueDenied:1,
     reductionDispositions:3,manualCorrections:2,manualReversals:1,cancelled:2,cancellationReplays:2,reviewedGuestIncrease:1,importedAttendanceOnly:1,eftPosts:1,eftReplays:1,
     namedOperationalSaves:10,reconciliationOnlySaves:1,successfulPolicyReads:14};

@@ -12,6 +12,7 @@ import {verifyZeroPromo} from './promotions';
 import {verifyComplimentary} from './comp-proof';
 import {verifyAmendment} from './amend-proof';
 import {verifyStaffSale} from './staff-sale-proof';
+import {verifyFloorExcess} from './floor-pricing';
 import {verifyCorporateBooking} from './corporate-proof';
 import {activeReceiptSql} from './receipt-evidence';
 import {assertShow,assertStaff} from './staff';
@@ -158,7 +159,7 @@ export function replaceAdmissionTickets(booking:number,show:number){
 
 type Booking={
   id:number; ref:string; name:string; show_id:number; source:string; date:string; pricing:string; status:string; payment:string;
-  guests:number; total:number; paid:number; balance:number; details:string; summary:string; zone:Zone;buyout:number;
+  guests:number; total:number; paid:number; balance:number; details:string; summary:string; entitlements:string; zone:Zone;buyout:number;
 };
 type Receipt={id:number;amount:number;status:string;fee:number|null};
 type Ticket={id:number;name:string;status:string;at:string|null;issued:number;checked:number};
@@ -204,7 +205,7 @@ function verifyPayment(b:Booking,receipts:Receipt[],amendment:ReturnType<typeof 
     summary.total===b.total && typeof summary.fullOnly==='boolean' &&
     b.guests>0 && b.guests<corporatePartySizeThreshold && Object.hasOwn(zones,b.zone) &&
     [b.guests,b.total,b.paid,b.balance].every(Number.isSafeInteger) && b.total>0 && b.paid>0 && b.balance>=0 &&
-    b.total===b.paid+b.balance && b.payment===(b.balance===0?'fully_paid':'deposit_paid') &&
+    (b.total===b.paid+b.balance||b.paid>b.total&&verifyFloorExcess(b.id)) && b.payment===(b.balance===0?'fully_paid':'deposit_paid') &&
     receipts.every(r=>Number.isSafeInteger(r.amount)&&r.amount>0&&['deposit_paid','fully_paid'].includes(r.status)) &&
     receipts.reduce((sum,r)=>sum+r.amount,0)===b.paid,denied,409);
   if(b.balance){
@@ -241,7 +242,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
     WHERE a.digest=? AND a.show_id=?`).get(hash(entry),show):null;
   expectInput(!byTicket||match,missing,404);
   const booking=store.prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.source,b.status,b.payment,b.total,b.paid,b.balance,
-    b.details,b.zone,s.date,s.buyout,${effectivePricingSql('s')} AS pricing,o.summary,${bookingGuestSql()} AS name
+    b.details,b.zone,b.entitlements,s.date,s.buyout,${effectivePricingSql('s')} AS pricing,o.summary,${bookingGuestSql()} AS name
     FROM bookings b JOIN shows s ON s.id=b.show_id JOIN customers c ON c.id=b.customer_id
     LEFT JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
     WHERE ${byTicket?'b.id':'b.ref'}=? AND b.show_id=? AND b.imported=0 AND b.archived=0
@@ -257,7 +258,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
   const corporate=b.source==='corporate-direct'?verifyCorporateBooking(b.id):null;
   expectInput(refFormat.test(b.ref)||corporate?.buyout&&buyoutRef.test(b.ref),missing,404);
   if(corporate){
-    expectInput(b.payment==='fully_paid'&&b.balance===0&&b.paid===b.total&&(b.total>0||corporate.zeroPromo)&&
+    expectInput(b.payment==='fully_paid'&&b.balance===0&&b.paid>=b.total&&(b.total>0||corporate.zeroPromo)&&
       !!b.buyout===corporate.buyout&&corporate.ticketCount>0&&
       (corporate.buyout?corporate.ticketCount<=b.guests:corporate.ticketCount===b.guests),denied,409);
   }else verifyPayment(b,receipts,amendment,allowPending);
@@ -268,7 +269,7 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
     LEFT JOIN admissions c ON c.ticket=t.id AND c.show_id=? AND c.booking_id=t.booking_id
     LEFT JOIN events e ON e.id=c.event_id
     WHERE t.booking_id=? AND (?=0 OR t.status<>'cancelled') ORDER BY t.id`)
-    .all(show,show,b.id,Number(b.source==='admin'||!!amendment)) as unknown as Ticket[];
+    .all(show,show,b.id,Number(b.source==='admin'||!!amendment||!!corporate?.reduced)) as unknown as Ticket[];
   expectInput(!match||tickets.some(t=>t.id===match.id),missing,404);
   expectInput(tickets.length===count && tickets.every(t=>t.issued && typeof t.name==='string' &&
     (t.checked?t.status==='checked_in' && !!t.at:t.status==='valid')),missing,409);
@@ -277,7 +278,12 @@ function inspect(show:number,entry:string,staffLookup=false,allowPending=false) 
   const tables=store.prepare('SELECT code FROM tables WHERE show_id=? AND booking_id=? ORDER BY code')
     .all(show,b.id).map(t=>String(t.code));
   const matched=match?Number(match.id):null;
-  const record:Inspection={ref:b.ref,name:corporate?.customer??b.name,show,zone:corporate?.buyout?'Full Show Buyout':zones[b.zone],tables,guests:count,entered,balance:b.balance,
+  // The verified agreement describes the party by section. No individual
+  // ticket-to-section assignment can be inferred from the first table.
+  const sections=JSON.parse(b.entitlements) as {zoneId:Zone}[];
+  const zone=corporate?.buyout?'Full Show Buyout':sections.length>1?
+    sections.map(s=>zones[s.zoneId]).join(' + '):zones[b.zone];
+  const record:Inspection={ref:b.ref,name:corporate?.customer??b.name,show,zone,tables,guests:count,entered,balance:b.balance,
     version:hash(JSON.stringify([b,receipts,tickets,matched])),matched,
     tickets:tickets.map(({id,name,status,at})=>({id,name,status,at}))};
   return {record,id:b.id,imported:false};

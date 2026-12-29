@@ -1,8 +1,9 @@
 'use client';
 
-import {EditorAction} from '../settings/editor';
+import {ShowEditor} from './ShowEditor';
 import {CalendarPlus,CalendarClock,ReceiptText} from 'lucide-react';
 import {DateField} from '../picker';
+import {Series} from './Series';
 import {useState} from 'react';
 import {money,venues,zones,type Show,type Venue,type Zone} from '../../lib/common';
 import type {configuration} from '../../lib/calendar-configuration';
@@ -11,20 +12,21 @@ import c from './calendar.module.css';
 import w from '../bookings/workspace.module.css';
 
 type Current=Show & {revision:number};
-type Props={action:'create';venues:Venue[]}|{action:'schedule';show:Current}|
-  {action:'pricing';show:Current;configuration:ReturnType<typeof configuration>};
+type Props={action:'create';venues:Venue[]}|{action:'schedule'|'pricing';show:Current;configuration:ReturnType<typeof configuration>};
 
 export function PerformanceForm(props:Props){
   const {action}=props;
   const [review,setReview]=useState<{body:object;lines:string[]}|null>(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [series,toggleSeries]=useState(false);
   const show=props.action==='create'?null:props.show;
   const prices=props.action==='pricing'?props.configuration.prices:null;
-  const title=action==='create'?'Add show':action==='schedule'?'Schedule and status':'Prices and payment policy';
-  function prepare(form:FormData){
+  const dates=props.action==='create'||props.configuration.editableSchedule;
+  const title=action==='create'?'Add show':action==='schedule'?dates?'Schedule and status':'Change status':'Prices and payment policy';
+  function prepare(form:FormData,holder?:{editor:string;id:string}){
     setError('');
-    const identity={action,request:crypto.randomUUID(),...(show?{show:show.id,revision:show.revision}:{venue:String(form.get('venue'))})};
+    const identity={action,request:crypto.randomUUID(),...(show?{show:show.id,revision:show.revision,...holder}:{venue:String(form.get('venue'))})};
     if(prices){
       const enabled=form.get('enabled')==='yes';
       const paymentPolicy=form.get('paymentPolicy')??prices.paymentPolicy;
@@ -34,7 +36,7 @@ export function PerformanceForm(props:Props){
         ...Object.entries(zonePrices).map(([z,price])=>zones[z as Zone]+' · '+money(Math.round(price*100)))];
       setReview({body:{...identity,enabled,paymentPolicy,zonePrices},lines});
     }else{
-      const date=String(form.get('date')),time=String(form.get('time')),status=String(form.get('status')??'inactive');
+      const date=String(form.get('date')??show?.date),time=String(form.get('time')??show?.time),status=String(form.get('status')??'inactive');
       setReview({body:{...identity,date,time,status},lines:[venues[show?.venue??String(form.get('venue')) as Venue],
         date+' · '+time,status.replaceAll('_',' ')]});
     }
@@ -55,20 +57,35 @@ export function PerformanceForm(props:Props){
     }catch{setError('Save could not be confirmed. Retry or refresh.');setBusy(false);}
   }
   const Icon=action==='create'?CalendarPlus:action==='schedule'?CalendarClock:ReceiptText;
-  return <EditorAction title={title} busy={busy} icon={<Icon size={15} aria-hidden/>}
-    reset={()=>{setReview(null);setError('')}}>
+  return <ShowEditor show={show} title={title} busy={busy} icon={<Icon size={15} aria-hidden/>}
+    reset={()=>{setReview(null);setError('');toggleSeries(false)}}>
+    {holder=><>
+    {props.action==='create'&&!review&&<div className={s.actions}>
+      <button type="button" className="secondary" aria-pressed={!series} disabled={busy} onClick={()=>toggleSeries(false)}>Single show</button>
+      <button type="button" className="secondary" aria-pressed={series} disabled={busy} onClick={()=>toggleSeries(true)}>Recurring shows</button>
+    </div>}
+    {series&&props.action==='create'?<Series choices={props.venues} busy={busy} setBusy={setBusy}/>:<>
+    {props.action==='schedule'&&props.configuration.details&&<details>
+      <summary>{props.configuration.details.title}</summary>
+      {[props.configuration.details.tagline,props.configuration.details.address,props.configuration.details.description]
+        .map((value,i)=>value?<p key={i} className={s.sub}>{value}</p>:null)}
+    </details>}
     <div hidden={!!review}>
-      <form className={w.fields+' '+c.configure} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget));}}>
+      <form className={w.fields+' '+c.configure} onSubmit={e=>{e.preventDefault();prepare(new FormData(e.currentTarget),holder);}}>
         {props.action==='create' && <label>Show venue<select name="venue" className="field">
           {props.venues.map(v=><option key={v} value={v}>{venues[v]}</option>)}
         </select></label>}
         {props.action!=='pricing'?<>
-          <label>Show date<DateField name="date" required type="date" className="field" defaultValue={show?.date}/></label>
-          <label>Local time<input name="time" required type="time" className="field" defaultValue={show?.time}/></label>
+          {dates?<><label>Show date<DateField name="date" required type="date" className="field" defaultValue={show?.date}/></label>
+          <label>Local time<input name="time" required type="time" className="field" defaultValue={show?.time}/></label></>:
+            <p className={s.sub}>{show?.date} · {show?.time} · Schedule locked</p>}
           {show?<label>Show status<select name="status" className="field" defaultValue={show.status}>
-            <option value="active">Active</option><option value="inactive">Inactive</option>
+            <option value="active">Open</option><option value="inactive">Closed to public</option>
             <option value="sold_out">Sold out</option><option value="blackout">Blackout</option>
+            <option value="special_event">Special event</option>
+            <option value="venue_closure" disabled={props.action!=='create'&&!props.configuration.canCloseVenue}>Venue closed</option>
           </select></label>:<p className={s.sub}>New shows start inactive.</p>}
+          {show&&<p className={s.sub}>Blackout blocks public sales only. A venue closure also stops internal bookings.</p>}
         </>:<>
           <label>Pricing<select name="enabled" className="field" defaultValue={prices?.enabled?'yes':'no'}>
             <option value="no">Venue prices</option><option value="yes">Custom prices</option>
@@ -92,5 +109,7 @@ export function PerformanceForm(props:Props){
         <button className="secondary" disabled={busy} onClick={()=>{setError('');setReview(null);}}>Back to edit</button></div>
     </div>}
     {error && <p className={s.error} role="alert">{error}</p>}
-  </EditorAction>;
+    </>}
+    </>}
+  </ShowEditor>;
 }

@@ -8,7 +8,7 @@ import {money} from '../../lib/common';
 import {useRouter} from 'next/navigation';
 import s from '../desk.module.css';
 
-export function Eft({reference,version,today,fresh,entry}:{reference:string,version:string,today:string,fresh:boolean,entry?:{id:number;amount:number;bank:string}}){
+export function Eft({reference,version,today,fresh,entry,directSave}:{reference:string,directSave?:boolean,version:string,today:string,fresh:boolean,entry?:{id:number;amount:number;bank:string}}){
   const router=useRouter();
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [stale,setStale]=useState(!fresh),[saved,setSaved]=useState('');
@@ -40,7 +40,7 @@ export function Eft({reference,version,today,fresh,entry}:{reference:string,vers
       <label>Corrected EFT amount (R)<input name="amount" className="field" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00"/></label>
       <p className={s.sub}>The original bank evidence stays on file. No refund is issued.</p></>:<>
     <h2>Record an EFT</h2>
-    <EftFields today={today}/></>}
+    <EftFields today={today} directSave={directSave}/></>}
     {stale&&<p role="alert">Sign in again in a new tab, then return here to save. <a target="_blank" rel="noopener" className={s.link} href="/login?reauth=1">Sign in again ↗</a></p>}
     {error&&<p className={s.error} role="alert">{error}</p>}
     {saved&&<p className={s.ok} role="status">{saved}</p>}

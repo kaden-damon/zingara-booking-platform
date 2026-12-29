@@ -1,6 +1,8 @@
 'use client';
 
+import {directPreview,inCents} from '../../lib/direct-reduction';
 import {ShowField} from '../picker';
+import {Editor as Drawer} from '../settings/editor';
 import {Surface} from '../settings/surface';
 import {Gift,CalendarDays,Building2} from 'lucide-react';
 import {SettingsModule} from '../settings/module';
@@ -241,9 +243,9 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
         {!source&&<option value="full">Pay In Full Today</option>}
         {!source&&!show.fullOnly&&<option value="deposit">Deposit Only</option>}
         <option value="invoice-outstanding">Invoice outstanding</option>
-        {show.prices&&<option value="invoice-paid">Invoiced – Paid In Full</option>}</select></label>}
+        {show.reconcile&&<option value="invoice-paid">Invoiced – Paid In Full</option>}</select></label>}
     </div>
-    {limited&&(pairOverride?<label>Two-guest limit override reason<input className="field" required minLength={3} maxLength={500} name="override"/></label>:
+    {limited&&!(show.directSave&&pairOverride)&&(pairOverride?<label>Two-guest limit override reason<input className="field" required minLength={3} maxLength={500} name="override"/></label>:
       <p role="alert">The two-guest booking limit has been reached.</p>)}
     {priced&&rateKey!=='friends-family'&&<label>Promo code<input className="field" maxLength={80} autoComplete="off"
       value={promoCode} onChange={e=>{setPromoCode(e.target.value);warn('')}}/></label>}
@@ -254,11 +256,11 @@ function DirectTerms({show,record,source,save,busy,data}:{data?:NewData;show:New
     {result&&<p>Tickets {money(result.ticket)} · Gratuity {money(result.gratuity)}</p>}
     {(!priced||result)&&<h2 className={s.bar}>Agreed total · <span className="money">{money(total)}</span></h2>}
     {result?.checkout&&<p>Payment {money(result.checkout.payment)} · Transaction fee {money(result.checkout.fee)} · Outstanding {money(total-result.checkout.payment)}</p>}
-    {!!record?.paid&&<p className={s.sub}>Received {money(record.paid)} · {total<record.paid?'Review excess payment':('Outstanding '+money(total-record.paid))}</p>}
+    {!!record?.paid&&<p className={s.sub}>Received {money(record.paid)} · {total<record.paid?'Unallocated '+money(record.paid-total):('Outstanding '+money(total-record.paid))}</p>}
     </section>
-    {!record&&data&&show.prices&&basis==='invoice-paid'&&<EftFields today={data.today} key={total}/>}
+    {!record&&data&&show.reconcile&&basis==='invoice-paid'&&<EftFields today={data.today} key={total}/>}
     {!record&&<>
-      {show.restricted&&<label>Management approval reason<input name="approval" className="field" minLength={3} maxLength={500} required/></label>}
+      {show.restricted&&!show.directSave&&<label>Management approval reason<input name="approval" className="field" minLength={3} maxLength={500} required/></label>}
       <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
       <details><summary>Corporate payment terms</summary>{corporateTerms.map(line=><p key={line}>{line}</p>)}</details>
     </>}
@@ -420,6 +422,46 @@ function ZonePlan({record,save,busy}:EditProps){
   </form>;
 }
 
+function ReduceGuests({record,save,busy}:EditProps){
+  const {basis,fit}=record.reduction!;
+  const [count,setCount]=useState(''),[disposition,choose]=useState('review-refund');
+  const guests=Number(count);
+  const preview=directPreview(basis,guests,disposition);
+  const ordinary=directPreview(basis,guests,'review-refund');
+  const blocked=guests===2&&record.show.pairLimit;
+  const explain=!basis.operationalAuthority;
+  return <form className={s.form} onSubmit={e=>{
+    const data=form(e);
+    if(preview&&!blocked)save({action:'reduce',count:guests,reason:data.reason,disposition,preview});
+  }}>
+    <p className={s.sub}>{record.ref} · {basis.guestCount} guests · {money(record.state.total)}</p>
+    <label>New guest count<input className="field" type="number" required min={1} max={basis.guestCount-1}
+      value={count} onChange={e=>{setCount(e.target.value);choose('review-refund')}}/></label>
+    {blocked?<p role="alert">The show has reached its two-guest limit.</p>:ordinary&&<>
+      <label>Released value<select className="field" value={disposition} onChange={e=>choose(e.target.value)}>
+        <option value="review-refund">Review any refund</option>
+        {directPreview(basis,guests,'bar-credit')&&<option value="bar-credit">Transfer to bar credit</option>}
+        {directPreview(basis,guests,'outstanding-balance')&&<option value="outstanding-balance">Apply to balance</option>}
+      </select></label>
+      {!!preview?.gratuityTransferred&&<small>Includes {money(inCents(preview.gratuityTransferred))} eligible gratuity.</small>}
+      {preview&&<div className={w.panel} role="status">
+        <p className={s.sub}>{basis.guestCount} → {guests} guests · {preview.fullRefundWindow?'At least seven days’ notice':preview.operationalException?.waivePenalty?'Penalty waived':'Late cancellation'}</p>
+        <dl className={w.figures}>
+          <dt>New total</dt><dd>{money(inCents(preview.totalRetainedValue))}</dd>
+          <dt>Outstanding</dt><dd>{money(inCents(preview.newOutstanding))}</dd>
+          <dt>Bar tab</dt><dd>{money(inCents(preview.barTabAmount))}</dd>
+          <dt>Refund review</dt><dd>{money(inCents(preview.refundReviewAmount))}</dd>
+          <dt>Forfeited</dt><dd>{money(inCents(preview.forfeitedAmount)+inCents(preview.gratuityForfeitedAmount))}</dd>
+        </dl>
+        <p className={s.sub}>Original receipts and add-ons stay on file. No automatic refund.</p>
+        {fit&&guests<fit.minimum&&<p>Assigned tables will be released to Floor Studio.</p>}
+      </div>}
+      {explain&&<label>Reason for change<input className="field" name="reason" maxLength={500} required minLength={record.show.restricted?3:1}/></label>}
+    </>}
+    <div className={s.actions}><button className="primary" disabled={busy||blocked||!preview}>Save reduction</button></div>
+  </form>;
+}
+
 export function Editor({record}:{record:RecordData}){
   const [panel,select]=useState('');
   const [count,setCount]=useState('');
@@ -440,10 +482,11 @@ export function Editor({record}:{record:RecordData}){
     {message}
   </>;
   return <>
-    {panel?<div className={s.actions}><button className="secondary" disabled={busy} onClick={()=>{lock.dispose();select('')}}>Cancel editing</button>{lock.controls}</div>:
+    {panel&&panel!=='reduce'?<div className={s.actions}><button className="secondary" disabled={busy} onClick={()=>{lock.dispose();select('')}}>Cancel editing</button>{lock.controls}</div>:
       <div className={w.actionGrid}>
         {record.active&&<button className="secondary" onClick={()=>begin('function')}>Edit function details</button>}
-        {record.active&&!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
+        {record.active&&!state.reduction&&!state.buyout&&!state.distribution&&show.prices&&show.direct&&<button className="secondary" onClick={()=>begin('amend')}>Edit agreement</button>}
+        {record.reduction&&<button className="secondary" aria-haspopup="dialog" aria-expanded={panel==='reduce'} onClick={()=>begin('reduce')}>Reduce guests</button>}
         {record.increase&&<button className="secondary" onClick={()=>{setCount('');begin('increase')}}>Add guests</button>}
         {record.canReconcile&&<button className="secondary" onClick={()=>begin('components')}>Reconcile Buyout</button>}
         {(record.canReseat||state.buyout&&show.plan)&&<button className="secondary" onClick={()=>begin('allocation')}>Allocate zones</button>}
@@ -452,13 +495,16 @@ export function Editor({record}:{record:RecordData}){
       </div>}
     {panel==='components'&&<Agreement {...props}/>}
     {panel==='function'&&<FunctionPlan {...props}/>}
+    {panel==='reduce'&&record.reduction&&<Drawer title="Reduce guests" compact busy={busy} onDismiss={()=>{lock.dispose();select('')}}>
+      <div className={c.task}>{lock.controls}<ReduceGuests {...props}/>{message}</div>
+    </Drawer>}
     {panel==='increase'&&record.increase&&<form className={fields} onSubmit={e=>props.save({action:'increase',count:Number(count),reason:form(e).reason})}>
       <label>New guest count<input className="field" required type="number" min={record.increase.minimum}
         max={record.increase.limit} value={count} onChange={e=>setCount(e.target.value)}/></label>
       <p className={s.sub}>Current guests · {state.guests} · Agreed total stays {money(state.total)}</p>
       {record.increase.fit&&Number(count)>record.increase.fit.maximum&&
         <p role="status">The assigned tables will be released. Assign new tables in Floor Studio.</p>}
-      <label>{show.restricted?'Management approval reason':'Reason for change'}<input className="field" name="reason" maxLength={500} minLength={show.restricted?3:1} required/></label>
+      {!show.directSave&&<label>{show.restricted?'Management approval reason':'Reason for change'}<input className="field" name="reason" maxLength={500} minLength={show.restricted?3:1} required/></label>}
       <button className="primary" disabled={props.busy}>Save guest count</button>
     </form>}
     {panel==='amend'&&<DirectTerms {...props} show={show}/>}
@@ -469,6 +515,6 @@ export function Editor({record}:{record:RecordData}){
     {panel==='release'&&<form className={fields} onSubmit={e=>props.save({action:'release',reason:form(e).reason})}>
       <label>Release reason<input className="field" required name="reason" maxLength={500}/></label>
       <button className="primary" disabled={props.busy}>Release show</button></form>}
-    {message}
+    {panel!=='reduce'&&message}
   </>;
 }

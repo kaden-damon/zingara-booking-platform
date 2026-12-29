@@ -1,6 +1,43 @@
 import assert from 'node:assert/strict';
 import {api} from './qa-browser.mjs';
 
+export async function dailyCopiesCheck(page,qa){
+  assert.equal(process.env.Z2_QA,'1');
+  assert.ok(String(qa.prepare('PRAGMA database_list').get()?.file).endsWith('/.state/qa.sqlite'));
+  const main=page.getByRole('main');
+  const panel=page.getByRole('dialog',{name:'Daily preferences'});
+  const load=async()=>{
+    const result=await page.goto('/communications/daily',{waitUntil:'networkidle'});
+    assert.equal(result.headers()['x-z2-qa'],'1');
+    await main.getByRole('button',{name:'Daily preferences'}).click();
+    await panel.getByRole('heading',{name:'Management copies'}).waitFor();
+    assert.equal(await panel.getByRole('checkbox',{name:'File daily in staff inboxes'}).isChecked(),false);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  };
+  await load();
+  const options=['Standard','Corporate'].map(name=>name+' booking review copies');
+  const checkbox=name=>panel.getByRole('checkbox',{name,exact:true});
+  const personal='Receive my daily booking review',before=await checkbox(personal).isChecked();
+  const read=()=>Promise.all(options.map(label=>checkbox(label).isChecked()));
+  const initial=await read();
+  for(const index of [0,1,0,1]){
+    const previous=await read(),expected=[...previous];
+    const label=options[index],path='/api/communications/daily';
+    expected[index]=!previous[index];
+    await checkbox(label).setChecked(expected[index]);
+    const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith(path)&&r.request().method()==='POST'),
+      panel.getByRole('button',{name:'Save '+label,exact:true}).click()]);
+    assert.equal(response.status(),200);
+    const stale=await api(page.context(),path,{method:'POST',headers:{origin:'http://localhost:4270'},data:response.request().postDataJSON()});
+    assert.equal(stale.status(),409);
+    await load();
+    assert.deepEqual(await read(),expected);
+    assert.equal(await checkbox(personal).isChecked(),before);
+  }
+  assert.deepEqual(await read(),initial);
+  console.log('Daily Standard and Corporate management copies saved, reopened, rejected stale writes and restored independently.');
+}
+
 export async function routingCheck(page){
   assert.equal(process.env.Z2_QA,'1');
   const main=page.getByRole('main');

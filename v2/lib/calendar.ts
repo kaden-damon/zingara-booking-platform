@@ -10,7 +10,8 @@ import {performanceById,settings,today} from './availability';
 import {zones,venues,type Actor,type Show,type Venue,type Zone} from './common';
 import {audit,atomic,db} from './db';
 import {assertShow,canStaff,staffVenues} from './staff';
-import {configuration} from './calendar-configuration';
+import {assertShowEditor} from './calendar-locks';
+import {configuration,fullPaymentOnly} from './calendar-configuration';
 import {publicControlsSql,calendarRevisionSql} from './calendar-public';
 
 export function calendarVenues(actor:Actor){
@@ -131,15 +132,19 @@ export function calendar(actor:Actor,input:{month?:string;venue?:string;show?:st
         const zone=z.id as Zone;
         return {zone,capacity:getConfiguredZoneMaxSeats(config,z),guests:remaining[keys[zone]],open:sales[zone]!==false};
       });
-      return {...s,...showTotals(active),
+      return {...s,...showTotals(active),changeable:canChange(actor,s),
         financial:summaries?.[i]??null,sections};
     });
     const selected=performances.find(s=>s.id===chosen?.id);
     const live=selected?performanceById(selected.id,observed):undefined;
-    const manageable=!!selected&&canChange(actor,selected);
+    const manageable=!!selected?.changeable;
+    const canSchedule=!!selected&&(manageable||selected.status==='venue_closure'&&!selected.buyout&&
+      canStaff(actor,'settings:manage',selected.venue)&&Date.parse(selected.date+'T'+selected.time+'+02:00')>Date.now());
     const result={month,venue,status,allowed,statuses,performances,selected,bookable:live?.bookable??false,
+      future:!!selected&&Date.parse(selected.date+'T'+selected.time+'+02:00')>observed.getTime(),
+      fullOnly:live?.fullOnly??(!!selected&&fullPaymentOnly(selected.id)),
       createVenues:allowed.filter(v=>canStaff(actor,'settings:manage',v)),
-      configuration:selected && manageable ? configuration(selected.id) : null,
+      configuration:selected && canSchedule ? configuration(selected.id) : null,
       offers:live?.offers??[],global:{bookings:Number(global.n),guests:Number(global.guests),value:Number(global.total),
         paid:Number(global.paid),due:Number(global.due)},canChange:manageable};
     store.exec('COMMIT');
@@ -172,6 +177,7 @@ export function changePublicZone(access:Access,input:Record<string,unknown>){
       expectInput(previous.fingerprint===fingerprint&&previous.id===row.revision,stale,409);
       return {revision:row.revision,open,replay:true};
     }
+    assertShowEditor(show);
     expectInput(revision===row.revision,stale,409);
     const current=JSON.parse(row.controls);
     const before=current[zone]!==false;

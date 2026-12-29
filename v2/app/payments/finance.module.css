@@ -1,5 +1,7 @@
 .ledger{display:grid;gap:14px;min-width:0}
-.ledger>button{justify-self:start}
+.ledger>button,.ledger>a{justify-self:start}
+.deposit{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.deposit input{width:10rem;max-width:100%}
 .ledger>section,.ledger>div{min-width:0}
 .amount{text-align:right;margin-inline-start:auto;white-space:nowrap}
 .amount small{display:block}

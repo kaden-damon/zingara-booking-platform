@@ -1,12 +1,13 @@
 import {createHash} from 'node:crypto';
 import {getUnverifiedBulkDeliveryGuidance} from '@/lib/staffActionGuidance';
-import {isOperationallyActiveBooking,type DemoBooking} from '@/lib/zingaraDemo';
+import {communicationVariableHints,defaultCommunicationTemplates,isOperationallyActiveBooking,type DemoBooking,type CommunicationTemplate} from '@/lib/zingaraDemo';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,type Access} from './access';
 import {staffVenues} from './staff';
 import {venues,showDate,type Actor,type Venue} from './common';
 import {pausedFor} from './communications-pauses';
 import {rules} from './communications';
+import {invitationText} from './communications-reviews';
 import {format,guestInboxSql,renderGuestMessage} from './guest-copy';
 import {admissionCode,verifyTicketBooking} from './admission';
 import {assertBookingEditor} from './booking-locks';
@@ -22,6 +23,14 @@ function install(){
     subject TEXT NOT NULL,message TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(venue,name,revision)
   );
+  CREATE TABLE IF NOT EXISTS manual_message_templates (
+    venue TEXT NOT NULL,template TEXT NOT NULL,revision INTEGER NOT NULL,actor TEXT NOT NULL,channel TEXT NOT NULL,
+    subject TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(venue,template,revision)
+  );
+  CREATE TRIGGER IF NOT EXISTS manual_template_keep BEFORE DELETE ON manual_message_templates
+    BEGIN SELECT RAISE(ABORT,'Retain manual template versions'); END;
+  CREATE TRIGGER IF NOT EXISTS manual_template_fixed BEFORE UPDATE ON manual_message_templates
+    BEGIN SELECT RAISE(ABORT,'Immutable manual template history'); END;
   CREATE TRIGGER IF NOT EXISTS message_template_keep BEFORE DELETE ON message_templates
     BEGIN SELECT RAISE(ABORT,'Retain template versions'); END;
   CREATE TRIGGER IF NOT EXISTS message_template_fixed BEFORE UPDATE ON message_templates
@@ -61,7 +70,11 @@ export function composeOptions(user:Actor){
   const shows=db().prepare(`SELECT id,venue,date,time FROM shows s WHERE venue IN (SELECT value FROM json_each(?))
     AND EXISTS(SELECT 1 FROM bookings b WHERE b.show_id=s.id AND b.archived=0)
     ORDER BY date DESC,time DESC,id`).all(JSON.stringify(allowed)) as unknown as {id:number;venue:Venue;date:string;time:string}[];
-  return {versions:versions.map(v=>({...v})),venues:allowed as Venue[],resendVenues:resendScope(user),manage:user.role==='owner',shows:shows.map(s=>({...s}))};
+  const edits=db().prepare(`SELECT venue,template,revision,channel,subject,body FROM manual_message_templates
+    WHERE venue IN (SELECT value FROM json_each(?)) ORDER BY template,revision DESC`)
+    .all(JSON.stringify(allowed)) as unknown as {venue:Venue;template:string;revision:number;channel:string;subject:string;body:string}[];
+  return {edits:edits.map(row=>({...row})),templates:defaultCommunicationTemplates,variables:communicationVariableHints,
+    versions:versions.map(v=>({...v})),venues:allowed as Venue[],resendVenues:resendScope(user),manage:user.role==='owner',shows:shows.map(s=>({...s}))};
 }
 function saveTemplate(user:Actor,input:Input){
   owner(user);
@@ -79,16 +92,61 @@ function saveTemplate(user:Actor,input:Input){
   audit(user.id,'communication.template-saved',venue,{name:name.trim(),revision:next});
   return {saved:true};
 }
+function manualTemplate(user:Actor,input:Input,save:boolean){
+  const original=defaultCommunicationTemplates.find(t=>t.id===input.template);
+  const {venue,subject,message,channel}=input;
+  expectInput(original&&typeof venue==='string'&&scope(user).includes(venue),'Template unavailable.',404);
+  const scheduled=['show-reminder','post-show-review'].includes(original.trigger);
+  if(scheduled){
+    expectInput(!save,'Scheduled templates use the notification settings.',409);
+    return original;
+  }
+  expectInput(typeof channel==='string'&&['email','sms','push'].includes(channel)&&
+    typeof subject==='string'&&subject.trim()&&subject.length<=180&&!/[\x00-\x1f\x7f]/.test(subject)&&
+    typeof message==='string'&&message.trim()&&message.length<=4000&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(message),
+    'Check the template subject, channel and message.');
+  const fields:Set<string>=new Set(communicationVariableHints);
+  for(const text of [subject,message])expectInput(!/[{}]/.test(text.replace(/\{\{\s*(\w+)\s*\}\}/g,
+    (token,key)=>fields.has(key)?'':token)),'Choose a supported message field.');
+  const template={...original,subject:subject.trim(),body:message.trim(),channel:channel as CommunicationTemplate['channel']};
+  if(save){
+    const prior=db().prepare('SELECT revision FROM manual_message_templates WHERE venue=? AND template=? ORDER BY revision DESC LIMIT 1')
+      .get(venue,original.id);
+    const revision=Number(prior?.revision??0);
+    expectInput(input.revision===revision,'Template changed. Reload the latest version.',409);
+    db().prepare('INSERT INTO manual_message_templates(venue,template,revision,actor,channel,subject,body) VALUES(?,?,?,?,?,?,?)')
+      .run(venue,original.id,revision+1,user.id,channel,template.subject,template.body);
+    audit(user.id,'communication.manual-template',original.id,{atVenue:venue,revision:revision+1,channel});
+  }
+  return template;
+}
+function previewTemplate(template:CommunicationTemplate,show:number,venue:string){
+  const preShow=template.trigger==='show-reminder'&&template.channel==='email';
+  const review=template.trigger==='post-show-review';
+  const sender=template.channel==='email'?(review?'Zingara':'Zingara Bookings')+' <bookings@zingara.co.za>':undefined;
+  const row=db().prepare("SELECT 1 FROM sqlite_schema WHERE name='guest_orders'").get()&&
+    db().prepare(`SELECT b.ref FROM bookings b JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref
+      JOIN shows s ON s.id=b.show_id WHERE b.show_id=? AND s.venue=? AND b.imported=0 AND b.archived=0 AND b.status='confirmed'
+      AND b.source='online' AND b.payment IN ('deposit_paid','fully_paid') AND ${guestInboxSql} ORDER BY b.id DESC LIMIT 1`).get(show,venue);
+  if(review)return {subject:template.subject,message:invitationText,sender};
+  if(!row)return {subject:template.subject,message:template.body,sender,sample:'Fallback wording · No matching linked booking'};
+  const {subject,message}=renderGuestMessage(String(row.ref),preShow?'pre-show':'booking-confirmation',
+    undefined,undefined,preShow?undefined:template);
+  return {subject,message,sender,sample:'Preview · '+row.ref};
+}
 function audience(user:Actor,input:Input){
   const {show,channel}=input;
-  expectInput(typeof show==='number'&&Number.isSafeInteger(show)&&['email','sms','push'].includes(String(channel)),'Select a show and channel.');
+  expectInput(typeof show==='number'&&Number.isSafeInteger(show)&&typeof channel==='string'&&['email','sms','push'].includes(channel),
+    'Select a show and channel.');
   const performance=db().prepare('SELECT id,venue,date,time FROM shows WHERE id=?').get(show);
-  expectInput(performance&&scope(user).includes(String(performance.venue)),'Show unavailable.',404);
-  const {subject,message}=validate(input);
-  expectInput(!subject.includes('{{')&&!message.includes('{{'),'Enter a show-wide message without guest fields.');
+  expectInput(performance&&scope(user).includes(String(performance.venue))&&
+    (input.venue===undefined||performance.venue===input.venue),'Show unavailable.',404);
+  const template=input.action==='audience-template'?manualTemplate(user,input,false):null;
+  const preview=template?previewTemplate(template,show,String(performance.venue)):validate(input);
+  if(!template)expectInput(!preview.subject.includes('{{')&&!preview.message.includes('{{'),'Enter a show-wide message without guest fields.');
   const rows=db().prepare('SELECT id,status,guests FROM bookings WHERE show_id=? AND archived=0').all(show);
-  const active=rows.filter(r=>isOperationallyActiveBooking({status:String(r.status).replaceAll('_','-') as DemoBooking['status']}));
-  return {broadcast:true,subject,message,active:active.length,guests:active.reduce((n,r)=>n+Number(r.guests),0),
+  const active=rows.filter(r=>(template?.trigger!=='show-reminder'||r.status!=='checked_in')&&isOperationallyActiveBooking({status:String(r.status).replaceAll('_','-') as DemoBooking['status']}));
+  return {broadcast:true,...preview,active:active.length,guests:active.reduce((n,r)=>n+Number(r.guests),0),
     notice:active.length?getUnverifiedBulkDeliveryGuidance().message:'No active bookings are available for this broadcast.'};
 }
 type Target={id:number;actor:string;ref:string;customer_id:number;venue:Venue;date:string;time:string;guests:number;show:number;name:string;email:string};
@@ -151,7 +209,8 @@ export function compose(access:Access,input:Input,now=Date.now()){
     scope(user);
     install();
     if(input.action==='template')return saveTemplate(user,input);
-    if(input.action==='broadcast-preview')return audience(user,input);
+    if(input.action==='manual-template'){manualTemplate(user,input,true);return {saved:true}}
+    if(input.action==='broadcast-preview'||input.action==='audience-template')return audience(user,input);
     expectInput(input.action==='preview'||input.action==='file','Choose a communication action.');
     const topic=input.kind===undefined?'custom-message':input.kind;
     if(topic!=='custom-message'){

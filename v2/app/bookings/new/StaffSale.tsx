@@ -1,5 +1,6 @@
 'use client';
 
+import {calendarSlot} from '../../../lib/calendar-launch';
 import {ShowField} from '../../picker';
 import {Extras} from './Extras';
 import {Customer} from './Customer';
@@ -22,9 +23,9 @@ const initial=(zoneId:Zone):Seating=>({zoneId,paidPax:'1',complimentaryPax:'0',c
 type Review={revision:string;guests:number;paidGuests:number;compGuests:number;total:number;subtotal:number;discount:number;promoCode?:string;
   payment:number;balance:number;fee:number;addons:number;fullOnly:boolean;duplicates:string[]};
 type Selection=NonNullable<CompDesk['selected']>;
-type Props={rates:StaffPrice[];choices:CompDesk['choices'];show:Omit<Selection,'sections'>&{sections:(Selection['sections'][number]&{base:number})[]};fresh:boolean;fullOnly:boolean;restricted:boolean;canOverride:boolean;choicesOfExtras:StaffExtraChoice[]};
+type Props={rates:StaffPrice[];choices:CompDesk['choices'];show:Omit<Selection,'sections'>&{sections:(Selection['sections'][number]&{base:number})[]};fresh:boolean;fullOnly:boolean;restricted:boolean;directSave:boolean;canOverride:boolean;choicesOfExtras:StaffExtraChoice[]};
 
-export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverride,choicesOfExtras}:Props){
+export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,directSave,canOverride,choicesOfExtras}:Props){
   const router=useRouter();
   const [rateKey,setRate]=useState('');
   const sections=show.sections.map(a=>saleSection(a,rates,rateKey));
@@ -45,7 +46,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
   const allocations=rows.map(row=>({...row,paidPax:Number(row.paidPax),complimentaryPax:Number(row.complimentaryPax)}));
   const paid=allocations.reduce((sum,r)=>sum+r.paidPax,0);
   const guests=allocations.reduce((sum,r)=>sum+r.complimentaryPax,paid);
-  const login='/login?reauth=1&next='+encodeURIComponent('/bookings/new?show='+show.id);
+  const login='/login?reauth=1&next='+encodeURIComponent('/bookings/new?show='+show.id+'&slot='+calendarSlot(show));
   function clear(){
     setReview(undefined);warn('');request.current='';checked.current='';
   }
@@ -58,12 +59,12 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
     if(sending.current||busy||reauth)return;
     const fields=new FormData(event.currentTarget);
     const text=(name:string)=>String(fields.get(name)??'').trim();
-    const body={show:show.id,guests,allocations,...(rateKey?{rateKey}:{}),first:text('first'),last:text('last'),email:text('email'),
+    const body={show:show.id,slot:calendarSlot(show),guests,allocations,...(rateKey?{rateKey}:{}),first:text('first'),last:text('last'),email:text('email'),
       ...(text('customerId')?{customerId:Number(text('customerId')),customerStamp:text('customerStamp')}:{}),
       ...(text('promoCode')?{promoCode:text('promoCode')}:{}),
       ...(Object.keys(extras).length?{extras}:{}),
-      ...(restricted?{restrictedShowApprovalReason:text('approval')}:{}),
-      ...(guests===2&&show.twoLimit?{twoSeaterOverrideReason:text('override')}:{}),
+      ...(restricted&&!directSave?{restrictedShowApprovalReason:text('approval')}:{}),
+      ...(guests===2&&show.twoLimit&&!directSave?{twoSeaterOverrideReason:text('override')}:{}),
       phone:text('phone'),option:text('option'),consent:fields.has('consent'),ageVersion:ageRestrictionPolicy.version};
     const payload=JSON.stringify(body);
     const issue=validateBookingGuestAllocations(rows,guests);
@@ -116,7 +117,7 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
         }}>
         {choices.map(item=><option data-day={item.date} key={item.id} value={item.id}>{showDate(item.date)} · {item.time.slice(0,5)} · {venues[item.venue]}</option>)}
       </ShowField>
-      <Link href={'/complimentary?show='+show.id} className="secondary" prefetch={false}>Complimentary booking</Link>
+      <Link href={'/complimentary?show='+show.id+'&slot='+calendarSlot(show)} className="secondary" prefetch={false}>Complimentary booking</Link>
     </div>
     {reauth?<div className={s.card}><h2>Confirm your identity</h2><Link className={s.link} href={login}>Sign in again to manage bookings</Link></div>:
       !show.eligible||!available.length?<p>This show is unavailable for new bookings.</p>:
@@ -163,8 +164,8 @@ export function StaffSale({rates,choices,show,fresh,fullOnly,restricted,canOverr
           <label>Payment<select className="field" name="option" defaultValue={fullOnly?'full':'deposit'}>
             {!fullOnly&&<option value="deposit">Deposit</option>}<option value="full">Full payment</option>
           </select></label>
-          {restricted&&<label>Management approval reason<input className="field" name="approval" required minLength={3} maxLength={500}/></label>}
-          {guests===2&&show.twoLimit&&(canOverride?
+          {restricted&&!directSave&&<label>Management approval reason<input className="field" name="approval" required minLength={3} maxLength={500}/></label>}
+          {guests===2&&show.twoLimit&&!(directSave&&canOverride)&&(canOverride?
             <label>Two-guest override reason<input className="field" name="override" required minLength={3} maxLength={500}/></label>:
             <p role="alert">This show has reached its two-guest limit.</p>)}
           <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>

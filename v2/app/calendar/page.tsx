@@ -12,6 +12,8 @@ import {canStaff} from '../../lib/staff';
 import {PerformanceForm} from './PerformanceForm';
 import {TablePlan} from './TablePlan';
 import {Sales} from './Sales';
+import {Launch} from './Launch';
+import {Availability} from './Availability';
 import s from '../desk.module.css';
 import c from './calendar.module.css';
 import {ActiveFilters} from '../filter-chips';
@@ -58,7 +60,11 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
       </select>
       <button className="primary">Apply</button>
     </form>
-    {data.createVenues.length>0 && <PerformanceForm action="create" venues={data.createVenues}/>}
+    {data.createVenues.length>0&&<>
+      <PerformanceForm key={'create-'+selected?.id} action="create" venues={data.createVenues}/>
+      <Availability key={[month,venue,status].join('/')} month={month} venue={venue}
+        shows={performances.map(({id,venue,date,time,status,buyout,changeable,revision})=>({id,venue,date,time,status,buyout,changeable,revision}))}/>
+    </>}
     </div>
     <ActiveFilters path="/calendar" filters={{month,venue,status}} names={{venue:'Venue',status:'Status'}}
       display={{venue:Object.entries(venues).find(([key])=>venue===key)?.[1]}} defaults={{venue:'all',status:'all'}}/>
@@ -110,18 +116,19 @@ export default async function Calendar({searchParams}:{searchParams:Promise<Reco
             {canStaff(user,'bookings:manage',selected.venue)&&<Link href={'/bookings?show='+selected.id} prefetch={false}><NotebookTabs size={16}/>Bookings</Link>}
             {canStaff(user,'tables:manage',selected.venue)&&!['archived','venue_closure'].includes(selected.status)&&
               <Link href={'/floor?show='+selected.id} prefetch={false}><Armchair size={16}/>Floor Studio</Link>}
-            {canStaff(user,'tickets:validate',selected.venue)&&<a href={'/arrivals?show='+selected.id}><ScanLine size={16}/>Arrivals</a>}
+            {canStaff(user,'tickets:validate',selected.venue)&&!['archived','venue_closure'].includes(selected.status)&&<a href={'/arrivals?show='+selected.id}><ScanLine size={16}/>Arrivals</a>}
           </nav>
           <div>
+            {data.future&&<Launch actor={user} show={selected} fullOnly={data.fullOnly}/>}
             <Link href={'/reports?show='+selected.id} prefetch={false} className="icon" title="Report" aria-label="Report"><ChartNoAxesCombined size={18}/></Link>
             {canStaff(user,'analytics:read',selected.venue)&&<TablePlan key={'plan-'+selected.id} show={selected.id}/>}
           </div>
         </div>
         {data.configuration && <div className={s.actions}>
-          {data.configuration.editableSchedule&&<PerformanceForm key={'schedule-'+selected.id+'-'+selected.revision}
-            action="schedule" show={selected}/>}
-          <PerformanceForm key={'pricing-'+selected.id+'-'+selected.revision} action="pricing"
+          <PerformanceForm key={'schedule-'+selected.id+'-'+selected.revision} action="schedule"
             show={selected} configuration={data.configuration}/>
+          {data.canChange&&<PerformanceForm key={'pricing-'+selected.id+'-'+selected.revision} action="pricing"
+            show={selected} configuration={data.configuration}/>}
         </div>}
         <section className={c.sales} aria-label="Sales by section">
         {selected.sections.map(t=><div key={selected.id+'-'+t.zone+'-'+selected.revision} className={s.bar}>

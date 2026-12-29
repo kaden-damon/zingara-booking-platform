@@ -53,6 +53,7 @@ export default async function Accounts({searchParams}:{searchParams:Promise<Reco
     </div>
     {source?<><section className={s.card}><h2>{source.ref}</h2>
       <p><span className="money">Paid {money(source.paid)}</span> · <span className="money">Outstanding {money(source.outstanding)}</span></p>
+      {source.unallocated>0&&<p>Unallocated payment · <span className="money">{money(source.unallocated)}</span></p>}
       <p className={s.sub}>Booking invoices require a verified, approved Accounts profile.</p>
     </section><Lines data={source}/></>:q?<><section className={s.card}>
       <div className={s.bar}><h2>{q.customerName}</h2><span>Local draft · Version {q.version}</span></div>

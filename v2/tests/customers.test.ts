@@ -208,3 +208,31 @@ test('duplicate review requires compatible live purchaser evidence, rechecks bot
   assert.throws(()=>potentialDuplicates(marketing),{status:403});
   assert.equal(store.prepare('PRAGMA foreign_key_check').all().length,0);
 });
+
+test('approved merge preserves distinct and overlapping active companies, rechecks revisions and leaves archived links alone',()=>{
+  const identity={first:'Lin',last:'Cove',email:'lin@example.invalid',phone:'+27826661930'};
+  const idOf=(ref:string)=>Number(store.prepare('SELECT customer_id FROM bookings WHERE ref=?').get(ref)?.customer_id);
+  const id=idOf(buy(identity).ref),duplicate=idOf(buy(identity).ref);
+  const [a,b,c]=['North Star','West Sea','South View'].map(name=>changeCustomer(access(),company(name)).id);
+  const link=(id:number,company:number,revision:number,action='link')=>changeCustomer(access(),{
+    id,company,tab:'customers',revision,companyRevision:1,action,request:randomUUID()});
+  link(id,a,0);link(id,b,1);link(duplicate,b,0);link(duplicate,c,1);link(id,c,2);link(id,c,3,'unlink');
+  const review=()=>customerDetail(owner,'customers',id).matches.find(m=>m.id===duplicate)!;
+  assert.deepEqual(review().companies,['South View']);
+  const input={action:'merge',tab:'customers',id,revision:4,duplicate,request:randomUUID(),
+    signature:review().signature,reason:'Same account and contact confirmed.'};
+  const archive={id:c,tab:'companies',revision:1,action:'archive',request:randomUUID(),reason:'Fixture closed'};
+  changeCustomer(access(),archive);
+  assert.equal(review().signature,null);
+  changeCustomer(access(),{...archive,action:'restore',revision:2,request:randomUUID()});
+  assert.throws(()=>changeCustomer(access(),input),{status:409});
+  const current={...input,signature:review().signature};
+  let checks=0;
+  assert.throws(()=>changeCustomer({...access(),checkFresh(){if(++checks===2)throw Error('revoked')}},current),/revoked/);
+  assert.deepEqual(review().companies,['South View']);
+  assert.equal(changeCustomer(access(),current).replay,false);
+  assert.equal(changeCustomer(access(),current).replay,true);
+  assert.deepEqual(customerDetail(owner,'customers',id).linked.map(l=>l.id),[a,c,b]);
+  assert.equal(store.prepare('SELECT count(*) n FROM customer_links WHERE active=1 AND customer=?').get(duplicate)?.n,0);
+  for(const firm of [a,b,c])assert.deepEqual(customerDetail(owner,'companies',firm).contacts.map(c=>c.id),[id]);
+});

@@ -96,6 +96,10 @@ test('automated review invitations preserve exact copy, timing, unique attendanc
   run(owner,{id:row.id,action:'publish_anonymous',revision:1});
   assert.throws(()=>run(owner,{id:row.id,action:'feature',revision:1}),{status:409});
   run(owner,{id:row.id,action:'feature',revision:2});
+  const shared=new URLSearchParams({id:row.id});
+  assert.equal(reviewList(owner,shared).item?.status,'published');
+  assert.throws(()=>reviewList(guest,shared),{status:403});
+  assert.throws(()=>reviewList(owner,new URLSearchParams({id:randomUUID()})),{status:404});
   const published=feed('featured=true');
   assert.equal(published.reviews[0].displayName,'Anonymous');
   assert.equal(published.reviews[0].verifiedGuest,true);
@@ -344,15 +348,63 @@ test('Custom guest notes require an exact preview and current recipient, preserv
   assert.equal(mailbox(owner,{topic:'custom-message',q:ref,state:'suppressed'},false).count,1);
   const snapshot=store.prepare('SELECT count(*) n FROM outbox').get()?.n;
   const broadcast={action:'broadcast-preview',subject:'Doors',message:'Example',show:showId,channel:'email'};
-  const result=write(broadcast);
-  assert.ok('active' in result);
-  assert.equal(result.active,1);
-  assert.equal(result.guests,2);
-  assert.equal(result.notice,'Delivery could not be confirmed, so no message was recorded as sent.');
-  assert.throws(()=>write({...broadcast,action:'broadcast'}),{status:400});
+  for(const channel of ['email','sms','push']){
+    const result=write({...broadcast,channel,venue:'cape-town'});
+    assert.ok('active' in result);
+    assert.equal(result.active,1);
+    assert.equal(result.guests,2);
+    assert.equal(result.notice,'Delivery could not be confirmed, so no message was recorded as sent.');
+    assert.throws(()=>write({...broadcast,channel,action:'broadcast'}),{status:400});
+  }
+  assert.throws(()=>write({...broadcast,venue:'johannesburg'}),{status:404});
+  assert.throws(()=>write({...broadcast,channel:['email']}),{status:400});
   assert.equal(store.prepare('SELECT count(*) n FROM outbox').get()?.n,snapshot);
   store.prepare("UPDATE guest_orders SET actor='other' WHERE ref=?").run(ref);
   assert.throws(()=>write({...command,request:randomUUID()}),{status:409});
   store.prepare("UPDATE bookings SET status='cancelled' WHERE ref=?").run(ref);
   assert.throws(()=>write({...command,request:randomUUID()}),{status:404});
+  const empty=write(broadcast);
+  assert.ok('active' in empty&&empty.active===0&&empty.guests===0);
+  assert.equal(empty.notice,'No active bookings are available for this broadcast.');
+  assert.equal(store.prepare('SELECT count(*) n FROM outbox').get()?.n,snapshot);
+});
+
+test('manual show templates use a bounded venue sample, active counts and immutable drafts without bulk delivery',()=>{
+  const {ref,showId}=buy('2099-08-02');
+  const {templates}=composeOptions(owner);
+  const count=()=>store.prepare('SELECT count(*) n FROM outbox').get()?.n;
+  const before=count();
+  const write=(input:Record<string,unknown>)=>compose(access(owner),input);
+  assert.equal(templates.length,15);
+  for(const template of templates){
+    const draft={action:'audience-template',show:showId,venue:'cape-town',template:template.id,
+      subject:template.subject,message:template.body,channel:template.channel};
+    const result=write(draft);
+    assert.ok('active' in result&&result.active===1);
+    assert.ok(result.notice.includes('no message was recorded'));
+    assert.throws(()=>compose(access(guest),draft),{status:403});
+    assert.throws(()=>write({...draft,venue:'johannesburg'}),{status:404});
+    if(template.trigger==='show-reminder'||template.trigger==='post-show-review'){
+      assert.throws(()=>write({...draft,action:'manual-template',revision:0}),{status:409});
+      if(template.channel==='email'){
+        assert.equal(result.sender,template.trigger==='post-show-review'?'Zingara <bookings@zingara.co.za>':'Zingara Bookings <bookings@zingara.co.za>');
+        if(template.trigger==='show-reminder')assert.ok(result.message.includes(ref));
+      }
+    }
+  }
+  const manual={action:'manual-template',template:'email-reservation-confirmed',venue:'cape-town',channel:'email',
+    revision:0,subject:'Reservation {{bookingRef}}',message:'Hello {{customerName}} {{ticketCode}}'};
+  assert.throws(()=>write({...manual,message:'{{secret}}'}),{status:400});
+  write(manual);
+  assert.throws(()=>write(manual),{status:409});
+  write({...manual,channel:'sms',revision:1});
+  assert.deepEqual(composeOptions(owner).edits.map(row=>row.channel),['sms','email']);
+  const sample=write({...manual,action:'audience-template',show:showId});
+  assert.ok('message' in sample&&sample.message.includes('Hello Lake Guest [protected]'));
+  assert.equal(sample.subject,'Reservation '+ref);
+  assert.throws(()=>store.exec('DELETE FROM manual_message_templates'),/Retain/);
+  store.prepare("UPDATE bookings SET status='checked_in' WHERE ref=?").run(ref);
+  const reminder=write({...manual,action:'audience-template',show:showId,template:'email-show-reminder'});
+  assert.ok('active' in reminder&&reminder.active===0);
+  assert.equal(count(),before);
 });

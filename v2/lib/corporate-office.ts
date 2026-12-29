@@ -4,7 +4,7 @@ import {captureDietaryConfirmation} from './communications-dietary';
 import {confirmCorporatePromo,validatedPromo} from './promotions';
 import {resolveStaffPrice} from './staff-pricing';
 import {assignCheckoutTable} from './floor-checkout';
-import {staffDistribution} from './guest-allocations';
+import {staffDistribution,zeroCorporateAllocation} from './guest-allocations';
 import {prospectiveFollowup} from './communications-followup';
 import {randomUUID} from 'node:crypto';
 import {createShortBookingReference,type BookingAddon} from '@/lib/zingaraDemo';
@@ -17,7 +17,7 @@ import {isInternalShowApprovalReasonValid} from '@/lib/internalShowBookingPolicy
 import {ageRestrictionPolicy,createAgePolicyAcknowledgement} from '@/lib/ageRestrictionPolicy';
 import {createEmptyCorporateBookingOperations,normalizeCorporateBookingOperations} from '@/lib/corporateBookingOperations';
 import {assertBookingEditor,requiredHolder} from './booking-locks';
-import {assertStaff} from './staff';
+import {assertStaff,operationalProfile} from './staff';
 import {duplicateReferences} from './staff-duplicates';
 import {expectInput,RequestError,type Access} from './access';
 import {db,atomic,audit} from './db';
@@ -34,7 +34,9 @@ import {installCheckout,settleStaffCheckout} from './checkout';
 import {settleNewInvoice} from './payments';
 import {issueCorporateTickets} from './corporate-tickets';
 import {restoreExpired} from './corporate-recovery';
-import {increaseDirectTables} from './floor-store';
+import {installAmendments} from './amend';
+import {directPreview,inCents} from './direct-reduction';
+import {resizeDirectTables} from './floor-store';
 import {contractClaims} from './floor-contract';
 import {reconcileAgreement} from './corporate-agreement';
 import {admissionCode,verifyTicketBooking} from './admission';
@@ -109,11 +111,9 @@ function allocationTerms(user:Access['user'],show:Show,input:Input){
   const seating=allocation(show,distribution.seating,input.guests);
   const ticket=amount(cents(pricing.seatingSubtotal)),gratuity=amount(cents(pricing.serviceFeeAmount)),total=amount(cents(pricing.total));
   const discount=cents(pricing.discountAmount);
-  // The zero-value completion path is for an ordinary all-paid order with
-  // authoritative pricing. No invoice, mixed allocation or full-only exemption.
+  // A fully discounted staff checkout has no invoice or gateway transaction.
   const free=total===0&&!!promotion&&input.option!==undefined&&!show.fullOnly&&
-    distribution.allocations.length===1&&distribution.allocations[0].paidPax===input.guests&&
-    (lines.length>0||!!rate?.table)&&gratuity===0&&discount===ticket+addon;
+    zeroCorporateAllocation(distribution,input.guests,ticket,addon,lines.length);
   expectInput((total>0||free)&&total===ticket+gratuity+addon-discount&&!pricing.bookingFeeAmount,changed,409);
   let checkout:Terms['checkout'];
   if(input.option!==undefined){
@@ -166,11 +166,12 @@ function save(command:Command,id:number,origin:BookingOrigin,revision:number,sta
   const {request,fingerprint,actor,action}=command;
   db().prepare(`INSERT INTO corporate_actions(request,fingerprint,actor,action,venue,booking,revision,state,proof)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(request,fingerprint,actor,action,origin.venue,id,revision,JSON.stringify(state),proof);
-  const applied=action==='amend'?Number(db().prepare('SELECT paid FROM bookings WHERE id=?').get(id)?.paid):null;
-  const snapshot=(s:Terms)=>({...applied===null?{}:{paid:applied,balance:s.total-applied},guests:s.guests,tickets:s.entitlement,ticket:s.ticket,discount:s.discount,gratuity:s.gratuity,
+  const applied=action==='amend'||action==='reduce'?Number(db().prepare('SELECT paid FROM bookings WHERE id=?').get(id)?.paid):null;
+  const snapshot=(s:Terms)=>({...applied===null?{}:{paid:applied,balance:Math.max(0,s.total-applied),unallocated:Math.max(0,applied-s.total)},guests:s.guests,tickets:s.entitlement,ticket:s.ticket,discount:s.discount,gratuity:s.gratuity,
     total:s.total,addons:lineTotal(s.extras),seating:s.seating,released:s.released,operations:s.operations.revision});
   audit(actor,'booking.corporate-'+action,origin.ref,{revision,proof,show:origin.show,enquiry:origin.enquiry,
-    before:prior?snapshot(prior):null,after:snapshot(state),reason});
+    before:prior?snapshot(prior):null,after:snapshot(state),reason,
+    ...(action==='reduce'?{allocation:state.reduction?.allocation}:{})});
   if(action==='create'&&state.promotion&&state.total>0)confirmCorporatePromo(id);
   if(invoice)settleNewInvoice(invoice.access,id,request,invoice.evidence);
   if(action==='create'&&state.checkout){
@@ -231,7 +232,7 @@ function create(access:Access,input:Input,command:Command){
   }else{
     expectInput(show.direct,changed,409);
     if(show.restricted){
-      reason=text(input.approval,500);
+      reason=show.directSave?'Authorised Box Office booking adjustment.':text(input.approval,500);
       expectInput(isInternalShowApprovalReasonValid(reason),'Enter the management approval reason.');
     }
     expectInput(input.consent===true&&input.ageVersion===ageRestrictionPolicy.version,'Accept the current age restriction and booking terms.');
@@ -245,7 +246,7 @@ function create(access:Access,input:Input,command:Command){
     }else expectInput(input.option===undefined,invalid);
     if(show.pairLimit&&input.guests===2){
       expectInput(show.pairOverride,'You are not authorised to override the two-guest booking limit.',403);
-      override=text(input.twoSeaterOverrideReason,500);
+      override=show.directSave?'Authorised Box Office guest selection.':text(input.twoSeaterOverrideReason,500);
       expectInput(override.length>=3&&!/\p{Cc}/u.test(override),'Enter the two-guest limit override reason.');
     }else expectInput(input.twoSeaterOverrideReason===undefined,invalid);
     state={...reviewed(access.user,show,input,undefined,source?.meals),basis:input.basis,buyout:null,operations,entitlement:0,released:false};
@@ -368,6 +369,7 @@ function operations(raw:unknown,prior:Terms['operations'],staff:string){
 }
 
 const editFields={
+  reduce:['count','disposition','preview','reason'],
   increase:['count','reason'],operations:['operations'],amend:['guests','ticket','gratuity','discount','total','seating','extras'],
   allocation:['seating'],'zone-entitlements-updated':['seating'],entitlement:['count'],release:['reason'],reinstate:[],components:['total','components'],
 };
@@ -400,23 +402,64 @@ function change(access:Access,input:Input,command:Command){
     state.operations=operations(input.operations,prior.operations,access.user.name);
   }else if(action==='components'){
     reconcileAgreement(access.user,b,state,input);
-  }else if(action==='increase'){
-    assertStaff(access.user,'bookings:reconcile',show.venue);
-    const count=input.count,review=record.increase;
-    expectInput(review&&positive(count)&&count>=review.minimum&&count<=review.limit,changed,409);
-    reason=text(input.reason,500);
+  }else if(action==='reduce'){
+    if(!show.directSave)assertStaff(access.user,'bookings:reconcile',show.venue);
+    const review=record.reduction,{count,disposition}=input;
+    expectInput(review&&positive(count)&&typeof disposition==='string',changed,409);
+    expectInput(count!==2||!show.pairLimit,'This show has reached its two-guest limit.',409);
+    const result=directPreview(review.basis,count,disposition);
+    expectInput(result&&digest(input.preview??null)===digest(result),'Review the current cancellation allocation.',409);
+    reason=show.directSave?'Authorised Box Office booking adjustment.':text(input.reason,500);
     expectInput(reason.length>0,'Enter a reason for changing the guest count.');
     if(show.restricted)expectInput(isInternalShowApprovalReasonValid(reason),'Enter the management approval reason.');
     if(!b.balance)verifyTicketBooking(ref,show.id);
     expectInput(!db().prepare("SELECT 1 FROM events WHERE action='ticket.admitted' AND target=?").get(ref),changed,409);
-    increaseDirectTables(access.user,show.id,id,count,review.fit);
+    resizeDirectTables(access.user,show.id,id,count,review.fit);
+    const valid=tickets.filter(t=>t.status==='valid').map(t=>t.id);
+    const retired=[...(prior.reduction?.retired??[]),...valid.slice(count)].sort((a,b)=>a-b);
+    for(const ticket of valid.slice(count))expectInput(db().prepare(
+      "UPDATE tickets SET status='cancelled' WHERE booking_id=? AND id=? AND status='valid' AND NOT EXISTS(SELECT 1 FROM admissions WHERE ticket=?)"
+    ).run(id,ticket,ticket).changes===1,changed,409);
+    state.guests=count;
+    state.seating=[{zoneId:state.seating[0].zoneId,pax:count}];
+    state.total=inCents(result.totalRetainedValue);
+    state.ticket=inCents(result.ticketAmount)+state.discount;
+    state.gratuity=inCents(result.ticketGratuityAmount);
+    state.reduction={request:command.request,live:valid.slice(0,count),retired,
+      barCredit:(prior.reduction?.barCredit??0)+inCents(result.barCreditAmount),refundReview:inCents(result.refundReviewAmount),
+      forfeited:inCents(result.forfeitedAmount)+inCents(result.gratuityForfeitedAmount),
+      allocation:{...result,policyApplied:true,recordedByStaffId:actor,recordedAt:new Date().toISOString()}};
+    // Keep each prior agreement in corporate_actions. Only the current allocation may drive the new brief.
+    delete state.revisedComponents;
+    delete details.operationalFinancialAgreement;
+    const subtotal=state.total+state.discount-state.gratuity;
+    const balance=state.total-b.paid;
+    const payment=getReconciledPaymentStatus(state.total/100,b.paid/100);
+    Object.assign(details,{valueAllocation:state.reduction.allocation,guestAmendment:command.request,
+      totalPrice:state.total/100,subtotalPrice:subtotal/100,serviceFeeAmount:state.gratuity/100});
+    expectInput(db().prepare(`UPDATE bookings SET guests=?,entitlements=?,total=?,subtotal=?,gratuity=?,balance=?,details=?,payment=?,status=?
+      WHERE id=? AND guests=? AND paid=? AND total=? AND status=? AND archived=0 AND imported=0`)
+      .run(count,JSON.stringify(state.seating),state.total,subtotal,state.gratuity,balance,JSON.stringify(details),payment,
+        balance?'pending_payment':'confirmed',id,b.guests,b.paid,b.total,b.status).changes===1,changed,409);
+    if(exists('balance_links'))db().prepare("UPDATE balance_links SET status='revoked' WHERE booking=? AND status='active'").run(id);
+  }else if(action==='increase'){
+    if(!show.directSave)assertStaff(access.user,'bookings:reconcile',show.venue);
+    const count=input.count,review=record.increase;
+    expectInput(review&&positive(count)&&count>=review.minimum&&count<=review.limit,changed,409);
+    reason=show.directSave?'Authorised Box Office booking adjustment.':text(input.reason,500);
+    expectInput(reason.length>0,'Enter a reason for changing the guest count.');
+    if(show.restricted)expectInput(isInternalShowApprovalReasonValid(reason),'Enter the management approval reason.');
+    if(!b.balance)verifyTicketBooking(ref,show.id);
+    expectInput(!db().prepare("SELECT 1 FROM events WHERE action='ticket.admitted' AND target=?").get(ref),changed,409);
+    resizeDirectTables(access.user,show.id,id,count,review.fit);
     state.guests=count;
     state.seating=[{zoneId:state.seating[0].zoneId,pax:count}];
     expectInput(db().prepare(`UPDATE bookings SET guests=?,entitlements=? WHERE id=? AND guests=? AND total=?
       AND paid=? AND balance=? AND status IN ('confirmed','pending_payment') AND imported=0 AND archived=0`)
       .run(count,JSON.stringify(state.seating),id,b.guests,b.total,b.paid,b.balance).changes===1,changed,409);
   }else if(action==='amend'){
-    assertStaff(access.user,'bookings:reconcile',show.venue);
+    if(!show.directSave)assertStaff(access.user,'bookings:reconcile',show.venue);
+    expectInput(!state.reduction,'Review the saved guest allocation before changing the agreement.',409);
     expectInput(!state.buyout&&show.direct,'Fixed packages retain the original commercial terms.',409);
     expectInput(!state.distribution,'Preserve the saved Paid and COMP allocations.',409);
     const updated=reviewed(access.user,show,input,state);
@@ -439,9 +482,10 @@ function change(access:Access,input:Input,command:Command){
           !(exists('xero_documents')&&db().prepare('SELECT 1 FROM xero_documents WHERE source_booking_id=? OR source_booking_reference=?').get(id,ref)),
           'Preserve the saved agreement, ticket and invoice evidence.',409);
         reason='Authorised Box Office booking adjustment.';
-        const problem=validateFinancialReconciliation({amountPaid:b.paid/100,totalAmount:updated.total/100,reason});
+        const problem=validateFinancialReconciliation({amountPaid:b.paid/100,totalAmount:updated.total/100,reason,
+          allowPreservedOverpayment:true});
         expectInput(!problem,problem||invalid,409);
-        if(tickets.length&&updated.total>b.paid){
+        if(tickets.length&&updated.total!==b.paid){
           expectInput(!db().prepare("SELECT 1 FROM admissions WHERE booking_id=?").get(id),changed,409);
           state.issuedTickets={count:b.guests,proof:directTicketProof(b,b.guests)};
         }
@@ -455,7 +499,7 @@ function change(access:Access,input:Input,command:Command){
     const payment=getReconciledPaymentStatus(state.total/100,b.paid/100);
     expectInput(db().prepare(`UPDATE bookings SET guests=?,zone=?,entitlements=?,total=?,balance=?,subtotal=?,gratuity=?,discount=?,addons=?,details=?,
       payment=?,status=? WHERE id=? AND paid=? AND total=? AND status=?`)
-      .run(state.guests,state.seating[0].zoneId,JSON.stringify(state.seating),state.total,state.total-b.paid,state.ticket+addon,
+      .run(state.guests,state.seating[0].zoneId,JSON.stringify(state.seating),state.total,Math.max(0,state.total-b.paid),state.ticket+addon,
         state.gratuity,state.discount,addon,JSON.stringify({...details,addons:state.extras}),payment,
         payment==='fully_paid'||state.issuedTickets?'confirmed':'pending_payment',id,b.paid,b.total,b.status).changes===1,changed,409);
   }else{
@@ -497,7 +541,21 @@ function change(access:Access,input:Input,command:Command){
   }
   expectInput(digest(state)!==digest(prior),'There are no changes to save.');
   save(command,id,origin,b.revision+1,state,prior,reason);
-  if(action==='amend'&&state.total===b.paid){
+  if(action==='reduce'){
+    installAmendments();
+    const latest=contract(id);
+    const event=db().prepare("SELECT id FROM events WHERE action='booking.corporate-reduce' AND target=? AND json_extract(data,'$.proof')=?")
+      .get(ref,latest.b.proof);
+    expectInput(event&&state.reduction,changed,409);
+    db().prepare(`INSERT INTO booking_amendments(booking_id,request,fingerprint,actor,event,before_state,after_state)
+      VALUES(?,?,?,?,?,?,?)`).run(id,command.request,command.fingerprint,actor,event.id,JSON.stringify(prior),JSON.stringify(state.reduction));
+    if(!latest.b.balance){
+      if(b.balance){issueCorporateTickets(id);captureDietaryConfirmation(id)}
+      verifyTicketBooking(ref,show.id);
+    }
+    contractClaims(show.id,id,false);
+  }
+  if(action==='amend'&&state.total<=b.paid){
     if(b.balance){
       issueCorporateTickets(id);
       captureDietaryConfirmation(id);
@@ -532,7 +590,8 @@ export function changeCorporate(access:Access,input:Input){
       const venue=String(replay.venue);
       assertStaff(user,'bookings:manage',venue);
       if(['package','buyout','release','entitlement'].includes(action))assertStaff(user,'settings:manage',venue);
-      if(action==='amend'||action==='components'||action==='increase'||input.basis==='invoice-paid')assertStaff(user,'bookings:reconcile',venue);
+      if(input.basis==='invoice-paid'||(['amend','components','increase','reduce'].includes(action)&&!operationalProfile(user,venue)))
+        assertStaff(user,'bookings:reconcile',venue);
       if(input.basis==='online'){
         assertStaffAvailable(user);
         const id=db().prepare('SELECT id FROM bookings WHERE ref=?').get(replay.ref);

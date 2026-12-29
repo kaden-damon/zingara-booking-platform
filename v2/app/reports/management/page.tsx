@@ -25,6 +25,7 @@ function Conversion({data}:{data:ReturnType<typeof managementAnalytics>['convers
   const {report}=data;
   if(!report)return <section className={s.card}><h2>{title}</h2><p>{data.error}</p></section>;
   const {totals:t,holdAbandonment:rate,denominator,daily}=report;
+  const conversion=(n:number|null)=>n===null?'Unavailable':n.toFixed(2)+'%';
   return <section className={s.card}>
     <h2>{title}</h2>
     <p className={s.sub}>{report.from} – {report.to} SAST · Public online bookings only. Excludes test profiles and imports.</p>
@@ -36,14 +37,21 @@ function Conversion({data}:{data:ReturnType<typeof managementAnalytics>['convers
     <p className={s.sub}>Completed includes deposits and full payments, even after cancellation. Hold abandonment compares expired unpaid holds with all recorded online bookings.</p>
     {report.trafficScope==='fictional-qa'?
       <details><summary>Anonymous booking activity · Fictional QA only</summary>
-        <p className={s.sub}>Consented events from the last 31 days in this period. No link to customers, bookings or payments.</p>
+        <p className={s.sub}>Consented events retained for up to 31 days. Only measured sessions and eligible checkouts in this period count towards conversion.</p>
         <p>Session starts by device · {report.devices?.map(d=>d.label+' '+d.value).join(' · ')}</p>
+        {report.sources&&<p>Traffic sources · {report.sources.map(d=>d.label+' '+d.value).join(' · ')}</p>}
+        {t.payment_started!==null&&<>
+          <p>Payment starts · {t.payment_started} · Completed {t.payment_completed} · {conversion(report.paymentCompletion)}</p>
+          <p>Bookings per visitor · {conversion(report.visitorConversion)} · Per session · {conversion(report.sessionConversion)}</p>
+        </>}
+        {report.campaigns&&<Results title="Tagged campaigns" labels={['Anonymous code','Sessions','Payment starts','Completed']}
+          rows={report.campaigns.map(c=>[c.tag,c.sessions,c.starts,c.completed])}/>}
         <Results title="Recorded booking events" labels={['Period','Visitors','Session starts','Views','Journey starts','Show selections','Seating selections','Validated details']}
           rows={[['Total',t.visitors??'—',t.sessions??'—',t.site_views??'—',t.recorded_journey_starts??'—',t.performance_selected??'—',t.seating_selected??'—',t.guest_details_reached??'—'],
             ...daily.filter(d=>d.visitors!==null).map(d=>[d.report_date,d.visitors??'—',d.sessions??'—',d.site_views??'—',
               d.recorded_journey_starts??'—',d.performance_selected??'—',d.seating_selected??'—',d.guest_details_reached??'—'])]}/>
       </details>:<p className={s.sub}>Visitor and session data are unavailable for this period.</p>}
-    <p className={s.sub}>Payment-start and visitor conversion are unavailable.</p>
+    {t.payment_started===null&&<p className={s.sub}>Payment-start and visitor conversion are unavailable.</p>}
     <details><summary>Daily online bookings</summary>
       <Results title="Online bookings by day" labels={['Date','Completed','Guests','Booking value','Other incomplete','Abandoned holds']}
         rows={daily.map(d=>[d.report_date,d.completed_bookings,d.completed_guests,currency(d.completed_booking_value),

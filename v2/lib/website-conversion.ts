@@ -7,9 +7,10 @@ import {readPayments} from './calendar-financial';
 import {venues,type Venue} from './common';
 import {db} from './db';
 import {overrideDue} from './expired-order';
+import {verifyFloorExcess} from './floor-pricing';
 import {activeReceiptSql} from './receipt-evidence';
 import {assertStaff,staffVenues} from './staff';
-import {websiteEvents} from './website-events';
+import {holdProof,qaFunnelEnabled,websiteEvents} from './website-events';
 
 const day=86400000;
 const stale='Review the original online checkout and receipt evidence.';
@@ -63,6 +64,7 @@ function orders({from,to,locations}:ReturnType<typeof filters>){
         AND json_extract(e.data,'$.booking')=c.id
     )
     SELECT c.*,CASE WHEN json_valid(o.summary) THEN o.summary END summary,
+      ${qaFunnelEnabled()?'o.request,o.fingerprint,':''}
       h.started,h.expires,h.due,h.fee,d.outcome,d.decided,d.gross,x.action,
       ${tables.has('checkout_reinstatements')?'u.booking_id':'NULL'} restored,
       (SELECT count(*) FROM receipts WHERE booking_id=c.id${activeReceiptSql()}) receipts
@@ -82,6 +84,7 @@ function snapshot(access:Access,input:unknown,verified:Payment[]){
     dates.set(report_date,{report_date,...empty()});
   }
   const seen=new Set<number>();
+  const holds=new Map<string,boolean>();
   const paid:{id:string;amountPaid:number;count:number}[]=[];
   for(const row of orders(params)){
     if(syntheticCustomer(String(row.name??''),String(row.email??'')))continue;
@@ -91,8 +94,11 @@ function snapshot(access:Access,input:unknown,verified:Payment[]){
       typeof row.email==='string'&&row.email.trim()&&summary?.kind==='booking'&&
       summary.showId===row.show_id&&summary.venue===row.venue&&summary.guests===row.guests&&summary.total===row.total&&
       [row.guests,row.paid,row.total,row.balance].every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&
-      Number(row.guests)>0&&Number(row.paid)+Number(row.balance)===row.total,stale,409);
+      Number(row.guests)>0&&(Number(row.paid)+Number(row.balance)===row.total||
+        Number(row.paid)>Number(row.total)&&verifyFloorExcess(id)),stale,409);
     seen.add(id);
+    if(row.request&&row.fingerprint&&row.started&&Number(row.due)>0)
+      holds.set(holdProof(row.request,row.fingerprint,row.started),row.payment==='fully_paid'||row.payment==='deposit_paid');
     if(row.payment==='fully_paid'||row.payment==='deposit_paid'){
       expectInput(row.receipts&&(row.payment==='fully_paid'?row.balance===0:Number(row.paid)>0&&Number(row.balance)>0),stale,409);
       paid.push({id:String(id),amountPaid:Number(row.paid)/100,count:Number(row.receipts)});
@@ -151,14 +157,25 @@ function snapshot(access:Access,input:unknown,verified:Payment[]){
   expectInput(Number.isSafeInteger(totals.completed_booking_value),stale,409);
   totals.completed_booking_value/=100;
   const denominator=totals.completed_bookings+totals.active_incomplete_bookings+totals.abandoned_holds;
-  const observed=websiteEvents(from,to,params.locations);
+  const observed=websiteEvents(from,to,params.locations,holds);
+  const measured=observed?.payments;
+  const rate=(begin:string|null|undefined,count:number|undefined)=>measured&&begin&&count&&
+    from>=isoDay(Date.parse(begin)+7200000)?percentage(measured.completed,count):null;
   return {from,to,venue,asOf:new Date().toISOString(),
-    daily:daily.map(d=>({...d,...unavailableEvents,...observed?.countsByDay.get(d.report_date)})),
+    daily:daily.map(d=>({...d,...unavailableEvents,...observed?.countsByDay.get(d.report_date),
+      payment_started:measured?.startsByDay.get(d.report_date)??null})),
     totals:{...totals,...unavailableEvents,...observed?.countsByDay.get('period'),
-      payment_completed:null,visitor_completed_bookings:null,session_completed_bookings:null},
+      payment_started:measured?.starts??null,payment_completed:measured?.completed??null,
+      visitor_completed_bookings:measured?.completed??null,session_completed_bookings:measured?.completed??null},
     holdAbandonment:percentage(totals.abandoned_holds,denominator),denominator,
-    visitorTrackingAvailableFrom:null,sessionTrackingAvailableFrom:null,legacyFunnelAvailableFrom:null,
-    trafficScope:observed?'fictional-qa' as const:null,devices:observed?.devices??null,sources:null};
+    visitorConversion:rate(observed?.visitorTrackingAvailableFrom,observed?.countsByDay.get('period')?.visitors),
+    sessionConversion:rate(observed?.sessionTrackingAvailableFrom,observed?.countsByDay.get('period')?.sessions),
+    paymentCompletion:measured?percentage(measured.completed,measured.starts):null,
+    visitorTrackingAvailableFrom:observed?.visitorTrackingAvailableFrom??null,
+    sessionTrackingAvailableFrom:observed?.sessionTrackingAvailableFrom??null,
+    legacyFunnelAvailableFrom:observed?.legacyFunnelAvailableFrom??null,
+    trafficScope:observed?'fictional-qa' as const:null,devices:observed?.devices??null,
+    sources:observed?.sources??null,campaigns:observed?.campaigns??null};
 }
 
 export function websiteConversion(access:Access,input:unknown){

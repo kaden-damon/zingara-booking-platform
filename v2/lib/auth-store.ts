@@ -60,6 +60,13 @@ export function installAuth(db:DatabaseSync) {
       salt TEXT NOT NULL, verifier TEXT NOT NULL, factor TEXT, last_step INTEGER,
       version INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))
     );
+    -- Provisioned out of band only. Local role management cannot populate this
+    -- binding. A new account generation or assignment invalidates it.
+    CREATE TABLE IF NOT EXISTS staff_profile_bindings (
+      actor TEXT PRIMARY KEY REFERENCES auth_accounts, profile TEXT NOT NULL UNIQUE,
+      account_version INTEGER NOT NULL, grant_revision INTEGER NOT NULL,
+      active INTEGER NOT NULL CHECK(active IN (0,1))
+    );
     CREATE TABLE IF NOT EXISTS auth_challenges (
       ticket TEXT PRIMARY KEY, actor TEXT NOT NULL UNIQUE REFERENCES auth_accounts,
       pending TEXT, expires INTEGER NOT NULL

@@ -46,7 +46,7 @@ export function mergePreview(user:Actor,survivor:Customer,duplicate:Customer){
   if(user.role!=='owner'||survivor.id===duplicate.id||survivor.archived||duplicate.archived||!exists('guest_orders')||
     !survivor.email||!survivor.mobile||!survivor.visits||!duplicate.visits||survivor.importedCompany||duplicate.importedCompany||
     normalized(survivor.name)!==normalized(duplicate.name)||normalized(survivor.email)!==normalized(duplicate.email)||
-    survivor.companies!==duplicate.companies||survivor.location!==duplicate.location)return null;
+    survivor.location!==duplicate.location)return null;
   const phone=normalizePhoneForComparison(survivor.mobile);
   if(!phone||normalizePhoneForComparison(duplicate.mobile)!==phone)return null;
   const ids=[survivor.id,duplicate.id];
@@ -66,14 +66,19 @@ export function mergePreview(user:Actor,survivor:Customer,duplicate:Customer){
   }))return null;
   if(exists('balance_links')&&db().prepare(`SELECT 1 FROM balance_links l JOIN bookings b ON b.id=l.booking
     WHERE b.customer_id IN (?,?) AND l.status='active'`).get(...ids))return null;
-  const links=db().prepare('SELECT * FROM customer_links WHERE customer IN (?,?) ORDER BY customer,company').all(...ids);
-  const associations=(id:number)=>links.filter(l=>l.customer===id&&l.active).map(l=>l.company).join(',');
-  if(associations(survivor.id)!==associations(duplicate.id))return null;
+  // 20261019143000 preserves the union of active company links. Bind the
+  // company revisions as well as the relationship to the review.
+  const links=db().prepare(`SELECT l.*,c.venue,c.archived,c.revision,json_extract(c.data,'$.legalName') name
+    FROM customer_links l JOIN customer_companies c ON c.id=l.company
+    WHERE l.customer IN (?,?) ORDER BY l.customer,l.company`).all(...ids);
+  const existing=new Set(links.filter(l=>l.customer===survivor.id&&l.active).map(l=>l.company));
+  const additions=links.filter(l=>l.customer===duplicate.id&&l.active&&!existing.has(l.company));
+  if(additions.some(l=>l.archived||!l.name||survivor.location&&survivor.location!==l.venue))return null;
   const values=Object.fromEntries((Object.keys(personFields) as (keyof PersonValues)[]).map(k=>[k,survivor[k]||duplicate[k]]));
   for(const k of ['jobTitle','vip','dietary'] as const)if(survivor[k]&&duplicate[k]&&survivor[k]!==duplicate[k])return null;
   values.notes=[...new Set([survivor.notes,duplicate.notes].filter(Boolean))].join('\n\n');
   if(values.notes.length>2000)return null;
-  return {signature:hash([survivor,duplicate,rows,links]),values,refs:rows.filter(r=>r.customer_id===duplicate.id).map(r=>String(r.ref))};
+  return {signature:hash([survivor,duplicate,rows,links]),values,additions,refs:rows.filter(r=>r.customer_id===duplicate.id).map(r=>String(r.ref))};
 }
 export function mergeNativeProfiles(user:Actor,survivor:Customer,duplicate:Customer,signature:unknown,reason:unknown,request:string){
   expectInput(db().isTransaction&&user.role==='owner','Owner access required.',403);
@@ -82,7 +87,13 @@ export function mergeNativeProfiles(user:Actor,survivor:Customer,duplicate:Custo
   expectInput(typeof reason==='string'&&reason.trim().length>=5&&reason.length<=255,'Enter a short Management Note.');
   const changed=db().prepare('UPDATE bookings SET customer_id=? WHERE customer_id=?').run(survivor.id,duplicate.id);
   expectInput(changed.changes===preview.refs.length,'The related bookings have changed.',409);
-  db().prepare('UPDATE customer_links SET active=0 WHERE customer=?').run(duplicate.id);
+  const link=db().prepare(`INSERT INTO customer_links(customer,company,active) VALUES(?,?,1)
+    ON CONFLICT(customer,company) DO UPDATE SET active=1 WHERE active=0`);
+  for(const addition of preview.additions){
+    expectInput(link.run(survivor.id,addition.company).changes===1,'Review the company links again.',409);
+    audit(user.id,'customer.link','customers/'+survivor.id,{company:addition.company,from:duplicate.id});
+  }
+  db().prepare('UPDATE customer_links SET active=0 WHERE customer=? AND active=1').run(duplicate.id);
   const save=db().prepare(`INSERT INTO customer_profiles VALUES(?,?,?,1,?,?) ON CONFLICT(customer) DO UPDATE SET
     data=excluded.data,revision=revision+1,archived=excluded.archived`);
   save.run(survivor.id,survivor.location,JSON.stringify(preview.values),0,survivor.created);
@@ -92,5 +103,5 @@ export function mergeNativeProfiles(user:Actor,survivor:Customer,duplicate:Custo
     VALUES(?,?,'customers',?,?,?,'merged',?)`).run('duplicate:'+request,signature as string,duplicate.id,duplicate.revision+1,user.id,
     JSON.stringify([String(survivor.id),reason.trim()]));
   for(const ref of preview.refs)audit(user.id,'booking.customer-merged',ref,{from:duplicate.id,to:survivor.id});
-  return [String(duplicate.id),reason.trim(),...preview.refs];
+  return [String(duplicate.id),reason.trim(),...preview.refs,...preview.additions.map(a=>String(a.name))];
 }

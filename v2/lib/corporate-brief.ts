@@ -31,7 +31,7 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
   const left=b.guests-state.seating.reduce((n,a)=>n+a.pax,0);
   if(left)seat.push('Unallocated '+left);
   const creator=db().prepare('SELECT name FROM auth_accounts WHERE id=?').get(origin.creator);
-  const paid=b.total>0&&b.payment==='fully_paid'&&b.paid===b.total&&!b.balance;
+  const paid=b.total>0&&b.payment==='fully_paid'&&b.paid>=b.total&&!b.balance;
   // The brief uses the release layout. A contracted amount is not evidence of
   // payment or an instruction to treat an operational limit as funded credit.
   const charge=finance.addOns.map(a=>({...a,gratuityPaid:paid?a.gratuityPaid:0,
@@ -46,7 +46,7 @@ export function corporateBrief(access:Access,ref:string):CorporateOperationsPdfC
     organiserName:details.customer.name,organiserEmail:details.customer.email,organiserPhone:details.customer.phone,
     outstandingAmount:b.balance/100,paymentStatus:b.payment.replaceAll('_',' '),seating:seat.join(' / '),
     showDate:b.date,showTime:b.time.slice(0,5),tableSummary:tables.map(t=>t.code).join(' + ')||'Floor assignment required',
-    ticketGratuityAmount:paid?finance.ticketGratuityPaid:0,ticketValue:finance.ticketValue,totalAmount:b.total/100,venue:venues[b.venue],
+    ticketGratuityAmount:paid?(state.reduction?b.gratuity/100:finance.ticketGratuityPaid):0,ticketValue:finance.ticketValue,totalAmount:b.total/100,venue:venues[b.venue],
   }};
 }
 export function briefFile(access:Access,ref:string,document:string){

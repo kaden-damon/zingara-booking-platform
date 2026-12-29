@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,todaySA,validDate,type Access} from './access';
 import {activeReceiptSql} from './receipt-evidence';
-import {assertStaff} from './staff';
+import {assertStaff,operationalProfile} from './staff';
 import {assertStaffAvailable} from './maintenance';
 import {assertBookingEditor} from './booking-locks';
 import {overrideDue} from './expired-order';
@@ -40,30 +40,33 @@ export function installReceipts(){
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export function assertCollection(actor:Actor,ref:string){
   assertStaff(actor,'bookings:manage');
-  assertStaff(actor,'bookings:reconcile');
+  const profile=operationalProfile(actor);
+  if(!profile)assertStaff(actor,'bookings:reconcile');
   if(actor.role==='owner')return;
   const row=db().prepare(`SELECT s.venue FROM bookings b JOIN shows s ON s.id=b.show_id
     WHERE b.ref=? AND b.imported=0 AND (b.source IN ('online','corporate-direct') OR (b.source='admin' AND b.payment IN ('deposit_paid','fully_paid')))`).get(ref);
   const venue=String(row?.venue??'');
   assertStaff(actor,'bookings:manage',venue);
-  assertStaff(actor,'bookings:reconcile',venue);
+  if(!profile)assertStaff(actor,'bookings:reconcile',venue);
+  return profile;
 }
 export function paymentRecord(actor:Actor,ref:string){
   owner(actor);
   return receiptLedger(ref);
 }
 export function collectionRecord(actor:Actor,ref:string){
-  assertCollection(actor,ref);
+  const profile=assertCollection(actor,ref);
   const record=receiptLedger(ref);
   if(actor.role==='owner')return record;
-  return {...record,correctable:null,manageable:false,corrections:[],
+  const entry=record.correctable;
+  return {...record,correctable:profile&&entry?{...entry,bank:'EFT · Receipt '+entry.id}:null,manageable:false,corrections:[],
     receipts:record.receipts.map(({id,amount,fee,status,received})=>({id,amount,fee,status,received,bank:null,note:null,recorded:null,actor:null}))};
 }
 function receiptLedger(ref:string){
   installReceipts();
   const b=db().prepare(`SELECT b.id,b.ref,b.show_id,b.guests,b.source,b.status,b.payment,b.total,b.paid,b.balance,b.archived,b.gratuity,
     json_extract(b.details,'$.bookingOrigin') origin,json_extract(b.details,'$.corporateRequestId') enquiry,
-    json_extract(b.details,'$.gratuityAcceptance') acceptance,
+    json_extract(b.details,'$.gratuityAcceptance') acceptance,json_type(b.details,'$.valueAllocation') IS NOT NULL allocated,
     (SELECT max(id) FROM events WHERE target=b.ref AND action LIKE 'booking.%') revision
     FROM bookings b WHERE ref=? AND imported=0 AND (source IN ('online','corporate-direct') OR (source='admin' AND payment IN ('deposit_paid','fully_paid')))`).get(ref);
   expectInput(b,'This payment record is unavailable.',404);
@@ -88,7 +91,7 @@ function receiptLedger(ref:string){
   const correctable=!displaced&&!corporate&&!unpaidOverride&&(b.status==='confirmed'||b.status==='checked_in')&&!b.archived&&
     active.length===count&&sum===b.paid&&Number(b.total)-Number(b.paid)===b.balance&&manual.length===1?
     {id:Number(manual[0].id),amount:Number(manual[0].amount),bank:String(manual[0].bank),status:String(manual[0].status)}:null;
-  const manageable=!displaced&&(b.source==='online'||b.source==='admin')&&!amendment?.depositDue&&!amendment?.retired.length&&!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
+  const manageable=!displaced&&!b.allocated&&(b.source==='online'||b.source==='admin')&&!amendment?.depositDue&&!amendment?.retired.length&&!amendment?.refundReview&&!b.archived&&b.status==='confirmed'&&db().prepare("SELECT count(*) n FROM tickets WHERE booking_id=? AND status='valid'").get(b.id)?.n===b.guests;
   const agreement=!corporate&&!b.archived&&b.origin==='customer_public'&&b.enquiry===null&&
     (b.status==='confirmed'||b.status==='checked_in')&&['deposit_paid','fully_paid'].includes(String(b.payment))&&
     !unpaidOverride&&Number(b.total)>0&&Number(b.paid)+Number(b.balance)===b.total&&sum===b.paid&&active.length===count&&
@@ -151,10 +154,12 @@ export function issueReinstatedTickets(actor:string,ref:string,receipt:number){
 }
 
 function eftEvidence(access:Access,input:Record<string,unknown>){
-  assertStaff(access.user,'bookings:reconcile');
+  const profile=operationalProfile(access.user);
+  if(!profile)assertStaff(access.user,'bookings:reconcile');
   const {ref,version,request,received,amount}=input;
   const bank=typeof input.bank==='string'?input.bank.trim():'';
-  const note=typeof input.note==='string'?input.note.trim():'';
+  expectInput(input.note===undefined||typeof input.note==='string','Check the evidence note.');
+  const note=input.note?.trim()||(profile?'Verified EFT recorded through authorised Box Office payment controls.':'');
   expectInput(typeof ref==='string'&&/^ZNG-(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(ref)&&typeof version==='string'&&
     typeof request==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(request),'Check the booking and try again.');
   expectInput(typeof received==='string'&&validDate(received)&&received<=todaySA(),'Choose a valid receipt date up to today.');
@@ -164,9 +169,9 @@ function eftEvidence(access:Access,input:Record<string,unknown>){
   const [whole,fraction='']=amount.split('.');
   const credit=Number(whole)*100+Number(fraction.padEnd(2,'0'));
   expectInput(credit>0,'Enter the amount received.');
-  expectInput(note.length>=3&&input.confirmed===true,'Enter the evidence note and confirm the EFT.');
-  const canonical=bank.toLowerCase(),fingerprint=hash([access.user.id,ref,version,credit,received,canonical,note]);
-  return {ref,version,request,received,bank,canonical,note,credit,fingerprint};
+  expectInput(note.length>=3&&(profile||input.confirmed===true),'Enter the evidence note and confirm the EFT.');
+  const canonical=bank.toLowerCase(),fingerprint=hash([access.user.id,ref,version,credit,received,canonical,note,...(profile?[profile]:[])]);
+  return {ref,version,request,received,bank,canonical,note,credit,fingerprint,profile};
 }
 
 function postEft(access:Access,entry:ReturnType<typeof eftEvidence>,
@@ -187,7 +192,7 @@ function postEft(access:Access,entry:ReturnType<typeof eftEvidence>,
     .run(receipt,request,fingerprint,access.user.id,received,bank,canonical,note);
   const status=corporate&&b.status==='pending_payment'&&!balance?'confirmed':b.status;
   store.prepare('UPDATE bookings SET paid=?,balance=?,payment=?,status=? WHERE id=?').run(paid,balance,payment,status,b.id);
-  audit(access.user.id,'booking.settled',ref,{receipt,paid:credit,fee:0,received,
+  audit(access.user.id,'booking.settled',ref,{receipt,paid:credit,fee:0,received,profile:entry.profile,
     before:{paid:b.paid,balance:b.balance,payment:b.payment,...(corporate?{status:b.status}:{})},
     after:{paid,balance,payment,...(corporate?{status}:{})}});
   if(corporate){
@@ -201,6 +206,7 @@ function postEft(access:Access,entry:ReturnType<typeof eftEvidence>,
       return {receipt,replay:false};
     }
     if(unpaidOverride&&credit>=unpaidOverride)issueReinstatedTickets(access.user.id,ref,receipt);
+    else if(verifyAmendment(Number(b.id)))verifyTicketBooking(ref,Number(b.show_id),{allowPendingAmendment:true});
     store.prepare("INSERT INTO outbox(booking_id,topic,payload) VALUES(?,'payment-received',?)")
       .run(b.id,JSON.stringify({ref,receipt,amount:credit}));
   }
@@ -237,7 +243,7 @@ export function recordEft(access:Access,input:Record<string,unknown>){
   const guard=()=>{
     access.checkFresh();
     assertStaffAvailable(access.user);
-    assertCollection(access.user,ref);
+    expectInput(assertCollection(access.user,ref)===entry.profile,'Booking authority changed.',403);
   };
   return atomic(()=>{
     installReceipts();
@@ -255,7 +261,8 @@ export function recordEft(access:Access,input:Record<string,unknown>){
 }
 
 export function correctEft(access:Access,body:Record<string,unknown>){
-  owner(access.user);
+  const profile=operationalProfile(access.user);
+  if(!profile)owner(access.user);
   const {ref,version,request,receipt,amount}=body;
   expectInput(typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&typeof version==='string'&&
     typeof request==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(request)&&
@@ -265,7 +272,12 @@ export function correctEft(access:Access,body:Record<string,unknown>){
     'Check the entry and the corrected EFT amount.');
   const [whole,fraction='']=amount.split('.');
   const updated=Number(whole)*100+Number(fraction.padEnd(2,'0'));
-  const fingerprint=hash([access.user.id,ref,version,receipt,updated]);
+  const guard=()=>{
+    access.checkFresh();
+    assertStaffAvailable(access.user);
+    expectInput(assertCollection(access.user,ref)===profile,'Booking authority changed.',403);
+  };
+  const fingerprint=hash([access.user.id,ref,version,receipt,updated,...(profile?[profile]:[])]);
   return atomic(()=>{
     installReceipts();
     const store=db();
@@ -274,12 +286,13 @@ export function correctEft(access:Access,body:Record<string,unknown>){
       expectInput(previous.fingerprint===fingerprint,'This request has already been used.',409);
       return {receipt,replay:true};
     }
-    const {booking:b,version:latest,correctable:entry}=paymentRecord(access.user,ref);
+    const {booking:b,version:latest,correctable:entry}=receiptLedger(ref);
     expectInput(latest===version&&entry&&entry.id===receipt,'The booking changed. Reload the payment record.',409);
     expectInput(updated<entry.amount,'Use a lower amount to correct an EFT. Record any additional payment separately.');
     const paid=Number(b.paid)-entry.amount+updated,balance=Number(b.total)-paid;
     const status=updated?'deposit_paid':'cancelled';
     expectInput(paid>0&&balance>0,'Review the payment evidence.',409);
+    assertBookingEditor(access.user,ref,Number(b.id));
     verifyTicketBooking(ref,Number(b.show_id));
     const changed=store.prepare('UPDATE receipts SET amount=?,status=? WHERE booking_id=? AND id=? AND amount=? AND fee=0')
       .run(updated,status,b.id,receipt,entry.amount);
@@ -288,9 +301,9 @@ export function correctEft(access:Access,body:Record<string,unknown>){
       VALUES(?,?,?,?,?,?,?,?,?)`).run(receipt,b.id,access.user.id,request,fingerprint,entry.amount,updated,entry.status,status);
     store.prepare("UPDATE bookings SET paid=?,balance=?,payment='deposit_paid' WHERE id=?").run(paid,balance,b.id);
     verifyTicketBooking(ref,Number(b.show_id));
-    audit(access.user.id,'booking.manual-payment-corrected',ref,{receipt,refund:0,barCredit:0,
+    audit(access.user.id,'booking.manual-payment-corrected',ref,{receipt,profile,refund:0,barCredit:0,
       before:{amount:entry.amount,paid:b.paid,balance:b.balance,payment:b.payment},
       after:{amount:updated,paid,balance,payment:'deposit_paid'}});
     return {receipt,replay:false};
-  },access.checkFresh);
+  },guard);
 }

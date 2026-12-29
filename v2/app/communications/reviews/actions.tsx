@@ -1,12 +1,33 @@
 'use client';
 import {useState,useTransition,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
-import {Bell} from 'lucide-react';
+import {Bell,Share2} from 'lucide-react';
 import Link from 'next/link';
 import s from '../../desk.module.css';
 
+export function ShareReview({id}:{id:string}){
+  const [notice,setNotice]=useState('');
+  async function share(){
+    setNotice('');
+    const url=new URL('/communications/reviews',location.origin);
+    url.searchParams.set('id',id);
+    const native=typeof navigator.share==='function';
+    try{
+      if(native)await navigator.share({title:'Zingara Review',url:url.href});
+      else await navigator.clipboard.writeText(url.href);
+      setNotice(native?'Shared':'Link copied');
+    }catch(error){
+      if(!(error instanceof DOMException&&error.name==='AbortError'))setNotice(native?'Share failed':'Copy failed');
+    }
+  }
+  return <>
+    {notice&&<small role="status">{notice}</small>}
+    <button type="button" className="secondary" onClick={share} title="Share staff link" aria-label="Share review"><Share2 size={15} aria-hidden/></button>
+  </>;
+}
+
 type Input=Record<string,unknown>;
-function useReview(){
+export function useReview(target:'reviews'|'feedback'='reviews'){
   const router=useRouter();
   const [saving,setSaving]=useState(false),[refreshing,transition]=useTransition();
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[url,setUrl]=useState('');
@@ -14,12 +35,12 @@ function useReview(){
     if(saving||refreshing)return;
     setSaving(true);setNotice('');setError('');setUrl('');
     try{
-      const response=await fetch('/api/communications/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const response=await fetch('/api/communications/'+target,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       if([401,403].includes(response.status)){setError('reauth');return}
       const data=await response.json();
       if(!response.ok){setError(data.error);return}
       if(body.action==='link')setUrl('/communications/reviews/guest?invitation='+data.invitation);
-      else if(body.action!=='submit')setNotice(data.invitation?'Invitation filed':'Saved');
+      else if(body.action!=='submit')setNotice(body.action==='preview'?'Preview filed':body.action==='reply'?'Reply filed':data.invitation?'Invitation filed':'Saved');
       transition(()=>router.refresh());
       return true;
     }catch{setError('Could not confirm the saved record. Refresh before retrying.')}

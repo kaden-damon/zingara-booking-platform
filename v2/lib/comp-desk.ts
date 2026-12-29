@@ -13,7 +13,8 @@ import {db} from './db';
 import {expectInput,todaySA} from './access';
 import {requiresFullPayment,settings} from './availability';
 import {activeClaim} from './checkout-holds';
-import {staffVenues,assertStaff} from './staff';
+import {canOverrideTwoSeaterLimit} from '@/lib/twoSeaterOverrideServer';
+import {staffVenues,assertStaff,canStaff,operationalProfile,staffAuthority} from './staff';
 import {calendarRevisionSql,effectivePricingSql} from './calendar-public';
 import {zones,type Actor,type Show,type Zone} from './common';
 import {compAllocationHistory,verifyComplimentary} from './comp-proof';
@@ -28,7 +29,10 @@ export function compShow(user:Actor,id:number,exclude=0){
   assertStaff(user,'bookings:manage',show.venue);
   const fullOnly=requiresFullPayment(show.date,normalizeShowCustomPricing(JSON.parse(pricing)));
   const policy=getInternalShowBookingDecision({status:show.status,hasActiveBuyout:!!show.buyout});
-  const eligible=policy.allowed&&!policy.requiresManagementApproval&&!show.buyout&&
+  const directSave=!!operationalProfile(user,show.venue);
+  const pairOverride=canOverrideTwoSeaterLimit(staffAuthority(user)?.role??null);
+  const restricted=policy.requiresManagementApproval;
+  const eligible=policy.allowed&&!show.buyout&&(!restricted||directSave||canStaff(user,'bookings:reconcile',show.venue))&&
     Date.parse(show.date+'T'+show.time+'+02:00')>Date.now();
   const config=settings();
   const current=activeClaim(Date.now());
@@ -48,7 +52,8 @@ export function compShow(user:Actor,id:number,exclude=0){
       zoneId:zone,tables:[],baseCapacity:getConfiguredZoneMaxSeats(config,z)}).baseSellableRemaining:0;
     return {zone,min:minGuests,max:Math.min(maxGuests,corporatePartySizeThreshold-1),remaining:stock};
   });
-  return {...show,version:digest(show),eligible:eligible&&!unknown,fullOnly,twoLimit,remaining,sections};
+  return {...show,version:digest(show),eligible:eligible&&!unknown,fullOnly,twoLimit,remaining,sections,
+    restricted,directSave,pairOverride};
 }
 
 export function compDesk(user:Actor,show?:number){

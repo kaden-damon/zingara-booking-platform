@@ -102,19 +102,19 @@ function current(booking:number,change?:number,previous?:BookingAddon[]){
       ORDER BY e.id LIMIT 1`).get(booking,order.ref,row.source,row.source,row.source==='corporate-direct'?details.corporatePaymentBasis??null:null,row.source);
   // An amended obligation can be covered by earlier, still partial receipts.
   // Require the exact signed revision that cleared the outstanding amount.
-  if(!evidence&&row.source==='corporate-direct'&&details.operationalFinancialAgreement){
+  if(!evidence&&row.source==='corporate-direct'&&(details.operationalFinancialAgreement||details.valueAllocation)){
     try{verifyCorporateBooking(booking)}catch(error){
       if(error instanceof RequestError)return;
       throw error;
     }
     evidence=db().prepare(`SELECT e.id,json_extract(e.data,'$.atVenue') venue,json_extract(e.data,'$.show') show
       FROM events e JOIN corporate_actions a ON a.booking=? AND a.actor=e.actor
-        AND a.action='amend' AND a.proof=json_extract(e.data,'$.proof')
-      JOIN bookings b ON b.id=a.booking AND b.balance=0 AND b.paid=b.total AND b.payment='fully_paid'
-      WHERE e.target=? AND e.action='booking.corporate-amend' AND b.show_id=json_extract(e.data,'$.show')
+        AND a.action IN ('amend','reduce') AND a.proof=json_extract(e.data,'$.proof')
+      JOIN bookings b ON b.id=a.booking AND b.balance=0 AND b.paid>=b.total AND b.payment='fully_paid'
+      WHERE e.target=? AND e.action='booking.corporate-'||a.action AND b.show_id=json_extract(e.data,'$.show')
         AND json_extract(e.data,'$.before.balance')>0 AND json_extract(e.data,'$.after.balance')=0
-        AND json_extract(e.data,'$.after.paid')=b.paid AND json_extract(a.state,'$.total')=b.paid
-        AND json_extract(a.state,'$.revisedComponents') IS NOT NULL ORDER BY e.id LIMIT 1`).get(booking,order.ref);
+        AND json_extract(e.data,'$.after.paid')=b.paid AND json_extract(a.state,'$.total')<=b.paid
+        AND (json_extract(a.state,'$.revisedComponents') IS NOT NULL OR json_extract(a.state,'$.reduction.request')=a.request) ORDER BY e.id LIMIT 1`).get(booking,order.ref);
   }
   if(!evidence)return;
   let {show,venue}=evidence;

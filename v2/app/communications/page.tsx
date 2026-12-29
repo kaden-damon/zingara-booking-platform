@@ -26,8 +26,9 @@ function Message({text,kind}:{text:string;kind:string}){
     const link=privateMessageLink(kind,line);
     if(link)return kind==='balance-link'?<a className={s.link} key={i} href={link.href}>{link.label}</a>:
       <Link key={i} className={s.link} prefetch={false} href={link.href}>{link.label} ↗</Link>;
-    const action=kind!=='review-reply'&&kind!=='custom-message'&&line.match(/^(.*?): (http:\/\/localhost:4270\/book\?[A-Za-z0-9_=&%-]+)$/);
-    return <div key={i}>{action?<Link className={s.link} prefetch={false} href={action[2].slice(origin.length)}>{action[1]} ↗</Link>:kind==='custom-message'||kind==='review-reply'?line||<br/>:venueCopy(line)||<br/>}</div>
+    const plain=['booking-feedback-reply','review-reply','custom-message'].includes(kind);
+    const action=!plain&&line.match(/^(.*?): (http:\/\/localhost:4270\/book\?[A-Za-z0-9_=&%-]+)$/);
+    return <div key={i}>{action?<Link className={s.link} prefetch={false} href={action[2].slice(origin.length)}>{action[1]} ↗</Link>:plain?line||<br/>:venueCopy(line)||<br/>}</div>
   })}</div>
 }
 export default async function Communications({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
@@ -65,7 +66,8 @@ export default async function Communications({searchParams}:{searchParams:Promis
   const schedule=manager?schedulePreview(user):null;
   const kind=String(rows.find(row=>String(row.id)===filter.id)?.topic);
   const message=body&&<>
-    <p className={s.sub}>From {venueCopy(body.from.name)} &lt;{body.from.address}&gt;<br/>To {body.to}</p>
+    <p className={s.sub}>From {venueCopy(body.from.name)} &lt;{body.from.address}&gt;<br/>To {body.to}
+      {'replyTo' in body&&typeof body.replyTo==='string'&&<><br/>Reply to {body.replyTo}</>}</p>
     <div className={c.content}><Message text={body.message} kind={kind}/></div>
   </>;
   return <div className={s.wrap}>

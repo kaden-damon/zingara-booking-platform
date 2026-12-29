@@ -349,3 +349,30 @@ test('optional gratuity evidence binds the current total and actor, without crea
   const history=bookingActivity(access.user,ref)!.activity.filter(e=>e.action==='booking.gratuity-recorded');
   assert.deepEqual(history.map(e=>[e.actor,e.financial?.agreed]),[[staff.user.id,0],[access.user.id,1]]);
 });
+
+test('saved-option checkout requires current manual authority even on resend and replay, and never accepts a supplied amount',()=>{
+  const {ref}=order();
+  grant('box-office-manager');
+  const panel=linkPanel(access.user,ref)!;
+  const input={ref,revision:panel.revision,action:'create-manual',request:randomUUID()};
+  assert.equal(panel.manual,165000);
+  assert.equal(linkPanel(staff.user,ref)?.manual,0);
+  assert.throws(()=>actOnLink(staff,input),{status:403});
+  assert.throws(()=>actOnLink(access,{...input,amount:1}),{status:400});
+  grant('super-admin');
+  const {id}=actOnLink(staff,input);
+  assert.equal(actOnLink(staff,input).replay,true);
+  const send={ref,action:'send',request:randomUUID(),id};
+  assert.equal(actOnLink(staff,send).replay,false);
+  grant('box-office-manager');
+  assert.throws(()=>actOnLink(staff,input),{status:403});
+  assert.throws(()=>actOnLink(staff,send),{status:403});
+  assert.throws(()=>actOnLink(staff,{...send,request:randomUUID()}),{status:403});
+  assert.throws(()=>actOnLink(staff,{ref,id,action:'pay',request:randomUUID()}),{status:404});
+  assert.equal(linkPanel(access.user,ref)?.items[0].amount,165000);
+  assert.equal(actOnLink(access,{ref,id,action:'pay',request:randomUUID()}).replay,false);
+  const last=paymentRecord(access.user,ref).receipts.at(-1)!;
+  assert.equal(last.amount,165000);
+  assert.equal(last.fee,1000);
+  assert.equal(linkPanel(access.user,ref)?.items[0].status,'used');
+});

@@ -1,5 +1,5 @@
 import {AuthError,staffRequestAccess} from '../../../../lib/auth';
-import {assertStaff} from '../../../../lib/staff';
+import {assertStaff,operationalProfile} from '../../../../lib/staff';
 import {expectInput,RequestError} from '../../../../lib/access';
 import {amendGuests} from '../../../../lib/amend';
 import {BookingLockError} from '../../../../lib/booking-locks';
@@ -12,7 +12,7 @@ export async function POST(request:Request){
     const access=await staffRequestAccess(request);
     if(access instanceof Response)return access;
     if(!access)return reply({error:'Sign in again to change guest numbers.'},401);
-    assertStaff(access.user,'bookings:reconcile');
+    if(!operationalProfile(access.user))assertStaff(access.user,'bookings:reconcile');
     expectInput(request.headers.get('content-type')?.split(';')[0]==='application/json','Invalid request.',415);
     const bytes=await boundedBytes(request,8192);
     let input;

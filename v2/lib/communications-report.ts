@@ -20,11 +20,15 @@ export function reviewList(user:Actor,query:URLSearchParams){
   const parsed=parseReviewAdminFilters(query);
   expectInput(parsed.value,'Choose valid review filters.');
   const {venue,contact,privacy,rating,reply}=parsed.value;
-  const status=query.get('status')||'needs_review';
+  // A shared staff link has only a record ID. The scoped lookup must survive a
+  // moderation change, pagination and return through sign-in.
+  const target=query.size===1?query.get('id'):null;
+  const status=query.get('status')||(target?'all':'needs_review');
   expectInput(['needs_review','published','not_published','all'].includes(status),'Choose a review status.');
   expectInput(venue==='all'||venues.includes(venue),'Venue unavailable.',403);
   const where=['i.venue IN ('+marks(venues)+')'];
   const args:(string|number)[]=[...venues];
+  if(target){where.push('i.id=?');args.push(target)}
   if(venue!=='all'){where.push('i.venue=?');args.push(venue)}
   if(status!=='all'){where.push('r.status=?');args.push(status)}
   if(rating){where.push("json_extract(r.content,'$.rating')=?");args.push(rating)}
@@ -43,6 +47,7 @@ export function reviewList(user:Actor,query:URLSearchParams){
   const pages=Math.max(1,Math.ceil(count/20)),page=Math.min(pages,Math.max(1,Math.trunc(Number(query.get('page'))||1)));
   const rows=db().prepare(reviewSelect+clause+' ORDER BY r.submitted DESC,i.id LIMIT 20 OFFSET ?').all(...args,(page-1)*20) as unknown as Review[];
   const item=rows.find(row=>row.id===query.get('id'));
+  if(target)expectInput(item,'Review unavailable.',404);
   const replies=item?db().prepare(`SELECT p.signed,p.sent,json_extract(d.body,'$.message') message FROM review_replies p
     JOIN message_deliveries d ON p.delivery=d.outbox_id WHERE p.review=? ORDER BY p.delivery DESC`).all(item.id):[];
   const history=item?db().prepare("SELECT action,created,actor FROM events WHERE target=? AND action LIKE 'review.%' ORDER BY id DESC").all(item.id):[];

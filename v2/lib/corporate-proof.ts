@@ -10,6 +10,7 @@ import type {CorporatePreference} from './corporate-request';
 import type {Venue,Zone} from './common';
 import {db} from './db';
 import {verifyCorporatePromo} from './promotions';
+import {zeroCorporateAllocation} from './guest-allocations';
 import {expectInput} from './access';
 
 export const changed='The Corporate record changed. Reopen it before continuing.';
@@ -17,6 +18,7 @@ export const digest=(input:unknown)=>createHash('sha256').update(JSON.stringify(
 export const exists=(name:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
 export type Split={zoneId:Zone;pax:number};
 export type Terms={
+  reduction?:import('./direct-reduction').DirectReduction;
   revisedComponents?:string;
   issuedTickets?:{count:number;proof:string};
   promotion?:{promoCodeId:string;code:string;revision:number;subtotalAmount:number;discountAmount:number};
@@ -115,13 +117,29 @@ export function contract(id:number){
       details.pricingProvenance.paymentMethod===(b.total?'isolated':'platform')&&details.pricingProvenance.source===(state.distribution?.staffPrice?.source??'standard-zone'))&&details.customer?.name&&
     !!state.buyout===(details.commercialModel==='fixed-buyout-package')&&b.guests===state.guests&&
     b.zone===(state.seating[0]?.zoneId??null)&&JSON.stringify(state.seating)===b.entitlements&&
-    state.ticket+b.addons===b.subtotal&&b.discount===state.discount&&b.gratuity===state.gratuity&&
+    state.ticket+b.addons+(state.reduction?state.reduction.barCredit+state.reduction.refundReview+state.reduction.forfeited:0)===b.subtotal&&b.discount===state.discount&&b.gratuity===state.gratuity&&
     JSON.stringify(details.addons)===JSON.stringify(state.extras)&&
     b.addons===state.extras.reduce((sum,a)=>sum+Math.round(a.price*100),0)&&
     [b.guests,b.total,b.paid,b.balance,b.subtotal,b.discount,b.gratuity,b.addons].every(n=>Number.isSafeInteger(n)&&n>=0)&&
-    b.total===state.total&&(b.total>0||!!state.promotion&&state.checkout?.payment===0&&state.discount===b.subtotal)&&b.subtotal-b.discount+b.gratuity===b.total&&b.paid+b.balance===b.total,changed,409);
+    b.total===state.total&&(b.total>0||!!state.promotion&&state.checkout?.payment===0&&state.discount===b.subtotal)&&b.subtotal-b.discount+b.gratuity===b.total&&
+    b.balance===Math.max(0,b.total-b.paid)&&(b.paid<=b.total||!!state.revisedComponents),changed,409);
   expectInput((state.basis==='online')===!!state.checkout&&(!state.checkout||
     !!state.distribution&&!state.buyout&&!state.released&&!origin.quote&&!origin.enquiry&&!origin.corporatePaymentExpiredAt),changed,409);
+  if(state.reduction){
+    const {allocation:a,live,retired,request,barCredit,forfeited,refundReview}=state.reduction;
+    const money=(v:number)=>Math.round(v*100);
+    expectInput(!state.buyout&&!state.distribution&&!state.revisedComponents&&!state.issuedTickets&&!origin.quote&&
+      details.guestAmendment===request&&digest(a)===digest(details.valueAllocation??null)&&a.policyApplied&&
+      a.guestCount===b.guests&&a.bookingKind==='corporate'&&money(a.totalRetainedValue)===b.total&&
+      money(a.ticketAmount)===state.ticket-state.discount&&money(a.ticketGratuityAmount)===state.gratuity&&
+      money(a.refundReviewAmount)===refundReview&&money(a.forfeitedAmount)+money(a.gratuityForfeitedAmount)===forfeited&&
+      money(a.otherAmount)+money(a.barTabAmount)===b.addons+barCredit,changed,409);
+    const tickets=db().prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(b.id);
+    expectInput(digest(tickets.filter(t=>t.status==='cancelled').map(t=>t.id))===digest(retired)&&
+      (!live.length||live.length===b.guests&&digest(tickets.filter(t=>t.status!=='cancelled').map(t=>t.id))===digest(live))&&
+      (!retired.length||!db().prepare('SELECT 1 FROM admissions WHERE ticket IN (SELECT value FROM json_each(?))')
+        .get(JSON.stringify(retired))),changed,409);
+  }else expectInput(!details.valueAllocation&&!details.guestAmendment,changed,409);
   if(state.issuedTickets){
     const {count,proof}=state.issuedTickets;
     expectInput(state.revisedComponents&&!state.buyout&&!state.distribution&&!origin.quote&&
@@ -179,8 +197,8 @@ function initialCheckout(b:NativeBooking,state:Terms){
     (payment>0||payment===0&&b.total===0)&&payment<=b.total&&fee===Math.round(calculatePayFastTransactionAmounts(payment/100).transactionFeeAmount*100)&&
     (option==='full'?payment===b.total:option==='deposit'&&fullOnly===false&&!b.date.endsWith('-12-31')&&
       payment===Math.round(state.distribution!.pricing.depositAmount*100)),changed,409);
-  if(!payment)expectInput(!fullOnly&&!b.date.endsWith('-12-31')&&!!state.promotion&&(state.extras.length>0||!!state.distribution?.staffPrice?.table)&&
-    state.distribution?.allocations.length===1&&state.distribution.allocations[0].paidPax===b.guests&&
+  if(!payment)expectInput(!fullOnly&&!b.date.endsWith('-12-31')&&!!state.promotion&&state.distribution&&
+    zeroCorporateAllocation(state.distribution,b.guests,state.ticket,b.addons,state.extras.length)&&
     !db().prepare('SELECT 1 FROM checkout_holds WHERE booking_id=? UNION ALL SELECT 1 FROM checkout_decisions WHERE booking_id=?')
       .get(b.id,b.id),changed,409);
   const rows=payment?db().prepare(`SELECT a.request,a.proof,r.id,e.data,d.transaction_id,d.decided
@@ -306,7 +324,8 @@ export function cancelledDirect(saved:ReturnType<typeof contract>){
     event.after==='cancelled'&&event.tickets===tickets.total&&tickets.withdrawn===tickets.total&&tickets.total===(b.balance&&!state.issuedTickets?0:b.guests)&&
     policy.bookingKind==='corporate'&&policy.cutoffDays===7&&policy.automaticRefundEligible===false&&
     Math.round(policy.paidAmount*100)===b.paid&&event.refundable===Math.round(policy.refundableAmount*100)&&
-    event.forfeited===Math.round(policy.forfeitedAmount*100)&&event.refundable+event.forfeited===b.paid&&
+    event.forfeited===Math.round(policy.forfeitedAmount*100)&&event.refundable+event.forfeited===Math.min(b.total,b.paid)&&
+    (event.unallocated??0)===Math.max(0,b.paid-b.total)&&Math.round((policy.unallocatedAmount??0)*100)===(event.unallocated??0)&&
     !store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(b.id)&&
     !(exists('floor_contract_claims')&&store.prepare('SELECT 1 FROM floor_contract_claims WHERE booking_id=?').get(b.id))&&
     !(exists('admissions')&&store.prepare('SELECT 1 FROM admissions WHERE booking_id=?').get(b.id)),changed,409);
@@ -347,8 +366,8 @@ function verifyActive(saved:ReturnType<typeof contract>){
     JOIN json_each(c.origin,'$.review') r WHERE x.show_id=? AND x.status IN ('pending_payment','confirmed','checked_in')
       AND json_extract(x.details,'$.commercialModel')='fixed-buyout-package' AND json_extract(r.value,'$.ref')=?`).get(b.show_id,b.ref);
   expectInput(!state.released&&(!!b.buyout===!!state.buyout||underReview)&&state.entitlement>=0&&state.entitlement<=b.guests,changed,409);
-  settlement(b,false,!!state.revisedComponents,false,state);
+  settlement(b,false,!!state.revisedComponents||!!state.reduction,false,state);
   verifyInvoiceReceipt(saved);
-  return {buyout:!!state.buyout,zeroPromo:b.total===0&&state.checkout?.payment===0&&!!state.promotion,ticketCount:state.buyout?state.entitlement:b.guests,
+  return {reduced:!!state.reduction,buyout:!!state.buyout,zeroPromo:b.total===0&&state.checkout?.payment===0&&!!state.promotion,ticketCount:state.buyout?state.entitlement:b.guests,
     customer:String(details.attendingGuestName||details.customer.name),actor:origin.actor};
 }

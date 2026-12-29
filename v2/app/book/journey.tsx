@@ -110,6 +110,7 @@ function Bill({summary:b,paid=false,amendment,paymentRequired}:{summary:Summary;
     {b.total>0&&<><div><dt>{paid ? 'Paid towards booking' : b.fullOnly ? 'Full payment' : 'Deposit'}</dt><dd>{money(b.payment)}</dd></div>
     <div><dt>Transaction fee</dt><dd>{money(b.fee)}</dd></div>
     <div><dt>Balance due</dt><dd>{money(b.balance)}</dd></div>
+    {paid&&b.payment>b.total&&<div><dt>Unallocated payment</dt><dd>{money(b.payment-b.total)}</dd></div>}
     {!!amendment?.depositDue&&<div><dt>Deposit due</dt><dd>{money(amendment.depositDue)}</dd></div>}
     {!!paymentRequired&&!b.fullOnly&&<div><dt>Deposit due</dt><dd>{money(paymentRequired)}</dd></div>}
     <div><dt>{paid ? 'Amount charged' : 'Pay now'}</dt><dd>{money(b.payment+b.fee)}</dd></div></>}
@@ -377,7 +378,7 @@ function SalesClock({observed,opensAt}:{observed:number;opensAt:string|null}) {
 
 export function Journey({demo,info,initial,scope,brands,agreement,maintenance,funnelVersion=null}:{demo:boolean;maintenance:ReturnType<typeof publicMaintenance>;info:GuestInfo;initial:Venue|null;scope:string;brands:ReactNode;agreement:ReactNode;funnelVersion?:number|null}) {
   const router = useRouter();
-  const funnel=useBookingFunnel(funnelVersion,initial);
+  const {send:funnel,checkout}=useBookingFunnel(funnelVersion,initial);
   const [step,setStep] = useState(0);
   const [draft,set] = useState<GuestDraft>({
     showId:0, venue:initial??'cape-town', zone:'', guests:2, kind:'booking', first:'', last:'', email:'', phone:'',
@@ -510,7 +511,8 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
       return;
     }
     try {
-      const result = await post<GuestOrder&{duplicate?:boolean}>({action:'place',draft,key:key.current,scope,version:quote?.version,accepted});
+      const result = await post<GuestOrder&{duplicate?:boolean}>({action:'place',draft,key:key.current,scope,version:quote?.version,accepted,
+        website:draft.kind==='booking'&&quote?.summary.payment?checkout():undefined});
       if(draft.secret&&result.duplicate){
         if(sessionStorage.getItem(pending)===key.current)sessionStorage.removeItem(pending);
         setDuplicate(result.ref);

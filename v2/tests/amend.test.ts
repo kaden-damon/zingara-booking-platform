@@ -19,11 +19,14 @@ import {placeGuest,reviewGuest,ownOrder,renameTicket,ticketPass} from '../lib/gu
 import {ticketDocumentRequest,type GuestDraft} from '../lib/guest-types';
 import {ticketDocument} from '../lib/guest-documents';
 import {processAdmission,verifyTicketBooking} from '../lib/admission';
-import {recordEft,paymentRecord} from '../lib/payments';
+import {recordEft,paymentRecord,collectionRecord,correctEft} from '../lib/payments';
 import {linkPanel,actOnLink,ownBalance} from '../lib/balance-links';
 import {manageBooking} from '../lib/management';
 import {changeBookingLock,BookingLockError} from '../lib/booking-locks';
-import {changeStaff} from '../lib/staff';
+import {changeStaff,operationalProfile} from '../lib/staff';
+import {lookup} from '../lib/register';
+import {bookingOperationalStaffIds} from '@/lib/bookingOperationalAuthority';
+import {reductionReviews,refundEvidence} from '../lib/refund-review';
 import {amendGuests,checkStandardCapacity,type AmendmentPreview} from '../lib/amend';
 import {verifyAmendment} from '../lib/amend-proof';
 import {financialReport,readPayments} from '../lib/calendar-financial';
@@ -643,4 +646,230 @@ test('equal-value dietary substitution holds only new orders, blocks late increa
   const next=changeExtras(owner,{...lock,action:'read'}) as ExtrasView;
   t.mock.timers.tick(1);
   assert.throws(()=>changeExtras(owner,{...command,...lock,request:randomUUID(),revision:next.revision}),/72 hours/);
+});
+
+// Bind only this in-memory database. The login and venue assignment are
+// fictional. The ten identifiers come from the release's immutable allowlist.
+function namedFixture(source:ReturnType<typeof setup>,profile:string,venue='cape-town'){
+  const {ref,editor,lockId,current}=source;
+  const target='native-'+source.show;
+  const staff:Access={...owner,user:{id:target,name:'Fictional Box Office',role:'reviewer'}};
+  store.prepare("INSERT INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES(?,?,'reviewer','test','unused','paired')")
+    .run(target,staff.user.name);
+  changeStaff(owner,{target,version:1,revision:0,role:'box-office',venues:[venue]});
+  assert.equal(operationalProfile(staff.user),undefined);
+  assert.throws(()=>collectionRecord(staff.user,ref),{status:403});
+  changeBookingLock(owner,{action:'release',editor,lockId,ref});
+  store.prepare("DELETE FROM staff_profile_bindings WHERE profile=?").run(profile);
+  store.prepare("INSERT INTO staff_profile_bindings VALUES(?,?,1,1,1)").run(target,profile);
+  const lease={editor,ref,lockId:changeBookingLock(staff,{action:'acquire',ref,editor}).lock!.id};
+  const change=(guests:number,disposition='review-refund')=>{
+    const previous=Number(current().guests);
+    const preview={...lease,action:'preview',previous,guests,...guests<previous?{disposition}:{}};
+    const result=amendGuests(staff,preview) as AmendmentPreview;
+    return {preview,result,save:{...preview,action:'save',revision:result.revision,request:randomUUID()}};
+  };
+  const extras=(quantities:Record<string,number>)=>{
+    const input={...lease,guests:Number(current().guests)};
+    const view=changeExtras(staff,{...input,action:'read'}) as ExtrasView;
+    assert.equal(view.canPrice,true);
+    return {...input,action:'save',request:randomUUID(),revision:view.revision,quantities};
+  };
+  return {staff,lease,target,change,extras};
+}
+
+test('each bound profile saves a scoped adjustment directly, without inheriting Accounts or acting after revocation',()=>{
+  for(const profile of bookingOperationalStaffIds){
+    const source=setup();
+    const {staff,change,target}=namedFixture(source,profile);
+    const {ref}=source;
+    assert.equal(operationalProfile(staff.user,'johannesburg'),undefined);
+    assert.equal(operationalProfile(staff.user,'cape-town'),profile);
+    assert.throws(()=>paymentRecord(staff.user,ref),{status:403});
+    assert.throws(()=>reductionReviews(staff.user),{status:403});
+    const {preview,save}=change(2);
+    assert.throws(()=>amendGuests(staff,{...preview,profile}),{status:400});
+    assert.equal(amendGuests(staff,save).replay,false);
+    assert.equal(lookup(ref,staff.user)?.booking.amendable,1);
+    assert.equal(lookup(ref,owner.user)?.booking.amendable,0);
+    const audit=store.prepare("SELECT actor,data FROM events WHERE target=? AND action='booking.guests-amended'").get(ref)!;
+    assert.equal(audit.actor,target);
+    assert.equal(JSON.parse(String(audit.data)).profile,profile);
+    assert.equal(JSON.parse(String(audit.data)).reason,'');
+    changeStaff(owner,{target,role:'box-office',venues:['johannesburg'],version:1,revision:1});
+    assert.equal(operationalProfile(staff.user),undefined);
+    assert.throws(()=>amendGuests(staff,save),{status:403});
+    assert.throws(()=>collectionRecord(staff.user,ref),{status:403});
+  }
+});
+
+test('retained receipts survive a second reduction, notes, increase, reinstated deposit, rollback and admission',()=>{
+  const source=setup(5);
+  const {ref,id,current,receipts,tickets,inspect,actor}=source;
+  const {staff,change,extras}=namedFixture(source,bookingOperationalStaffIds[0]);
+  const original=receipts(),ids=tickets().map(t=>t.id);
+  const first=change(4);
+  assert.equal(first.result.refundReview,55000);
+  amendGuests(staff,first.save);
+  const firstReview=reductionReviews(owner.user,ref)[0];
+  const approval={action:'review-reduction',ref,version:firstReview.version,request:randomUUID(),note:'Evidence inspected'};
+  manageBooking(owner,approval,true);
+  const second=change(3);
+  assert.equal(second.result.refundReview,55000);
+  assert.equal(second.result.released,125000);
+  amendGuests(staff,second.save);
+  assert.throws(()=>manageBooking(owner,{...approval,request:randomUUID(),version:firstReview.version+1},true),{status:409});
+  const latest=reductionReviews(owner.user,ref)[0];
+  assert.equal(latest.count,1);
+  assert.equal(latest.notes[0].amendment,firstReview.amendment);
+  assert.equal(latest.notes[0].note,approval.note);
+  assert.deepEqual(verifyAmendment(id)?.retired,ids.slice(3));
+  const before=change(5);
+  const add=extras({'dietary-vegan':1});
+  assert.deepEqual(changeExtras(staff,add),{ref,replay:false});
+  assert.throws(()=>amendGuests(staff,before.save),{status:409});
+  const increase=change(5);
+  const prior=[current(),tickets(),receipts()];
+  let calls=0;
+  assert.throws(()=>amendGuests({...staff,checkFresh(){if(++calls===3)throw Error('revoked')}},increase.save),/revoked/);
+  assert.deepEqual([current(),tickets(),receipts()],prior);
+  assert.equal(amendGuests(staff,increase.save).replay,false);
+  assert.equal(amendGuests(staff,increase.save).replay,true);
+  assert.deepEqual(receipts(),original);
+  assert.equal(verifyAmendment(id)?.depositDue,55000);
+  assert.equal(verifyAmendment(id)?.refundReview,55000);
+  assert.equal(refundEvidence(owner,ref).review,55000);
+  assert.throws(()=>inspect(),/deposit/);
+  const panel=linkPanel(staff.user,ref)!;
+  assert.equal(panel.deposit,55000);
+  const link=actOnLink(staff,{action:'create-deposit',ref,revision:panel.revision,request:randomUUID()});
+  const buyer={...other,user:{...other.user,id:actor}};
+  const payment={ref,action:'pay',id:link.id,request:randomUUID()};
+  assert.equal(ownBalance(buyer.user,link.id)?.amount,55000);
+  assert.equal(actOnLink(buyer,payment).replay,false);
+  assert.equal(actOnLink(buyer,payment).replay,true);
+  assert.equal(inspect().balance,350000);
+  assert.deepEqual(verifyAmendment(id)?.retired,ids.slice(3));
+  assert.equal(ownOrder(actor,ref).tickets.filter(t=>t.issued).length,5);
+  assert.equal(reductionReviews(owner.user,ref)[0].notes.length,1);
+  assert.deepEqual(receipts().map(r=>[r.amount,r.fee]),[[275000,1000],[55000,1000]]);
+  assert.equal(financialReport(owner,{search:ref}).report.revenue.ticketSubtotal,6250);
+  const history=JSON.parse(String(current().details)).valueAllocationHistory;
+  assert.deepEqual(history.map((h:{guestCount:number})=>h.guestCount),[4,3]);
+  store.prepare("UPDATE bookings SET details=json_set(details,'$.valueAllocationHistory[0].refundReviewAmount',0) WHERE id=?").run(id);
+  assert.throws(()=>verifyAmendment(id),{status:409});
+});
+
+test('bound staff record and correct exactly one manual receipt without refund, accounting access or secret evidence',()=>{
+  const source=setup(3),{ref,receipts,current,inspect}=source;
+  const {staff,lease,target}=namedFixture(source,bookingOperationalStaffIds[1]);
+  changeBookingLock(staff,{action:'release',...lease});
+  const record=()=>collectionRecord(staff.user,ref);
+  const payment={ref,amount:'99.99',version:record().version,received:'2025-01-01',bank:randomUUID(),request:randomUUID()};
+  const initial=receipts();
+  assert.throws(()=>recordEft(staff,{...payment,bank:''}),{status:400});
+  const saved=recordEft(staff,payment);
+  assert.equal(recordEft(staff,payment).replay,true);
+  assert.equal(current().paid,174999);
+  assert.equal(record().receipts.at(-1)?.bank,null);
+  assert.equal(record().receipts.at(-1)?.note,null);
+  assert.ok(!JSON.stringify(record()).includes(payment.bank));
+  assert.equal(record().correctable?.id,saved.receipt);
+  assert.throws(()=>paymentRecord(staff.user,ref),{status:403});
+  const correction={ref,receipt:saved.receipt,request:randomUUID(),version:record().version,amount:'99.98'};
+  assert.throws(()=>correctEft(staff,{...correction,receipt:initial[0].id}),{status:409});
+  const evidence=store.prepare("SELECT * FROM eft_evidence WHERE receipt=?");
+  const original=evidence.get(saved.receipt);
+  let calls=0;
+  assert.throws(()=>correctEft({...staff,checkFresh(){if(++calls===2)throw Error('expired')}},correction),/expired/);
+  assert.equal(current().paid,174999);
+  assert.equal(correctEft(staff,correction).replay,false);
+  assert.equal(correctEft(staff,correction).replay,true);
+  assert.equal(inspect().balance,200002);
+  assert.deepEqual(receipts()[0],initial[0]);
+  assert.deepEqual(evidence.get(saved.receipt),original);
+  const prior=record().version;
+  changeStaff(owner,{target,role:'box-office',venues:['johannesburg'],version:1,revision:1});
+  assert.throws(()=>correctEft(staff,correction),{status:403});
+  assert.throws(()=>recordEft(staff,{...payment,version:prior}),{status:403});
+  assert.equal(current().paid,174998);
+});
+
+test('named add-ons retain the unit, remove a paid portion to review, restore price and survive subsequent changes',()=>{
+  const source=setup(3,false,{'dietary-strictly-halaal':1});
+  const {ref,id,current,receipts,inspect,actor}=source;
+  source.eft(Number(current().balance));
+  const {staff,extras,change}=namedFixture(source,bookingOperationalStaffIds[2],'johannesburg');
+  const original=receipts(),before=current();
+  const remove=extras({});
+  let calls=0;
+  assert.throws(()=>changeExtras({...staff,checkFresh(){if(++calls===2)throw Error('expired')}},remove),/expired/);
+  assert.deepEqual(current(),before);
+  assert.equal(changeExtras(staff,remove).replay,false);
+  assert.equal(changeExtras(staff,remove).replay,true);
+  assert.equal(current().addons,0);
+  assert.equal(current().balance,0);
+  assert.equal(refundEvidence(owner,ref).review,25000);
+  assert.equal(ownOrder(actor,ref).amendment?.refundReview,25000);
+  assert.equal(financialReport(owner,{search:ref}).report.revenue.ticketSubtotal,3750);
+  const restore=extras({'dietary-strictly-halaal':1});
+  assert.equal(changeExtras(staff,restore).replay,false);
+  assert.equal(current().addons,25000);
+  assert.equal(inspect().balance,25000);
+  assert.equal(verifyAmendment(id)?.refundReview,25000);
+  const add=change(4);
+  assert.equal(add.result.additional,125000);
+  amendGuests(staff,add.save);
+  assert.equal(ownOrder(actor,ref).balance,150000);
+  const removeAgain=change(3);
+  assert.equal(removeAgain.result.refundReview,25000);
+  amendGuests(staff,removeAgain.save);
+  assert.equal(inspect().balance,25000);
+  assert.deepEqual(receipts(),original);
+  assert.equal(financialReport(owner,{search:ref}).report.revenue.ticketSubtotal,3750);
+});
+
+test('a named operator can explicitly allocate instead of the default late penalty, never by client override',t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2099-02-15T19:31:00+02:00')});
+  const source=setup();
+  const {staff,change}=namedFixture(source,bookingOperationalStaffIds[3]);
+  const ordinary=change(2);
+  assert.equal(ordinary.result.forfeited,55000);
+  assert.throws(()=>amendGuests(staff,{...ordinary.save,waivePenalty:true}),{status:400});
+  const allocated=change(2,'bar-credit');
+  assert.equal(allocated.result.forfeited,0);
+  assert.equal(allocated.result.barCredit,55000);
+  assert.throws(()=>amendGuests(staff,{...ordinary.save,disposition:'bar-credit'}),{status:409});
+  amendGuests(staff,allocated.save);
+  assert.equal(verifyAmendment(source.id)?.barCredit,55000);
+  assert.equal(source.inspect().balance,140000);
+});
+
+test('bound staff can transfer to a restricted destination with the independent pair grant and no personal reason',()=>{
+  const source=setup(3);
+  const {ref,current,show}=source;
+  const {staff,lease,change,target}=namedFixture(source,bookingOperationalStaffIds[4]);
+  const special=++index;
+  insert.run(special,'2099-03-15','{}');
+  store.prepare("UPDATE shows SET status='special_event' WHERE id=?").run(special);
+  const pair=store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance)
+      VALUES(?,?,?,'online',2,'confirmed','deposit_paid','middle-ring',100,20,80)`);
+  for(const d of [show,special])for(let n=0;n<TWO_SEATER_BOOKING_LIMIT;n++)pair.run(randomUUID(),d,current().customer_id);
+  const next=change(2);
+  assert.equal(next.result.twoSeaterOverride?.pairs,TWO_SEATER_BOOKING_LIMIT);
+  amendGuests(staff,next.save);
+  changeBookingLock(staff,{action:'release',...lease});
+  const options=transferOptions(staff.user,ref);
+  const dest=options.shows.find(d=>d.id===special);
+  assert.ok(options.directSave&&dest?.restricted&&dest.twoSeaterOverride);
+  const move={ref,destination:special,signature:dest.signature,revision:options.revision,request:randomUUID()};
+  assert.equal(transferBooking(staff,move).show,special);
+  assert.equal(transferBooking(staff,move).replay,true);
+  const rows=store.prepare(`SELECT actor,data FROM events WHERE target=? AND action IN
+    ('booking.two-seater-limit-override','booking.restricted-show-transfer-approved') ORDER BY id`).all(ref);
+  assert.equal(rows.length,3);
+  assert.ok(rows.every(s=>s.actor===target&&JSON.parse(String(s.data)).generated===true));
+  changeStaff(owner,{target,version:1,revision:1,role:'venue-manager',venues:['cape-town']});
+  store.prepare('UPDATE staff_profile_bindings SET grant_revision=2 WHERE actor=?').run(target);
+  assert.ok(!transferOptions(staff.user,ref).shows.some(s=>s.id===show));
 });

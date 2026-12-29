@@ -138,3 +138,95 @@ export async function calendarCheck(page){
   assert.ok(workbook.getWorksheet('Notes'));
   return {show:available.id,month:before.month,closed:true,restored:true,created:added.show,terms:true,tablePlan:true};
 }
+
+// Only create and update fictional dates in the disposable QA calendar.
+export async function calendarParity(page,qa,screen=async()=>{}){
+  assert.equal(process.env.Z2_QA,'1');
+  assert.ok(String(qa.prepare('PRAGMA database_list').get()?.file).endsWith('/.state/qa.sqlite'));
+  const previous=page.viewportSize(),month='2097-05',venue='cape-town';
+  const path='/calendar?month='+month+'&venue='+venue;
+  const time=Array.from({length:60},(_,i)=>'17:'+String(i).padStart(2,'0'))
+    .find(t=>!qa.prepare('SELECT 1 FROM shows WHERE venue=? AND date LIKE ? AND time=?').get(venue,month+'-%',t));
+  assert.ok(time);
+  const go=async path=>{
+    const response=await page.goto(path,{waitUntil:'networkidle'});
+    assert.equal(response.headers()['x-z2-qa'],'1');
+  };
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const dialog=name=>page.getByRole('dialog',{name,exact:true});
+  const submit=async(label,action)=>{
+    const [response]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/calendar')&&
+      r.request().postDataJSON().action===action),button(label).click()]);
+    const data=await response.json();
+    assert.equal(response.status(),200,data.error);
+    return data;
+  };
+  const rows=()=>qa.prepare(`SELECT id,status,date,(SELECT count(*) FROM tables t WHERE t.show_id=s.id) seats
+    FROM shows s WHERE venue=? AND date LIKE ? AND time=? ORDER BY date`).all(venue,month+'-%',time);
+  try{
+    await go(path);
+    await button('Add show').click();
+    const newShow=dialog('Add show');
+    await button('Recurring shows').click();
+    await newShow.locator('select[name=venue]').selectOption(venue);
+    await newShow.getByLabel('From',{exact:true}).fill(month+'-09');
+    await newShow.getByLabel('Until',{exact:true}).fill(month+'-11');
+    await newShow.getByLabel('Local time').fill(time);
+    await newShow.locator('input[name=days][value="1"]').check();
+    await newShow.getByLabel('Show title').fill('Fictional schedule');
+    await screen('calendar-series');
+    const schedule=await submit('Review schedule','review-series');
+    assert.equal(schedule.candidates.length,3);
+    assert.equal(rows().length,0);
+    await button('Create missing shows').waitFor();
+    const saved=await submit('Create missing shows','create-series');
+    await page.waitForURL(url=>url.searchParams.get('show')===String(saved.show));
+    assert.equal(saved.count,3);
+    assert.deepEqual(rows().map(r=>[r.status,r.seats]),Array(3).fill(['inactive',74]));
+    await page.setViewportSize({width:820,height:1060});
+    await button('Schedule and status').click();
+    const panel=dialog('Schedule and status');
+    await panel.locator('select[name=status]').selectOption('venue_closure');
+    assert.ok(qa.prepare('SELECT 1 FROM show_edit_locks WHERE show=?').get(saved.show));
+    await button('Review changes').click();
+    await screen('calendar-closure');
+    const reloaded=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+    await submit('Save show','schedule');
+    await reloaded;
+    assert.equal(rows()[0].status,'venue_closure');
+    assert.equal(qa.prepare('SELECT 1 FROM show_edit_locks WHERE show=?').get(saved.show),undefined);
+    await page.setViewportSize({width:390,height:844});
+    await go(path);
+    await button('Public sales').click();
+    const sales=dialog('Public sales');
+    const boxes=sales.locator('label').filter({hasText:time}).getByRole('checkbox');
+    assert.equal(await boxes.count(),3);
+    assert.equal(await boxes.nth(0).isDisabled(),true);
+    await boxes.nth(1).check();
+    await boxes.nth(2).check();
+    await button('Open selected').click();
+    await screen('calendar-bulk');
+    const updated=await submit('Confirm changes','open');
+    assert.equal(updated.results.filter(r=>r.status==='active').length,2);
+    await sales.getByText(/2 updated/).waitFor();
+    assert.deepEqual(rows().map(r=>r.status),['venue_closure','active','active']);
+    const read=await api(page.context(),'/api'+path);
+    assert.equal(read.status(),200);
+    const {performances}=await read.json();
+    assert.deepEqual(performances.filter(s=>s.time===time).map(s=>s.status),rows().map(r=>r.status));
+    await button('Refresh month').click();
+    await sales.waitFor({state:'hidden'});
+    const active=rows()[1];
+    await go('/calendar?show='+active.id);
+    await button('New booking').click();
+    const launch=dialog('New booking');
+    const href=await launch.getByRole('link',{name:'Standard',exact:true}).getAttribute('href');
+    assert.equal(new URL(href,page.url()).searchParams.get('slot'),active.id+'_'+venue+'_'+active.date+'_'+time.replace(':',''));
+    await launch.getByRole('link',{name:'Standard',exact:true}).click();
+    await page.getByRole('heading',{name:'New Standard booking'}).waitFor();
+    assert.equal(await page.getByRole('combobox',{name:'Show',exact:true}).inputValue(),String(active.id));
+    await go(href+'0');
+    await page.getByText(/The show changed/).waitFor();
+    return {created:saved.count,protected:1,opened:2,context:true};
+  }finally{if(previous)await page.setViewportSize(previous)}
+}

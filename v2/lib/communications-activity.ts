@@ -4,6 +4,7 @@ import type {Actor,Venue} from './common';
 import {atomic,audit,db} from './db';
 import {staffAuthority,staffVenues} from './staff';
 import {noticeScope} from './communications-staff';
+import {noticeIdentity} from './communications-notice-storage';
 import {verifyStaffSale} from './staff-sale-proof';
 import {verifyCorporateSettlement} from './corporate-proof';
 
@@ -23,8 +24,7 @@ const floorRoles=[...bookingRoles,'box-office-manager','floor-manager'];
 
 function recipients(user:Actor){
   const profile=staffAuthority(user);
-  const actor=exists('auth_accounts')&&db().prepare(`SELECT version,salt FROM auth_accounts
-    WHERE id=? AND role=? AND enabled=1 AND factor IS NOT NULL`).get(user.id,user.role);
+  const actor=noticeIdentity(user);
   if(!profile?.venues.length||!actor)return;
   const {role}=profile;
   const bookings=bookingRoles.includes(role)?staffVenues(user,'bookings:manage'):[];
@@ -37,12 +37,7 @@ function recipients(user:Actor){
     'attendance-declined':attendance,'floor-assignment-paused':floor};
   const topics=(Object.keys(labels) as Topic[]).filter(topic=>venues[topic].length);
   if(!topics.length)return;
-  // Only the current grant may see activity. Reprovisioning or restoring an
-  // assignment must never import the previous account's notification history.
-  const boundary=Number(db().prepare(`SELECT coalesce(max(id),0) id FROM events WHERE target=?
-    AND action IN ('staff.assigned','staff.revoked','auth.reset','auth.provision')`).get(user.id)?.id);
-  const identity=hash([user.id,actor.version,actor.salt,boundary]);
-  return {identity,boundary,topics,venues,version:Number(actor.version)};
+  return {...actor,topics,venues};
 }
 
 type Audience=NonNullable<ReturnType<typeof recipients>>;

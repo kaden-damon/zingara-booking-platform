@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
+import {bookingOperationalStaffIds} from '@/lib/bookingOperationalAuthority';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {getComplimentaryInternalValue} from '@/lib/internalComplimentaryBooking';
 import {deriveZoneEntitlements} from '@/lib/bookingGuestAllocations';
@@ -161,6 +162,50 @@ test('same-count reallocation, reduction and increase preserve live identities, 
     assert.throws(()=>compAllocationHistory(idFor(ref)),{status:409});
     assert.throws(()=>saveComp(manager,command),{status:409});
   }finally{store.prepare('UPDATE bookings SET details=? WHERE ref=?').run(saved.details,ref)}
+});
+
+test('special COMP and size exceptions require authority, separately from two-guest overrides',()=>{
+  const show=11;
+  store.exec("INSERT INTO shows VALUES(11,'cape-town','2099-03-03','19:30','special_event',0,'{}','{}','{}')");
+  const ordinary=draft(show);
+  const approval={restrictedShowApprovalReason:'Guest list approved by QA'};
+  assert.throws(()=>saveComp(manager,{...ordinary,...approval}),{status:409});
+  assert.throws(()=>saveComp(owner,ordinary),{status:409});
+  assert.throws(()=>saveComp(owner,{...ordinary,restrictedShowApprovalReason:'ab'}));
+  const saved=saveComp(owner,{...ordinary,...approval});
+  assert.equal(checked(saved.ref).guests,3);
+  const adjust=amend(show,saved.ref);
+  assert.throws(()=>saveComp(owner,adjust),{status:409});
+  saveComp(owner,{...adjust,...approval});
+  const small={...draft(show),zone:'royal-booths',guests:1};
+  assert.throws(()=>saveComp(owner,{...small,...approval}),{status:409});
+  const bind=store.prepare(`INSERT INTO staff_profile_bindings(actor,profile,account_version,grant_revision,active)
+    SELECT actor,?,account_version,revision,1 FROM staff_grants WHERE actor=?`);
+  bind.run(bookingOperationalStaffIds[0],manager.user.id);
+  try{
+    assert.throws(()=>saveComp(manager,{...small,guests:20}));
+    const {ref}=saveComp(manager,small);
+    assert.deepEqual(saveComp(manager,small),{ref,replay:true});
+    assert.equal(checked(ref).guests,1);
+    assert.deepEqual(store.prepare("SELECT action FROM events WHERE target=? AND action LIKE 'booking.%' ORDER BY id")
+      .all(ref).map(a=>a.action),['booking.restricted-show-creation-approved','booking.commercial-exception']);
+    const add=store.prepare(`INSERT INTO bookings(ref,show_id,customer_id,source,guests,status,payment,zone,total,paid,balance,imported)
+      VALUES(?,11,?,'legacy',2,'confirmed','fully_paid',?,100,100,0,1)`);
+    for(let i=0;i<TWO_SEATER_BOOKING_LIMIT;i++)add.run('QA-SEAT-'+i,fetchBooking(ref).customer_id,golden);
+    const pair=draft(show,[split(golden,1,'standard'),split(middle,1,'media')]);
+    const override={twoSeaterOverrideReason:'Pair approved for testing'};
+    assert.throws(()=>saveComp(manager,pair),{status:403});
+    assert.throws(()=>saveComp(manager,{...pair,...override}),{status:403});
+    assert.throws(()=>saveComp(owner,{...pair,...approval}),{status:409});
+    const authorised=saveComp(owner,{...pair,...approval,...override});
+    const change=amend(show,authorised.ref,[split(golden,2,'tradex')]);
+    saveComp(owner,{...change,...approval});
+    assert.equal(store.prepare("SELECT count(*) n FROM events WHERE target=? AND action='booking.two-seater-limit-override'")
+      .get(authorised.ref)?.n,1);
+    assert.equal(checked(authorised.ref).category,'tradex');
+    store.exec("UPDATE staff_profile_bindings SET active=0 WHERE actor='manager'");
+    assert.throws(()=>saveComp(manager,{...small,request:randomUUID()}),{status:409});
+  }finally{store.exec("DELETE FROM staff_profile_bindings WHERE actor='manager'")}
 });
 
 test('capacity competition checks each zone at commit and preserves two-guest limits',()=>{

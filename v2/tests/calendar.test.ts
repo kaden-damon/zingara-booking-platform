@@ -6,7 +6,8 @@ import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {db} from '../lib/db';
 import {calendar,nextPerformance,changePublicZone} from '../lib/calendar';
 import {performanceById} from '../lib/availability';
-import {configurePerformance} from '../lib/calendar-configuration';
+import {showEditor} from '../lib/calendar-locks';
+import {configurePerformance,changeShowAvailability,configureSeries} from '../lib/calendar-configuration';
 import {readFloor} from '../lib/floor-store';
 import {processAdmission} from '../lib/admission';
 import {placeGuest,reserveGuest,resumeGuest,reviewGuest} from '../lib/guest';
@@ -109,7 +110,11 @@ test('venue scopes reach the page, totals and server mutation. Sales require fre
   assert.throws(()=>calendar(staff,{venue,month}),{status:403});
   assert.throws(()=>calendar(staff,{show:'1'}),{status:404});
   assert.throws(()=>changePublicZone({...access,user:staff},{...command,show:3}),{status:403});
+  const batch={action:'close',venue:'all',month,shows:[{id:'1',status:'active',revision:0}]};
+  assert.throws(()=>changeShowAvailability({...access,user:staff},batch),{status:403});
   grant('super-admin',1);
+  assert.ok(changeShowAvailability({...access,user:staff},batch).results[0].error);
+  assert.throws(()=>changeShowAvailability({...access,user:staff},{...batch,venue}),{status:403});
   assert.throws(()=>changePublicZone({...access,user:staff},command),{status:403});
   assert.throws(()=>changePublicZone(access,{...command,show:5}),{status:409});
   assert.throws(()=>changePublicZone(access,{...command,show:7}),{status:409});
@@ -228,4 +233,109 @@ test('custom full-payment terms, NYE and stale authority are enforced at the tra
   assert.throws(()=>configurePerformance(access,pricing(nye.show,nye.revision,'standard')),{status:409});
   configurePerformance(access,schedule(nye.show,nye.revision,'2099-12-31','20:00'));
   assert.equal(performanceById(nye.show)?.fullOnly,true);
+});
+
+test('reviewed open and close operates on current month only, isolating audit failures and preserving all existing commitments',()=>{
+  const a=create('2099-09-01','19:30'),b=create('2099-09-02','19:30'),c=create('2099-09-03','19:30');
+  const month='2099-09';
+  const batch={action:'open',venue,month,shows:[a,b,c].map(s=>({id:String(s.show),status:'inactive',revision:s.revision}))};
+  assert.throws(()=>changeShowAvailability(access,{...batch,shows:[batch.shows[0],batch.shows[0]]}),{status:400});
+  assert.throws(()=>changeShowAvailability(access,{...batch,shows:Array(101).fill(batch.shows[0])}),{status:400});
+  for(const scope of [{month:'2099-08'},{venue:'cape-town'}])
+    assert.ok(changeShowAvailability(access,{...batch,...scope}).results.every(r=>r.error));
+  let checks=0;
+  assert.throws(()=>changeShowAvailability({...access,checkFresh(){if(++checks===2)throw Error('expired')}},batch),/expired/);
+  assert.equal(performanceById(a.show),undefined);
+  const special=configurePerformance(access,schedule(c.show,c.revision,'2099-09-03','19:30','special_event'));
+  store.exec(`CREATE TRIGGER qa_status_fail BEFORE INSERT ON events WHEN NEW.action='show.edit' AND NEW.target='${b.show}'
+    BEGIN SELECT RAISE(ABORT,'failed audit'); END`);
+  try{
+    const {results}=changeShowAvailability(access,batch);
+    assert.equal(results[0].status,'active');
+    assert.ok(results[1].error&&results[2].error);
+  }finally{store.exec('DROP TRIGGER qa_status_fail')}
+  assert.equal(performanceById(b.show),undefined);
+  assert.equal(calendar(user,{show:String(c.show)}).selected?.status,'special_event');
+  const released=configurePerformance(access,schedule(c.show,special.revision,'2099-09-03','19:30','venue_closure'));
+  assert.equal(calendar(user,{show:String(c.show)}).canChange,false);
+  assert.throws(()=>changePublicZone(access,{...command,show:c.show,request:randomUUID(),revision:released.revision}),{status:409});
+  configurePerformance(access,schedule(c.show,released.revision,'2099-09-03','19:30','active'));
+  const draft=draftFor(a.show);
+  const {ref}=placeGuest('qa',draft,randomUUID(),reviewGuest(draft).version,true);
+  const before=store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref);
+  const selected=calendar(user,{show:String(a.show)}).selected!;
+  const activeRow={id:String(a.show),status:'active',revision:selected.revision};
+  assert.equal(changeShowAvailability(access,{...batch,shows:[activeRow]}).results[0].unchanged,true);
+  assert.throws(()=>configurePerformance(access,schedule(a.show,selected.revision,selected.date,selected.time,'venue_closure')),{status:409});
+  const close={...batch,action:'close',shows:[activeRow]};
+  assert.equal(changeShowAvailability(access,close).results[0].status,'inactive');
+  assert.equal(performanceById(a.show),undefined);
+  assert.ok(changeShowAvailability(access,close).results[0].error);
+  const latest=calendar(user,{show:String(a.show)});
+  assert.equal(latest.configuration?.editableSchedule,false);
+  assert.equal(latest.configuration?.canCloseVenue,false);
+  configurePerformance(access,schedule(a.show,latest.selected!.revision,selected.date,selected.time));
+  assert.ok(performanceById(a.show)?.bookable);
+  assert.deepEqual(store.prepare('SELECT * FROM bookings WHERE ref=?').get(ref),before);
+  assert.equal(processAdmission(access,{action:'inspect',entry:ref,show:a.show}).record.guests,3);
+});
+
+test('show editing excludes simultaneous changes, supports takeover, expires and never commits a stale edit',()=>{
+  installAuth(store);
+  store.exec("INSERT OR IGNORE INTO auth_accounts(id,name,role,salt,verifier,factor) VALUES('owner','Owner','owner','local','unused','paired')");
+  const {show,revision}=create('2099-06-30','18:00');
+  const lock={show,revision,editor:randomUUID(),action:'acquire'};
+  const edit=showEditor(access,lock);
+  const holder={editor:lock.editor,id:edit.id};
+  const other={...lock,editor:randomUUID()};
+  assert.equal(edit.status,'acquired');
+  assert.equal(showEditor(access,lock).id,edit.id);
+  assert.equal(showEditor(access,other).status,'blocked');
+  assert.throws(()=>configurePerformance(access,pricing(show,revision)),{status:409});
+  assert.throws(()=>changePublicZone(access,{...command,request:randomUUID(),show,revision}),{status:409});
+  const batch={month:'2099-06',venue,action:'open',shows:[{id:String(show),status:'inactive',revision}]};
+  assert.match(changeShowAvailability(access,batch).results[0].error!,/edited/);
+  assert.throws(()=>showEditor(access,{...other,action:'takeover',id:randomUUID()}),{status:409});
+  const replacement=showEditor(access,{...other,action:'takeover',id:edit.id});
+  assert.notEqual(edit.id,replacement.id);
+  assert.throws(()=>configurePerformance(access,pricing(show,revision),holder),{status:409});
+  const current={...other,id:replacement.id};
+  assert.equal(showEditor(access,{...current,action:'heartbeat'}).status,'acquired');
+  store.prepare('UPDATE show_edit_locks SET activity=activity-301000 WHERE show=?').run(show);
+  assert.throws(()=>showEditor(access,{...current,action:'heartbeat'}),{status:409});
+  const next=showEditor(access,lock);
+  assert.notEqual(next.id,edit.id);
+  const price=pricing(show,revision);
+  configurePerformance(access,price,{editor:lock.editor,id:next.id});
+  assert.equal(store.prepare('SELECT count(*) n FROM show_edit_locks WHERE show=?').get(show)?.n,0);
+  assert.equal(showEditor(access,{...current,action:'release'}).status,'released');
+  assert.equal(configurePerformance(access,price,holder).replay,true);
+});
+
+test('recurring schedule previews, skips existing slots, checks stale candidates and creates the exact reviewed stock once',()=>{
+  const start='2099-11-01',end='2099-11-07',time='18:30';
+  const input={action:'review-series',venue,title:'Local fixture',address:'',tagline:'',description:'',
+    start,end,time,days:[0,1,2,3,4,5,6],open:true,closedTuesday:true};
+  assert.throws(()=>configureSeries(access,{...input,end:'2101-01-01'}));
+  assert.throws(()=>configureSeries(access,{...input,days:[2,2]}));
+  const initial=configureSeries(access,input);
+  assert.equal(initial.candidates!.length,7);
+  const draft={...input,action:'create-series',version:initial.version,request:randomUUID()};
+  const skipped=create(start,time);
+  assert.throws(()=>configureSeries(access,draft),{status:409});
+  const reviewed=configureSeries(access,input);
+  assert.equal(reviewed.candidates!.filter(s=>s.existing).length,1);
+  assert.equal(reviewed.candidates!.filter(s=>s.status==='inactive').length,1);
+  const save={...draft,version:reviewed.version};
+  const saved=configureSeries(access,save);
+  assert.equal(saved.count,6);
+  assert.equal(configureSeries(access,save).replay,true);
+  assert.throws(()=>configureSeries(access,{...save,title:'Different'}),{status:409});
+  assert.equal(calendar(user,{show:String(saved.show)}).configuration?.details?.title,input.title);
+  assert.equal(calendar(user,{show:String(skipped.show)}).selected?.status,'inactive');
+  for(const show of calendar(user,{venue,month:'2099-11'}).performances){
+    if(show.id===skipped.show)continue;
+    assert.equal(show.status,new Date(show.date).getUTCDay()===2?'inactive':'active');
+    assert.equal(readFloor(user,show.id).units.length,74);
+  }
 });

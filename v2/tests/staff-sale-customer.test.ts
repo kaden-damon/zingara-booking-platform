@@ -11,6 +11,7 @@ import {changeCustomer,customerDetail} from '../lib/customers';
 import {personFields} from '../lib/customer-fields';
 import {readBookingContact,saveBookingContact} from '../lib/register-edits';
 import {changeStaffSale,staffTickets} from '../lib/staff-sale';
+import {managementAnalytics} from '../lib/management-analytics';
 import {searchSaleCustomers,resolveSaleCustomer,type SaleCustomer} from '../lib/staff-sale-customer';
 
 process.env.Z2_MEMORY='1';
@@ -198,6 +199,19 @@ test('late implicit profile edits invalidate settlement, and native repeat order
   assert.deepEqual(lookup(native.email).map(p=>p.id),[hit.id]);
   assert.deepEqual(lookup(address('corrected')),[]);
   assert.equal(readBookingContact(box.user,again.ref).values.email,native.email);
+  // The repeat purchase can be filtered independently of the transaction
+  // that established the customer. Use adjacent SAST days at midnight.
+  store.prepare("UPDATE bookings SET created='2026-04-01 21:59:59' WHERE ref=?").run(first.ref);
+  store.prepare("UPDATE bookings SET created='2026-04-01 22:00:00' WHERE ref=?").run(again.ref);
+  const repeat=()=>managementAnalytics(owner,{source:'staff',performanceId:'5',venue:'cape-town',
+    bookingCreatedFrom:'2026-04-02',bookingCreatedTo:'2026-04-02'});
+  const report=repeat();
+  assert.deepEqual([report.core.bookings,report.core.newCustomers,report.core.returningCustomers,
+    report.core.completeContactCustomers,report.unknown],[1,0,1,0,0]);
+  assert.doesNotMatch(JSON.stringify(report),/Repeat Buyer|Corrected Contact|native@/);
+  store.exec("UPDATE shows SET venue='johannesburg' WHERE id=4");
+  assert.equal(repeat().unknown,1);
+  store.exec("UPDATE shows SET venue='cape-town' WHERE id=4");
   store.prepare("UPDATE bookings SET details=json_set(details,'$.customer.email',?) WHERE ref=?").run(address('unrecorded'),first.ref);
   assert.throws(()=>staffTickets(box,first.ref!),{status:409});
   assert.equal(staffTickets(box,again.ref).tickets.length,3);

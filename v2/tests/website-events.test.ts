@@ -8,7 +8,7 @@ import {cookiePrivacy,savePrivacy} from '../lib/privacy';
 import {changeStaff} from '../lib/staff';
 import {qaFunnelVersion,recordWebsiteEvent} from '../lib/website-events';
 import {websiteConversion} from '../lib/website-conversion';
-import {qaBookingEvent,qaChoiceSaved} from '../app/book/funnel';
+import {landingSource,qaBookingEvent,qaCheckoutSignal,qaChoiceSaved} from '../app/book/funnel';
 import {cookieConsentStorageKey,createConsent} from '@/lib/cookieConsent';
 
 process.env.Z2_MEMORY='1';
@@ -139,6 +139,7 @@ test('the device honours current explicit analytics only, withdraws, rotates idl
   choose(true,false);
   const initial=view()!;
   assert.equal(record(initial),true);
+  assert.deepEqual(qaCheckoutSignal(browser,tab,version),{version,analytics:true,visitor:initial.visitor,visit:initial.visit,journey:initial.journey});
   assert.equal(view(),undefined);
   t.mock.timers.tick(1);
   choose(true,true);
@@ -148,6 +149,7 @@ test('the device honours current explicit analytics only, withdraws, rotates idl
   assert.doesNotMatch(JSON.stringify(selected),/private-selection|session|recordedAt|marketing|@/);
   assert.equal(selected.visit,initial.visit);
   t.mock.timers.tick(1800000);
+  assert.equal(qaCheckoutSignal(browser,tab,version),undefined);
   const later=view()!;
   assert.equal(initial.visitor,later.visitor);
   assert.notEqual(initial.visit,later.visit);
@@ -155,6 +157,7 @@ test('the device honours current explicit analytics only, withdraws, rotates idl
   assert.equal(Object.keys(later).length,8);
   assert.equal(record(later),true);
   choose(false,true);
+  assert.equal(qaCheckoutSignal(browser,tab,version),undefined);
   assert.equal(view(),undefined);
   assert.equal(browser.data.size,1);
   assert.equal(tab.data.size,0);
@@ -163,4 +166,37 @@ test('the device honours current explicit analytics only, withdraws, rotates idl
   assert.equal(view(),undefined);
   qaChoiceSaved(true);
   assert.notEqual(view()!.visitor,initial.visitor);
+});
+
+test('consented session source and campaign never send raw tags, identifiers, queries or referrers',async()=>{
+  const first=body(),{version}=first;
+  let consent=createConsent(version,{analytics:false,marketing:true});
+  const browser={getItem:()=>JSON.stringify(consent),setItem(){},removeItem(){}};
+  const tags='?utm_campaign=evening-sale&utm_source=newsletter&utm_medium=email';
+  const landing=(referrer:string,search=tags)=>landingSource(referrer,'localhost',search,browser,version);
+  assert.equal(await landing(''),undefined);
+  consent=createConsent(version,{analytics:true,marketing:false});
+  const referral=await landing('https://www.google.co.za/a?ref=test',tags+'&gclid=private&email=private&fbclid=private');
+  assert.equal(referral?.source,'google');
+  assert.match(referral?.campaign??'',/^[0-9a-f]{64}$/);
+  assert.doesNotMatch(JSON.stringify(referral),/sale|private|newsletter|email|co\.za/);
+  assert.equal((await landing(''))?.campaign,referral?.campaign);
+  assert.notEqual((await landing('',tags.replace('email','social')))?.campaign,referral?.campaign);
+  assert.deepEqual(await landing('','?utm_campaign=guest%40example.invalid'),{source:'direct',campaign:null});
+  for(const [url,source] of [['http://localhost:4270/book','zingara'],['https://fb.com','facebook'],
+    ['https://www.instagram.com','instagram'],['https://tiktok.com','tiktok'],['https://bing.com','bing'],
+    ['https://other.invalid','other-referral'],['invalid','unknown']])assert.equal((await landing(url))?.source,source);
+  for(const acquisition of [null,{},[],{source:'direct',campaign:'private'},{source:'untrusted',campaign:null},
+    {...referral,email:'private'}])assert.equal(record({...first,acquisition}),false);
+  assert.equal(record({...first,kind:'journey_started',acquisition:referral}),false);
+  assert.equal(record({...first,event:randomUUID(),kind:'journey_started'}),true);
+  assert.equal(record({...first,acquisition:referral}),true);
+  assert.equal(record({...first,acquisition:referral}),true);
+  assert.equal(record({...first,event:randomUUID(),acquisition:{source:'direct',campaign:null}}),true);
+  assert.equal(record({...body(),venue:'johannesburg',acquisition:{source:'bing',campaign:null}}),true);
+  assert.equal(record({...body(),venue:null,acquisition:{source:'direct',campaign:null}}),true);
+  const scoped=websiteConversion(finance,{}).report;
+  assert.deepEqual(scoped.sources,[{label:'google',value:1}]);
+  assert.deepEqual(scoped.campaigns,[{tag:referral?.campaign?.slice(0,12),sessions:1,starts:0,completed:0}]);
+  assert.deepEqual(websiteConversion(owner,{}).report.sources?.map(r=>r.label),['bing','direct','google']);
 });

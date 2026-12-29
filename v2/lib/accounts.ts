@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {canCreateXeroInvoice} from '@/lib/xero/access';
 import {rolePermissions} from '@/lib/zingaraAccess';
 import {buildAuthoritativeBookingInvoiceDraft,directBookingInvoiceRevenueCategory} from '@/lib/xero/bookingInvoice';
+import {verifyFloorExcess} from './floor-pricing';
 import {bulkInvoiceEligibleBookingStatuses,paymentPosition} from '@/lib/xero/bulkInvoicing';
 import {calculateXeroDocumentTotals} from '@/lib/xero/documentMath';
 import {getPersistedBookingFeeAmount} from '@/lib/bookingFees';
@@ -106,7 +107,7 @@ function bookingEvidence(ref:string,allowed:Venue[]){
   const notes='__zingara_booking_meta__:'+b.details;
   const paid=Number(b.paid),total=Number(b.total),outstanding=Number(b.balance),id=Number(b.id);
   if(b.source==='corporate-direct'){
-    verifyCorporateBooking(id);
+    expectInput(!verifyCorporateBooking(id).reduced,'Review retained value before preparing invoice lines.',409);
     expectInput(total>0,'This booking has no charge to invoice.',409);
   }
   else if(b.source==='admin'){
@@ -114,12 +115,16 @@ function bookingEvidence(ref:string,allowed:Venue[]){
     verifyStaffSale(id);
   }
   else{
+    if(paid>total)verifyFloorExcess(id);
     const amendment=verifyAmendment(id);
     expectInput(paid>0&&!d.valueAllocation&&!amendment?.retired.length&&!!d.guestAmendment===!!amendment,
       'Review retained value and the saved agreement before preparing invoice lines.',409);
   }
   const position=paymentPosition({amountPaid:paid/100,total:total/100,outstanding:outstanding/100});
-  expectInput(position!=='unreconciled'&&[b.total,b.paid,b.balance,b.subtotal,b.discount,b.addons,b.gratuity]
+  // This is a read-only review. An excess does not make the booking eligible
+  // for bulk invoicing or turn the extra receipt into an invoice line.
+  const unallocated=Math.max(0,paid-total);
+  expectInput((position!=='unreconciled'||unallocated>0&&total>0&&outstanding===0)&&[b.total,b.paid,b.balance,b.subtotal,b.discount,b.addons,b.gratuity]
     .every(v=>Number.isSafeInteger(v)&&Number(v)>=0),'Booking financials do not reconcile.',409);
   if(paid)readPayments([{id:String(id),amountPaid:paid/100}]);
   const category=directBookingInvoiceRevenueCategory({bookingNotes:notes,bookingOrigin:d.bookingOrigin,
@@ -132,7 +137,7 @@ function bookingEvidence(ref:string,allowed:Venue[]){
       discountAmount:Number(b.discount)/100,totalAmount:total/100});
     const totals=calculateXeroDocumentTotals(input.lines,input.lineAmountType);
     expectInput(totals.totalCents===total,changed,409);
-    return {ref,venue:String(b.venue),position,category,paid,outstanding,...totals};
+    return {ref,venue:String(b.venue),position,category,paid,outstanding,unallocated,...totals};
   }catch{throw new RequestError('Accounts must reconcile the original components before preparing this document.',409)}
 }
 

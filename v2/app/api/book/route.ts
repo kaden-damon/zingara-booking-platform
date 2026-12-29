@@ -1,5 +1,6 @@
 import {after} from 'next/server';
 import {bookingAttempt,recordBookingOutcome} from '../../../lib/booking-failures';
+import {qaFunnelEnabled,recordWebsiteStart} from '../../../lib/website-events';
 import {limitPromo} from '../../../lib/promotions';
 import {findBooking} from '../../../lib/management';
 import { RequestError } from '../../../lib/access';
@@ -59,8 +60,13 @@ export async function POST(request: Request) {
       case 'resume':
       case 'place': {
         attempt=bookingAttempt(user.id,body);
-        const result=body.action==='resume'?resumeGuest(user.id,body.key,check):
-          placeGuest(user.id,body.draft,body.key,body.version,body.accepted,check);
+        const {website,key}=body;
+        const onHold=website&&qaFunnelEnabled()?()=>after(()=>{
+          try{recordWebsiteStart(access,key,website,request.headers.get('user-agent')??'')}
+          catch{console.warn('Optional checkout measurement unavailable.')}
+        }):undefined;
+        const result=body.action==='resume'?resumeGuest(user.id,key,check):
+          placeGuest(user.id,body.draft,key,body.version,body.accepted,check,onHold);
         completeAttempt(attempt);
         return reply(result);
       }

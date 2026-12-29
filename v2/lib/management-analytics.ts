@@ -17,24 +17,38 @@ function profiles(bookings:Dataset['bookings'],locations:Venue[]){
   const crm=store.prepare("SELECT count(*) n FROM sqlite_schema WHERE name IN ('customer_profiles','crm_booking_owner')").get()?.n===2;
   const byId=new Map(bookings.map(b=>[b.id,b]));
   const id=crm?'l.customer_id':'b.customer_id';
-  const rows=store.prepare(`SELECT b.id booking_id,${id} customer,
-    ${crm?"strftime('%Y-%m-%dT%H:%M:%fZ',p.created) profile,":'NULL profile,'}
-    ${id}=b.customer_id AND b.imported=0 AND b.source IN ('admin','online')
-      AND coalesce(json_extract(b.details,'$.customerMatch'),'new')='new' native,
+  // Source, performance and status filters restrict sales, not profile dates.
+  // A repeat purchase can refer to a customer created on another performance.
+  // Never choose among multiple origin records or infer one from an import.
+  const rows=store.prepare(`WITH selected AS (
+    SELECT b.id booking_id,${id} customer FROM bookings b
+      ${crm?'JOIN crm_booking_owner l ON l.booking_id=b.id':''}
+    WHERE b.id IN (SELECT value FROM json_each(?1))
+  ), origins AS (
+    SELECT n.customer_id customer,min(n.id) original FROM bookings n JOIN shows s ON s.id=n.show_id
+    WHERE n.customer_id IN (SELECT customer FROM selected) AND n.imported=0
+      AND s.venue IN (SELECT value FROM json_each(?2))
+      AND (n.source='online' AND json_extract(n.details,'$.bookingOrigin')='customer_public'
+        OR n.source='admin' AND json_extract(n.details,'$.bookingOrigin')='admin_staff'
+          AND coalesce(json_extract(n.details,'$.customerMatch'),'new')='new')
+    GROUP BY n.customer_id HAVING count(*)=1
+  )
+  SELECT selected.booking_id,selected.customer,
+    strftime('%Y-%m-%dT%H:%M:%fZ',${crm?`CASE WHEN p.venue IS NULL OR p.venue IN (SELECT value FROM json_each(?2))
+      THEN coalesce(p.created,b.created) END`:'b.created'}) profile,
     ${crm?`CASE WHEN p.data IS NOT NULL THEN
       length(trim(json_extract(p.data,'$.email')))>0 AND length(trim(json_extract(p.data,'$.mobile')))>0
         AND instr(trim(json_extract(p.data,'$.name')),' ')>0 ELSE`:''}
     length(trim(json_extract(b.details,'$.customer.email')))>0 AND length(trim(json_extract(b.details,'$.customer.phone')))>0
       AND instr(trim(json_extract(b.details,'$.customer.name')),' ')>0 ${crm?'END':''} complete
-    FROM bookings b ${crm?`JOIN crm_booking_owner l ON l.booking_id=b.id LEFT JOIN customer_profiles p ON p.customer=l.customer_id
-      AND (p.venue IS NULL OR p.venue IN (SELECT value FROM json_each(?)))`:''}
-    WHERE b.id IN (SELECT value FROM json_each(?))`)
-    .all(...(crm?[JSON.stringify(locations)]:[]),JSON.stringify(bookings.map(b=>Number(b.id))));
+    FROM selected LEFT JOIN origins USING(customer) LEFT JOIN bookings b ON b.id=origins.original
+    ${crm?'LEFT JOIN customer_profiles p ON p.customer=selected.customer':''}`)
+    .all({'1':JSON.stringify(bookings.map(b=>Number(b.id))),'2':JSON.stringify(locations)});
   const customers=new Map<string,Dataset['customers'][number]>();
   for(const row of rows){
     const booking=byId.get(String(row.booking_id))!;
     booking.customerId=String(row.customer);
-    const createdAt=row.profile||(row.native?booking.createdAt:null);
+    const createdAt=row.profile;
     if(!createdAt)continue;
     customers.set(booking.customerId,{id:booking.customerId,createdAt:String(createdAt),hasCompleteContact:!!row.complete});
   }

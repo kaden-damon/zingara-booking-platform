@@ -21,9 +21,9 @@ export default async function Refunds(){
         <strong className="money">{money(Math.round(row.policy.refundableAmount*100))}</strong>
       </Link>)}
     </div>
-    {reduced.length>0&&<><h2>Guest reductions</h2><div className={s.list}>
+    {reduced.length>0&&<><h2>Booking adjustments</h2><div className={s.list}>
       {reduced.map(row=><Link key={row.id} href={'/payments?ref='+row.ref} className={s.row} prefetch={false}>
-        <div><b>{row.ref}</b><small>{row.created} UTC · {row.version} notes</small></div>
+        <div><b>{row.ref}</b><small>{row.created} UTC · {row.count} notes</small></div>
         <strong className="money">{money(row.amount)}</strong>
       </Link>)}
     </div></>}

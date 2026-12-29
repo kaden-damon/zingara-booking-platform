@@ -166,6 +166,100 @@ export async function staffSaleCheck(page,qa){
   return {ref,show:choice.id,paid:totals.payment,fee:totals.fee,guests:3,comp:1,replayed:true};
 }
 
+
+// A separate disposable scenario exercises both allocation selectors and two
+// authorised cross-zone saves without changing the original receipt or passes.
+export async function staffFloorMoves(page,qa){
+  assert.equal(process.env.Z2_QA,'1');
+  assert.match(qa.prepare('PRAGMA database_list').get().file,/\/\.state\/qa\.sqlite$/);
+  const {ageRestrictionPolicy}=await import('../../src/lib/ageRestrictionPolicy.ts');
+  const initial=page.viewportSize();
+  const show=qa.prepare(`SELECT s.id FROM shows s WHERE status='active' AND buyout=0
+    AND date>date('now','+2 days') AND date NOT LIKE '%-12-31'
+    AND NOT EXISTS (SELECT 1 FROM bookings WHERE show_id=s.id)
+    ORDER BY s.id LIMIT 1`).get()?.id;
+  assert.ok(show,'Choose an unbooked future fixture show.');
+  const request=async(path,data)=>{
+    const r=await api(page.context(),path,data?{method:'POST',headers:{origin:'http://localhost:4270'},data}:{});
+    assert.equal(r.headers()['x-z2-qa'],'1');
+    assert.equal(r.status(),200,path+' '+(data?.action??''));
+    return r.json();
+  };
+  const floor=()=>request('/api/floor?show='+show);
+  const gc='golden-circle',mr='middle-ring',tag=randomUUID().slice(0,8);
+  const unit=async(zone,id)=>{
+    const code='QA '+zone+' '+tag;
+    const plan=await request('/api/floor',{action:'temporary',show,revision:(await floor()).revision,
+      key:randomUUID(),zone,id,code,capacity:id?0:3,disabled:!!id,note:'',price:null});
+    return plan.units.find(t=>t.code===code).id;
+  };
+  const golden=await unit(gc),middle=await unit(mr);
+  const sale='/api/bookings/staff-sale';
+  const draft={show,guests:6,allocations:[
+    {zoneId:'royal-booths',paidPax:1,complimentaryPax:2,complimentaryCategory:'tradex'},
+    {zoneId:gc,paidPax:2,complimentaryPax:1,complimentaryCategory:'media'}],
+    first:'Fictional',last:'Moves',email:tag+'@example.invalid',phone:'',ageVersion:ageRestrictionPolicy.version,
+    option:'full',consent:true};
+  const quote=await request(sale,{...draft,action:'review'});
+  const {ref}=await request(sale,{...draft,action:'pay',request:randomUUID(),revision:quote.revision});
+  const key=qa.prepare('SELECT id FROM bookings WHERE ref=?').get(ref).id;
+  const evidence=()=>[qa.prepare('SELECT id,amount,fee,status FROM receipts WHERE booking_id=?').all(key),
+    qa.prepare('SELECT id,status FROM tickets WHERE booking_id=? ORDER BY id').all(key)];
+  const sold=evidence();
+  assert.equal(sold[0].length,1);
+  assert.equal(sold[1].length,6);
+  const sidebar=page.locator('main aside');
+  const button=name=>sidebar.getByRole('button',{name,exact:true});
+  const select=name=>sidebar.getByRole('combobox',{name,exact:true});
+  const review=()=>page.waitForResponse(r=>r.url().endsWith('/api/floor/zone')&&r.request().method()==='POST');
+  const href='/floor?show='+show+'&booking='+encodeURIComponent(ref);
+  for(const [width,source,table] of [[820,gc,middle],[390,mr,golden]]){
+    await page.setViewportSize({width,height:width===820?1180:844});
+    const response=await page.goto(href);
+    assert.equal(response.headers()['x-z2-qa'],'1');
+    const first=review();
+    await button('Change zone').click();
+    assert.equal((await first).status(),200);
+    const change=review();
+    await select('Move guests from').selectOption(source);
+    const selected=await change;
+    assert.equal(selected.status(),200);
+    const options=await selected.json(),target=options.targets.find(t=>t.id===table);
+    assert.equal(options.paidGuests,2);
+    assert.equal(target.financial.decision,source===gc?'reduce':'charge');
+    assert.equal(target.difference,(target.price-options.agreed)*2);
+    await select('New table').selectOption(String(table));
+    await sidebar.getByText('2 Paid · 1 COMP',{exact:true}).waitFor();
+    await select('Financial decision').selectOption('adjust');
+    await button('Review move').click();
+    await button('Cancel move').click();
+    assert.deepEqual(evidence(),sold);
+    await button('Review move').click();
+    await button('Confirm move').scrollIntoViewIfNeeded();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(process.env.Z2_CAPTURE==='1')await page.screenshot({path:'../local-evidence/qa-mixed-floor-'+width+'.png'});
+    const release=page.waitForResponse(r=>r.url().endsWith('/api/bookings/locks')&&r.request().postDataJSON()?.action==='release');
+    const save=page.waitForResponse(r=>r.url().endsWith('/api/floor')&&r.request().method()==='POST');
+    await button('Confirm move').click();
+    assert.equal((await save).status(),200);
+    assert.equal((await release).status(),200);
+    const current=(await floor()).parties.find(b=>b.ref===ref);
+    assert.deepEqual(current.contract.zones,[{zone:'royal-booths',guests:3,tables:[]},{zone:target.zone,guests:3,tables:[table]}]);
+    assert.equal(qa.prepare('SELECT total FROM bookings WHERE id=?').get(key).total,target.financial.after.total);
+    assert.deepEqual(evidence(),sold);
+  }
+  await page.setViewportSize(initial);
+  const manage='/api/book/manage',base={ref,staff:true};
+  const {revision}=await request(manage,{...base,action:'cancellation-preview'});
+  await request(manage,{...base,action:'cancel',revision,request:randomUUID(),reason:'Fictional test cancellation'});
+  assert.equal(qa.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(key),undefined);
+  assert.deepEqual(evidence()[0],sold[0]);
+  assert.ok(evidence()[1].every(t=>t.status==='cancelled'));
+  await unit(gc,golden);
+  await unit(mr,middle);
+  console.log('Mixed staff price, tablet and phone move, cancel review, return, original tickets, withdrawal and receipts verified.');
+}
+
 export async function staffPromotion(page,percentage){
   assert.equal(process.env.Z2_QA,'1');
   const code='STAFF'+randomUUID().slice(0,8).toUpperCase();
@@ -242,6 +336,7 @@ export async function staffSaleRestart(page,qa){
     (SELECT count(*) FROM tables t WHERE t.booking_id=b.id) claims
     FROM bookings b JOIN receipts r ON r.booking_id=b.id
       WHERE b.source='admin' AND b.imported=0 AND b.total>0 AND json_type(b.details,'$.staffSale')='object'
+      AND json_extract(b.details,'$.customer.email')='staff-sale@example.invalid'
       ORDER BY b.id DESC LIMIT 1`).get();
   assert.ok(sale);
   assert.deepEqual([sale.status,sale.guests,sale.withdrawn,sale.fee,sale.amount,sale.claims],

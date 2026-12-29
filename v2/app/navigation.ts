@@ -10,7 +10,7 @@ import type {Actor} from '../lib/common';
 export type Destination={href:string;label:string;icon:LucideIcon;area:string;group?:string;keywords?:string};
 export type Group={label:string;icon:LucideIcon;items:Destination[]};
 export type Section={label:string;links:(Destination|Group)[]};
-export type MenuAccess={support?:boolean;seatingDemo?:boolean;permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
+export type MenuAccess={directSave?:boolean;support?:boolean;seatingDemo?:boolean;permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
 const item=(href:string,label:string,icon:LucideIcon,area=label,keywords?:string):Destination=>({href,label,icon,area,keywords});
 export const supportLinks=[
   item('/contact','Contact Box Office',LifeBuoy,'Support'),
@@ -42,12 +42,11 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const issues=path==='/communications'&&params.get('issues')==='1';
   const personal=path==='/communications'&&!issues&&params.get('mine')==='1';
   const guest=!staff||(path==='/security'&&params.get('guest')==='1')||path==='/book'||path.startsWith('/book/')||personal||
-    ['/find-booking','/contact','/verify','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path);
+    ['/find-booking','/contact','/verify','/report-a-scam','/communications/reviews/guest','/communications/feedback/guest','/communications/reviews/published'].includes(path);
   const guestSecurity={...security,href:'/security?guest=1'};
   const home=owner?'/':permitted[0]??'/book';
   const purchases=[mine,item('/find-booking','Find a booking',Search,'Guest booking')];
-  const inbox=[messages,item('/communications/reviews/guest','My reviews',Star,'Communications'),
-    item('/communications/reviews/published','Published reviews',Star,'Communications')];
+  const inbox=[messages,item('/communications/reviews/guest','My reviews',Star,'Communications')];
   const safety=can('/verification')?[item('/report-a-scam','Report a Scam',CircleAlert)]:[];
   const settings:Group={label:'Settings',icon:Settings,items:[
     ...(owner?[windows]:[]),
@@ -67,12 +66,13 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
     ...(can('/payments/reconciliation')?[item('/payments/reconciliation','Reconciliation',Landmark)]:[]),
     ...(accounts?[item('/payments/accounts','Accounts',ReceiptText,'Payments','invoice drafts')]:[]),
     ...(owner?[item('/payments/reviews','Cancellation reviews',WalletCards,'Payments')]:[]),
-    ...(path==='/payments'&&params.get('ref')&&manage&&can('/payments/reconciliation')?
+    ...(path==='/payments'&&params.get('ref')&&manage&&(access.directSave||can('/payments/reconciliation'))?
       [item('/payments?ref='+encodeURIComponent(params.get('ref')!),'Booking payments',Ticket,'Payments')]:[])
   ]};
   const communications:Group={label:'Communications',icon:MessagesSquare,items:[
     ...(communicate?[item('/communications','Message history',Inbox,'Communications'),
       item('/communications/compose','Guest messages',MailPlus,'Communications','compose message'),
+      item('/communications/feedback','Booking feedback',MessagesSquare,'Communications'),
       item('/communications/reviews','Guest reviews',Star,'Communications'),
       item('/communications/reviews/notifications','Review notifications',Bell,'Communications')]:[]),
     ...(operational?[item('/communications/operations','Operational notices',Inbox,'Communications')]:[]),
@@ -114,7 +114,7 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   let current=path;
   if(guest&&path==='/security')current=guestSecurity.href;
   else if(issues)current='/communications?issues=1';
-  else if(personal)current=messages.href;
+  else if(personal||path==='/communications/feedback/guest')current=messages.href;
   else if(path==='/communications'&&owner&&params.get('preferences')==='1')current='/communications?preferences=1';
   else if(path==='/book'&&(params.get('mine')==='1'||params.has('ref'))||path.startsWith('/book/'))current=mine.href;
   else if(path==='/settings'&&settings.items.some(d=>d.href===path+hash))current=path+hash;
@@ -128,7 +128,7 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const title=actions.find(d=>d.href===path)?.label??(path==='/arrivals/manifest'?'Manifest':active?.label);
   const width=guest?'guest':
     ['/communications/compose','/communications/staff','/communications/reviews/notifications','/enquiries/secret','/operations/maintenance','/security','/verification'].includes(path)?'compact':
-    ['/settings','/settings/promotions','/payments/accounts','/payments/reconciliation','/communications/reviews','/scam-reports','/training','/issues','/payments','/payments/reviews','/communications/daily','/communications/operations','/arrivals','/complimentary'].includes(path)?'medium':'wide';
+    ['/settings','/settings/promotions','/payments/accounts','/payments/reconciliation','/communications/feedback','/communications/reviews','/scam-reports','/training','/issues','/payments','/payments/reviews','/communications/daily','/communications/operations','/arrivals','/complimentary'].includes(path)?'medium':'wide';
   return {width,start,sections,switcher,account,entries,guest,current,home,branch,parent,title,area:active?.area??'Home',
     seatingDemo:guest&&access.seatingDemo,settingsHref:guest?guestSecurity.href:owner?'/settings':'/security'};
 }

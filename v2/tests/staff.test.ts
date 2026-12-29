@@ -104,6 +104,12 @@ test('each role uses its release permission set with independent finance, locati
     assert.equal(commands.has('/reports/forecast'),grants.analytics);
     assert.equal(commands.has('/payments/accounts'),grants.accounts);
     assert.equal(commands.has('/communications/operations'),grants.operational);
+    assert.equal(commands.has('/communications/feedback'),grants.permitted.includes('/communications'));
+    const guestMenu=menu('/book').entries.map(d=>d.href);
+    assert.ok(guestMenu.includes('/communications/reviews/guest'));
+    assert.ok(!guestMenu.includes('/communications/reviews/published'));
+    assert.ok(!commands.has('/communications/reviews/published'));
+    assert.equal(menu('/communications/feedback/guest').current,'/communications?mine=1');
     assert.equal(commands.has('/communications/staff'),grants.notices);
     assert.equal(commands.has('/corporate?mode=packages'),grants.packages);
     assert.equal(menu('/book').entries.some(d=>d.href==='/bookings/new'),false);

@@ -94,12 +94,15 @@ function make(expired:boolean|'legacy'=false,full=false){
 }
 
 test('history and detail agree on corrected EFTs, partial payment fees and final settlement while checkout evidence stays fixed',()=>{
-  const {ref,id,actor,eft,link,pay,check,historical}=make();
+  const {ref,id,actor,eft,link,pay,check,historical,preview}=make();
   const original=historical();
   check(110000,140000,1000);
   const {receipt}=eft('25.01');
   check(112501,137499,1000);
-  correctEft(owner,{ref,receipt,version:paymentRecord(owner.user,ref).version,request:randomUUID(),amount:'0'});
+  const correction={ref,receipt,version:paymentRecord(owner.user,ref).version,request:randomUUID(),amount:'0'};
+  assert.throws(()=>correctEft(owner,correction),{status:409});
+  changeBookingLock(owner,{...preview,action:'release'});
+  correctEft(owner,correction);
   check(110000,140000,1000);
   const part=link(true);
   assert.equal(check(110000,140000,1000).linkAmount,55000);

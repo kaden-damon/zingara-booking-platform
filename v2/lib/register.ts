@@ -7,7 +7,7 @@ import {hasOverrides} from './expired-order';
 import {type Actor,type Venue,type Zone} from './common';
 import {validDate,RequestError} from './access';
 import {allocationCandidate,bookingDistribution} from './booking-distribution';
-import {assertStaff,assertShow,canStaff,staffVenues} from './staff';
+import {assertStaff,assertShow,canStaff,staffVenues,operationalProfile} from './staff';
 import {bookingNameSql,hasBookingEdits} from './register-edits';
 import {changesBetween} from './register-fields';
 
@@ -174,10 +174,13 @@ let detailQuery:import('node:sqlite').StatementSync|undefined;
 export function lookup(reference:string,actor?:Actor){
   const sql=`SELECT ${columns()},${promoAmounts},b.entitlements,b.imported,
     (b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
-      AND json_extract(b.details,'$.valueAllocation') IS NULL) amendable,
+      AND b.paid<=b.total AND ((json_extract(b.details,'$.valueAllocation') IS NULL AND
+        json_extract(b.details,'$.operationalFinancialAgreement') IS NULL) OR
+        json_extract(b.details,'$.guestAmendment') IS NOT NULL AND ?=1)) amendable,
     ${attendanceSql} attendance,${allocationCandidate} allocationCandidate${join} WHERE b.ref=?`;
   if(detailQuery?.sourceSQL!==sql)detailQuery=db().prepare(sql);
-  const row=detailQuery.get(reference) as unknown as (Result & PromoEvidence & {
+  const named=!!actor&&!!operationalProfile(actor);
+  const row=detailQuery.get(Number(named),reference) as unknown as (Result & PromoEvidence & {
     entitlements:string;imported:number;amendable:number;attendance:'confirmed'|'declined'|null;allocationCandidate:number;
   })|undefined;
   if(!row||actor&&!canStaff(actor,'bookings:manage',row.venue))return;
@@ -202,7 +205,7 @@ export function lookup(reference:string,actor?:Actor){
 }
 
 type Entry = {
-  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'comp.created'|'comp.amended'|'comp.cancelled'|'booking.tickets-restored'|'booking.reinstated'|'booking.addons-updated'|'booking.guests-amended'|`booking.corporate-${string}`|'booking.gratuity-recorded'|'booking.restricted-show-transfer-approved'|'booking.two-seater-limit-override'|'booking.zone-change'|'booking.buyout-agreed-price'|'balance.create-guest-deposit'|'balance.create-deposit'|'balance.create'|'balance.send'|'balance.revoke'|'booking.cancel'|'booking.refund-reviewed'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.customer-reassigned'|'booking.metadata-edit'|'booking.settled'|'booking.manual-payment-corrected';
+  id:number;actor:string;action:'checkout.expired'|'checkout.failed'|'checkout.cancelled'|'booking.created'|'comp.created'|'comp.amended'|'comp.cancelled'|'booking.tickets-restored'|'booking.reinstated'|'booking.addons-updated'|'booking.guests-amended'|`booking.corporate-${string}`|'booking.gratuity-recorded'|'booking.restricted-show-transfer-approved'|'booking.two-seater-limit-override'|'booking.zone-change'|'booking.buyout-agreed-price'|'balance.create-manual'|'balance.create-guest-deposit'|'balance.create-deposit'|'balance.create'|'balance.send'|'balance.revoke'|'booking.cancel'|'booking.refund-reviewed'|'booking.show-transfer'|'ticket.admitted'|'ticket.name-edited'|'ticket.contact-edited'|'attendance.confirmed'|'attendance.declined'|'floor.saved'|'booking.customer-reassigned'|'booking.metadata-edit'|'booking.settled'|'booking.manual-payment-corrected';
   created:string;paid:number|null;fee:number|null;tableCode:string|null;fromCode:string|null;released:number|null;
   effect:string|null;moved:string|null;previous:string|null;current:string|null;beforeBalance:number|null;afterBalance:number|null;
 };
@@ -245,10 +248,10 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
         WHEN e.action='booking.zone-change' THEN json_object('from',json_extract(e.data,'$.from'),'to',json_extract(e.data,'$.to'),
           'decision',json_extract(e.data,'$.decision'),'fromTotal',json_extract(e.data,'$.before.total'),'toTotal',json_extract(e.data,'$.after.total'))
         WHEN e.action='booking.gratuity-recorded' THEN json_object('agreed',json_extract(e.data,'$.accepted'),'amount',json_extract(e.data,'$.gratuity'))
-        WHEN e.action IN ('balance.create-guest-deposit','balance.create-deposit','balance.create','balance.send','balance.revoke')
+        WHEN e.action IN ('balance.create-manual','balance.create-guest-deposit','balance.create-deposit','balance.create','balance.send','balance.revoke')
           THEN json_object('amount',json_extract(e.data,'$.amount'),'guests',json_extract(e.data,'$.guests'))
         WHEN e.action='booking.buyout-agreed-price' THEN json_object('fromTotal',json_extract(e.data,'$.before'),'toTotal',json_extract(e.data,'$.after'))
-        WHEN e.action='booking.guests-amended' OR e.action LIKE 'booking.corporate-%' THEN
+        WHEN e.action IN ('booking.guests-amended','booking.addons-updated') OR e.action LIKE 'booking.corporate-%' THEN
           json_object('fromGuests',json_extract(e.data,'$.before.guests'),'guests',json_extract(e.data,'$.after.guests'),
           'fromTotal',json_extract(e.data,'$.before.total'),'toTotal',json_extract(e.data,'$.after.total'))
       END effect,
@@ -256,13 +259,13 @@ export function bookingActivity(user:Actor,ref:string,older?:string){
       CASE WHEN e.action IN ('booking.created','booking.settled') THEN json_extract(e.data,'$.fee') END fee,
       NULL tableCode, NULL fromCode, NULL released,
       ${edits?'d.previous,d.current':'NULL previous,NULL current'},
-      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
-      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.after.balance') END afterBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.addons-updated','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.before.balance') END beforeBalance,
+      CASE WHEN e.action IN ('booking.settled','booking.guests-amended','booking.addons-updated','booking.manual-payment-corrected','booking.zone-change','booking.corporate-amend') THEN json_extract(e.data,'$.after.balance') END afterBalance,
       CASE WHEN e.action='booking.show-transfer' THEN json_object(
         'before',json(CASE WHEN m.origin IS NOT NULL THEN json_extract(e.data,'$.before') END),
         'after',json(CASE WHEN m.destination IS NOT NULL THEN json_extract(e.data,'$.after') END)) END moved
     FROM events e LEFT JOIN moves m ON m.id=e.id ${edits?"LEFT JOIN booking_edits d ON d.event_id=e.id AND d.booking_id=? AND e.action='booking.metadata-edit'":''}
-    WHERE e.target=? AND (e.action LIKE 'booking.corporate-%' OR e.action IN ('booking.tickets-restored','booking.reinstated','booking.addons-updated','booking.guests-amended','balance.create-guest-deposit','booking.two-seater-limit-override','booking.restricted-show-transfer-approved','booking.buyout-agreed-price','booking.gratuity-recorded','booking.zone-change','balance.create-deposit','checkout.expired','checkout.failed','checkout.cancelled','booking.created','comp.created','comp.amended','comp.cancelled','balance.create','balance.send','balance.revoke','booking.cancel','booking.refund-reviewed','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.manual-payment-corrected','booking.customer-reassigned','booking.metadata-edit')) AND e.id<?
+    WHERE e.target=? AND (e.action LIKE 'booking.corporate-%' OR e.action IN ('booking.tickets-restored','booking.reinstated','booking.addons-updated','booking.guests-amended','balance.create-manual','balance.create-guest-deposit','booking.two-seater-limit-override','booking.restricted-show-transfer-approved','booking.buyout-agreed-price','booking.gratuity-recorded','booking.zone-change','balance.create-deposit','checkout.expired','checkout.failed','checkout.cancelled','booking.created','comp.created','comp.amended','comp.cancelled','balance.create','balance.send','balance.revoke','booking.cancel','booking.refund-reviewed','booking.show-transfer','ticket.admitted','ticket.name-edited','ticket.contact-edited','attendance.confirmed','attendance.declined','booking.settled','booking.manual-payment-corrected','booking.customer-reassigned','booking.metadata-edit')) AND e.id<?
       AND CASE WHEN e.action='booking.show-transfer' THEN m.origin IS NOT NULL OR m.destination IS NOT NULL
           WHEN EXISTS(SELECT 1 FROM moves n WHERE n.id>e.id)
           THEN (SELECT n.origin FROM moves n WHERE n.id>e.id ORDER BY n.id LIMIT 1) IS NOT NULL

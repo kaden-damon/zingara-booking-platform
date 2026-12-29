@@ -8,7 +8,7 @@ import {venues,showDate} from '../../../lib/common';
 import c from '../mail.module.css';
 import s from '../../desk.module.css';
 
-type Options=ReturnType<typeof composeOptions>;
+type Options=Omit<ReturnType<typeof composeOptions>,'templates'|'edits'|'variables'>;
 type Preview={subject:string;message:string;recipient?:string;venue?:string;version?:string;reason?:string;broadcast?:boolean;active?:number;guests?:number;notice?:string};
 export function Composer({manage,versions,venues:scope,shows,resendVenues}:Options){
   const router=useRouter();

@@ -5,10 +5,12 @@ import {defaultVenueSettings} from '@/lib/zingaraDemo';
 import {ageRestrictionPolicy} from '@/lib/ageRestrictionPolicy';
 import {installAuth} from '../lib/auth-store';
 import {db} from '../lib/db';
-import {changeStaff} from '../lib/staff';
+import {bookingOperationalStaffIds} from '@/lib/bookingOperationalAuthority';
+import {canStaff,changeStaff} from '../lib/staff';
 import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
 import {readFloor,saveFloor} from '../lib/floor-store';
 import {editOf} from '../lib/floor-model';
+import {transferBooking,transferOptions} from '../lib/register-transfer';
 import {zoneChoices} from '../lib/floor-zone';
 import {manageFloor} from '../lib/floor-operations';
 import {dailyManifest} from '../lib/manifest';
@@ -225,7 +227,7 @@ test('charged upgrade and reduced return preserve original receipts, fees, meals
   assert.equal(terms().price,original.price);
 });
 
-test('reduction adjusts follow-on amendment basis and exact deposit settlement, never creates excess paid',()=>{
+test('reduction adjusts follow-on amendment basis, settles exact deposits and preserves excess receipts',()=>{
   const show=6,f=fixture(show,false,1050,owner);
   const move=priceChange(f);
   assert.equal(move.quote.decision,'reduce');
@@ -243,8 +245,36 @@ test('reduction adjusts follow-on amendment basis and exact deposit settlement, 
   const excess=fixture(8,false,1050,owner);
   recordEft(owner,{confirmed:true,note:'Fictional verification',ref:excess.ref,version:paymentRecord(owner.user,excess.ref).version,
     bank:'Test '+randomUUID(),request:randomUUID(),received:'2025-01-01',amount:'2800.00'});
-  assert.equal(excess.review().choice.financial,undefined);
   assert.equal(excess.review().choice.decision,'retain-price');
+  const previous=excess.terms().slice(1),reduction=priceChange(excess);
+  assert.match(reduction.quote.confirmation,/Unallocated/);
+  assert.equal(reduction.quote.after.unallocated,80000);
+  manageFloor(owner.user,reduction.request,owner.checkFresh,excess.holder);
+  const current=()=>ownOrder('guest',excess.ref);
+  assert.deepEqual([current().total,current().payment,current().balance,current().tickets.length],[420000,500000,0,4]);
+  assert.deepEqual(excess.terms().slice(1),previous);
+  const inspect=()=>processAdmission(owner,{show:8,action:'inspect',entry:excess.ref});
+  assert.equal(inspect().record.balance,0);
+  store.prepare('UPDATE bookings SET total=total-1 WHERE id=?').run(excess.party);
+  try{
+    assert.throws(current,{status:409});
+    assert.throws(inspect,{status:409});
+  }finally{store.prepare('UPDATE bookings SET total=total+1 WHERE id=?').run(excess.party)}
+  const returnMove=priceChange(excess);
+  assert.equal(returnMove.quote.before.unallocated,80000);
+  manageFloor(owner.user,returnMove.request,owner.checkFresh,excess.holder);
+  assert.deepEqual([current().total,current().payment,current().balance],[500000,500000,0]);
+  assert.deepEqual(excess.terms().slice(1),previous);
+});
+
+test('a reduction below the initial deposit leaves the original payment intact and never stores negative due',()=>{
+  const f=fixture(12,false,450,owner),{request}=priceChange(f);
+  const saved=manageFloor(owner.user,request,owner.checkFresh,f.holder);
+  assert.deepEqual(manageFloor(owner.user,request,owner.checkFresh,f.holder),saved);
+  const summary=JSON.parse(String(store.prepare('SELECT summary FROM guest_orders WHERE booking_id=?').get(f.party)!.summary));
+  assert.deepEqual([summary.total,summary.payment,summary.balance],[180000,220000,0]);
+  assert.equal(ownOrder('guest',f.ref).tickets.length,4);
+  assert.equal(priceChange(f).quote.after.balance,280000);
 });
 
 test('changing price requires reconciliation, a decision-specific current quote and a complete atomic commit',()=>{
@@ -269,6 +299,45 @@ test('changing price requires reconciliation, a decision-specific current quote 
   assert.equal(retained.financial,undefined);
   assert.throws(()=>manageFloor(manager.user,request,manager.checkFresh,requiredHolder(editor,lockId)),{status:403});
   assert.deepEqual(f.terms(),before);
+});
+
+test('only live independent named bindings can authorise a Floor price change without reconciliation access',()=>{
+  const f=fixture(13,true,1050.22,manager),initial=f.terms();
+  assert.equal(f.review().choice.financial,undefined);
+  const bind=store.prepare(`INSERT OR REPLACE INTO staff_profile_bindings(actor,profile,account_version,grant_revision,active)
+    SELECT actor,?,account_version,revision,1 FROM staff_grants WHERE actor=?`);
+  const save=(request:ReturnType<typeof priceChange>['request'])=>manageFloor(manager.user,request,manager.checkFresh,f.holder);
+  try{
+    for(const account of [other,office,floor]){
+      bind.run(bookingOperationalStaffIds[0],account.user.id);
+      assert.throws(()=>zoneChoices(account,f.select()),{status:403});
+    }
+    bind.run(randomUUID(),manager.user.id);
+    assert.equal(f.review().data.direct,false);
+    assert.equal(f.review().choice.financial,undefined);
+    for(const [i,profile] of bookingOperationalStaffIds.entries()){
+      bind.run(profile,manager.user.id);
+      assert.equal(canStaff(manager.user,'bookings:reconcile'),false);
+      const {request}=priceChange(f);
+      assert.equal(f.review().data.direct,true);
+      store.prepare('UPDATE staff_profile_bindings SET active=0 WHERE actor=?').run(manager.user.id);
+      assert.throws(()=>save(request),{status:403});
+      bind.run(bookingOperationalStaffIds[(i+1)%bookingOperationalStaffIds.length],manager.user.id);
+      assert.throws(()=>save(request),{status:409});
+      bind.run(profile,manager.user.id);
+      const current=save(request);
+      assert.equal(current.parties[0].zone,i%2===0?mr:gc);
+      assert.deepEqual(save(request),current);
+      const event=store.prepare("SELECT actor,data FROM events WHERE action='booking.zone-change' AND target=? ORDER BY id DESC LIMIT 1").get(f.ref)!;
+      assert.equal(event.actor,manager.user.id);
+      assert.equal(JSON.parse(String(event.data)).profile,profile);
+      assert.deepEqual(f.terms().slice(1),initial.slice(1));
+    }
+    store.prepare('UPDATE staff_profile_bindings SET grant_revision=grant_revision+1 WHERE actor=?').run(manager.user.id);
+    assert.equal(f.review().choice.financial,undefined);
+  }finally{
+    store.prepare('DELETE FROM staff_profile_bindings WHERE actor=?').run(manager.user.id);
+  }
 });
 
 test('one priced zone move can replace a complete table set atomically without assigning individual guests',()=>{
@@ -353,4 +422,38 @@ test('retained-rate zone moves can consolidate a manual set, and editor and capa
   assert.equal(moved.parties[0].source,input.target);
   assert.equal(store.prepare('SELECT 1 FROM floor_table_claims WHERE booking_id=?').get(party),undefined);
   assert.deepEqual(f.terms(),before);
+});
+
+test('a transfer retains the original price proof for a later reviewed reduction and return',()=>{
+  const f=fixture(14,false,1050,owner),{ref,party}=f;
+  store.prepare("INSERT INTO shows VALUES(15,'cape-town','2099-02-15','19:30','active',0,?,'{}','{}')").run(pricing(450));
+  store.prepare(`INSERT INTO tables(show_id,code,zone,capacity,status,physical,configured,override)
+    SELECT 15,code,zone,capacity,'available',1,1,0 FROM tables WHERE show_id=14`).run();
+  const move=(destination:number)=>{
+    const {revision,shows}=transferOptions(owner.user,ref);
+    const {signature}=shows.find(s=>s.id===destination)!;
+    transferBooking(owner,{ref,destination,signature,revision,request:randomUUID()});
+  };
+  const change=(show:number)=>{
+    const editor=randomUUID(),lockId=changeBookingLock(owner,{ref,editor,action:'acquire'}).lock!.id;
+    const revision=readFloor(owner.user,show).revision;
+    const choice=zoneChoices(owner,{show,party,revision,editor,lockId}).targets[0];
+    assert.ok(choice.financial);
+    const {decision,snapshot}=choice.financial;
+    manageFloor(owner.user,{show,party,revision,decision,snapshot,target:choice.id,action:'move-zone',
+      key:randomUUID(),confirm:true},owner.checkFresh,requiredHolder(editor,lockId));
+    changeBookingLock(owner,{ref,action:'release',editor,lockId});
+  };
+  f.release();
+  const receipts=f.terms()[1];
+  move(15);
+  change(15);
+  assert.equal(ownOrder('guest',ref).total,180000);
+  assert.equal(processAdmission(owner,{action:'inspect',show:15,entry:ref}).record.balance,0);
+  move(14);
+  assert.equal(processAdmission(owner,{action:'inspect',show:14,entry:ref}).record.balance,0);
+  change(14);
+  assert.equal(ownOrder('guest',ref).total,500000);
+  assert.equal(processAdmission(owner,{action:'inspect',show:14,entry:ref}).record.balance,280000);
+  assert.deepEqual(f.terms()[1],receipts);
 });

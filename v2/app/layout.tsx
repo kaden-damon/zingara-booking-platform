@@ -4,7 +4,7 @@ import './globals.css';
 import {paletteProperties} from '../lib/palette';
 import {actor} from '../lib/auth';
 import {db} from '../lib/db';
-import {canStaff,staffLinks} from '../lib/staff';
+import {canStaff,staffLinks,operationalProfile} from '../lib/staff';
 import {accountVenues} from '../lib/accounts';
 import {noticeScope} from '../lib/communications-staff';
 import {operationalAccess} from '../lib/communications-operational';
@@ -26,7 +26,7 @@ export default async function Layout({children}:{children:React.ReactNode}){
   const status=user?staffMaintenance(user):null;
   return <html lang="en-ZA" style={paletteProperties} data-theme={theme==='light'?'light':'dark'}>
     <body>{user&&<><a href="#content" className="skip">Skip to content</a><Suspense><Header user={user} access={{
-      support:guestSupport(),seatingDemo:seatingPreview(),permitted:staffLinks(user),analytics:canStaff(user,'analytics:read'),accounts:!!accountVenues(user).length,
+      support:guestSupport(),directSave:!!operationalProfile(user),seatingDemo:seatingPreview(),permitted:staffLinks(user),analytics:canStaff(user,'analytics:read'),accounts:!!accountVenues(user).length,
       notices:!!noticeScope(user).length,operational:operationalAccess(user),secret:managesSecret(user),packages:canStaff(user,'settings:manage')
     }}/></Suspense></>}{!user&&guestSupport()&&<Suspense><SupportHeader/></Suspense>}<main id="content" tabIndex={-1}>{status?<Suspense fallback={<p role="status">Loading…</p>}>
       <StaffMaintenanceBoundary key={status.actor} initial={status}>{children}</StaffMaintenanceBoundary>

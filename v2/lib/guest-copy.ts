@@ -1,5 +1,7 @@
 // Local, server-only correspondence. The inherited delivery modules also initialise
 // live clients and build Production links. Reuse their pure content sources only.
+import {verifiedReplyTo} from './communications-notice-storage';
+import type {Actor} from './common';
 import {overrideDue} from './expired-order';
 import {readPayments} from './calendar-financial';
 import {activeLinkAmount} from './balance-links';
@@ -13,7 +15,7 @@ import { formatCustomerExperienceSchedule, getCustomerExperienceTimes, getCustom
 import {palette} from './palette';
 import {showWording} from './show-wording';
 import { getGuestPaymentDisclosures, getGuestVenueInclusions, isStandardPaymentDisclosure, standardPaymentAndGratuity } from '@/lib/guestDisclosures';
-import { getCommunicationTemplate, getShowLocationOption, renderCommunicationTemplate, type DemoBooking } from '@/lib/zingaraDemo';
+import { getCommunicationTemplate, getShowLocationOption, renderCommunicationTemplate, type DemoBooking, type CommunicationTemplate } from '@/lib/zingaraDemo';
 import { settings } from './availability';
 import { validDate } from './access';
 import { formalVenues as venues, zones, type Venue, type Zone } from './common';
@@ -91,9 +93,10 @@ function escape(value:string) {
 // envelopes include a label. Only a matching local link for the topic is active.
 export function privateMessageLink(kind:string,line:string){
   const route=kind==='balance-link'?'/book/balance?link=':
+    kind==='booking-feedback'?'/communications/feedback/guest?invitation=':
     kind==='post-show-review'?'/communications/reviews/guest?invitation=':null;
   if(!route)return;
-  const label=kind==='balance-link'?'Payment link':'RATE YOUR EXPERIENCE';
+  const label=kind==='balance-link'?'Payment link':kind==='booking-feedback'?'Share your thoughts':'RATE YOUR EXPERIENCE';
   const prefix=label+': ';
   const url=line.startsWith(prefix)?line.slice(prefix.length):line;
   if(!url.startsWith(origin+route)||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(url.slice((origin+route).length)))return;
@@ -125,6 +128,15 @@ export function format(to:string,subject:string,body:Line[],options:Presentation
 function listAcknowledgement(to:string,subject:string,body:string[]){
   const [heading,lead,...detail]=body;
   return format(to,subject,body,{...withoutNotices,heading,htmlBody:[lead.toUpperCase(),...detail]});
+}
+
+// Fall back to the approved application address until a verified mailbox is bound.
+export function guestReply(to:string,subject:string,recipient:string,message:string,author:Actor){
+  const replyTo=verifiedReplyTo(author);
+  const envelope=format(to,subject,[
+    'Hi '+(recipient.trim().split(/\s+/)[0]||'there')+',','',message,'',author.name,replyTo??from.address,
+  ],{includeAgePolicy:false,heading:'A reply from Zingara'});
+  return {...envelope,from:{...from,name:'Zingara'},...(replyTo?{replyTo}:{})};
 }
 
 // Approved source-specific acknowledgement and Box Office copies. No provider route is resolved here.
@@ -195,7 +207,7 @@ function waitlist(summary:Summary, customer:DemoBooking['customer']) {
 }
 
 // Only the local, permission-checked outbox consumer calls this server reader.
-export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-resend',receipt?:number,link?:string) {
+export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-resend',receipt?:number,link?:string,preview?:CommunicationTemplate) {
   const row = db().prepare(`SELECT o.summary,o.booking_id,o.enquiry,o.created,b.details,b.guests,b.total,b.paid,b.balance,
       b.zone,b.status,b.source,b.payment,b.gratuity,b.imported,b.archived,b.show_id,s.date,s.time,s.venue
     FROM guest_orders o LEFT JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
@@ -241,6 +253,15 @@ export function renderGuestMessage(ref:string,kind:GuestMessageKind|'ticket-rese
     }
     return savedNotices(row,date,!!row.booking_id&&!!overrideDue(row.booking_id));
   };
+  // Preview only. Manual fallback edits must never change automatic, approved
+  // correspondence. Never generate a ticket code or a review invitation here.
+  if(preview){
+    const render=(text:string)=>renderCommunicationTemplate(text,booking,show,{
+      ticketUrl,ticketCode:'[protected]',reviewUrl:'[private invitation]',location:venues[venue]});
+    const disclosed=['reservation-confirmed','payment-confirmation'].includes(preview.trigger);
+    const body=[render(preview.body),...(disclosed?['',...getGuestVenueInclusions(venue).map(showWording),...paymentNotices()]:[])];
+    return format(customer.email,render(preview.subject),body,{includeAgePolicy:false});
+  }
   if(kind==='balance-link'){
     if(!link||!/^[a-f0-9-]{36}$/.test(link))throw Error('Payment link unavailable.');
     const amount=activeLinkAmount(row.booking_id,link);

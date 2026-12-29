@@ -86,7 +86,8 @@ try{
   }
   const metrics={};
   const views={home:'/',book:'/book',bookings:'/bookings',enquiries:'/enquiries',floor:'/floor?show=196',operations:'/operations',reports:'/reports',communications:'/communications',settings:'/settings',arrivals:'/arrivals',security:'/security'};
-  for(const [name,url] of Object.entries(views)){
+  const targeted=process.env.Z2_QA_TARGETED==='1'&&process.argv.length>2;
+  for(const [name,url] of Object.entries(targeted?{}:views)){
     const res=await page.goto(url);
     assert.equal(res.status(),200);
     await page.locator('main h1').first().waitFor({state:'visible'});
@@ -105,7 +106,7 @@ try{
     assert.ok(view.DCL<=500 && view.load<=1000 && view.requests<=32,'Local navigation exceeded its time or request budget');
     assert.ok(view.raw<=1320000 && view.gzip<=320000 && view.largest<=170000);
   }
-  fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics);
+  if(!targeted){fs.writeFileSync(out+'metrics.json',JSON.stringify(metrics,null,2));console.log(metrics)}
   for(const task of (process.argv.slice(2).length?process.argv.slice(2):['guest','floor-detail','scanner','documents','legal','register','edit','recovery','enquiries','quotes','transfer','admission','manifest','office','issuance','failures','floor','floor-operations','cases','verification','theme','imported','management','balance','reconciliation','reviews','calendar','floor-inventory','comp','automatic','customers','financial','audit','privacy','experience','issues','training','routing','notices','promotions','maintenance','ticket-sales','forecast','operations','accounts','amend','corporate','reduction','reinstate','staff-sale','analytics','daily'])){
     if(task==='guest'||task==='seat'){
       const receipt=task==='guest'?await guestCheck(page):
@@ -184,6 +185,13 @@ try{
     if(task==='maintenance')console.log('Maintenance',await (await import('./maintenance.browser.mjs')).maintenanceCheck(page));
     if(task==='notices'){await (await import('./communications-operational.browser.mjs')).operationalNoticesCheck(page);console.log('Operational notices passed')}
     if(task==='routing')await (await import('./staff-notices.browser.mjs')).routingCheck(page);
+    if(task==='calendar-parity')await (await import('./calendar.browser.mjs')).calendarParity(page,qa,screen);
+    if(task==='floor-parity')await (await import('./staff-sale.browser.mjs')).staffFloorMoves(page,qa);
+    if(task==='direct-parity')await (await import('./parity.browser.mjs')).directParity(page,qa,screen);
+    if(task==='named-parity')await (await import('./parity.browser.mjs')).namedParity(page,qa);
+    if(task==='review-parity')await (await import('./parity.browser.mjs')).reviewParity(page,qa,screen);
+    if(task==='booking-feedback')await (await import('./communications-feedback.browser.mjs')).feedbackCheck(page,qa,screen);
+    if(task==='copies')await (await import('./staff-notices.browser.mjs')).dailyCopiesCheck(page,qa);
     if(task==='training')console.log('Academy',await (await import('./training.browser.mjs')).trainingCheck(page));
     if(task==='issue-size')await (await import('./issue-size.browser.mjs')).issueSizeCheck(page,qa);
     if(task==='issues')await (await import('./issues.browser.mjs')).issuesCheck(page,qa);

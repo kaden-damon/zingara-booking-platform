@@ -53,12 +53,37 @@ function AllocationFields({show,rows,change,busy}:{show:Performance;rows:CompAll
   </>;
 }
 
-function EditAllocation({initial,show,busy,save}:{initial:CompAllocation[];show:Performance;busy:boolean;save:(rows:CompAllocation[])=>void}){
+function Approvals({show,guests,previous}:{show:Performance;guests:number;previous?:number}){
+  return <>
+    {show.restricted&&!show.directSave&&<label>Management approval reason<input className="field" name="restrictedShowApprovalReason" required minLength={3} maxLength={500}/></label>}
+    {guests===2&&previous!==2&&show.twoLimit&&(!show.pairOverride?<p role="alert">This show has reached its two-guest limit.</p>:
+      !show.directSave&&<label>Two-guest override reason<input className="field" name="twoSeaterOverrideReason" required minLength={3} maxLength={500}/></label>)}
+  </>;
+}
+function blocked(show:Performance,guests:number,previous?:number){
+  return guests===2&&previous!==2&&show.twoLimit&&!show.pairOverride;
+}
+
+function EditGuests({previous,refCode,show,busy,save}:{previous:number;refCode:string;show:Performance;busy:boolean;save:(data:Record<string,unknown>)=>void}){
+  const [guests,setGuests]=useState(previous);
+  return <form className={s.tools} onSubmit={e=>{
+    e.preventDefault();
+    save({...Object.fromEntries(new FormData(e.currentTarget)),guests});
+  }}>
+    <input type="number" className="field" aria-label={'Guest count for '+refCode} required min={1} max={19} name="guests"
+      value={guests||''} onChange={e=>setGuests(Number(e.target.value))}/>
+    <Approvals show={show} guests={guests} previous={previous}/>
+    <button className="secondary" disabled={busy||blocked(show,guests,previous)}>Update guests</button>
+  </form>;
+}
+
+function EditAllocation({initial,show,busy,save}:{initial:CompAllocation[];show:Performance;busy:boolean;save:(data:Record<string,unknown>)=>void}){
   const [rows,change]=useState(initial);
   return <details><summary>Edit allocation</summary>
-    <form className={s.form} onSubmit={e=>{e.preventDefault();save(rows)}}>
+    <form className={s.form} onSubmit={e=>{e.preventDefault();save({...Object.fromEntries(new FormData(e.currentTarget)),allocations:rows,guests:count(rows)})}}>
       <AllocationFields show={show} rows={rows} change={change} busy={busy}/>
-      <button className="secondary" disabled={busy||count(rows)>19||JSON.stringify(rows)===JSON.stringify(initial)}>Update allocation</button>
+      <Approvals show={show} guests={count(rows)} previous={count(initial)}/>
+      <button className="secondary" disabled={busy||count(rows)>19||blocked(show,count(rows),count(initial))||JSON.stringify(rows)===JSON.stringify(initial)}>Update allocation</button>
     </form>
   </details>;
 }
@@ -71,6 +96,8 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
   const [message,setMessage]=useState('');
   const [rows,change]=useState<CompAllocation[]>([]);
   const [cancel,setCancel]=useState('');
+  const [size,setSize]=useState(2);
+  const requested=rows.length?count(rows):size;
   const retry=useRef({payload:'',request:''});
   const [adding,open]=useState(false);
   const form=useRef<HTMLFormElement>(null);
@@ -140,7 +167,7 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
           <Surface title="New booking" icon={<TicketPlus aria-hidden/>} status={<small>{money(0)}</small>}>
             {!show.eligible||show.fullOnly?'This show is unavailable for new bookings.':'Sign in again to continue.'}
           </Surface>:
-          <ModuleTrigger title="New booking" icon={TicketPlus} expanded={adding} onOpen={()=>{setError('');open(true)}}
+          <ModuleTrigger title="New booking" icon={TicketPlus} expanded={adding} onOpen={()=>{setSize(2);setError('');open(true)}}
             summary={<><b>Guest payable {money(0)}</b><span>Choose seating and add guest details</span></>}/>}
       </div>
       {adding&&fresh&&show.eligible&&!show.fullOnly&&<Editor title="New booking" busy={busy} onDismiss={()=>{open(false);change([]);setError('')}}>
@@ -155,10 +182,10 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
                 <option value="" disabled>Choose category</option>
                 {Object.entries(categories).map(([key,value])=><option key={key} value={key}>{value}</option>)}
               </select></label>
-              <label>Guests<input className="field" name="guests" type="number" required min="1" max="19" defaultValue="2"/></label>
+              <label>Guests<input className="field" name="guests" type="number" required min="1" max="19" value={size||''} onChange={e=>setSize(Number(e.target.value))}/></label>
             </div>
             <label>Section<select name="zone" className="field" required>
-              {show.sections.map(area=><option key={area.zone} value={area.zone} disabled={area.remaining<area.min}>
+              {show.sections.map(area=><option key={area.zone} value={area.zone} disabled={area.remaining<(show.directSave?1:area.min)}>
                 {zones[area.zone]} · {area.remaining} available</option>)}
             </select></label>
             {show.sections.filter(a=>a.remaining>0).length>1&&<button type="button" className="secondary" disabled={busy}
@@ -180,8 +207,9 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
             <label>Email<input type="email" className="field" name="email" maxLength={254}/></label>
             <label>Mobile<input type="tel" className="field" name="phone" maxLength={40}/></label>
             </div>
+            <Approvals show={show} guests={requested}/>
             <StaffAgreement age={ageRestrictionPolicy.acknowledgement}/>
-            <button className="primary" disabled={busy||(rows.length?count(rows)>19:!show.sections.some(a=>a.remaining>=a.min))}>Create complimentary booking</button>
+            <button className="primary" disabled={busy||blocked(show,requested)||(rows.length?count(rows)>19:!show.sections.some(a=>a.remaining>=(show.directSave?1:a.min)))}>Create complimentary booking</button>
           </form>
           {error&&<p role="alert" className={s.error}>{error}</p>}
         </div>
@@ -197,18 +225,18 @@ export function Desk({data,fresh}:{data:CompDesk;fresh:boolean}){
               {fresh&&b.editable&&<>
                 {show.fullOnly?null:!b.assigned?b.allocations?
                   <EditAllocation initial={b.allocations} busy={busy} show={show}
-                    save={allocations=>run('amend',{...identity,guests:count(allocations),allocations})}/>:
-                  <form className={s.tools} onSubmit={e=>{
-                  e.preventDefault();
-                  void run('amend',{...identity,guests:Number(new FormData(e.currentTarget).get('guests'))});
-                }}>
-                  <input type="number" className="field" aria-label={'Guest count for '+b.ref} required min={1} max={19} name="guests" defaultValue={b.guests}/>
-                  <button className="secondary" disabled={busy}>Update guests</button>
-                </form>:<p className={s.sub}>Release the table in Floor Studio to change guest numbers.</p>}
+                    save={values=>run('amend',{...identity,...values})}/>:
+                  <EditGuests previous={b.guests} refCode={b.ref} busy={busy} show={show}
+                    save={values=>run('amend',{...identity,...values})}/>:<p className={s.sub}>Release the table in Floor Studio to change guest numbers.</p>}
                 <div className={s.actions}>
                   <button className="secondary" disabled={busy} onClick={()=>run('download',identity)}>Tickets</button>
-                  {cancel===b.ref?<><button className="secondary" disabled={busy} onClick={()=>setCancel('')}>Keep booking</button>
-                    <button className="primary" disabled={busy} onClick={()=>run('cancel',identity)}>Confirm cancellation</button></>:
+                  {cancel===b.ref?<form className={s.tools} onSubmit={e=>{
+                    e.preventDefault();
+                    void run('cancel',{...identity,...Object.fromEntries(new FormData(e.currentTarget))});
+                  }}>
+                    <Approvals show={show} guests={0}/>
+                    <button type="button" className="secondary" disabled={busy} onClick={()=>setCancel('')}>Keep booking</button>
+                    <button className="primary" disabled={busy}>Confirm cancellation</button></form>:
                     <button className="secondary" disabled={busy} onClick={()=>setCancel(b.ref)}>Cancel booking</button>}
                 </div>
               </>}

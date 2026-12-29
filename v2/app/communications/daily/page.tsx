@@ -13,7 +13,7 @@ import s from '../../desk.module.css';
 export default async function Daily(){
   const user=await requireActor();
   if(!canStaff(user,'communications:manage')||!canStaff(user,'bookings:manage'))redirect('/');
-  const {enabled,time,settings,subscription,history,preview}=dailyReviews(user);
+  const {enabled,time,settings,subscription,copies,history,preview}=dailyReviews(user);
   return <div className={s.wrap}>
     <div className={s.top}>
       <div><p className="eyebrow">{enabled?time+' SAST':'Schedule off'}</p><h1>Daily Booking Review</h1></div>
@@ -21,12 +21,12 @@ export default async function Daily(){
     <div className={grid.modules}>
       <SettingsModule title="Daily preferences" caption={subscription.enabled?"Subscribed":"Paused"} symbol={<CalendarClock aria-hidden/>}
         summary={<><b>{enabled?time+' SAST':'Schedule off'}</b><span>{settings?'Schedule and my subscription':'My subscription'}</span></>}>
-      <DailySettings settings={settings} subscription={subscription}/>
+      <DailySettings settings={settings} subscription={subscription} copies={copies}/>
       </SettingsModule>
       <SettingsModule title="My reviews" symbol={<Inbox aria-hidden/>}
         summary={<><b>{history.length} filed</b><span>{history[0]?showDate(history[0].day):'No booking reviews yet'}</span></>}>
         {!history.length&&<p>No booking reviews filed.</p>}
-        {history.map(entry=><details key={entry.day}>
+        {history.map(entry=><details key={entry.day+':'+entry.creator}>
           <summary>{entry.subject} · {showDate(entry.day)}</summary>
           <p>{entry.items.length} bookings · {entry.items.reduce((n,item)=>n+item.guests,0)} guests</p>
           {entry.items.map(item=><div className={s.row} key={item.ref}>

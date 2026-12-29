@@ -3,7 +3,7 @@ import {getBookingDietaryAddonId} from '@/lib/bookingAddons';
 import {validateFinancialReconciliation} from '@/lib/bookingReconciliation';
 import {db,audit} from './db';
 import {expectInput} from './access';
-import {assertStaff} from './staff';
+import {assertStaff,operationalProfile} from './staff';
 import type {Actor} from './common';
 import {changed,digest,exists,type NativeBooking,type Terms} from './corporate-proof';
 import {amount,cents} from './buyout-packages';
@@ -27,7 +27,7 @@ export function eligibleAgreement(b:NativeBooking,state:Terms){
 
 export function reconcileAgreement(user:Actor,b:NativeBooking,state:Terms,input:Record<string,unknown>){
   assertStaff(user,'bookings:manage',b.venue);
-  assertStaff(user,'bookings:reconcile',b.venue);
+  if(!operationalProfile(user,b.venue))assertStaff(user,'bookings:reconcile',b.venue);
   const plan=state.buyout,store=db();
   expectInput(store.isTransaction&&plan&&eligibleAgreement(b,state),'Review the existing payment, package and document evidence.',409);
   const total=amount(input.total);

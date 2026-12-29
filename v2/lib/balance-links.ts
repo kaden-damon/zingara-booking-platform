@@ -2,7 +2,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {calculatePayFastTransactionAmounts,calculatePayFastBookingReconciliation} from '@/lib/payfast/transactionFee';
 import {calculateSavedBookingDeposit,isPaymentLinkEligible} from '@/lib/paymentControls';
 import {isPaymentLinkBalanceSnapshotCurrent} from '@/lib/payment-links/paymentLinkBalance';
-import {assertStaff,canStaff} from './staff';
+import {getSelectedBookingPaymentAmount} from '@/lib/payment-links/customerPaymentLinks';
+import {assertStaff,canStaff,operationalProfile,staffAuthority} from './staff';
 import {assertPublicAvailable,assertStaffAvailable} from './maintenance';
 import {atomic,audit,db} from './db';
 import {expectInput,owner,type Access} from './access';
@@ -68,19 +69,31 @@ function order(ref:string){
   const amount=Number(row.balance),paid=Number(row.paid),total=Number(row.total);
   const details=JSON.parse(String(row.details));
   const restored=row.status==='confirmed'?overrideDue(Number(row.id)):undefined;
-  const eligible=!row.buyout&&['confirmed','checked_in'].includes(String(row.status))&&(row.payment==='deposit_paid'||!!restored&&row.payment==='pending_payment'&&paid===0)&&
+  const candidate=!row.buyout&&['confirmed','checked_in'].includes(String(row.status))&&(row.payment==='deposit_paid'||!!restored&&row.payment==='pending_payment'&&paid===0)&&
     !['archived','venue_closure','cancelled'].includes(String(row.performance))&&
-    details.bookingOrigin==='customer_public'&&!details.valueAllocation&&!details.corporateRequestId&&
+    details.bookingOrigin==='customer_public'&&!details.corporateRequestId&&
     isPaymentLinkEligible({bookingStatus:String(row.status),paymentStatus:String(row.payment),archived:!!row.archived,
       totalAmount:total/100,confirmedPaidAmount:paid/100})&&amount>0&&paid+amount===total;
-  const amended=eligible?verifyAmendment(Number(row.id)):null;
+  const amended=candidate?verifyAmendment(Number(row.id)):null;
+  // An allocation can never authorise collection by itself. Its proved
+  // ledger excludes all protected value from the required deposit.
+  const eligible=candidate&&(!details.valueAllocation||!!amended);
   // Use the saved booking agreement only. Never fall back to current venue pricing.
   const fixed=details.pricingProvenance?.depositPerPerson,percentage=details.depositPercentage;
   const rate=fixed??(typeof percentage==='number'&&percentage>0&&percentage<=100&&
     (details.paymentOption==='deposit'||(details.paymentOption==='full'&&percentage<100))?
     total/100*percentage/100/Number(row.guests):null);
   const guestRate=eligible&&details.paymentPolicy==='standard'&&Number.isFinite(rate)&&rate>0?rate:null;
-  return {row,amount,paid,total,eligible,guestRate,restored,deposit:amended?.depositDue??0,amendment:amended?.revision,revision:hash(row)};
+  // The order, not the person initiating the link, chooses the amount. Avoid
+  // estimating an original payment option from an imported or revised total.
+  const manual=eligible&&!details.gratuityAcceptance?.accepted&&!details.valueAllocation&&
+    (details.paymentOption==='full'||details.paymentOption==='deposit'&&guestRate)&&details.gratuityPolicy==='pay-at-venue'?
+    Math.round(100*getSelectedBookingPaymentAmount({booking_reference:ref,amount_paid:paid/100,total_amount:total/100,
+      guest_count:Number(row.guests),payment_policy_snapshot:details.paymentPolicy==='full-payment-only'?'full-payment-only':null,
+      booking_status:String(row.status),payment_status:String(row.payment),balance_outstanding:amount/100,
+      archived_at:null,booking_source:'online',customer_id:'',id:String(row.id),service_fee:null,section:null,
+      show_id:String(row.show_id),notes:'__zingara_booking_meta__:'+row.details})):0;
+  return {row,amount,paid,total,eligible,guestRate,manual,restored,deposit:amended?.depositDue??0,amendment:amended?.revision,revision:hash(row)};
 }
 function checkCollection(source:ReturnType<typeof order>,ref:string){
   const {row,restored}=source;
@@ -110,10 +123,17 @@ function instalment(id:string){
   if(!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='balance_instalments'").get())return;
   return db().prepare('SELECT amount,revision FROM balance_instalments WHERE link=?').get(id);
 }
+function manualAccess(actor:Actor,venue:string){
+  return staffAuthority(actor)?.role==='super-admin'||!!operationalProfile(actor,venue);
+}
+function manualLink(id:string){
+  return !!db().prepare("SELECT 1 FROM balance_actions WHERE link=? AND action='create-manual'").get(id);
+}
 function charge(link:Link){return Number(instalment(link.id)?.amount??link.amount)}
 function state(link:Link,source:ReturnType<typeof order>,now:number){
   if(link.status!=='active')return link.status;
   if(link.expires<=now)return 'expired';
+  if(manualLink(link.id)&&(!source.manual||source.manual!==charge(link)))return 'stale';
   const due=instalment(link.id);
   if(due&&(due.guests!==undefined?due.amount!==guestAmount(source,Number(due.guests)):
     due.revision!==source.amendment||due.amount!==source.deposit||source.deposit>source.amount))return 'stale';
@@ -128,8 +148,10 @@ export function linkPanel(actor:Actor,ref:string){
   if(!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='guest_orders'").get())return null;
   const source=order(ref);
   const items=db().prepare('SELECT * FROM balance_links WHERE booking=? ORDER BY rowid DESC LIMIT 20').all(source.row.id) as unknown as Link[];
-  return {ref,canSend:canStaff(actor,'communications:manage',String(source.row.venue)),canRevoke:actor.role==='owner',eligible:source.eligible,guests:source.guestRate?Number(source.row.guests):0,deposit:source.deposit,amount:source.amount,revision:source.revision,
-    items:items.map(link=>({id:link.id,amount:charge(link),status:state(link,source,Date.now()),expires:link.expires}))};
+  const manual=manualAccess(actor,String(source.row.venue));
+  const canSend=canStaff(actor,'communications:manage',String(source.row.venue));
+  return {ref,manual:manual?source.manual:0,canSend,canRevoke:actor.role==='owner',eligible:source.eligible,guests:source.guestRate?Number(source.row.guests):0,deposit:source.deposit,amount:source.amount,revision:source.revision,
+    items:items.map(link=>({id:link.id,manual:manualLink(link.id),amount:charge(link),status:state(link,source,Date.now()),expires:link.expires}))};
 }
 function owned(user:Actor,id:string){
   if(!uuid.test(id)||!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='balance_links'").get())return;
@@ -168,18 +190,20 @@ export function actOnLink(access:Access,body:Record<string,unknown>){
   const {action,ref,request}=body;
   const user=access.user;
   const partial=action==='create-guest-deposit';
-  const guest=action==='pay',creating=partial||action==='create'||action==='create-deposit';
-  if(!guest)assertStaff(user,'bookings:reconcile');
+  const manual=action==='create-manual';
+  const guest=action==='pay',creating=manual||partial||action==='create'||action==='create-deposit';
+  if(!guest&&!operationalProfile(user))assertStaff(user,'bookings:reconcile');
   expectInput(typeof request==='string'&&uuid.test(request)&&typeof ref==='string'&&/^ZNG-[A-Z0-9]{6}$/.test(ref)&&
-    typeof action==='string'&&['create','create-deposit','create-guest-deposit','revoke','send','pay'].includes(action)&&
+    typeof action==='string'&&['create','create-deposit','create-guest-deposit','create-manual','revoke','send','pay'].includes(action)&&
     Object.keys(body).every(k=>(partial&&k==='guests')||['action','ref','request',creating?'revision':'id'].includes(k)),unavailable);
   const guard=()=>{
     access.checkFresh();
     assertStaffAvailable(user);
     assertCollection(user,ref);
+    if(manual||action==='send'&&typeof body.id==='string'&&
+      db().prepare("SELECT 1 FROM sqlite_schema WHERE name='balance_actions'").get()&&manualLink(body.id))
+      expectInput(manualAccess(user,String(order(ref).row.venue)),'Authorised booking operations access is required.',403);
     if(action==='send'){
-      // These are managed outstanding and deposit links only. Release
-      // send-existing for manual checkout is a distinct privileged action.
       assertStaff(user,'communications:manage',String(order(ref).row.venue));
     }
     if(action==='revoke')owner(user);
@@ -216,7 +240,14 @@ export function actOnLink(access:Access,body:Record<string,unknown>){
       }
       store.prepare("INSERT INTO balance_links VALUES(?,?,?,?,?,?,?,?,?,'active')")
         .run(id,row.id,now,now+7*86400000,user.id,amount,paid,total,revision);
-      if(partial){
+      if(manual){
+        amount=source.manual;
+        expectInput(Number.isSafeInteger(amount)&&amount>0&&amount<=source.amount,stale,409);
+        if(amount!==source.amount){
+          expectInput(guestAmount(source,Number(row.guests))===amount,stale,409);
+          store.prepare('INSERT INTO balance_guest_deposits VALUES(?,?,?)').run(id,amount,row.guests);
+        }
+      }else if(partial){
         amount=guestAmount(source,Number(body.guests));
         expectInput(amount>0&&amount<=source.amount,stale,409);
         store.prepare('INSERT INTO balance_guest_deposits VALUES(?,?,?)').run(id,amount,Number(body.guests));

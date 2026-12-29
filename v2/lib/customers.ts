@@ -174,7 +174,7 @@ export function customerDetail(user:Actor,tab:DirectoryTab,id:number){
   const candidates=matches.map(match=>{
     const preview=customer&&user.role==='owner'?mergePreview(user,customer,scopedPerson(scope,Number(match.id))):null;
     return {id:Number(match.id),name:String(match.name),email:String(match.email),mobile:String(match.mobile),
-      signature:preview?.signature??null,refs:preview?.refs??[]};
+      signature:preview?.signature??null,refs:preview?.refs??[],companies:preview?.additions.map(a=>String(a.name))??[]};
   });
   return {customer,firm,contacts,linked,history,actions,matches:candidates};
 }

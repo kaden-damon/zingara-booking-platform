@@ -1,3 +1,4 @@
+import {verifyFloorExcess} from './floor-pricing';
 import {lastCancellation} from './cancellation-history';
 import {buildRefundEligibilityRows} from '@/lib/refundReadiness';
 import type {BookingCancellationPolicy} from '@/lib/bookingManagementPolicy';
@@ -15,15 +16,15 @@ export function reductionReviews(actor:Actor,ref?:string){
   if(!hasAmendments())return [];
   const notes=!!db().prepare("SELECT 1 FROM sqlite_schema WHERE name='reduction_reviews'").get();
   const rows=db().prepare(`SELECT b.id,b.ref,a.created,a.id amendment FROM booking_amendments a JOIN bookings b ON b.id=a.booking_id
-    WHERE json_extract(a.after_state,'$.refundReview')>0 AND b.archived=0 AND b.status IN ('confirmed','checked_in')
+    WHERE json_extract(a.after_state,'$.refundReview')>0 AND b.archived=0 AND (b.status IN ('confirmed','checked_in') OR (b.source='corporate-direct' AND b.status='pending_payment'))
     AND NOT EXISTS(SELECT 1 FROM booking_amendments later WHERE later.booking_id=b.id AND later.id>a.id)
     ${ref?'AND b.ref=?':''} ORDER BY a.id DESC`).all(...(ref?[ref]:[]));
   return rows.map(row=>{
     const saved=verifyAmendment(Number(row.id));
     expectInput(saved&&saved.refundReview>0&&saved.revision===row.amendment,stale,409);
-    const history=notes?db().prepare('SELECT actor,note,created FROM reduction_reviews WHERE amendment=? ORDER BY id DESC').all(row.amendment):[];
+    const history=notes?db().prepare('SELECT actor,note,created,amendment FROM reduction_reviews WHERE booking_id=? ORDER BY id DESC').all(row.id):[];
     return {id:Number(row.id),ref:String(row.ref),amendment:saved.revision,created:String(row.created),
-      amount:saved.refundReview,version:history.length,notes:ref?history:[]};
+      amount:saved.refundReview,version:saved.revision+history.length,count:history.length,notes:ref?history:[]};
   });
 }
 
@@ -33,8 +34,10 @@ export function refundEvidence(access:Access,ref:string){
   owner(access.user);
   access.checkFresh();
   const store=db();
-  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND (source='online' OR (source IN ('admin','corporate-direct') AND status='cancelled'))`).get(ref);
-  expectInput(b&&Number(b.paid)>0&&Number(b.total)===Number(b.paid)+Number(b.balance),stale,409);
+  const b=store.prepare(`SELECT * FROM bookings WHERE ref=? AND archived=0 AND imported=0 AND (source IN ('online','corporate-direct') OR (source='admin' AND status='cancelled'))`).get(ref);
+  expectInput(b&&Number(b.paid)>0&&Math.max(0,Number(b.total)-Number(b.paid))===b.balance,stale,409);
+  const unallocated=Math.max(0,Number(b.paid)-Number(b.total));
+  if(unallocated&&b.source==='online')verifyFloorExcess(Number(b.id));
   if(b.source==='admin')verifyStaffSale(Number(b.id),true);
   const id=String(b.id),paid=Number(b.paid);
   const payments=readPayments([{id,amountPaid:paid/100}]);
@@ -57,7 +60,7 @@ export function refundEvidence(access:Access,ref:string){
     forfeited=Math.round(policy.forfeitedAmount*100);
     expectInput(policy.manualRefundRequired&&!policy.automaticRefundEligible&&policy.previousRefundAmount===0&&
       Math.round(policy.paidAmount*100)===paid&&Math.round(policy.transactionFeeAmount*100)===fees&&
-      review===data.refundable&&forfeited===data.forfeited&&review+forfeited<=paid&&
+      review===data.refundable&&forfeited===data.forfeited&&(data.unallocated??0)===unallocated&&review+forfeited<=paid-unallocated&&
       !store.prepare("SELECT 1 FROM tickets WHERE booking_id=? AND status!='cancelled'").get(b.id),stale,409);
   }else{
     const saved=verifyAmendment(Number(b.id));
@@ -68,7 +71,7 @@ export function refundEvidence(access:Access,ref:string){
   access.checkFresh();
   return {review,paid,fees,forfeited,manual,receipts:payments.length,
     onlineGross:online.reduce((sum,p)=>sum+Math.round(Number(p.providerGrossAmount)*100),0),
-    singleGross:!manual&&payments.length===1&&preflight.refundAmount!=null?Math.round(preflight.refundAmount*100):null,
+    ...(unallocated?{unallocated}:{}),singleGross:!unallocated&&!manual&&payments.length===1&&preflight.refundAmount!=null?Math.round(preflight.refundAmount*100):null,
     reason:preflight.reason,eligible:preflight.eligible};
 }
 export type RefundEvidence=ReturnType<typeof refundEvidence>;

@@ -8,7 +8,7 @@ import {requestAccess,requireActor,signInPath} from '../../lib/auth';
 import {RequestError,todaySA} from '../../lib/access';
 import {money,showDate} from '../../lib/common';
 import {accountVenues} from '../../lib/accounts';
-import {canStaff} from '../../lib/staff';
+import {canStaff,operationalProfile} from '../../lib/staff';
 import {AuthError} from '../../lib/auth-store';
 import {collectionRecord} from '../../lib/payments';
 import {Links} from '../book/balance/controls';
@@ -23,7 +23,8 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   await requireActor();
   const access=await requestAccess();
   if(!access)redirect(await signInPath());
-  if(!canStaff(access.user,'bookings:reconcile')||!canStaff(access.user,'bookings:manage'))redirect('/');
+  const directSave=!!operationalProfile(access.user);
+  if(!directSave&&(!canStaff(access.user,'bookings:reconcile')||!canStaff(access.user,'bookings:manage')))redirect('/');
   const privateView=access.user.role==='owner';
   const {ref}=await searchParams;
   if(typeof ref!=='string')notFound();
@@ -33,7 +34,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
   const corporate=b.source==='corporate-direct';
   const hasControls=!!(record.gratuity||record.correctable||eligible||record.unpaidOverride||record.lateEft);
   const links=b.source!=='online'?null:linkPanel(access.user,ref);
-  const reduction=corporate||!privateView?null:reductionReviews(access.user,ref)[0];
+  const reduction=!privateView?null:reductionReviews(access.user,ref)[0];
   const cancelled=privateView&&b.status==='cancelled'?cancellations(access.user,ref)[0]:undefined;
   let fresh=true;
   try{access.checkFresh()}catch{fresh=false}
@@ -43,6 +44,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
     <div className={s.tiles}>{[['Booking total',b.total],['Amount paid',b.paid],[b.status==='cancelled'?'Original balance':'Outstanding',b.balance],
       ['Transaction fees',receipts.reduce((sum,r)=>sum+Number(r.fee),0)]].map(([label,value])=>
       <div key={String(label)} className={s.tile}><span>{String(label)}</span><strong>{money(Number(value))}</strong></div>)}</div>
+    {Number(b.paid)>Number(b.total)&&<p>Unallocated payment · <span className="money">{money(Number(b.paid)-Number(b.total))}</span></p>}
     <div className={hasControls?s.grid:undefined}>
       <div className={c.ledger}>
         <div className={s.list}>
@@ -58,13 +60,14 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
             <div><b>Receipt {String(c.receipt)}</b><small>{String(c.actor)} · {String(c.recorded)} UTC</small></div>
             <strong><span className="money">{money(Number(c.before_amount))}</span> → <span className="money">{money(Number(c.after_amount))}</span></strong>
           </div>)}</div>}
-        {!record.displaced&&accountVenues(access.user).length>0&&b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
+        {links&&<Links panel={links} fresh={fresh}/>}
+        {!b.allocated&&!record.displaced&&accountVenues(access.user).length>0&&b.status!=='cancelled'&&!record.unpaidOverride&&Number(b.total)>0&&<Link href={'/payments/accounts?booking='+encodeURIComponent(ref)} prefetch={false} className={s.link}>Review invoice lines</Link>}
       </div>
       {hasControls&&<div className={c.ledger}>
         {!!record.unpaidOverride&&<p className={s.sub}>Required before ticket issue · {money(record.unpaidOverride)}</p>}
         {record.lateEft&&<p className={s.sub}>Recording an EFT leaves this booking cancelled.
           {' '}<Link className={s.link} href={'/corporate?ref='+encodeURIComponent(ref)}>Review reinstatement</Link></p>}
-        {eligible&&<Eft reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
+        {eligible&&<Eft directSave={directSave} reference={ref} version={version} fresh={fresh} today={todaySA()}/>}
         {record.gratuity&&<Gratuity key={version} reference={ref} version={version} fresh={fresh} {...record.gratuity}/>}
         {record.correctable&&<EditorAction title="Correct Payment Details" icon={<FilePenLine size={15} aria-hidden/>} compact>
           <Eft reference={ref} version={version} fresh={fresh} today={todaySA()} entry={record.correctable}/>
@@ -72,12 +75,11 @@ export default async function Payments({searchParams}:{searchParams:Promise<{ref
       </div>}
     </div>
     <div className={c.related}>
-    {links&&<Links panel={links} fresh={fresh}/>}
     {b.status==='confirmed'&&fresh&&record.manageable&&<ManageBooking reference={ref} staff/>}
     {b.status==='confirmed'&&!fresh&&record.manageable&&<Link className={s.link} href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+ref)}>Sign in again to manage cancellation</Link>}
     </div>
     {record.displaced&&<p role="status">This show has a Full Show Buyout. Review the existing agreement before collecting payment.</p>}
-    {reduction&&<section className={s.card}><h2>Guest reduction</h2><strong>Refund review · {money(reduction.amount)}</strong>
+    {reduction&&<section className={s.card}><h2>Allocation review</h2><strong>Refund review · {money(reduction.amount)}</strong>
       {reduction.notes.map((n,i)=><p key={i}>{String(n.note)} · {String(n.actor)} · {String(n.created)} UTC</p>)}
       {fresh?<><RefundCheck reference={ref}/><ReviewNote reference={ref} version={reduction.version} reduction/></>:
         <Link href={'/login?reauth=1&next='+encodeURIComponent('/payments?ref='+ref)}>Sign in again to record a review</Link>}

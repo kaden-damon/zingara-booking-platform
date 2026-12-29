@@ -46,3 +46,20 @@ export function staffDistribution(show:Show,input:unknown,guests:number,addons:n
     depositForZone:(id,total,count)=>calculateConfiguredDeposit(config,seatingZones.find(z=>z.id===id)!,total,count)});
   return {allocations,rates,pricing,...staffPrice?{staffPrice}:{},seating:deriveZoneEntitlements(allocations)};
 }
+
+// Only a proved staff allocation can redeem a full discount. Count the
+// actual paying seats in each section, never the rounded average or COMP.
+export function zeroCorporateAllocation(distribution:ReturnType<typeof staffDistribution>,guests:number,ticket:number,addons:number,lines:number){
+  const {allocations,rates,pricing,staffPrice}=distribution;
+  const {paidPax,complimentaryPax,allocatedPax}=getGuestAllocationTotals(allocations);
+  if(!paidPax||allocatedPax!==guests||staffPrice&&!staffPrice.table||
+    !(allocations.length>1||complimentaryPax||lines||staffPrice?.table))return false;
+  const seats=allocations.reduce((sum,a,i)=>{
+    const rate=rates[i];
+    if(rate?.zoneId!==a.zoneId||!Number.isFinite(rate.pricePerPerson)||rate.pricePerPerson<=0)return NaN;
+    return sum+Math.round(rate.pricePerPerson*100)*a.paidPax;
+  },0);
+  return Number.isSafeInteger(seats)&&seats>0&&seats===ticket&&rates.length===allocations.length&&
+    pricing.total===0&&pricing.serviceFeeAmount===0&&pricing.bookingFeeAmount===0&&pricing.depositAmount===0&&
+    Math.round(pricing.addonsTotal*100)===addons&&Math.round(pricing.discountAmount*100)===ticket+addons;
+}

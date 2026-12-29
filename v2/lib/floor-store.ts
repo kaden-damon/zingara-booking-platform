@@ -3,7 +3,7 @@ import {comparePhysicalTableCodes, getPhysicalTableDefinition, getTableBookingMa
 import {isValidCapacityMergedParent,resolveZoneCapacityState,type CapacityTable} from '@/lib/capacityModel';
 import {getInternalShowBookingDecision,isInternalShowApprovalReasonValid,normalizeInternalShowApprovalReason} from '@/lib/internalShowBookingPolicy';
 import {getConfiguredZoneMaxSeats,getConfiguredZoneMaxTables,getEnabledSeatingZones} from '@/lib/zingaraDemo';
-import {canStaff,staffShow} from './staff';
+import {canStaff,operationalProfile,staffShow} from './staff';
 import {verifyComplimentary} from './comp-proof';
 import {settings,today} from './availability';
 import {zones, type Actor, type Zone} from './common';
@@ -150,6 +150,13 @@ export function floorVenue(show:number) {
   return String(performance.venue);
 }
 
+// This only authorises a price decision. Floor and booking access, the
+// active editor, current venue and stock checks are still required.
+export function zonePricingAccess(staff:Actor,venue:string){
+  const profile=operationalProfile(staff,venue);
+  return {profile,allowed:!!profile||canStaff(staff,'bookings:reconcile',venue)};
+}
+
 export function requireLayoutVersion(show:number,layout:LayoutRef) {
   if(!layout || typeof layout.id!=='string' || !Number.isSafeInteger(layout.revision))
     throw new FloorError('Choose a saved layout.');
@@ -190,7 +197,11 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   const bookings = store.prepare(`
     SELECT b.id,b.ref,b.guests,b.zone,b.status,b.entitlements,b.imported,b.source,b.payment,b.total,b.paid,b.balance,b.details,
       json_type(b.details,'$.staffSale') IS NOT NULL saleEvidence,
-      ${bookingGuestSql()} AS name,CASE WHEN b.source='online' AND b.imported=0 AND b.status='confirmed' AND b.entitlements='[]'
+      ${bookingGuestSql()} AS name,CASE WHEN b.source='admin' AND b.imported=0 AND b.status='confirmed'
+        AND b.paid>0 AND b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
+        AND json_type(b.details,'$.staffSale')='object' AND json_extract(b.details,'$.staffSale.staffPrice') IS NULL
+        AND json_extract(b.details,'$.valueAllocation') IS NULL THEN 1
+        WHEN b.source='online' AND b.imported=0 AND b.status='confirmed' AND b.entitlements='[]'
         AND b.paid>0 AND b.discount=0 AND b.gratuity=0 AND json_extract(b.details,'$.paymentPolicy')='standard'
         AND json_extract(b.details,'$.guestAmendment') IS NULL AND json_extract(b.details,'$.valueAllocation') IS NULL
         AND json_extract(b.details,'$.guestAllocations') IS NULL THEN 1 ELSE 0 END zoneReview
@@ -393,9 +404,12 @@ function snapshot(show: number,staff:Actor,ownParty?:number,specialMove=false): 
   }
   if(canSeat&&ownParty===undefined&&(assignable||performance.buyout&&String(performance.date)>=today()&&
     !['archived','venue_closure'].includes(String(performance.status)))){
+    const canPrice=assignable&&bookings.some(b=>b.staffSale&&b.zoneReview)&&zonePricingAccess(staff,String(performance.venue)).allowed;
     for(const [i,party] of parties.entries())if(bookings[i].corporate||bookings[i].staffSale){
       const contract=contractPlan(show,party,units,allowed,!!performance.buyout,bookings[i].staffSale);
       if(contract)party.contract=contract;
+      if(contract?.standard&&canPrice&&bookings[i].zoneReview)
+        party.zoneReview=true;
     }
   }
   return {show,revision,units,parties:ownParty!==undefined?parties.filter(p=>p.id===ownParty):canSeat?parties:[],inventory,canSeat,editable:assignable,areas};
@@ -681,7 +695,7 @@ export function resizePartyInTransaction(actor:Actor,ref:string,guests:number,mo
 // Return only occupancy and a revision. The editor cannot supply a new table.
 export function directTableFit(actor:Actor,show:number,id:number){
   const {owned,state,b}=contractClaims(show,id,false);
-  expectInput(staffShow(actor,'bookings:manage',show)&&staffShow(actor,'bookings:reconcile',show)&&
+  expectInput(staffShow(actor,'bookings:manage',show)&&zonePricingAccess(actor,b.venue).allowed&&
     state.seating.length===1&&state.seating[0].pax===b.guests&&!state.distribution, seatingChanged,409);
   if(!owned.length)return null;
   const {revision,units,parties}=snapshot(show,actor,id);
@@ -691,19 +705,19 @@ export function directTableFit(actor:Actor,show:number,id:number){
   const held=units.filter(t=>sources.includes(t.id));
   expectInput(parties[0]&&held.length===sources.length&&!contractSetProblem(units,parties[0],allocation,sources)&&
     held.every(t=>t.status==='booked'&&t.locked===id),seatingChanged,409);
-  return {revision,maximum:held.reduce((sum,t)=>sum+t.max,0),
+  return {revision,minimum:held.reduce((sum,t)=>sum+t.min,0),maximum:held.reduce((sum,t)=>sum+t.max,0),
     proof:createHash('sha256').update(JSON.stringify([revision,owned,held.map(t=>[t.id,t.min,t.max,t.capacity])])).digest('hex')};
 }
 
-export function increaseDirectTables(actor:Actor,show:number,id:number,count:number,review:ReturnType<typeof directTableFit>){
+export function resizeDirectTables(actor:Actor,show:number,id:number,count:number,review:ReturnType<typeof directTableFit>){
   const store=db();
   expectInput(store.isTransaction&&Number.isSafeInteger(count),seatingChanged,409);
   const fit=directTableFit(actor,show,id);
   expectInput(fit?.proof===review?.proof,seatingChanged,409);
   if(!fit)return;
   const {owned,b}=contractClaims(show,id,false);
-  expectInput(count>b.guests,seatingChanged,409);
-  const release=count>fit.maximum;
+  expectInput(count>=1&&count!==b.guests,seatingChanged,409);
+  const release=count>fit.maximum||count<fit.minimum;
   const sources=owned.map(r=>Number(r.table_id)),code=owned.map(r=>String(r.code)).join(', ');
   const next=fit.revision+1,key=randomUUID();
   for(const table of owned){
@@ -854,7 +868,7 @@ export function moveOwnPartyInTransaction(actor:Actor,ref:string,destination:num
   if(comp?!staffShow(actor,'bookings:manage',show):!staffOperation&&before.actor!==actor.id&&actor.role!=='owner')
     throw new FloorError('Booking unavailable.',404);
   const special=restrictedReason!==undefined;
-  if(special&&(!staffOperation||comp||destination===null||!staffShow(actor,'bookings:reconcile',destination)||
+  if(special&&(!staffOperation||comp||destination===null||!zonePricingAccess(actor,floorVenue(destination)).allowed||
     !isInternalShowApprovalReasonValid(restrictedReason)||normalizeInternalShowApprovalReason(restrictedReason)!==restrictedReason||
     /\p{Cc}/u.test(restrictedReason)||!store.prepare("SELECT 1 FROM shows WHERE id=? AND status='special_event' AND buyout=0").get(destination)))
     throw new FloorError('Authorised management approval is required for this show.',403);

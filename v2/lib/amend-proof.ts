@@ -1,3 +1,4 @@
+import {contract,verifyCorporateBooking} from './corporate-proof';
 import {createHash} from 'node:crypto';
 import {getPublicStandardDepositDue,publicStandardPaymentPolicy} from '@/lib/standardPaymentPolicy';
 import {expectInput} from './access';
@@ -28,7 +29,8 @@ export function amendmentTerms(details:string,summary:string,actor:string,finger
   // retained components and the original order identity cannot.
   return amendmentDigest([actor,fingerprint,d.bookingOrigin,d.pricingProvenance,d.paymentPolicy,d.publicPaymentPolicy,
     d.gratuityPolicy,d.addons,d.valueAllocation,d.promoRedemption,d.operationalFinancialAgreement,
-    s.kind,s.fullOnly,s.price,s.addons,s.fee,s.discount,s.payment,s.section,s.balance]);
+    s.kind,s.fullOnly,s.price,s.addons,s.fee,s.discount,s.payment,s.section,s.balance,
+    ...(d.valueAllocationHistory!==undefined?[d.valueAllocationHistory]:[])]);
 }
 
 export function hasAmendments(){
@@ -44,6 +46,24 @@ export function verifyAmendment(id:number){
     FROM booking_amendments a LEFT JOIN events e ON e.id=a.event
     WHERE a.booking_id=? ORDER BY a.id DESC LIMIT 1`).get(id);
   if(!row)return null;
+  if(row.action==='booking.corporate-reduce'){
+    const {b,state}=contract(id);
+    const value=state.reduction;
+    expectInput(value&&verifyCorporateBooking(id).reduced&&value.request===row.request&&JSON.stringify(value)===row.after_state&&
+      row.recorded_by===row.actor&&b.ref===row.target&&store.prepare(`SELECT 1 FROM corporate_actions c
+        JOIN corporate_actions p ON p.booking=c.booking AND p.revision=c.revision-1
+        WHERE c.booking=? AND c.action='reduce' AND c.actor=? AND c.request=? AND c.proof=?
+        AND c.fingerprint=? AND p.state=? AND json_extract(c.state,'$.reduction')=?`)
+      .get(id,row.actor,row.request,JSON.parse(String(row.data)).proof,row.fingerprint,row.before_state,row.after_state),denied,409);
+    const ticketAmount=state.ticket-state.discount;
+    const live=store.prepare("SELECT id FROM tickets WHERE booking_id=? AND status<>'cancelled' ORDER BY id").all(id).map(t=>Number(t.id));
+    expectInput(live.length===(b.balance?0:b.guests),denied,409);
+    return {guests:b.guests,total:b.total,paid:b.paid,balance:b.balance,payment:b.payment,subtotal:b.subtotal,
+      gratuity:b.gratuity,discount:b.discount,addons:b.addons,unit:Math.round(ticketAmount/b.guests),zone:b.zone!,
+      ticketAmount,barCredit:value.barCredit,barTab:Math.round(value.allocation.barTabAmount*100),refundReview:value.refundReview,
+      forfeited:value.forfeited,live,retired:value.retired,terms:b.proof,revision:Number(row.id),depositDue:0,
+      ticketPaidAmount:Math.max(0,ticketAmount-b.balance)};
+  }
   const b=store.prepare(`SELECT b.*,o.summary,o.actor,o.fingerprint FROM bookings b
     JOIN guest_orders o ON o.booking_id=b.id AND o.ref=b.ref WHERE b.id=? AND b.archived=0 AND b.imported=0
     AND b.source='online' AND b.status IN ('confirmed','checked_in') AND b.entitlements='[]'`).get(id);

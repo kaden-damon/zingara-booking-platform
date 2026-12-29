@@ -15,12 +15,14 @@ import {installMessageRules} from './enquiry-secret';
 import {dailyWaitlist} from './enquiry-actions';
 import {staffVenues} from './staff';
 import {installReviews,inviteDue,reviewDelaySql,reviewSchedule,reviewDisposition} from './communications-reviews';
+import {installBookingFeedback} from './communications-feedback';
 
-export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply'|'ticket-resend'|'confirmation-resend';
+export type MessageKind=GuestMessageKind|'custom-message'|'daily-waitlist'|'post-show-review'|'review-reply'|'ticket-resend'|'confirmation-resend'|'booking-feedback-reply'|'booking-feedback';
 export const topics:Record<MessageKind,string>={
   'ticket-resend':'Ticket Resend','confirmation-resend':'Confirmation Resend',
   'custom-message':'Custom Guest Message','balance-link':'Payment links','booking-transfer':'Updated tickets','cancellation-refund':'Cancellation notices',
-  'post-show-review':'Review invitations','review-reply':'Review replies',
+  'post-show-review':'Review invitations','review-reply':'Review replies','booking-feedback-reply':'Booking feedback replies',
+  'booking-feedback':'Booking feedback invitations',
   'booking-confirmation':'Booking confirmations','payment-received':'Payment receipts',
   'secret-acknowledgement':'Secret Guest List acknowledgement','secret-staff':'Secret Guest List staff notifications',
   'waitlist-staff':'Waitlist staff notifications','corporate-staff':'Corporate enquiry staff notifications',
@@ -38,6 +40,9 @@ export function installCommunications(){
     body TEXT, processed INTEGER NOT NULL, attempts INTEGER NOT NULL, reason TEXT,
     CHECK((state='delivered')=(body IS NOT NULL))
   );
+  CREATE TABLE IF NOT EXISTS staff_reply_bindings(
+    actor TEXT PRIMARY KEY,identity TEXT NOT NULL,address TEXT NOT NULL,active INTEGER NOT NULL CHECK(active IN(0,1))
+  );
   CREATE UNIQUE INDEX IF NOT EXISTS reminder_once ON message_deliveries(ref,show_id) WHERE topic='pre-show';
   CREATE INDEX IF NOT EXISTS delivery_history ON message_deliveries(show_id,processed,outbox_id);
   CREATE INDEX IF NOT EXISTS guest_inbox ON message_deliveries(actor,state,outbox_id);
@@ -47,6 +52,7 @@ export function installCommunications(){
   CREATE TRIGGER IF NOT EXISTS retain_message BEFORE DELETE ON message_deliveries
     BEGIN SELECT RAISE(ABORT,'Message is retained'); END;`);
   installReviews();
+  installBookingFeedback();
 }
 export function rules(){
   installCommunications();
@@ -55,7 +61,7 @@ export function rules(){
 function readRules(){
   const saved=db().prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='message_rules'").get()
     ? db().prepare(`SELECT *,CASE WHEN topic='post-show-review' THEN ${reviewDelaySql} END days FROM message_rules`).all():[];
-  return (Object.keys(topics) as MessageKind[]).filter(t=>!['review-reply','ticket-resend','confirmation-resend'].includes(t)).map(topic=>{
+  return (Object.keys(topics) as MessageKind[]).filter(t=>!['review-reply','booking-feedback','booking-feedback-reply','ticket-resend','confirmation-resend'].includes(t)).map(topic=>{
     const r=saved.find(v=>v.topic===topic);
     return {topic,label:topics[topic],enabled:r?!!r.enabled:!['pre-show','post-show-review','daily-waitlist','corporate-staff'].includes(topic),
       revision:Number(r?.revision??0),activation:Number(r?.activation??0),

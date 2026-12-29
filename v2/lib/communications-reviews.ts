@@ -11,7 +11,7 @@ import {assertStaffAvailable} from './maintenance';
 import {expectInput,type Access} from './access';
 import {settings} from './availability';
 import {atomic,audit,db} from './db';
-import {format,guestInboxSql} from './guest-copy';
+import {format,guestInboxSql,guestReply} from './guest-copy';
 import {staffVenues} from './staff';
 import type {Actor,Venue} from './common';
 
@@ -145,7 +145,7 @@ Thank you for being part of the Zingara experience. We hope to welcome you back 
 
 The Zingara Team`;
 function file(row:Pick<Candidate,'ref'|'booking'|'actor'|'show'>,topic:'post-show-review'|'review-reply',now:number,
-  body:ReturnType<typeof format>|null,reason?:string){
+  body:ReturnType<typeof format>|ReturnType<typeof guestReply>|null,reason?:string){
   const envelope=body?{...body,from:{...body.from,name:'Zingara'}}:null;
   const id=db().prepare('INSERT INTO outbox(booking_id,topic,payload) VALUES(?,?,?)')
     .run(row.booking,topic,JSON.stringify({ref:row.ref,show:row.show})).lastInsertRowid;
@@ -250,9 +250,7 @@ function moderate(user:Actor,input:Input,now:number,venues:string[]){
     expectInput(!pausedFor(row.booking,'booking_feedback',now),'Email operational updates are temporarily paused.',409);
     const message=typeof input.message==='string'?input.message.trim():'';
     expectInput(message&&message.length<=4000,'Enter a reply of up to 4000 characters.');
-    const body=format(row.email,'A reply from Zingara about your review',[
-      'Hi '+(row.name.trim().split(/\s+/)[0]||'there')+',','',message,'',user.name,'bookings@zingara.co.za',
-    ],{includeAgePolicy:false,heading:'A reply from Zingara'});
+    const body=guestReply(row.email,'A reply from Zingara about your review',row.name,message,user);
     contacted=contacted??now;
     const delivery=file(row,'review-reply',now,body);
     db().prepare('INSERT INTO review_replies VALUES(?,?,?,?,?)').run(delivery,row.id,user.id,user.name,now);

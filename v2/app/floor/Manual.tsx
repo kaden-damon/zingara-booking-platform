@@ -22,8 +22,22 @@ export function useFloorEditor(reference:string){
   return editor;
 }
 
-export function MoveZone({plan,party,busy,submit}:Props){
-  const editor=useFloorEditor(party.ref);
+export function MoveZone(props:Props){
+  const editor=useFloorEditor(props.party.ref);
+  const parts=props.party.contract?.zones;
+  const [fromZone,setZone]=useState(parts?.[0]?.zone);
+  const source=parts?.find(z=>z.zone===fromZone);
+  return <>
+    {parts&&parts.length>1&&<label>Move guests from<select disabled={props.busy} value={fromZone}
+      onChange={e=>setZone(e.target.value as Zone)}>
+      {parts.map(z=><option key={z.zone} value={z.zone}>{zones[z.zone]} · {z.guests} guests</option>)}
+    </select></label>}
+    <ZoneReview key={fromZone} {...props} editor={editor} fromZone={fromZone}
+      party={source?{...props.party,guests:source.guests,zone:source.zone}:props.party}/>
+  </>;
+}
+
+function ZoneReview({plan,party,busy,submit,editor,fromZone}:Props&{editor:ReturnType<typeof useFloorEditor>;fromZone?:Zone}){
   const identity=editor.enabled?editor.identity():undefined,lease=identity?.lockId;
   const [review,show]=useState<{lease:string;data?:ZoneChoices;error?:string}>();
   const [target,select]=useState(0);
@@ -50,7 +64,7 @@ export function MoveZone({plan,party,busy,submit}:Props){
       const update=tables?quoteSet:show;
       try{
         const response=await fetch('/api/floor/zone',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({editor:nonce,lockId,show:plan.show,party:party.id,revision:plan.revision,tables}),signal:controller.signal});
+          body:JSON.stringify({editor:nonce,lockId,show:plan.show,party:party.id,revision:plan.revision,tables,fromZone}),signal:controller.signal});
         const result=await response.json();
         if(controller.signal.aborted)return;
         if(!tables){select(0);chooseTables([]);checkSet(undefined);quoteSet(undefined);adjustPrice(false);ask(false);}
@@ -59,7 +73,7 @@ export function MoveZone({plan,party,busy,submit}:Props){
     }
     void load(lease);
     return ()=>controller.abort();
-  },[lease,nonce,party.id,plan.revision,plan.show,checking,initialLease]);
+  },[lease,nonce,party.id,plan.revision,plan.show,checking,initialLease,fromZone]);
   return <>
     <div><b>{party.name}</b><p>{party.ref} · {zones[party.zone as Zone]} · {party.guests} guests</p></div>
     {editor.controls}
@@ -90,8 +104,11 @@ export function MoveZone({plan,party,busy,submit}:Props){
     </>}
     {selected&&choice&&<>
       <div className={style.card}>
-        <p>Agreed price · {money(reviewed?.data?.agreed??data.agreed)} per guest</p>
-        <p>New section · {money(selected.price)} per guest</p>
+        {fromZone&&<p>{data.paidGuests} Paid · {party.guests-data.paidGuests} COMP</p>}
+        {data.paidGuests>0&&<>
+          <p>Agreed price · {money(reviewed?.data?.agreed??data.agreed)} per {fromZone?'paying ':''}guest</p>
+          <p>New section · {money(selected.price)} per {fromZone?'paying ':''}guest</p>
+        </>}
         {selected.financial?<label>Financial decision<select value={adjust?'adjust':'retain'} disabled={!editor.enabled||busy||confirm}
           onChange={e=>adjustPrice(e.target.value==='adjust')}>
           <option value="retain">{selected.difference>0?'Comp upgrade':'Retain agreed price'}</option>
@@ -99,12 +116,12 @@ export function MoveZone({plan,party,busy,submit}:Props){
         </select></label>:<strong>{selected.difference>0?'Comp upgrade · '+money(selected.difference):selected.difference<0?
           'Retain agreed price · '+money(-selected.difference)+' difference':'Same price'}</strong>}
       </div>
-      {confirm?<><div className={style.card} style={{whiteSpace:'pre-line'}}>{choice.confirmation}</div>
+      {confirm||data.direct?<><div className={style.card} style={{whiteSpace:'pre-line'}}>{choice.confirmation}</div>
         <button disabled={busy||!editor.enabled} className="primary" onClick={()=>{
-          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,tables:selected.tables,decision:choice.decision,
+          if(lease&&identity)void submit({action:'move-zone',party:party.id,target:selected.id,tables:selected.tables,fromZone,decision:choice.decision,
             snapshot:choice.snapshot,confirm:true},identity);
-        }}>Confirm move</button>
-        <button disabled={busy} className="secondary" onClick={()=>ask(false)}>Cancel move</button>
+        }}>{data.direct?'Save move':'Confirm move'}</button>
+        {!data.direct&&<button disabled={busy} className="secondary" onClick={()=>ask(false)}>Cancel move</button>}
       </>:<button className="primary" disabled={busy||!editor.enabled} onClick={()=>ask(true)}>Review move</button>}
     </>}</>:<p>No suitable tables in other zones.</p>)}
   </>;

@@ -1,5 +1,6 @@
 import {staffSaleTerms,verifyStaffSale} from './staff-sale-proof';
 import {readReductionAllocation} from '@/lib/guestReductionPolicy';
+import {verifyFloorExcess} from './floor-pricing';
 import {verifyAmendment} from './amend-proof';
 import {overrideDue} from './expired-order';
 import {verifyCorporateSettlement} from './corporate-proof';
@@ -71,16 +72,20 @@ function readBookings({filters,venues}:ReturnType<typeof parse>){
     // today's settings or the legacy embedded fee for missing original terms.
     expectInput(row.created&&[row.total,row.paid,row.balance,row.gratuity,row.subtotal,row.addons,row.discount]
       .every(n=>Number.isSafeInteger(n)&&Number(n)>=0)&&row.booking_fee===0&&
-      Number(row.paid)+Number(row.balance)===row.total&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
+      Number(row.balance)===Math.max(0,Number(row.total)-Number(row.paid))&&Number(row.subtotal)+Number(row.gratuity)-Number(row.discount)===row.total&&
       Number(row.subtotal)>=Number(row.addons)&&Number(row.subtotal)>=Number(row.discount),stale,409);
     if(row.source==='admin')verifyStaffSale(Number(row.id),true);
+    else if(Number(row.paid)>Number(row.total)){
+      if(row.source==='online')verifyFloorExcess(Number(row.id));
+      else verifyCorporateSettlement(Number(row.id));
+    }
     const allocation=row.allocation?readReductionAllocation('__zingara_booking_meta__:'+row.allocation):null;
     if(row.allocation){
       const evidence=verifyAmendment(Number(row.id));
       expectInput(evidence&&allocation&&Math.round(allocation.ticketAmount*100)===evidence.ticketAmount&&
         Math.round(allocation.ticketGratuityAmount*100)===evidence.gratuity&&
-        Math.round(allocation.barTabAmount*100)===evidence.barCredit&&
-        Math.round(allocation.forfeitedAmount*100)===evidence.forfeited&&
+        Math.round(allocation.barTabAmount*100)===('barTab' in evidence?evidence.barTab:evidence.barCredit)&&
+        Math.round(allocation.forfeitedAmount*100)+Math.round(allocation.gratuityForfeitedAmount*100)===evidence.forfeited&&
         Math.round(allocation.refundReviewAmount*100)===evidence.refundReview,stale,409);
     }
     bookings.push({...info,allocatedTicketAmount:allocation?.ticketAmount,

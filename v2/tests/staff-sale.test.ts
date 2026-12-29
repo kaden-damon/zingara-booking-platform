@@ -10,6 +10,9 @@ import {staffPrices} from '../lib/staff-pricing';
 import {corporateShow} from '../lib/corporate-desk';
 import {readFloor} from '../lib/floor-store';
 import {manageFloor} from '../lib/floor-operations';
+import {zoneChoices} from '../lib/floor-zone';
+import {changeBookingLock,requiredHolder} from '../lib/booking-locks';
+import {bookingDistribution} from '../lib/booking-distribution';
 import {changeStaffSale,staffTickets,staffTicketCode} from '../lib/staff-sale';
 import {processAdmission} from '../lib/admission';
 import {manageBooking,cancellations} from '../lib/management';
@@ -213,9 +216,10 @@ test('a duplicate is reviewed by reference, requires explicit approval and canno
 
 test('special events and the twenty-first pair require different permissions, reviewed reasons and audit',()=>{
   store.exec("INSERT INTO shows VALUES(7,'cape-town','2099-06-07','19:30','special_event',0,'{}','{}','{}')");
-  const event={...draft,show:7};
+  const event={...draft,show:7,slot:'7_cape-town_2099-06-07_1930'};
   assert.throws(()=>changeStaffSale(owner,event),{status:409});
   const ok={...event,restrictedShowApprovalReason:'Approved test performance'};
+  assert.throws(()=>changeStaffSale(owner,{...ok,slot:'7_cape-town_2099-06-07_2000'}),{status:409});
   const {revision}=changeStaffSale(owner,ok);
   const save={...ok,action:'pay',request:randomUUID(),revision};
   assert.throws(()=>changeStaffSale(owner,{...save,restrictedShowApprovalReason:'Changed'}),{status:409});
@@ -309,4 +313,126 @@ test('Friends & Family rechecks the venue rate and role and preserves the purcha
     assert.equal(staffTickets(owner,ref).tickets.length,3);
     assert.throws(()=>changeStaffSale(owner,input));
   }finally{update(0)}
+});
+
+test('mixed-price staff move uses the selected paying seats, preserves the other zone and reopens the original receipt',()=>{
+  const show=81,gc='golden-circle',mr='middle-ring',booth='royal-booths',balcony='royal-balcony';
+  const pricing=(rate:number)=>JSON.stringify({enabled:true,paymentPolicy:'standard',zonePrices:{[gc]:1500.25,[mr]:1000.50,[booth]:rate,[balcony]:900.25}});
+  store.prepare("INSERT INTO shows VALUES(?,'cape-town','2099-09-08','19:30','active',0,?,'{}','{}')").run(show,pricing(1300));
+  const page=()=>readFloor(owner.user,show);
+  function add(zone:typeof gc|typeof mr|typeof booth|typeof balcony,code:string,capacity=3){
+    const saved=manageFloor(owner.user,{action:'temporary',key:randomUUID(),show,revision:page().revision,
+      zone,code,capacity,price:null,note:'',disabled:false});
+    return saved.units.find(u=>u.code===code)!.id;
+  }
+  const g=add(gc,'F1'),m=add(mr,'F2'),one=add(booth,'B1',2),two=add(booth,'B2',1),r=add(balcony,'R1');
+  const sale={...draft,show,option:'full',guests:6,allocations:[...allocations,
+    {zoneId:mr,paidPax:1,complimentaryPax:2,complimentaryCategory:'tradex'}]};
+  const quote=changeStaffSale(manager,sale);
+  assert.deepEqual([quote.paidGuests,quote.compGuests,quote.payment],[3,3,400100]);
+  const payment={...sale,action:'pay',revision:quote.revision,request:randomUUID()};
+  const ref=changeStaffSale(manager,payment).ref!;
+  const p=()=>page().parties.find(b=>b.ref===ref)!;
+  const party=p().id;
+  const editor=randomUUID(),lockId=changeBookingLock(owner,{ref,action:'acquire',editor}).lock!.id;
+  const holder=requiredHolder(editor,lockId);
+  const terms=()=>verifyStaffSale(party);
+  const original=terms(),entry=staffTicketCode(owner,ref,original.tickets[0]);
+  const receipts=()=>store.prepare('SELECT * FROM receipts WHERE booking_id=?').all(party);
+  const originalReceipts=receipts();
+  for(const [zone,table] of [[gc,g],[mr,m]] as const)
+    manageFloor(owner.user,{action:'zone-tables',show,revision:page().revision,key:randomUUID(),party,
+      version:p().contract!.version,zone,sources:[],tables:[table]},owner.check,holder);
+  const input=()=>({show,party,revision:page().revision,editor,lockId,fromZone:gc,tables:[two,one]});
+  const choices=()=>zoneChoices(owner,input()).targets[0];
+  assert.equal(choices().difference,-40050);
+  assert.equal(choices().financial?.after.total,360050);
+  assert.equal(choices().financial?.after.unallocated,40050);
+  assert.equal(choices().financial?.after.components.ticketAmount,3600.5);
+  const review=choices();
+  const move={action:'move-zone' as const,show,party,revision:page().revision,key:randomUUID(),fromZone:gc,confirm:true as const,
+    target:review.id,tables:review.tables,decision:review.financial!.decision,snapshot:review.financial!.snapshot};
+  const save=(command=move)=>manageFloor(owner.user,command,owner.checkFresh,holder);
+  assert.throws(()=>zoneChoices(owner,{...input(),fromZone:undefined}));
+  assert.throws(()=>zoneChoices(owner,{...input(),tables:[one,m]}));
+  assert.throws(()=>save({...move,fromZone:mr}));
+  assert.throws(()=>save({...move,decision:'retain-price'}));
+  assert.throws(()=>save({...move,snapshot:review.snapshot}));
+  assert.throws(()=>zoneChoices(foreign,input()),{status:403});
+  assert.throws(()=>manageFloor(manager.user,move,manager.checkFresh,holder));
+  store.prepare('UPDATE shows SET pricing=? WHERE id=?').run(pricing(1350),show);
+  assert.throws(()=>save(),{status:409});
+  store.prepare('UPDATE shows SET pricing=? WHERE id=?').run(pricing(1300),show);
+  const prior=page();
+  store.exec(`CREATE TRIGGER reject_mixed BEFORE UPDATE ON tables WHEN NEW.id=${two} AND NEW.booking_id IS NOT NULL
+    BEGIN SELECT RAISE(ABORT,'last table lost'); END`);
+  try{assert.throws(()=>save(),/last table lost/)}finally{store.exec('DROP TRIGGER reject_mixed')}
+  assert.deepEqual(page(),prior);
+  assert.deepEqual(terms(),original);
+  const result=save();
+  assert.deepEqual(save(),result);
+  assert.deepEqual(p().contract!.zones,[{zone:booth,guests:3,tables:[one,two]},{zone:mr,guests:3,tables:[m]}]);
+  assert.deepEqual(terms().distribution.rates,[{zoneId:booth,pricePerPerson:1300},{zoneId:mr,pricePerPerson:1000.5}]);
+  assert.deepEqual(terms().tickets,original.tickets);
+  assert.deepEqual(receipts(),originalReceipts);
+  assert.equal(staffTicketCode(owner,ref,original.tickets[0]),entry);
+  const inspection=processAdmission(owner,{action:'inspect',entry,show}).record;
+  assert.equal(inspection.balance,0);
+  assert.equal(inspection.zone,'Private Booths + Middle Ring');
+  assert.deepEqual(inspection.tables,['B1','B2','F2']);
+  assert.deepEqual(bookingDistribution(party).counts,{standard:0,media:1,tradex:2});
+  assert.deepEqual(financialReport(owner,{search:ref}).report.sales,
+    {bookings:1,guests:6,amountPaid:4001,bookingValue:3600.5,outstanding:0});
+  assert.equal(changeStaffSale(manager,payment).replay,true);
+  const after=terms();
+  // Admission owns its transaction. Restore the exact stored text after the simulated corruption.
+  const savedDetails=String(store.prepare('SELECT details FROM bookings WHERE id=?').get(party)!.details);
+  try{
+    store.prepare("UPDATE bookings SET details=json_set(details,'$.guestAllocations[0].complimentaryCategory','tradex') WHERE id=?").run(party);
+    assert.throws(terms,{status:409});
+    assert.throws(()=>processAdmission(owner,{action:'inspect',entry,show}),{status:409});
+  }finally{store.prepare('UPDATE bookings SET details=? WHERE id=?').run(savedDetails,party)}
+  assert.deepEqual(terms(),after);
+  const offer=zoneChoices(owner,{...input(),tables:undefined,fromZone:booth}).targets.find(t=>t.id===g)!;
+  assert.equal(offer.financial?.decision,'charge');
+  assert.equal(offer.financial?.after.total,400100);
+  save({...move,revision:page().revision,key:randomUUID(),target:g,tables:undefined,fromZone:booth,
+    decision:offer.financial!.decision,snapshot:offer.financial!.snapshot});
+  assert.deepEqual(terms().distribution.rates,original.distribution.rates);
+  assert.deepEqual(receipts(),originalReceipts);
+
+  // Both moves can also retain the agreed rate irrespective of the new section.
+  const keep=choices();
+  save({...move,revision:page().revision,key:randomUUID(),decision:keep.decision,snapshot:keep.snapshot});
+  assert.equal(terms().distribution.rates[0].pricePerPerson,1500.25);
+  assert.equal(terms().distribution.pricing.total,4001);
+  const restore=zoneChoices(owner,{...input(),tables:undefined,fromZone:booth}).targets.find(t=>t.id===g)!;
+  save({...move,revision:page().revision,key:randomUUID(),target:g,tables:undefined,fromZone:booth,
+    decision:restore.decision,snapshot:restore.snapshot});
+  assert.deepEqual(terms().distribution.rates,original.distribution.rates);
+  assert.deepEqual(receipts(),originalReceipts);
+
+  // Move each saved allocation explicitly. No price averaging or automatic
+  // distribution across the destination tables is authorised.
+  const fresh=choices();
+  save({...move,revision:page().revision,key:randomUUID(),snapshot:fresh.financial!.snapshot});
+  const second=zoneChoices(owner,{...input(),tables:undefined,fromZone:mr}).targets.find(t=>t.id===r)!;
+  assert.deepEqual([second.difference,second.financial?.after.total,second.financial?.after.unallocated],[-10025,350025,50075]);
+  save({...move,revision:page().revision,key:randomUUID(),target:r,tables:undefined,fromZone:mr,
+    decision:second.financial!.decision,snapshot:second.financial!.snapshot});
+  assert.deepEqual(terms().distribution.rates,[{zoneId:booth,pricePerPerson:1300},{zoneId:balcony,pricePerPerson:900.25}]);
+  assert.deepEqual(p().contract!.zones,[{zone:booth,guests:3,tables:[one,two]},{zone:balcony,guests:3,tables:[r]}]);
+  assert.equal(processAdmission(owner,{action:'inspect',entry,show}).record.zone,'Private Booths + Royal Balcony');
+  assert.equal(dailyManifest(owner.user,show)!.rows[0].unassigned,0);
+  assert.equal(staffTicketCode(owner,ref,original.tickets[0]),entry);
+  assert.deepEqual(receipts(),originalReceipts);
+  changeBookingLock(owner,{ref,action:'release',editor,lockId});
+  const cancel=manageBooking(owner,{action:'cancellation-preview',ref},true);
+  assert.ok('revision' in cancel);
+  manageBooking(owner,{action:'cancel',ref,request:randomUUID(),reason:'Test cancellation',revision:cancel.revision},true);
+  assert.equal(store.prepare('SELECT 1 FROM tables WHERE booking_id=?').get(party),undefined);
+  assert.deepEqual(receipts(),originalReceipts);
+  assert.equal(verifyStaffSale(party,true).paid,400100);
+  const refund=refundEvidence(owner,ref);
+  assert.deepEqual([refund.eligible,refund.paid,refund.review,refund.unallocated],[false,400100,350025,50075]);
 });

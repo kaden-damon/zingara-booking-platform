@@ -48,8 +48,8 @@ export function Transfer({reference,show}:{reference:string;show:number}){
     try{
       const r=await fetch('/api/bookings/transfer',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ref:reference,revision:options.revision,request:key.current,destination:dest.id,signature:dest.signature,
-          restrictedShowApprovalReason:dest.restricted?form.get('approval'):undefined,
-          twoSeaterOverrideReason:dest.twoSeaterOverride?form.get('override'):undefined})});
+          restrictedShowApprovalReason:dest.restricted&&!options.directSave?form.get('approval'):undefined,
+          twoSeaterOverrideReason:dest.twoSeaterOverride&&!options.directSave?form.get('override'):undefined})});
       const result=await r.json();
       if(!r.ok){setError(result.error||'Check the saved booking before retrying.');return}
       if(result.ref!==reference||result.show!==dest.id)throw new Error();
@@ -69,10 +69,10 @@ export function Transfer({reference,show}:{reference:string;show:number}){
           <option value="">Choose a show</option>
           {options.shows.map(d=><option data-day={d.date} key={d.id} value={d.id}>{showDate(d.date)} · {d.time} · {venues[d.venue]}{d.restricted?' · Special event':''}</option>)}
         </ShowField></label>:<p>No eligible shows.</p>}
-      {choice?.restricted&&<label key={'approval'+selected}>Management approval reason
+      {choice?.restricted&&!options.directSave&&<label key={'approval'+selected}>Management approval reason
         <input name="approval" required minLength={3} maxLength={500} disabled={pending} className="field"
           onChange={()=>{key.current='';setError('')}}/></label>}
-      {choice?.twoSeaterOverride&&<label key={'override'+selected}>Two-guest override reason
+      {choice?.twoSeaterOverride&&!options.directSave&&<label key={'override'+selected}>Two-guest override reason
         <input name="override" required minLength={3} maxLength={500} disabled={pending} className="field"
           onChange={()=>{key.current='';setError('')}}/></label>}
       {!!options.shows.length&&<p>{options.unissued?'Payment required. This move issues no tickets.':'Keep the tickets and price.'} The table carries over only if the same table fits and is free.</p>}
