@@ -1,5 +1,9 @@
 # Phase 3D 03 · Enter the Tent platform integration · 29 December 2026
 
+**Ready for owner review · 29 December 2026.** [Protected preview](https://zingara-booking-platform-mdxw8a05l-kaden-damons-projects.vercel.app/) · [Phase, verification and native contract](archive/PHASE_3D_03_ENTER_THE_TENT_2026-12-29.md). Pushed standalone `098d18fc` and Guest integration `30cdd682`. Protected static review uses fictional Shows through the selection summary. Isolated QA verified the complete 3D route through simulated checkout and tickets. Build, types, lint, 607 Z2 tests and 25 viewer tests passed. Physical iPhone, iPad and native WKWebView checks remain open. No production changes or merge.
+
+### Change contract
+
 Owner approved the final visual design of the standalone viewer. Work in `codex/zingara-2-enter-the-tent` from `9d4e7d5f`, advanced to its descendant `0bb63e6f` after the concurrent reconciliation landed. Preserve the concurrent financial and floor reconciliation, owner environment, iOS and 1.0. No merge or production action.
 
 Guest → /book → select venue and Show → Seats → set guests → Enter the Tent → inspect a zone → continue to Details and existing review or return to Seats unchanged. Existing opt-in demo has no booking context. Reuse the approved viewer in a scoped dialog, the existing Guest offers, eligibility, draft and submission path. No additional inventory, checkout or table choice. Keep corporate, waitlist, Secret Guest List and staff permissions separate. Apply the permanent Guest doctrine.
