@@ -55,8 +55,8 @@ function reset() {
 }
 test.beforeEach(reset);
 
-test('public verification stays unavailable, preview denies absent grants and live records',()=>{
-  for(const response of [GET(),POST()]){
+test('public verification defaults off, preview denies absent grants and live records',async()=>{
+  for(const response of [GET(),await POST(new Request('http://localhost:4270/api/verify',{method:'POST'}))]){
     assert.equal(response.status,503);
     assert.equal(response.headers.get('cache-control'),'private, no-store');
   }

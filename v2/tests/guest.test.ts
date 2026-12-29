@@ -199,3 +199,20 @@ test('lost confirmation survives closed sales and retry without a second capture
   connection.exec("UPDATE shows SET status='active' WHERE id=12");
   assert.notEqual(submit(request,randomUUID()).ref,placed.ref);
 });
+
+test('inactive days only supply calendar markers, never slots, drafts or eligibility',()=>{
+  connection.exec('SAVEPOINT switched_off');
+  try{
+    fixture.run(881,'cape-town','2099-01-18','inactive','{}');
+    fixture.run(882,'cape-town','2099-01-19','inactive','{}');
+    fixture.run(883,'cape-town','2099-01-20','archived','{}');
+    fixture.run(884,'cape-town','2099-01-21','inactive','{}');
+    connection.exec(`INSERT INTO events(actor,action,target,data) VALUES('owner','show.create','882','{}'),
+      ('owner','show.create','884','{}'),('owner','show.edit','884','{"before":{"status":"active","date":"2099-01-21"}}')`);
+    const info=guestInfo(new Date('2099-01-01T10:00:00+02:00'));
+    assert.deepEqual(info.venues['cape-town'].switchedOff,['2099-01-18','2099-01-21']);
+    assert.deepEqual(info.venues.johannesburg.switchedOff,[]);
+    assert.ok(info.venues['cape-town'].shows.every(s=>s.id<881));
+    assert.equal(performanceById(881),undefined);
+  }finally{connection.exec('ROLLBACK TO switched_off; RELEASE switched_off')}
+});

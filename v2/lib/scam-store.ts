@@ -33,6 +33,10 @@ export function installCases(){
     before_values TEXT NOT NULL, after_values TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
   );
   CREATE INDEX IF NOT EXISTS scam_history ON scam_activity(report_id,id);
+  CREATE TABLE IF NOT EXISTS scam_alert_simulations (
+    report_id TEXT NOT NULL REFERENCES scam_reports, recipient TEXT NOT NULL, copy TEXT NOT NULL CHECK(copy IN ('to','cc')),
+    subject TEXT NOT NULL, message TEXT NOT NULL, PRIMARY KEY(report_id,recipient)
+  );
   CREATE TABLE IF NOT EXISTS scam_limits (actor TEXT NOT NULL, attempted INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS scam_rate ON scam_limits(attempted);
   CREATE TRIGGER IF NOT EXISTS scam_preserve BEFORE DELETE ON scam_reports BEGIN SELECT RAISE(ABORT,'Retention hold'); END;
@@ -41,7 +45,7 @@ export function installCases(){
     OR (OLD.closed_at IS NOT NULL AND NEW.closed_at IS NOT OLD.closed_at)
     BEGIN SELECT RAISE(ABORT,'Preserve recorded decisions'); END;
   `);
-  for(const table of ['scam_activity','scam_evidence'])for(const action of ['UPDATE','DELETE']){
+  for(const table of ['scam_activity','scam_evidence','scam_alert_simulations'])for(const action of ['UPDATE','DELETE']){
     db().exec(`CREATE TRIGGER IF NOT EXISTS ${table}_${action} BEFORE ${action} ON ${table}
       BEGIN SELECT RAISE(ABORT,'Private records are immutable'); END;`);
   }

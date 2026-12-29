@@ -157,6 +157,7 @@ body:has(>header[data-guest=false]){
 /* Guest uses the original rounded actions, separate from the compact desk.
    Reserve the pill radius for single-line controls, never calendar cells. */
 body:has(>header[data-guest=true]){
+ --show-cell:color-mix(in srgb,var(--ink) 5%,transparent);
  --radius:18px;--curve:999px;--control:44px;--panel-pad:clamp(16px,2vw,24px);--body-size:14px;
  --segment:40px;
  & :is(.primary,.secondary,.icon,.field,.section-nav a,.skip,.active-filters a){

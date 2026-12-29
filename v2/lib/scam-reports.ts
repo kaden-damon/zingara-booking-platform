@@ -1,3 +1,4 @@
+import {requireGuestSupport} from './guest-support';
 import {createHash,randomUUID} from 'node:crypto';
 import {parseScamReport,isScamReportReviewed,scamAcknowledgement,scamStatuses} from '@/lib/scamReports';
 import {scamAlertContent} from '@/lib/verificationEmailContent';
@@ -35,15 +36,41 @@ function permitted<T>(access:Access,operation:()=>T,fresh=false){
     }
   });
 }
-function log(access:Access,id:string,action:string,note='',before:Values={},after:Values={}){
+function log(access:Reporter,id:string,action:string,note='',before:Values={},after:Values={}){
   db().prepare(`INSERT INTO scam_activity(report_id,actor_id,actor_name,action,note,before_values,after_values)
     VALUES(?,?,?,?,?,?,?)`).run(id,access.user.id,access.user.name,action,note,JSON.stringify(before),JSON.stringify(after));
   // General activity intentionally excludes case contents, evidence and staff notes.
   audit(access.user.id,'scam.'+action,id);
 }
 
-export function limitSubmission(access:Access){
-  const allowed=permitted(access,()=>{
+// Intake has no staff role, grant, case reader or settings authority. A shared
+// rate bucket bounds anonymous uploads even across new sessions. Each upload
+// also requires its own 122-bit submission secret and matching case ID.
+export const guestReporter={user:{id:'guest:preview',name:'Guest'},guest:true} as const;
+type Reporter=Access|typeof guestReporter;
+function checkIntake(access:Reporter){
+  if('guest' in access)requireGuestSupport();
+  else requirePreview(access);
+}
+function intakeWrite<T>(access:Reporter,operation:()=>T){
+  return atomic(operation,()=>checkIntake(access));
+}
+
+// Simulated copies follow the proposed management route. No mailbox addresses,
+// delivery jobs or report permissions are created. Never route personal details.
+function localAlert(reference:string){
+  const {subject,message}=scamAlertContent(reference);
+  return {subject,message:message.replace(/https:\/\/\S+$/,'/scam-reports')};
+}
+function simulateAlert(id:string,reference:string){
+  const {subject,message}=localAlert(reference);
+  const copy=db().prepare('INSERT INTO scam_alert_simulations(report_id,recipient,copy,subject,message) VALUES(?,?,?,?,?)');
+  for(const [recipient,kind] of [['Tracy','to'],['Fatima','to'],['Kaden','cc']])copy.run(id,recipient,kind,subject,message);
+  log(guestReporter,id,'alert-simulated','Reference only. No email sent.');
+}
+
+export function limitSubmission(access:Reporter){
+  const allowed=intakeWrite(access,()=>{
     installCases();
     const now=Date.now();
     db().prepare('DELETE FROM scam_limits WHERE attempted<=?').run(now-300000);
@@ -54,15 +81,15 @@ export function limitSubmission(access:Access){
   expectInput(allowed,'Please wait a few minutes before trying again.',429);
 }
 
-export function submitCase(access:Access,body:Input){
-  requirePreview(access);
+export function submitCase(access:Reporter,body:Input){
+  checkIntake(access);
   const {submissionKey}=body;
   expectInput(body.dataset===undefined||body.dataset==='preview','Preview only.',403);
   expectInput(typeof submissionKey==='string'&&uuid.test(submissionKey),'Please reload the form and try again.');
   let input;
   try{input=parseScamReport(body)}catch(e){throw new RequestError(e instanceof Error?e.message:'Please check the report.')}
   const fingerprint=digest(JSON.stringify(input)),key=digest(submissionKey.toLowerCase());
-  return permitted(access,()=>{
+  return intakeWrite(access,()=>{
     installCases();
     const prior=db().prepare("SELECT id,reference,fingerprint,submitted_by FROM scam_reports WHERE key_digest=? AND dataset='preview'").get(key);
     if(prior){
@@ -77,24 +104,25 @@ export function submitCase(access:Access,body:Input){
         input.contactName,input.contactEmail,input.description,input.website,input.websiteHost,input.reportedPhone,
         input.phoneKey,input.reportedEmail,input.paymentMethod,input.amountPaid);
     log(access,id,'report-submitted');
-    log(access,id,'alert-withheld');
+    if('guest' in access)simulateAlert(id,reference);
+    else log(access,id,'alert-withheld');
     return {id,reference,message:scamAcknowledgement};
   });
 }
 
-function uploadAllowed(access:Access,id:string,key:string){
+function uploadAllowed(access:Reporter,id:string,key:string){
   expectInput(uuid.test(id)&&uuid.test(key)&&db().prepare(`SELECT 1 FROM scam_reports
     WHERE id=? AND submitted_by=? AND key_digest=? AND upload_until>? AND dataset='preview'`)
     .get(id,access.user.id,digest(key.toLowerCase()),Date.now()),'Evidence access could not be verified.',403);
 }
-export async function uploadEvidence(access:Access,id:string,key:string,bytes:Uint8Array,mime:string,filename:string){
-  permitted(access,()=>uploadAllowed(access,id,key));
+export async function uploadEvidence(access:Reporter,id:string,key:string,bytes:Uint8Array,mime:string,filename:string){
+  intakeWrite(access,()=>uploadAllowed(access,id,key));
   expectInput(bytes.length<=scamEvidenceMaxBytes,'Image too large.');
   let image;
   try{image=await prepareScamEvidence(bytes,filename,mime)}catch{
     throw new RequestError('Choose a single JPEG, PNG or WebP image smaller than 4 MB, up to 6000 pixels per side.');
   }
-  return permitted(access,()=>{
+  return intakeWrite(access,()=>{
     uploadAllowed(access,id,key);
     if(db().prepare('SELECT 1 FROM scam_evidence WHERE report_id=? AND sha256=?').get(id,image.sha256))return {saved:true};
     expectInput(Number(db().prepare('SELECT count(*) n FROM scam_evidence WHERE report_id=?').get(id)?.n)<5,'Five images are already saved.',409);
@@ -224,6 +252,7 @@ export function heldAlert(access:Access,id:string){
     installCases();
     const {reference}=findCase(id);
     log(access,id,'alert-previewed');
-    return {enabled:false,...scamAlertContent(reference)};
+    const copies=db().prepare('SELECT recipient,copy FROM scam_alert_simulations WHERE report_id=? ORDER BY rowid').all(id);
+    return {enabled:false,...(copies.length?localAlert(reference):scamAlertContent(reference)),copies};
   });
 }

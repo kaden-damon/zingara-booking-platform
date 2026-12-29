@@ -3,7 +3,7 @@
 import {returnTo} from '../../lib/destination';
 import Image from 'next/image';
 import { useState, useRef, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, KeyRound, LifeBuoy, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { PasskeyButton } from './passkey-button';
 import styles from './sign-in.module.css';
 
@@ -13,7 +13,7 @@ const heading:Record<Step,string>={
   recover:'Use a recovery code','signed-in':'Save your recovery codes'
 };
 
-export function SignIn({next='/'}:{next?:string}) {
+export function SignIn({next='/',support=false}:{next?:string;support?:boolean}) {
   const destination=returnTo(next);
   const [step,setStep]=useState<Step>('start');
   const [enrollment,setEnrollment]=useState<{secret:string;qr:string}>();
@@ -136,6 +136,7 @@ export function SignIn({next='/'}:{next?:string}) {
           </button>
           {step==='start' && <PasskeyButton disabled={busy} error={setError} verified={()=>change('challenge')}
             pending={value=>{lock.current=value;setBusy(value);}}/>}
+          {support&&step==='start'&&<a className={styles.link} href="/contact"><LifeBuoy size={15} aria-hidden/>Guest support</a>}
           {step==='challenge' && <button type="button" className={styles.link} disabled={busy}
             onClick={()=>change('recover')}><KeyRound size={15}/>Use a recovery code</button>}
           {step==='recover' && <button type="button" className={styles.link} disabled={busy}

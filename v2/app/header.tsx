@@ -6,7 +6,7 @@ import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Bell,ChevronRight,Settings,CornerDownLeft,LogOut,Menu,MessageCircle,Moon,Search,Sun,X} from 'lucide-react';
 import type {Actor} from '../lib/common';
-import {destinations,type MenuAccess} from './navigation';
+import {destinations,supportLinks,supportSection,type MenuAccess} from './navigation';
 import {Sidebar} from './sidebar';
 import {Notifications} from './notifications';
 import s from './shell.module.css';
@@ -19,6 +19,44 @@ function subscribe(listener:()=>void){
   window.addEventListener('popstate',listener);
   return ()=>{window.removeEventListener('hashchange',listener);window.removeEventListener('popstate',listener)};
 }
+function WorkspaceBrand({guest,href}:{guest:boolean;href:string}){
+  return <a href={href} className={s.logo} aria-label={guest?'Zingara Guest':'Zingara Admin'}>
+    <Image width={20} height={20} alt="Zingara" src="/brand/HeaderZ.png" unoptimized loading="eager"/>
+    <span>{guest?'Guest':'Admin'}</span>
+  </a>;
+}
+
+// Signed-out visitors share the Guest rail and drawer without an account,
+// identity, notifications, or a staff command model.
+export function SupportHeader(){
+  const current=usePathname();
+  const active=supportLinks.find(link=>link.href===current);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [open,setOpen]=useState(false);
+  if(!active)return null;
+  const close=()=>dialog.current?.close();
+  const logo=<WorkspaceBrand guest href="/contact"/>;
+  const navigation=<Sidebar model={{start:null,sections:[supportSection],switcher:null,current,branch:undefined,seatingDemo:false}}
+    close={close} documentLinks/>;
+  return <>
+    <a className="skip" href="#content">Skip to content</a>
+    <header className={s.header} data-guest="true" data-width="guest">
+      <div className={s.rail}>{logo}{navigation}</div>
+      <div className={s.bar}>
+        <button className={'icon '+s.mobile} aria-label="Navigation" aria-expanded={open} onClick={()=>{dialog.current?.showModal();setOpen(true)}}><Menu size={18}/></button>
+        <div className={s.brand}>{logo}</div>
+        <div className={s.crumbs}><span>Support</span><ChevronRight aria-hidden/><b>{active.label}</b></div>
+        <div className={s.tools}><a className="secondary" href="/login">Sign in</a></div>
+      </div>
+      <dialog ref={dialog} className={s.mobileDrawer} aria-label="Navigation" onClose={()=>setOpen(false)}
+        onClick={e=>{if(e.target===dialog.current&&e.clientX>e.currentTarget.getBoundingClientRect().right)close()}}>
+        <div className={s.row}><button className="icon" aria-label="Close menu" onClick={close}><X size={19}/></button></div>
+        {logo}{navigation}
+      </dialog>
+    </header>
+  </>;
+}
+
 type HeaderProps={user:Actor;access:MenuAccess};
 export function Header(props:HeaderProps){
   const path=usePathname();
@@ -86,10 +124,7 @@ function WorkspaceHeader({user,access,path}:HeaderProps&{path:string}){
   }
   const Destination=documentLinks?'a':Link;
   const [reset,setReset]=useState(0);
-  const logo=<a href={guest?'/book':home} className={s.logo} aria-label={guest?'Zingara Guest':'Zingara Admin'}>
-    <Image width={20} height={20} alt="Zingara" src="/brand/HeaderZ.png" unoptimized loading="eager"/>
-    <span>{guest?'Guest':'Admin'}</span>
-  </a>;
+  const logo=<WorkspaceBrand guest={guest} href={guest?'/book':home}/>;
   const navigation=<Sidebar key={current+':'+reset} model={model} close={close} documentLinks={documentLinks}/>;
   const utility=<>
     <button className="icon" data-tip="Feedback" aria-label="Feedback" onClick={()=>open('feedback')}><MessageCircle size={18}/></button>

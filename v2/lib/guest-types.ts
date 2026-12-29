@@ -60,6 +60,7 @@ export type GuestOrder = Summary & {
 };
 export type Opening = {
   shows: Performance[];
+  switchedOff: string[];
   seatingInclusion:string;
   inclusions: string[];
   meals: { id: string; name: string; unit: number }[];

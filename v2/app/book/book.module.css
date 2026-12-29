@@ -90,10 +90,11 @@
   display:flex;
   gap:4px;
   align-items:center;
-  border-top:3px solid var(--line);
-  padding-top:6px;
+  position:relative;
+  padding-top:9px;
 }
-.stages [aria-current],.stages [data-complete=true] {border-color:var(--accent)}
+.stages li::before {content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:2px;background:var(--line)}
+.stages [aria-current]::before,.stages [data-complete=true]::before {background:var(--accent)}
 .stages [aria-current] {color:var(--ink);font-weight:720}
 .stages svg {color:var(--accent-ink)}
 .back,.legal {text-decoration:none;font-size:13px;font-weight:500;min-height:40px}
@@ -153,7 +154,7 @@
   text-align:left;
 }
 .choice>span:last-child {flex-shrink:0;font-size:13px;font-weight:640;white-space:nowrap}
-.choice[aria-pressed=true] {border-color:var(--selected);background:var(--mark-selected) var(--soft);}
+.choice[aria-pressed=true] {border-color:var(--selected);background:var(--soft);}
 .panel .choice:disabled {opacity:1;border-style:dashed;color:var(--muted)}
 .choice small,.party small {display:block;font-size:12px;margin-top:2px}
 /* The entire card is the touch target. Adapt the summary to its own column. */
@@ -393,17 +394,16 @@ footer.privacy {max-width:1070px;padding:0;margin:0 auto 28px;font-size:13px}
   .privacy .actions button {flex:1 1 auto}
   .privacy .actions button:last-child {margin-left:0;justify-content:center}
   .frame {display:flex;flex-direction:column;width:min(100%,540px);padding:18px 20px 32px;gap:16px}
-  .cover {position:static;display:flex;align-items:center;width:100%;gap:16px}
-  .art{width:max(44%,142px);flex:none}
+  .cover {position:static;display:grid;grid-template-columns:42% minmax(0,1fr);width:100%;gap:14px;align-items:center}
   .demo{font-size:12px;padding-inline:7px;gap:4px;white-space:nowrap}
-  .cover .photo{border-radius:8px}
+  .cover .photo{border-radius:12px}
   .poster {padding:0}
-  .poster>span {font-size:12px}
-  .poster h2 {font-size:18px;margin:4px 0}
-  .about {display:none}
-  .cover{align-items:flex-start}
-  .cover .poster{padding-top:9px}
-  .panel {width:100%;padding:0;background:transparent;border:none}
+  .poster>span {font-size:12px;gap:5px}
+  .poster h2 {font-size:17px;line-height:1.25;margin:3px 0 8px}
+  .about {display:grid;gap:6px}
+  .about p {gap:6px;margin:0;font-size:12px;line-height:1.4}
+  .about svg {margin-top:1px;flex:none;color:var(--accent-ink)}
+  .panel {width:100%;padding:clamp(12px,3vw,18px);border-radius:var(--radius)}
   .nav {margin-top:0}
   .tabs,.counter,.terms {background:var(--panel)}
   .stages {margin:5px 0 14px}
@@ -430,6 +430,10 @@ footer.privacy {max-width:1070px;padding:0;margin:0 auto 28px;font-size:13px}
   .collection .choice {padding:13px 14px}
 }
 @media (max-width:360px) {
+  .frame {padding-inline:10px}
+  .cover {gap:10px;grid-template-columns:minmax(132px,43%) minmax(0,1fr)}
+  .poster h2 {font-size:16px}
+  .calendar {column-gap:2px}
   .showCard .showAction:last-child {padding-inline:7px;gap:3px}
   .directory .surface .tabs button {flex:1 1 0;text-wrap:balance}
   .nav :global(.eyebrow) {letter-spacing:.06em}

@@ -16,7 +16,7 @@ export default async function ScamReports(){
       <div><p className="eyebrow">Simulated reports</p><h1>Scam Reports</h1></div>
       <nav className={s.actions} aria-label="Verification">
         <Link prefetch={false} className={s.link} href="/verification">Verify</Link>
-        <Link prefetch={false} className="secondary" href="/report-a-scam">Report a Scam</Link>
+        <Link prefetch={false} className="secondary" href="/report-a-scam?staff=1">Report a Scam</Link>
         {owner&&
           <a className="secondary" href="/settings#scam-access">Settings</a>}
       </nav>

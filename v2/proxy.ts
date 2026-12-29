@@ -12,7 +12,7 @@ export function proxy(request:NextRequest) {
     const issues=request.nextUrl.pathname==='/api/admin/issues';
     const upload=request.method==='POST'&&request.nextUrl.searchParams.get('upload')==='true';
     const issueMedia=issues&&upload;
-    const evidence=request.nextUrl.pathname==='/api/admin/scam-reports/submit'&&upload;
+    const evidence=['/api/admin/scam-reports/submit','/api/scam-reports'].includes(request.nextUrl.pathname)&&upload;
     const mime=request.headers.get('content-type')?.split(';')[0].trim();
     const limit=issueMedia?staffIssueMediaMaxFileSize:evidence?4194304:['/api/quotes','/api/payments/accounts'].includes(request.nextUrl.pathname)?quoteByteLimit:131072;
     if((request.method!=='POST'&&!(issues&&request.method==='PATCH')) || request.headers.get('origin')!=='http://'+host ||

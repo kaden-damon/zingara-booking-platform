@@ -17,10 +17,10 @@ export const verificationFixtures=cases.flatMap(scenario=>
 const example=(ref:string)=>verificationFixtures.find(f=>f.reference===ref);
 const has=(table:string)=>!!db().prepare("SELECT 1 FROM sqlite_schema WHERE name=? AND type='table'").get(table);
 
-export function verificationContact(actor:string,ref:string) {
+export function verificationContact(actor:string|null,ref:string) {
   const demo=example(ref);
   if (demo) return {identity:demo.reference,email:demo.email};
-  if (!/^ZNG-[A-Z0-9]{6}$/.test(ref) || !has('guest_orders')) return null;
+  if (actor===null || !/^ZNG-[A-Z0-9]{6}$/.test(ref) || !has('guest_orders')) return null;
   const row=db().prepare(`SELECT b.id,json_extract(b.details,'$.customer.email') email
     FROM guest_orders o JOIN bookings b ON b.id=o.booking_id AND b.ref=o.ref
     WHERE o.actor=? AND o.ref=? AND b.imported=0 AND b.source='online' AND b.archived=0
@@ -92,9 +92,9 @@ function native(actor:string,ref:string,ticket:string):ReadModel|null {
     paymentReview:!verified || !eligible,paymentEvidenceVerified:verified,depositEligible:eligible && verified};
 }
 
-export function verificationResult(actor:string,ref:string,ticket:string,now:Date) {
+export function verificationResult(actor:string|null,ref:string,ticket:string,now:Date) {
   const demo=example(ref);
-  const data=demo?fictional(demo,ticket):native(actor,ref,ticket);
+  const data=demo?fictional(demo,ticket):actor===null?null:native(actor,ref,ticket);
   if (!data) return null;
   const {booking,date,time,venue,tickets,paymentReview,paymentEvidenceVerified,depositEligible}=data;
   const result=projectBookingVerification({booking,tickets,performanceDate:date,now,paymentReview,

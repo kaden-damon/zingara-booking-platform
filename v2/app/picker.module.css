@@ -54,8 +54,8 @@ input.field[class]{padding-right:30px!important;background-repeat:no-repeat!impo
 /* In a guest date field only move options carry an availability decision.
    Historical inbox filters mark matching dates without implying inventory. */
 :global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button[aria-pressed=true]:enabled{
- background:#242424;color:var(--white);box-shadow:inset 0 0 0 1px var(--yellow)
+ background:var(--show-cell);color:var(--ink);box-shadow:inset 0 0 0 1px var(--yellow)
 }
-:global(body:has(>header[data-guest=true])) .popup .grid button[data-show=true]{background:#242424;color:var(--white)}
+:global(body:has(>header[data-guest=true])) .popup .grid button[data-show=true]{background:var(--show-cell);color:var(--ink)}
 :global(body:has(>header[data-guest=true])) .popup .grid button:focus-visible{outline-offset:0;outline-color:var(--accent-ink)}
 .popup .grid[data-transfer=true] button{min-height:42px;padding:3px}

@@ -6,7 +6,7 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import type {destinations,Destination,Group} from './navigation';
 import s from './shell.module.css';
 
-type Model=ReturnType<typeof destinations>;
+type Model=Pick<ReturnType<typeof destinations>,'start'|'sections'|'current'|'branch'|'switcher'|'seatingDemo'>;
 export function Sidebar({model,close,documentLinks}:{model:Model;close:()=>void;documentLinks:boolean}){
   const {start,sections,switcher,current,branch}=model;
   const [choice,setChoice]=useState<string|null>(null);

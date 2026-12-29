@@ -20,6 +20,7 @@
 .wrap .actions {justify-content:space-between;gap:6px}
 .wrap .actions button:only-child {margin:auto}
 .wrap footer {text-align:center}
+.links {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 18px}
 .green {--signal:var(--success)}
 .amber {--signal:var(--warning)}
 .red {--signal:var(--danger)}
@@ -32,3 +33,14 @@
 @media(max-width:420px) {
   .assistance :global(.eyebrow) {font-size:10px;letter-spacing:.06em}
 }
+
+:global(body:has(>header[data-guest=true])) .assistance h1{font-size:clamp(21px,3vw,25px);line-height:1.25}
+.assistance .contacts{display:flex;flex-wrap:wrap;gap:8px}
+.contacts a{flex:1 1 auto;overflow-wrap:anywhere}
+.assistance .help{gap:0}
+.help a{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:640}
+.help a+a{border-top:1px solid var(--line)}
+.help a svg{width:17px;height:17px;color:var(--accent-ink)}
+.help a svg:last-child{margin-left:auto;color:var(--muted)}
+.help a:hover{color:var(--accent-ink)}
+.help p{margin-top:10px}

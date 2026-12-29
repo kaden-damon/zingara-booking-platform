@@ -26,7 +26,7 @@ import { getCustomerExperienceTimes, getCustomerExperienceScheduleRows } from '@
 import { createShortBookingReference } from '@/lib/zingaraDemo';
 import { getPublicBookingSalesStatus, formatPublicBookingOpeningDateTime } from '@/lib/publicBookingSales';
 import { getPublicBookingCutoff } from '@/lib/bookingDeadlines';
-import { performanceById, performances, settings } from './availability';
+import { performanceById, performances, settings, today } from './availability';
 import { atomic, audit, db } from './db';
 import { savedNotices } from './guest-copy';
 import { admissionCode, requireTicketStorage, verifyTicketBooking } from './admission';
@@ -56,9 +56,22 @@ export function guestInfo(now = new Date()): GuestInfo {
     const shows = state.state === 'open' ? performances(venue,now).filter(show =>
       Date.parse(show.date + 'T' + show.time + '+02:00') > now.getTime() &&
       !getPublicBookingCutoff({date:show.date,location:venue,settings:config,now}).closed) : [];
+    // Only mark a day in an already visible month. Inactive slots never enter
+    // the show list. Hide unpublished native drafts and all archived records.
+    const months=new Set(shows.map(show=>show.date.slice(0,7)));
+    const switchedOff=shows.length?db().prepare(`SELECT DISTINCT date FROM shows
+      WHERE venue=? AND status='inactive' AND date>=?
+      AND unixepoch(date||'T'||time||'+02:00')>?
+      AND (cast(id AS TEXT) NOT IN (SELECT target FROM events WHERE action='show.create')
+        OR EXISTS(SELECT 1 FROM events WHERE action='show.edit' AND target=cast(shows.id AS TEXT)
+          AND json_extract(data,'$.before.date')=shows.date
+          AND json_extract(data,'$.before.status') IN ('active','sold_out','blackout')))
+      ORDER BY date`).all(venue,today(now),Math.floor(now.getTime()/1000))
+      .map(row=>String(row.date)).filter(date=>months.has(date.slice(0,7))&&
+        !getPublicBookingCutoff({date,location:venue,settings:config,now}).closed):[];
     const schedule = getCustomerExperienceTimes(config, venue);
     return {
-      shows, schedule: schedule ? getCustomerExperienceScheduleRows(schedule) : [],
+      shows, switchedOff, schedule: schedule ? getCustomerExperienceScheduleRows(schedule) : [],
       inclusions: getGuestVenueInclusions(venue).map(showWording), seatingInclusion:showWording(getSeatingPreviewTicketInclusion(venue)),
       meals: getPublicDietaryAddonCatalogue(venue).map(item => ({id:item.id, name:item.name, unit:cents(item.unitPrice ?? item.price)})),
       mealShows: shows.filter(show => getDietaryAddonOrderingState({...show,now}).isOrderable).map(show => show.id),

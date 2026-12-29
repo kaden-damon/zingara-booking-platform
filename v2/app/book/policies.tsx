@@ -8,12 +8,13 @@ import s from './book.module.css';
 
 export {BookingAgreement} from './agreement';
 
-export function LegalCentre({slug,terms=false}:{slug:string|string[];terms?:boolean}) {
+export function LegalCentre({slug,terms=false,support=false}:{slug:string|string[];terms?:boolean;support?:boolean}) {
+  const base=support?'/contact':'/book';
   const policy=typeof slug==='string' ? getRoyalDecree(slug) : null;
   if (!policy && slug!=='all') notFound();
   return <article className={s.document+' '+s.decree}>
-    <Link className={s.back} href={terms?'/terms':policy?'/book?policy=all':'/book'} prefetch={false}>
-      <ArrowLeft size={16}/>{terms?'Back to terms':policy?'Back To Royal Decrees':'Book'}
+    <Link className={s.back} href={terms?'/terms':policy?base+'?policy=all':base} prefetch={false}>
+      <ArrowLeft size={16}/>{terms?'Back to terms':policy?'Back To Royal Decrees':support?'Contact Box Office':'Book'}
     </Link>
     <header>
       <span className="eyebrow">Royal Decrees</span>
@@ -26,7 +27,7 @@ export function LegalCentre({slug,terms=false}:{slug:string|string[];terms?:bool
       {section.items?.length ? <ul>{section.items.map((item,i)=><li key={i}>{showWording(item)}</li>)}</ul> : null}
     </section>) : <nav aria-label="Royal Decrees">
       {royalDecrees.map(item=><Link key={item.slug} className={s.choice} prefetch={false}
-        aria-label={item.title} href={'/book?policy='+item.slug}>
+        aria-label={item.title} href={base+'?policy='+item.slug}>
         <span><b>{item.title}</b><small>{item.summary}</small></span>
         <ChevronRight aria-hidden size={16}/>
       </Link>)}

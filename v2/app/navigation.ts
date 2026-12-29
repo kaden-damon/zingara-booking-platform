@@ -10,8 +10,14 @@ import type {Actor} from '../lib/common';
 export type Destination={href:string;label:string;icon:LucideIcon;area:string;group?:string;keywords?:string};
 export type Group={label:string;icon:LucideIcon;items:Destination[]};
 export type Section={label:string;links:(Destination|Group)[]};
-export type MenuAccess={seatingDemo?:boolean;permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
+export type MenuAccess={support?:boolean;seatingDemo?:boolean;permitted:string[];analytics:boolean;accounts:boolean;operational:boolean;notices:boolean;secret:boolean;packages:boolean};
 const item=(href:string,label:string,icon:LucideIcon,area=label,keywords?:string):Destination=>({href,label,icon,area,keywords});
+export const supportLinks=[
+  item('/contact','Contact Box Office',LifeBuoy,'Support'),
+  item('/verify','Verify a booking',TicketCheck,'Support'),
+  item('/report-a-scam','Report a Scam',ShieldAlert,'Support')
+];
+export const supportSection:Section={label:'Support',links:supportLinks};
 const booking=item('/book','Book',ArrowUpRight,'Guest booking');
 const mine=item('/book?mine=1','My bookings',Ticket,'Guest booking');
 const messages=item('/communications?mine=1','My messages',Mail,'Communications');
@@ -36,7 +42,7 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const issues=path==='/communications'&&params.get('issues')==='1';
   const personal=path==='/communications'&&!issues&&params.get('mine')==='1';
   const guest=!staff||(path==='/security'&&params.get('guest')==='1')||path==='/book'||path.startsWith('/book/')||personal||
-    ['/find-booking','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path);
+    ['/find-booking','/contact','/verify','/report-a-scam','/communications/reviews/guest','/communications/reviews/published'].includes(path);
   const guestSecurity={...security,href:'/security?guest=1'};
   const home=owner?'/':permitted[0]??'/book';
   const purchases=[mine,item('/find-booking','Find a booking',Search,'Guest booking')];
@@ -84,7 +90,8 @@ export function destinations(user:Actor,access:MenuAccess,path:string,params:Pic
   const start=owner&&!guest?item('/','Home',House):null;
   const main:Section[]=guest?[
     {label:'Booking',links:[item('/book','Book',TicketPlus,'Guest booking'),...purchases]},
-    {label:'Personal',links:[...inbox,...safety,guestSecurity]}
+    {label:'Personal',links:[...inbox,...(access.support?[]:safety),guestSecurity]},
+    ...(access.support?[supportSection]:[])
   ]:[
     {label:'Box Office',links:[item('/bookings','Bookings',NotebookTabs),item('/customers','Customers',ContactRound),
       item('/enquiries','Enquiries',Inbox),item('/quotes','Quotations',FileText,'Bookings'),

@@ -4,6 +4,7 @@ import {type Access,expectInput} from './access';
 import {openLocal,sealLocal} from './auth-store';
 import {atomic,audit,db} from './db';
 import {requirePreview,requireGrantOwner} from './scam-access';
+import {requireGuestSupport} from './guest-support';
 import {verificationContact,verificationResult} from './verification-records';
 
 const minute=60_000;
@@ -52,21 +53,29 @@ function allowed(identity:string,maximum:number,now:number) {
   return true;
 }
 
-// Private previews alone may display their short-lived fictional code. The
-// signed-in session is required to redisplay it after a lost request response.
-// Only the API sets the separate scoped cookie. It never enters the JSON body.
-export function verifyPreview(access:Access,session:string,token:string,input:Record<string,unknown>,now=Date.now()):ResponseData {
+export function verifyPreview(access:Access,session:string,token:string,input:Record<string,unknown>,now=Date.now()){
+  return verifyScoped(access,session,token,input,now);
+}
+
+export function verifyGuest(session:string,token:string,input:Record<string,unknown>,now=Date.now()){
+  return verifyScoped('fixtures',session,token,input,now);
+}
+
+// The code simulation is bound to one browser session, separate from its
+// proof cookie. Guest scope cannot resolve any real order, email or ticket.
+function verifyScoped(access:Access|'fixtures',session:string,token:string,input:Record<string,unknown>,now:number):ResponseData {
   expectInput(/^[A-Za-z0-9_-]{43}$/.test(session),unableToVerify,401);
   expectInput(input.dataset===undefined || input.dataset==='preview',unableToVerify,403);
   return atomic<ResponseData>(()=>{
-    const store=db(),actor=access.user.id;
-    const grant=store.prepare('SELECT revision FROM verification_grants WHERE actor=? AND granted=1').get(actor);
+    const guest=access==='fixtures';
+    const store=db(),actor=guest?'guest:preview':access.user.id;
+    const grant=guest?{revision:'fixtures'}:store.prepare('SELECT revision FROM verification_grants WHERE actor=? AND granted=1').get(actor);
     expectInput(grant,unableToVerify,403);
     const scope=digest(JSON.stringify([actor,grant.revision,session]));
     const bind=(value:unknown)=>createHmac('sha256',session).update(JSON.stringify(['verification',scope,value])).digest();
     const key=bind('code');
     const contact=(ref:string)=>{
-      const record=verificationContact(actor,ref);
+      const record=verificationContact(guest?null:actor,ref);
       return record?.email ? {email:record.email,binding:bind([ref,record.identity,record.email]).toString('hex')}:null;
     };
     install();
@@ -86,7 +95,7 @@ export function verifyPreview(access:Access,session:string,token:string,input:Re
     if (input.action==='request-code') {
       const ref=text(input.reference).toUpperCase(),email=text(input.email).toLowerCase();
       const id=typeof input.requestId==='string' && uuid.test(input.requestId)?input.requestId.toLowerCase():randomUUID();
-      const body={challengeId:id,message:generic};
+      const body={challengeId:id,message:guest?'Only the fictional booking and its saved email can receive a preview code. No email was sent.':generic};
       const genericReply={status:200,body,cookie:''};
       store.prepare('DELETE FROM verification_sessions WHERE scope=?').run(scope);
       if (!/^[A-Z0-9-]{4,100}$/.test(ref) || email.length>254 || !email.includes('@') ||
@@ -131,7 +140,9 @@ export function verifyPreview(access:Access,session:string,token:string,input:Re
       return {...invalid(401),cookie:''};
     }
     if (input.ticket!==undefined && (typeof input.ticket!=='string' || input.ticket.length>500)) return invalid();
-    const result=verificationResult(actor,ref,text(input.ticket),new Date(now));
-    return result?{status:200,body:result}:invalid(401);
-  },()=>requirePreview(access));
+    const result=verificationResult(guest?null:actor,ref,text(input.ticket),new Date(now));
+    if(!result)return invalid(401);
+    const {presentation,badges,ticketChecked}=result;
+    return {status:200,body:guest?{presentation,badges,ticketChecked}:result};
+  },()=>access==='fixtures'?requireGuestSupport():requirePreview(access));
 }

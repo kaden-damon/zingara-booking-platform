@@ -9,13 +9,12 @@ import desk from '../desk.module.css';
 import safety from '../verification/verify.module.css';
 import styles from './report.module.css';
 
-const endpoint='/api/admin/scam-reports/submit';
 const retry='Your report could not be saved. Please try again.';
 const images='Your report is saved, but some images could not be added. Retry the remaining images within 30 minutes.';
 const types=['image/png','image/jpeg','image/webp'];
 type Report={id:string|number;reference:string};
 
-async function save(form:HTMLFormElement,submissionKey:string):Promise<Report> {
+async function save(endpoint:string,form:HTMLFormElement,submissionKey:string):Promise<Report> {
   const fields=new FormData(form);
   const payload={...Object.fromEntries(fields),acknowledged:fields.get('acknowledged')==='on',submissionKey};
   parseScamReport(payload);
@@ -28,7 +27,8 @@ async function save(form:HTMLFormElement,submissionKey:string):Promise<Report> {
   return {id:data.id,reference:data.reference};
 }
 
-export function ReportForm() {
+export function ReportForm({guest=false}:{guest?:boolean}) {
+  const endpoint=guest?'/api/scam-reports':'/api/admin/scam-reports/submit';
   usePrivateView();
   const router=useRouter();
   const key=useRef('');
@@ -48,7 +48,7 @@ export function ReportForm() {
       // Keep the same key across an unanswered save and all image retries.
       // The report, key and original image bytes stay out of URLs and browser storage.
       key.current ||= crypto.randomUUID();
-      const current=report??await save(event.currentTarget,key.current);
+      const current=report??await save(endpoint,event.currentTarget,key.current);
       setReport(current);
       const pending:File[]=[];
       for (const file of files) {
@@ -68,14 +68,15 @@ export function ReportForm() {
     }
   }
 
-  const back=<button type="button" className="secondary" disabled={busy} onClick={()=>router.replace('/scam-reports')}><ArrowLeft size={16} aria-hidden/>Back</button>;
+  const back=<button type="button" className="secondary" disabled={busy} onClick={()=>router.replace(guest?'/contact':'/scam-reports')}><ArrowLeft size={16} aria-hidden/>{guest?'Support':'Back'}</button>;
   return <article className={desk.wrap+' '+styles.wrap+' '+safety.assistance}>
     <div className={desk.top}><div>
-      <p className="eyebrow"><LockKeyhole size={14} aria-hidden/>Private preview · Fictional information only</p>
+      <p className="eyebrow"><LockKeyhole size={14} aria-hidden/>{guest?'Preview · Fictional details only':'Private preview · Fictional information only'}</p>
       <h1 tabIndex={-1} ref={heading}>{complete?'Report Received':'Report a Scam'}</h1>
     </div></div>
     {complete && report ? <section role="status" className={desk.card}>
-      <h2 className={desk.ok}><CircleCheck size={19} aria-hidden/> {report.reference}</h2>
+      <h2><CircleCheck color="var(--success)" size={19} aria-hidden/> {report.reference}</h2>
+      <p>Your report has been received. {guest?'This is a simulation. No email was sent.':'Keep this reference for follow-up.'}</p>
       <p>{scamReportDisclaimer}</p>
       <div className={desk.actions}>{back}</div>
     </section> : <form className={desk.card} onSubmit={submit} autoComplete="off" method="post" action={endpoint}>
@@ -111,7 +112,7 @@ export function ReportForm() {
         </details>
         <details>
           <summary><LockKeyhole size={17} aria-hidden/>Privacy and safety</summary>
-          <p className={desk.sub}>{scamPrivacyNotice} <a href="/book?policy=privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</a></p>
+          <p className={desk.sub}>{scamPrivacyNotice} <a href={guest?'/contact?policy=privacy-policy':'/book?policy=privacy-policy'} target="_blank" rel="noreferrer">Privacy Policy</a></p>
         </details>
         <label className={styles.check}><input type="checkbox" required name="acknowledged"/>I understand that a report does not verify a booking, guarantee admission or establish fraud.</label>
       </fieldset> : <p role="status">Report saved: {report.reference}</p>}

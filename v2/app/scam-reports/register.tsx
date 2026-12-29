@@ -14,14 +14,14 @@ const endpoint='/api/admin/scam-reports';
 const initial={status:'new',search:'',page:1};
 type Query=typeof initial;
 type Page={rows:ReportRow[];total:number;page:number;pageSize:number};
-type HeldAlert={enabled:false;subject:string;message:string};
+type HeldAlert={enabled:false;copies:{recipient:string;copy:string}[];subject:string;message:string};
 const stamps=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'});
 const currency=new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',minimumFractionDigits:2});
 const stamp=(value:string)=>stamps.format(new Date(value))+' SAST';
 const historyLabels:Record<string,string>={
   'report-submitted':'Report received','case-updated':'Changes saved','case-viewed':'Report opened',
   'case-exported':'Report downloaded','evidence-downloaded':'Image downloaded','evidence-viewed':'Image opened',
-  'report-reviewed':'Marked as reviewed','alert-withheld':'Alert withheld','evidence-added':'Evidence added',
+  'report-reviewed':'Marked as reviewed','alert-withheld':'Alert withheld','alert-simulated':'Alert simulated','evidence-added':'Evidence added',
   'alert-previewed':'Alert previewed',
 };
 const legacy:Record<string,string>={new:'New',reviewing:'Under review','awaiting-information':'Awaiting information',closed:'Closed'};
@@ -222,7 +222,8 @@ function Report({id,owner,busy,lock,close,saved,denied}:Panel){
           })}>Preview alert</button>}
         </div>
         {owner&&alert&&<section className={css.alert} aria-label="Alert preview">
-          <p className="eyebrow">Alert withheld</p><h3>{alert.subject}</h3><p className={s.copy}>{alert.message}</p>
+          <p className="eyebrow">Alert withheld</p><h3>{alert.subject}</h3>
+          {!!alert.copies.length&&<p className={s.sub}>Simulation only · {alert.copies.map(c=>(c.copy==='to'?'To ':'Cc ')+c.recipient).join(' · ')}</p>}<p className={s.copy}>{alert.message}</p>
         </section>}
         <label className={css.hold}><input type="checkbox" checked={hold} disabled={busy} onChange={e=>
           setDraftHold(e.target.checked===report.legal_hold?undefined:e.target.checked)}/>Keep this report and evidence</label>

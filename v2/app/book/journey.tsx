@@ -38,7 +38,7 @@ async function post<T>(payload: unknown):Promise<T> {
   return result;
 }
 
-function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today:string;shows:Performance[];secretGuestList:boolean;choose:(show:Performance,secret?:boolean)=>void;initial?:string;openings:GuestInfo['venues']}) {
+function DatePicker({shows,switchedOff,choose,initial,openings,secretGuestList,today}:{today:string;shows:Performance[];switchedOff:string[];secretGuestList:boolean;choose:(show:Performance,secret?:boolean)=>void;initial?:string;openings:GuestInfo['venues']}) {
   const months = Array.from(new Set(shows.map(show => show.date.slice(0,7))));
   const [selectedMonth,setMonth] = useState(initial?.slice(0,7) ?? months[0]);
   const [selected,setSelected] = useState(initial ?? '');
@@ -59,10 +59,10 @@ function DatePicker({shows,choose,initial,openings,secretGuestList,today}:{today
       <CalendarGrid month={month} monday>{(value,i) => {
         const dayShows = active.filter(show => show.date === value);
         const signal=dateSignal(dayShows);
-        const hasShow=dayShows.length>0||shows.some(show=>show.date===value);
+        const hasShow=dayShows.length>0||shows.some(show=>show.date===value)||switchedOff.includes(value);
         return <button type="button" key={value} data-date={value} disabled={!dayShows.length}
           aria-current={value===today?'date':undefined} aria-pressed={value===date}
-          data-availability={signal} data-scheduled={hasShow} aria-label={showDate(value)+', '+availabilityLabels[signal]}
+          data-availability={signal} data-scheduled={hasShow} aria-label={showDate(value)+', '+(hasShow?availabilityLabels[signal]:'No show')}
           onClick={() => setSelected(value)}><span>{i+1}</span>{hasShow&&<AvailabilityMark state={signal}/>}</button>;
       }}</CalendarGrid>
     </div>
@@ -604,7 +604,7 @@ export function Journey({demo,info,initial,scope,brands,agreement,maintenance,fu
         {data.sales && <p>{data.sales}</p>}
         {!data.sales && <DatePicker secretGuestList={info.secretGuestList} key={draft.venue}
           today={new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Johannesburg'}).format(info.observed)}
-          shows={data.shows} openings={info.venues} initial={show?.date} choose={choose}/>}
+          shows={data.shows} switchedOff={data.switchedOff} openings={info.venues} initial={show?.date} choose={choose}/>}
       </> : draft.secret&&!info.secretGuestList?<p role="alert">The Secret Guest List is currently unavailable.</p>:<>
         <div className={s.meta}>
           <p><CalendarDays size={15} aria-hidden/>{show ? showDate(show.date)+' · '+venues[show.venue] : 'Choose another show'}</p>
