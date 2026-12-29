@@ -1,3 +1,11 @@
+# Zingara 2.0 · Guest calendar and phone venue details · 29 December 2026
+
+**Awaiting owner visual approval. Broader functional parity remains paused.** Application `3fa83d36` on `codex/zingara-2` is running on [Mac](http://localhost:4270/book) and [private Wi-Fi](https://192.168.1.78:4270/book). [Route decisions](archive/Z2_INDEX_2026-12-26.md#guest-calendar-and-phone-venue-details) · [Screenshots and evidence](archive/Z2_EVIDENCE_2026-12-26.md#guest-calendar-and-phone-venue-details) · [Doctrine](../ZINGARA_DESIGN_DOCTRINE.md)
+
+- The previous Guest fill is now a grey outline. Unavailable dates and the legend use a struck number. Keep selection yellow and unscheduled dates borderless. Reused existing booking and picker states without changing availability.
+- The phone cover prioritises The Night Court and The Spring Court with a hairline divider and aligned inclusion icons. All approved venue copy, artwork, links and wider layouts remain.
+- Both managed preview listeners remain running. Preserve the existing owner settings and independent viewer boundary described below. Await owner feedback before further work.
+
 # Zingara 2.0 · Guest booking and Support · 29 December 2026
 
 **Owner review pending. Broader functional parity stays paused.** Local application `be7edc83` on `codex/zingara-2` follows checkpoint `27dc5c0a`. [Route decisions](archive/Z2_INDEX_2026-12-26.md#guest-booking-and-support) · [Evidence and screenshots](archive/Z2_EVIDENCE_2026-12-26.md#guest-booking-and-support) · [Doctrine](../ZINGARA_DESIGN_DOCTRINE.md#admin-and-guest-controls)

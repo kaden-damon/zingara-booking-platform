@@ -64,19 +64,20 @@ light and dark modes and a distinct guest journey.
   Town for a first visit without either. Match artwork, schedule, calendar,
   times and booking to that selection. Preserve staff multi-venue filters.
   Keep **Step Into Zingara** compact and subordinate to choosing a show.
-- Use the shared guest calendar and availability marks in both themes. Give
-  show dates a very subtle neutral tint, 8px corners and contrasting numerals.
-  Strike through only the number on a switched-off or unavailable show day.
-  Keep the grey cross below it. A selectable show takes precedence over
-  unavailable slots on the same date. Keep sold-out dates legible and their
-  waitlist actions intact. Leave unscheduled days muted, unfilled and unmarked.
-  Describe the difference to assistive technology. Selection adds
-  only a 1px rounded `#FFD437` outline. Today has a subtle white outline when
-  unselected. Keep separate keyboard focus. Centre the symbol below each show
-  date with no backing tile. Include a compact legend and accessible descriptions.
-  Available uses a solid green circle, limited a half-filled amber circle,
-  sold out a red circle with a minus and unavailable a grey ring with a cross.
-  Apply the exact palette above. Never invent availability for unscheduled days.
+- Keep Guest date cells transparent in both themes, including on hover and
+  selection. Give scheduled shows a 1px grey border with 8px corners using
+  the existing 5% ink tone (`--show-border`). Selection changes the border
+  to `#FFD437`. Unscheduled days stay muted, borderless and unmarked. Keep
+  today identifiable by numeral weight and `aria-current`, with independent
+  visible keyboard focus. Apply these rules to Guest booking, move dates and
+  matching dates in Guest pickers. A historical match implies no availability.
+- Strike through only the numeral for an unavailable show. Omit the circled
+  cross. Pair a struck-through sample numeral with **Unavailable** in the
+  compact legend. Retain distinct accessible descriptions for unavailable and
+  unscheduled dates. A selectable show takes precedence over unavailable slots
+  on the same date. Centre the solid green circle for available, half-filled
+  amber circle for limited or red circle with a minus for sold out beneath the
+  number. Keep the existing waitlist action and exact palette.
 - The guest banner says “Your privacy matters” and “We use essential cookies
   for secure bookings and optional cookies to improve your experience.” Offer
   only “Accept all” and “Essential only”. Keep provider details in the full
@@ -122,7 +123,13 @@ light and dark modes and a distinct guest journey.
   phone widths. Keep the mobile booking panel's fine grey edge and rounded
   corners. Match Cape Town's canapés and three courses and Joburg's four
   courses to the approved source copy. Keep the drink and duration for both.
-  Give the slim progress bars gently rounded ends. A selected zone uses a
+- On phones up to 550px wide, give the show title visual priority at 18–20px
+  with a fine grey divider beneath it. Use a quieter 11px venue label and
+  a 13px location pin. Set the three complete inclusions at 11.5px with
+  12px icons centred on the first line, including when the text wraps.
+  Preserve a comfortable gap beside the artwork and **Enter the Tent**.
+  Keep the wider venue layouts unchanged.
+- Give the slim progress bars gently rounded ends. A selected zone uses a
   yellow outline, quiet fill and tick. Keep its identity swatch separate
   from the availability mark and omit the decorative side stripe.
 - Place **Support** beneath Personal in Guest, with **Contact Box Office**,
