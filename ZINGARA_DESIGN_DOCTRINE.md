@@ -29,6 +29,13 @@ light and dark modes and a distinct guest journey.
   accessible name, tooltip and keyboard focus. Use bright yellow for the selected glyph, with no tile, fill behind it or border.
   Keep the sign-in Z over a soft radial black scrim with seamless venue and
   form fades. Preserve sign-in readability through phone and tablet rotations.
+- Use the official standalone black Z from `v2/public/brand/MarkBlack.png`
+  as the permanent favicon on every route, including Admin, Guest and all
+  authentication pages. Browser metadata, Apple touch icons and the
+  `/favicon.ico` fallback must use the same unmodified 228×228 PNG as
+  Enter the Tent. Only the install manifest may use resized copies for its
+  required 192px and 512px icons. Preserve intentional wax seal artwork
+  elsewhere and never use it as an application or browser icon.
 - Use **Show** and **Shows** throughout the guest and Admin interfaces, including
   controls, accessible names, validation, filters and new correspondence. The
   dashboard heading is **Next Shows**, the guest heading **Step Into Zingara**
