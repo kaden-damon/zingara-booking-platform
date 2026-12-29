@@ -53,9 +53,16 @@ input.field[class]{padding-right:30px!important;background-repeat:no-repeat!impo
 
 /* In a guest date field only move options carry an availability decision.
    Historical inbox filters mark matching dates without implying inventory. */
-:global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button[aria-pressed=true]:enabled{
- background:var(--show-cell);color:var(--ink);box-shadow:inset 0 0 0 1px var(--yellow)
+:global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button{
+ background:transparent
 }
-:global(body:has(>header[data-guest=true])) .popup .grid button[data-show=true]{background:var(--show-cell);color:var(--ink)}
+:global(body:has(>header[data-guest=true])) .popup .grid button[data-show=true]{border:1px solid var(--show-border);border-radius:8px}
+:global(body:has(>header[data-guest=true])) .popup .grid button:is([data-show=true],[aria-disabled=true])[aria-current=date]{box-shadow:none;font-weight:800}
+:global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button[aria-pressed=true]:enabled{
+ color:var(--ink);border:1px solid var(--yellow);box-shadow:none
+}
+:global(body:has(>header[data-guest=true])) .popup :is(.grid,.options) button:enabled:not([aria-disabled=true],[aria-pressed=true]):hover{
+ background:transparent;box-shadow:inset 0 0 0 1px var(--grey)
+}
 :global(body:has(>header[data-guest=true])) .popup .grid button:focus-visible{outline-offset:0;outline-color:var(--accent-ink)}
 .popup .grid[data-transfer=true] button{min-height:42px;padding:3px}

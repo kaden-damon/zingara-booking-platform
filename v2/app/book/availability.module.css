@@ -1,15 +1,15 @@
 .calendar button[data-scheduled]{display:grid;place-items:center;width:100%;border-radius:8px;font-size:13px;line-height:16px;font-weight:680;grid-template-rows:16px 12px;align-content:center;row-gap:3px}
-.calendar button[data-scheduled=true]{background:var(--show-cell);color:var(--ink)}
-.calendar button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--yellow)}
-.calendar button[aria-current=date]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--white) 75%,transparent)}
-:global(html[data-theme=light]) .calendar button[aria-current=date]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--white),0 0 0 1px var(--grey)}
+.calendar button[data-scheduled=true]{border:1px solid var(--show-border);color:var(--ink)}
+.calendar button[data-scheduled=true][aria-pressed=true]{border-color:var(--yellow)}
 .mark{display:block;color:var(--signal);background:none}
 .legend{display:flex;gap:6px 13px;align-items:center;justify-content:center;flex-wrap:wrap;padding:0;margin:12px 0 0;list-style:none;color:var(--muted);font-size:12px}
 .legend li{display:flex;align-items:center;gap:5px}
 :global(html[data-theme=light]) .mark{filter:drop-shadow(0 0 .65px #0009)}
 .calendar button:is(:disabled,[aria-disabled=true]){opacity:1;color:var(--unavailable);font-weight:500}
 :global(html[data-theme=light]) .calendar button:is(:disabled,[aria-disabled=true]){color:var(--muted)}
-.calendar button[data-availability=unavailable][data-scheduled=true]>span:first-child{text-decoration:line-through;text-decoration-thickness:1.5px}
-:global(html[data-theme=light]) .calendar button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--yellow),inset 0 0 0 2px var(--muted)}
+.calendar button[data-scheduled][aria-current=date]{font-weight:800}
+.calendar button[data-availability=unavailable][data-scheduled=true]>span:first-child,.unavailableSample{text-decoration:line-through;text-decoration-thickness:1.5px}
+.unavailableSample{font-variant-numeric:tabular-nums;font-weight:600}
+:global(html[data-theme=light]) .calendar button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--muted)}
 .calendar button:focus-visible{outline-offset:2px}
-@media (max-width:365px){.legend{display:grid;grid-template-columns:auto auto}}
+@media (max-width:380px){.legend{display:grid;grid-template-columns:auto auto}}
