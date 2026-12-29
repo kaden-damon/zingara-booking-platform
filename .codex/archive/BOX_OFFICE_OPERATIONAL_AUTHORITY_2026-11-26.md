@@ -1957,3 +1957,16 @@ See [Operations](Z2_OPERATIONS_2026-12-26.md#corporate-settlement-cancellation-a
 The `20261026153000` trigger counts active pairs across the performance, including pending payments. At the limit a new Direct pair requires the applicable role and separate two-guest override. Cover unpaid, outstanding invoice, paid invoice and Pay Now. Record one attributed override on successful creation. Reject stale reviews, unrelated approval text and re-use. Preserve an unchanged existing pair on the same show. The ordinary Direct agreement edit and reinstatement cannot add another pair at the limit. Existing fixed-total and Standard amendment paths keep their own checks.
 
 The additional Friends & Family and temporary pricing paths preserve role and venue controls. The isolated staff fixtures have no proved named-profile exception. Do not infer named commercial authority, refund authority, accounting access or permission to change permanent capacity from a display name. See [Operations](Z2_OPERATIONS_2026-12-26.md#corporate-and-staff-checkout--4e88f8d0) and [Floor](Z2_FLOOR_2026-12-26.md#staff-capacity-and-multi-table-moves--4e88f8d0).
+
+## Isolated parity verification
+
+29 December 2026 · Zingara 2.0 `c8727599` only · [Verification](Z2_EVIDENCE_2026-12-26.md#isolated-parity-verification) · [Current limits](Z2_INDEX_2026-12-26.md#isolated-parity-verification)
+
+| Existing workflow | Private save and reopen evidence | Required limits |
+| --- | --- | --- |
+| Standard changes and paid add-ons | Each of ten allowlisted profiles was exercised with fictional bindings. Repeated reductions, increase, original notes, pricing, removal to review and held funds verified in transactions. | Ordinary reason route remains. Reject stale identity, forged override, missing evidence, partial admission and lease conflict. |
+| Standard, COMP, Direct and Floor | Bound commercial save path, restricted show and pricing, multi-zone return, Direct increase, reduction, component and cancellation evidence. Current venue, stock, tickets and agreement checked at save. | A named commercial exception cannot override a separate two-guest role requirement, grant permanent capacity or invent paid components. |
+| EFT, correction and checkout links | Fictional bound staff saved R25.01 then corrected to R0.01. Verified amount on reload, redaction, idempotent replay and denial after revocation. Original-option link issued and revoked under separate scope. | No disclosure of private bank evidence, document authority, automatic refund or inferred historical terms. Existing accounting approval and actual payment safeguards remain. |
+| Reconciliation, imports and credits | The private SQL run confirmed ten named saves and a reconciliation-only case. Tested import floors and evidence replacement separately. | No role-to-profile inference, grant expansion or operational sign-off for real staff. Preserve identity, refund and credit discrepancies in the [schema record](Z2_SCHEMA_2026-12-26.md#isolated-parity-verification). |
+
+Operational direct saves use system audit wording and preserve the actor, change and time. The generated explanation is never a staff statement. No real named account was linked or used. Hosted sign-in and save/reopen for the intended staff remain unverified.
