@@ -15,7 +15,11 @@ import {Suspense} from 'react';
 import {staffMaintenance} from '../lib/maintenance';
 import StaffMaintenanceBoundary from './operations/maintenance/StaffMaintenanceBoundary';
 
-export const metadata={title:'Zingara · The Royal Countess',robots:{index:false,follow:false},icons:{icon:'/brand/wax-seal.png',apple:'/brand/staff-192.png'}};
+const blackZ={url:'/brand/MarkBlack.png',type:'image/png',sizes:'228x228'};
+export const metadata={
+  title:'Zingara · The Royal Countess',robots:{index:false,follow:false},
+  icons:{icon:blackZ,apple:blackZ},
+};
 export default async function Layout({children}:{children:React.ReactNode}){
   const user=await actor();
   const theme=user?db().prepare('SELECT theme FROM preferences WHERE actor=?').get(user.id)?.theme:'dark';

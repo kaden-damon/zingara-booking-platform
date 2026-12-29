@@ -5,5 +5,6 @@ import {getStaffPwaManifest} from '@/lib/pwaManifests';
 // login token or saved performance in the URL.
 export default function manifest():MetadataRoute.Manifest{
   return {...getStaffPwaManifest(),id:'/arrivals',scope:'/',start_url:'/arrivals',
-    icons:[192,512].map(size=>({src:'/brand/staff-'+size+'.png',sizes:size+'x'+size,type:'image/png'}))};
+    // Refresh installed icons independently of the unchanged app ID and launch route.
+    icons:[192,512].map(size=>({src:'/brand/staff-'+size+'.png?v=black-z',sizes:size+'x'+size,type:'image/png'}))};
 }

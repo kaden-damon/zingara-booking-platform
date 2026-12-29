@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 import path from 'node:path';
 const config:NextConfig={
   poweredByHeader:false,
+  // Standalone documents (including waitlist printouts) use the browser fallback.
+  async rewrites(){return [{source:'/favicon.ico',destination:'/brand/MarkBlack.png'}]},
   serverExternalPackages:['@napi-rs/canvas'],
   devIndicators:false,
   outputFileTracingRoot:path.resolve('..'),
