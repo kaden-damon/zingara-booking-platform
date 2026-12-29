@@ -10,6 +10,12 @@ and evidence entries with rendered outcomes, affected workflow checks, gaps and
 continuation point. Keep a feature open until both gates pass. Use only private,
 fictional evidence and preserve the independent owner environment.
 
+The [permanent control doctrine](../AGENTS.md#zingara-20--mandatory-product-design-acceptance)
+requires fully rounded pill buttons and segmented controls across customer
+experiences, including Guest booking, native iOS and Enter the Tent. Check
+the track, every segment and all states. Icon-only buttons are circular.
+Reserve compact rounded-square buttons exclusively for Zingara 2.0 Admin.
+
 Vercel Dashboard is the permanent authority for Z2 application structure,
 sidebar hierarchy, density, components and interaction. In CURRENT_TASK, map
 the feature to a permitted sidebar group or contextual entry, its active URL

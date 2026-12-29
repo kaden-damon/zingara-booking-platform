@@ -8,5 +8,10 @@
       "path": "/api/workflows/reviews/run",
       "schedule": "7,22,37,52 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/zingara-3d-experience": false
+    }
+  }
 }

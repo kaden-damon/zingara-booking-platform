@@ -16,13 +16,21 @@ entry and return paths, primary action, secondary tasks and existing components.
 Use the approved gallery, original implementation and Z2 programme for identity.
 Vercel Dashboard is the permanent, authoritative benchmark for application
 structure, hierarchy, density, proportions, components and interactions. Linear, Stripe
-Dashboard, Shopify Admin and Notion are secondary references. For Z2 this
-supersedes the legacy pill-control guidance below.
+Dashboard, Shopify Admin and Notion are secondary references. For Zingara 2.0
+Admin only, the compact control guidance supersedes the older pill rule.
 Preserve Zingara's Manrope, venue art, gold, restrained cerise, light and dark
 surfaces and the distinct guest journey.
 
+- **Permanent customer control doctrine · 29 December 2026.** Every Zingara
+  customer experience, including Guest booking, native iOS and Enter the Tent,
+  must use fully rounded pill buttons and segmented controls. Round the track
+  and individual segments in every state and orientation. Icon-only buttons
+  are circles. Follow the Guest Cape Town / Joburg selector. Preserve generous
+  touch targets and visible keyboard focus. Compact rounded-square buttons
+  are exclusive to Zingara 2.0 Admin. This rule concerns controls, leaving
+  the established card and panel shapes intact.
 - Use the shared operational tokens and primitives, including nested, expanded
-  and modal states. Desktop targets in CSS pixels are 13–14 body/navigation,
+  and modal states. Admin desktop targets in CSS pixels are 13–14 body/navigation,
   20–24 page headings, 14–16 section headings, 12–13 labels and supporting
   text, 14–16 icons, 32–36 controls, 40–48 typical rows, 6–8 corners and
   12–20 panel padding. Keep multi-line content readable. No zoom or global
