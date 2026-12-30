@@ -78,6 +78,7 @@ function isDuplicateCommunication(
 ) {
   if (
     !sameNullableValue(row.booking_id, payload.booking_id) ||
+    (payload.type === "show_reminder" && row.show_id !== payload.show_id) ||
     row.channel !== payload.channel ||
     !sameNullableValue(row.customer_id, payload.customer_id) ||
     (row.status !== "sent" &&
@@ -124,6 +125,9 @@ export async function findDuplicateSentCommunication(
 
   query = applyNullableFilter(query, "booking_id", payload.booking_id);
   query = applyNullableFilter(query, "customer_id", payload.customer_id);
+  if (payload.type === "show_reminder") {
+    query = applyNullableFilter(query, "show_id", payload.show_id);
+  }
 
   if (!oneTimeCommunicationTypes.has(payload.type)) {
     query = query.eq("message", payload.message);

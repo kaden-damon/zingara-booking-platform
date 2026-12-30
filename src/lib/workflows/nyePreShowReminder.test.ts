@@ -111,7 +111,7 @@ test("NYE preserves prepaid gratuity and Corporate contractual payment disclosur
   }
 });
 
-function datasetClient(date: string, enabled = true) {
+function datasetClient(date: string, enabled = true, priorShow?: string, status = "sent") {
   const bookings: Record<string, unknown>[] = [], shows: Record<string, unknown>[] = [], customers: Record<string, unknown>[] = [], communications: Record<string, unknown>[] = [];
   for (const venue of ["cape-town", "johannesburg"]) {
     shows.push({ ...show, id: venue, date, venue });
@@ -124,7 +124,7 @@ function datasetClient(date: string, enabled = true) {
         ...(kind === "cancelled" ? { booking_status: "cancelled" } : {}),
       });
       customers.push({ id, email: kind === "no-email" ? null : `${id}@example.invalid`, first_name: "Fictional", surname: "Guest" });
-      if (kind === "sent") communications.push({ booking_id: id, type: "show_reminder", status: "sent" });
+      if (kind === "sent") communications.push({ booking_id: id, show_id: priorShow ?? venue, type: "show_reminder", status });
     }
   }
   const data: Record<string, unknown> = { bookings, shows, customers, communications, guest_reviews: [], venue_settings: { settings: defaultVenueSettings },
@@ -139,6 +139,33 @@ function datasetClient(date: string, enabled = true) {
     }; return query;
   } } as unknown as SupabaseClient;
 }
+
+test("a reminder for another show never consumes the replacement performance's slot", async () => {
+  const date = "2026-12-31";
+  const due = getPreShowReminderDueAt({ ...show, date }, defaultVenueSettings)!;
+  for (const [offset, expected] of [[-1, 0], [0, 4], [15, 4], [20, 0]] as const) {
+    const result = await runAutomatedWorkflows(datasetClient(date, true, "previous-show"), {
+      mode: "dry-run", workflowKey: "pre_show_reminder", now: new Date(+due + offset * 60000),
+    });
+    assert.equal(result.results.pre_show_reminder.eligible, expected);
+    assert.equal(result.results.pre_show_reminder.alreadySent, 0);
+    assert.equal(result.results.pre_show_reminder.attempted, 0);
+  }
+});
+
+test("in-flight and suppressed claims block only their own show and are not successful sends", async () => {
+  const now = getPreShowReminderDueAt(show, defaultVenueSettings)!;
+  for (const status of ["sending", "suppressed", "failed"]) {
+    for (const previous of [undefined, "different-show"]) {
+      const result = await runAutomatedWorkflows(datasetClient(show.date, true, previous, status), {
+        mode: "dry-run", workflowKey: "pre_show_reminder", now,
+      });
+      const summary = result.results.pre_show_reminder;
+      assert.equal(summary.eligible, previous || status === "failed" ? 4 : 2);
+      assert.equal(summary.alreadySent, 0);
+    }
+  }
+});
 
 test("before, on and after NYE retain the actual scheduling, recipient and already-sent exclusions", async () => {
   for (const date of ["2026-12-30", "2026-12-31", "2027-01-01"]) {

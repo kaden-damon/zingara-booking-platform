@@ -30,6 +30,7 @@ import {
   getCustomerExperienceTimes,
   getCustomerExperienceScheduleRows,
   getExperienceLocation,
+  getNyeExperienceTimes,
   type CustomerExperienceTimes,
 } from "@/lib/experienceTimes";
 import { loadServerVenueSettings } from "@/lib/supabase/serverVenueSettings";
@@ -128,6 +129,7 @@ export type WorkflowBookingTemplateContext = {
 
 type CommunicationRow = {
   booking_id: string | null;
+  show_id: string | null;
   status: string;
   type: string;
 };
@@ -423,16 +425,19 @@ function getLocationLabel(show: ShowRow) {
     : "Cape Town — The Night Court";
 }
 
-function hasSuccessfulCommunication(
+function findBlockingCommunication(
   booking: BookingRow,
   communications: CommunicationRow[],
   type: string,
 ) {
-  return communications.some(
+  return communications.find(
     (communication) =>
       communication.booking_id === booking.id &&
       communication.type === type &&
-      communication.status === "sent",
+      (type === "show_reminder"
+        ? (!communication.show_id || communication.show_id === booking.show_id) &&
+          ["sending", "sent", "suppressed"].includes(communication.status)
+        : communication.status === "sent"),
   );
 }
 
@@ -573,12 +578,10 @@ function getPreShowVenueInclusions(show: WorkflowShowTemplateContext) {
 // 21 December copy with the owner's approved grammar corrections, NYE only.
 function getNewYearsEvePreShowContent(show: WorkflowShowTemplateContext) {
   const location = getExperienceLocation(show.venue);
-  if (show.date !== "2026-12-31" || !location) return null;
+  const times = getNyeExperienceTimes(show.date, location);
+  if (!times) return null;
   return {
-    times: {
-      groundsOpen: "18:00", guestSeating: "19:00", showStarts: "20:00",
-      ...(location === "cape-town" ? { canapesServed: "18:00 to 19:00" } : {}),
-    } satisfies CustomerExperienceTimes,
+    times,
     schedule: [
       "Grounds open at 6pm", "Guests seated at 7pm", "Show starts at 8pm",
       "Countdown to midnight", "Party ends at 2 am",
@@ -809,13 +812,18 @@ function evaluateWorkflow(
   for (const booking of bookings) {
     summary.scanned += 1;
     const show = shows.get(booking.show_id);
-    const sent = hasSuccessfulCommunication(
+    const blocked = findBlockingCommunication(
       booking,
       communications,
       getWorkflowCommunicationType(workflowKey),
     );
 
-    if (sent) {
+    if (blocked) {
+      if (blocked.status !== "sent") {
+        summary.excluded += 1;
+        increment(summary.reasons, `reminder_${blocked.status}`);
+        continue;
+      }
       summary.alreadySent += 1;
       increment(summary.reasons, "already_sent");
       continue;
@@ -1009,7 +1017,7 @@ async function loadWorkflowDataset(supabase: SupabaseClient) {
     collectWorkflowRows<CommunicationRow>((from, to) =>
       supabase
         .from("communications")
-        .select("booking_id,type,status")
+        .select("booking_id,show_id,type,status")
         .in("type", ["show_reminder", "post_show_review"])
         .range(from, to),
     ),
@@ -1220,6 +1228,7 @@ export async function runAutomatedWorkflows(
           const attendanceLinks = await getOrCreateAttendanceLinks(
             supabase,
             item.booking.id,
+            item.show,
           );
           const rendered = await renderConfiguredWorkflowEmail({
             attendanceLinks,
@@ -1253,6 +1262,16 @@ export async function runAutomatedWorkflows(
 
       const sendResult = await sendOperationalCustomerEmail({
         dispatch: async () => {
+          // A transfer can complete while this batch is rendering.
+          if (item.workflowKey === "pre_show_reminder") {
+            const { data: current, error } = await supabase.from("bookings")
+              .select("id").eq("id", item.booking.id).eq("show_id", item.show.id)
+              .eq("customer_id", customerId).eq("booking_status", "confirmed")
+              .in("payment_status", ["deposit_paid", "fully_paid", "comp_vip"])
+              .is("archived_at", null).maybeSingle();
+            if (error) throw error;
+            if (!current) return false;
+          }
           const { data, error } = await supabase.from("workflow_configurations")
             .select("enabled,activated_at").eq("workflow_key", item.workflowKey).maybeSingle();
           if (error) throw error;

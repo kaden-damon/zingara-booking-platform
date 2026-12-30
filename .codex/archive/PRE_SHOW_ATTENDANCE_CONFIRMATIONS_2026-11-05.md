@@ -482,3 +482,50 @@ STATUS: APPROVED / FINAL CHECKS PASS / PRODUCTION RELEASE IN PROGRESS
   and task records through existing Git-triggered Production workflow. No
   immediate workflow run, campaign, config write, website, PayFast or isolated
   environment modification. Final release/verification evidence follows.
+
+## 30 December 2026 | Transferred bookings and NYE
+
+- Existing NYE implementation released 22 Dec as ecb303db (READY
+  dpl_CKa6UqcVWPP3u7YBzHq2kGQKGfKM); included in main 19debe6e.
+  Codex thread 019e222d-b566-72b1-be1e-95d40a0b791b, "Update booking availability",
+  user instructions (SAST, line wrapping normalised):
+  - 22 Dec 20:14:43, ZINGARA — NYE PRE-SHOW NOTIFICATION,
+    01a29ef6-7d12-74a0-b5b9-dfeeb96d1fa0: "Do not create a separate notification campaign, change the existing sending schedule or modify other communications."
+  - 22 Dec 20:56:15, continuation from b5f5895c,
+    01a29f1c-8445-7cb2-919e-fd79e291a087: "No additional test emails or immediate customer emails. The existing scheduled notification process must remain."
+  - No later instruction found authorising immediate customer dispatch. The
+    21 Dec content instructions and two internal previews are not a guest send.
+- ZNG-DZGX97 (8 fully paid guests) had a 5 Dec 19:46:03.589 SAST reminder,
+  expired link and confirmed response for 6 Dec. Transfers via NYE and 9 Jan
+  returned it to Johannesburg NYE. Booking-only workflow exclusion, one-time
+  duplicate lookup and database claim prevented a new invitation (183/184).
+  Booking-only link storage also allowed stale performance context.
+- Scope reminder exclusion, lookup, concurrent claim, link reuse and response
+  to booking + show. Retain sent/sending/suppressed protection; failed claims
+  remain retryable. Preserve non-reminder behaviour and review safeguards.
+  Recheck current booking/show/customer/payment before handoff. Attendance
+  page uses the same NYE 20:00 start as the email; dispatch still follows
+  existing 19:30 SAST clock on 30 Dec (15-minute cron, 20-minute window).
+- Migration 20261230103000: bind historical links to original reminder
+  evidence, not the destination. Preflight 4,170 links: 4,128 sent, 41
+  sending, one expired without matching claim, no unbound live links.
+  No token rewrite, booking reset or communication deletion. New responses
+  compare per-link version under lock; preserve earlier history. A prior
+  booking-level attendance answer is not evidence of a new reply.
+- Isolated SQL regression scripts/verify-transfer-reminders-sql.cjs passed:
+  old restriction reproduced, new show allowed, repeated claims blocked,
+  cross-show replay refused, fresh Yes counted once, changed reply audited,
+  service-only access. 96 targeted workflow, email, preferences, attendance
+  and review checks passed. Scoped lint, build gates and existing budgets:
+  1,310,521 raw / 319,953 gzip / 167,481 largest gzip bytes. Both NYE
+  HTML renders identical to approved references with synthetic details.
+- 12:15:50 SAST Production read: confirmed CT 90/371 guests, JHB 94/410,
+  184 distinct email addresses, 51 cancelled and 4 pending excluded.
+  Network-disabled candidate dry run using these groups and saved config:
+  19:29 zero; 19:30 all 184; 19:45 with a simulated NYE send for the
+  transferred booking 183. No dispatch, claim or token generated in Production.
+- Release order: transaction with short lock timeout, application, live
+  schema and eligibility readback. If release fails, repair forward; do not
+  restore a booking-only constraint over multi-show history. Confirm actual
+  outcomes from Communications after the scheduled run, not from eligibility.
+  Provider submission does not prove inbox delivery.

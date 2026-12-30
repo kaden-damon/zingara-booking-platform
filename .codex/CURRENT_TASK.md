@@ -1,3 +1,20 @@
+# P0 | Transferred booking reminders | 30 December 2026
+
+STATUS: TARGETED CHECKS PASSED / PRODUCTION ROLLOUT PENDING
+
+- Production main 19debe6e includes ecb303db. ZNG-DZGX97, eight guests,
+  moved from 6 Dec via 9 Jan to JHB 31 Dec. A 5 Dec reminder and expired
+  attendance link refer to 6 Dec. Baseline: 90 CT + 93 JHB of 184 eligible.
+- Scope: automatedWorkflows.ts, communicationIdempotency.ts, reminder
+  claim index and attendanceServer.ts / attendance RPC. Require a separate
+  booking + performance identity, keeping all original sends and responses.
+  No campaign, test mail, immediate sends, schedule, template or money changes.
+  See archive/PRE_SHOW_ATTENDANCE_CONFIRMATIONS_2026-11-05.md.
+- 12:15 SAST readback: 184 confirmed (781 guests), 184 distinct addresses.
+  Candidate dry run 0 before / 90 CT + 94 JHB at 19:30 SAST, zero attempts.
+  Performance-scoped claims and links; previous Yes cannot answer NYE.
+  Both approved HTML comparisons exact. No live workflow invocation.
+
 # Booking And Ticket Verification / Fraud Prevention - 25 December 2026
 
 STATUS: MANAGEMENT REVIEW INTEGRATION IN PROGRESS / PUBLIC OFF

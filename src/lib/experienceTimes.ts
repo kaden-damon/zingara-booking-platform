@@ -10,6 +10,15 @@ export type CustomerExperienceTimes = {
 
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
+// Guest display only. The scheduled reminder keeps its configured lead time.
+export function getNyeExperienceTimes(date: string, location: ExperienceLocation | null): CustomerExperienceTimes | null {
+  if (date !== "2026-12-31" || !location) return null;
+  return {
+    groundsOpen: "18:00", guestSeating: "19:00", showStarts: "20:00",
+    ...(location === "cape-town" ? { canapesServed: "18:00 to 19:00" } : {}),
+  };
+}
+
 export function isValidExperienceTimes(times: CustomerExperienceTimes) {
   if (
     !timePattern.test(times.groundsOpen) ||
